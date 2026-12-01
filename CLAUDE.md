@@ -8,7 +8,7 @@ Read first: `notes/yt-history-channel-notes.md` (running record), `notes/WORKING
 - Goal now: use Claude for the first few videos to write full skills/pipelines as .md (in `skills/`) so any later AI gives good results.
 
 ## Layout
-- `studio-app/` Voice Studio (Colab-hosted Gradio app; `pytest tests` runs all tests; `make_full.py` builds `colab_full_test.ipynb`).
+- `studio-app/` Voice Studio (Colab-hosted Gradio app; `python3 tests/run_all.py` runs all tests (plain scripts, NOT pytest); `make_full.py` builds `colab_full_test.ipynb`).
 - `research/` evidence reports. `notes/` running notes + rules. `deliver/` notebooks + demo JSON.
 - `skills/` AI-facing pipelines (script -> visuals -> package). 
 - Not in repo: voices (Drive `VoxCPM_Studio/voices/narrator_v2`), videos, zips.
