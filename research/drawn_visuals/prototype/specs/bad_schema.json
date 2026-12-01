@@ -1,0 +1,24 @@
+{
+ "duration": 5,
+ "elements": [
+  {
+   "type": "text",
+   "id": "Tiny One",
+   "x": 10,
+   "y": 20,
+   "text": "tiny",
+   "size": 1.0
+  },
+  {
+   "type": "blob",
+   "id": "z"
+  }
+ ],
+ "steps": [
+  {
+   "id": "z",
+   "action": "fill",
+   "start": 1
+  }
+ ]
+}

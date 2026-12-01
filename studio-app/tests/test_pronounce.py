@@ -1,0 +1,16 @@
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from studio.pronounce import ipa_to_arpabet as f
+def eq(a, b): assert a == b, (a, b)
+eq(f("/ˈfɜːrɡənə/"), "{F ER1 G AH0 N AH0}")
+eq(f("həˈloʊ"), "{HH AH0 L OW1}")
+eq(f("ˈkærəˌvæn"), "{K AE1 R AH0 V AE2 N}")
+eq(f("ˈkɒnstənˌtɪnoʊpəl"), "{K AA1 N S T AH0 N T IH2 N OW0 P AH0 L}")
+eq(f("[ˈθɪs ɪz]"), "{TH IH1 S IH0 Z}")
+eq(f("tʃiːz"), "{CH IY0 Z}"); eq(f("ˈdʒɛnərəl"), "{JH EH1 N AH0 R AH0 L}")
+eq(f("θərˈmɒpᵻliː"), "{TH AH0 R M AA1 P IH0 L IY0}"); eq(f("pæl'maɪrə"), "{P AE0 L M AY1 R AH0}")
+eq(f("bʊˈxɑːrə"), "{B UH0 K AA1 R AH0}"); eq(f("(kə)ˈnɒsoʊs,səs"), "{N AA1 S OW0 S}"); eq(f("pɒmˈpeɪ(i)"), "{P AA0 M P EY1}")
+try: f("tɕjɛn"); raise SystemExit("expected error")
+except ValueError as e: assert "ɕ" in str(e)
+try: f("//"); raise SystemExit("expected error")
+except ValueError: pass
+print("pronounce tests passed")

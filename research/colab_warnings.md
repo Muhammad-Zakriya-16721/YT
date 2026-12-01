@@ -1,0 +1,70 @@
+# Colab warnings review (a-f) — 2026-11-30
+
+Labels: VERIFIED = primary source fetched this session; REPORTED = secondary; UNVERIFIED = not checked / my inference. Source dates are the source's own where shown; "undated" = page shows none.
+
+## (a) pip: gcsfs 2025.12.0 requires fsspec==2025.12.0, you have 2025.3.0 — HARMLESS for us (with one open check)
+- Cause found. voxcpm 2.0.3 (PyPI, uploaded 2026-05-11) requires `datasets<4,>=3` [VERIFIED pypi.org/pypi/voxcpm/json; same line in OpenBMB/VoxCPM pyproject.toml]. datasets 3.6.0 (2025-05-07) requires `fsspec[http]<=2025.3.0,>=2023.1.0` [VERIFIED pypi.org/pypi/datasets/3.6.0/json]. So pip downgrades fsspec to 2025.3.0, which the Colab-preinstalled gcsfs 2025.12.0 (pins fsspec==2025.12.0) then flags. Matches your message exactly. voxcpm itself has no fsspec line [VERIFIED].
+- Why the pin: not found (no comment/issue located).
+- Who is affected: only the package that pins the newer fsspec (gcsfs, Google Cloud Storage access). huggingface-hub needs only `fsspec>=2023.5.0` [VERIFIED pypi.org/pypi/huggingface-hub/json, latest 2.5.0], so 2025.3.0 satisfies it. datasets 3.6.0 is satisfied by design. pandas: not checked.
+- Hugging Face downloads: hf_hub_download/snapshot_download docs show no fsspec involvement [VERIFIED docs page, undated]; HfFileSystem being fsspec-based is UNVERIFIED this session. We do not use it.
+- google.colab.drive and fsspec: not found. Search found no source linking them. UNVERIFIED.
+- Is the pip "ERROR" fatal? The install proceeded in the user's run (they got to the model), so it is a post-install consistency report, not an abort. Generic pip behaviour not sourced: UNVERIFIED.
+- Recommended change: none to the install line. Do NOT `pip install -U fsspec` afterwards (breaks datasets 3.6.0's declared bound; effects UNKNOWN). `--no-deps` is unsafe: voxcpm has ~23 deps (torchcodec, funasr, modelscope, gradio...). Optional cosmetics: add a one-line note in the notebook ("the gcsfs/fsspec message is expected").
+- Falsifying test: in a fresh runtime after install run `pip check`, `import datasets, huggingface_hub, voxcpm`, load model, generate once, and `drive.mount`. Any failure with an fsspec/gcsfs traceback falsifies "harmless".
+
+## (b) wav2vec2.masked_spec_embed MISSING — HARMLESS for eval-mode CTC alignment
+- What it is: a learned vector that replaces masked time frames (SpecAugment). Created only `if config.mask_time_prob > 0.0 or config.mask_feature_prob > 0.0` ("model only needs masking vector if mask prob is > 0.0") [VERIFIED transformers main, modeling_wav2vec2.py].
+- Where used: `Wav2Vec2Model._mask_hidden_states`: returns early if `not config.apply_spec_augment`; else `hidden_states[mask_time_indices] = self.masked_spec_embed...` either when a caller passes `mask_time_indices`, or in `elif self.config.mask_time_prob > 0 and self.training`. The feature-axis branch zeroes values and does not use the embedding [VERIFIED, same file]. So in eval mode with no `mask_time_indices` argument the parameter is never read. (Note: an explicit `mask_time_indices` argument applies it even in eval; our alignment code does not pass one — check our code, UNVERIFIED.)
+- Config of the checkpoint: apply_spec_augment true, mask_time_prob 0.05, mask_feature_prob 0.0, transformers_version 4.7.0.dev0 [VERIFIED huggingface.co/facebook/wav2vec2-base-960h config.json]. That is why the parameter exists in the model class.
+- Why the checkpoint lacks it: NOT FOUND. The conversion script maps fairseq `mask_emb` -> `masked_spec_embed` [VERIFIED convert_wav2vec2_original_pytorch_checkpoint_to_pytorch.py], so absence is not explained by the mapping. The same warning for this checkpoint appears in a 2022 forum thread and a 2024 HF discussion (#16, Nov 2024, answer Dec 2025 by a non-confirmed-maintainer: "caused by migration of parameter names") [REPORTED]; the issue linked (transformers #33995) is about pos_conv_embed names, closed by stale bot, "harmless" said by a community member [REPORTED]. I could not read the checkpoint keys (no downloads).
+- Random init: `init.uniform_` in `_init_weights` [VERIFIED]; irrelevant when unused.
+- Whisper: `masked_spec_embed` does not exist in modeling_whisper.py; SpecAugment there zeroes input features, only when apply_spec_augment and mask prob > 0 and `self.training` [VERIFIED transformers main]. So this exact warning should not appear for openai/whisper (by code; not observed). Searches found no report of it [not found].
+- Recommended change: none; optionally ignore. Do not "train on a downstream task" (generic text).
+- Falsifying test: align the same clip with `model.eval()` twice, once with the warning-causing default init and once after `model.wav2vec2.masked_spec_embed.data.zero_()`: logits must be bit-identical (cheap, CPU ok). Also grep our code for `mask_time_indices`.
+
+## (c) FutureWarning: torch.jit.script deprecated — HARMLESS (likely VoxCPM)
+- VoxCPM 2.0.3 `src/voxcpm/modules/audiovae/audio_vae_v2.py` has `@torch.jit.script def snake(x, alpha)` with the comment "Scripting this brings model speed up 1.4x" [VERIFIED raw.githubusercontent.com, tag 2.0.3]. It runs at import, so it is a probable source; other deps (funasr, modelscope) not checked, so attribution is UNVERIFIED until the traceback is seen.
+- PyTorch itself marks TorchScript deprecated in favour of torch.export / torch.compile [REPORTED via docs build log search; docs.pytorch.org/docs/2.9/jit.html not opened].
+- Change: none. If wanted, `warnings.filterwarnings("ignore", category=FutureWarning, message=".*torch.jit.script.*")` before import. Falsify: run `python -W error::FutureWarning -c "import voxcpm"` and read the traceback frame above torch/jit/_script.py.
+
+## (d) bfloat16 on T4 — REAL PERFORMANCE PROBLEM probable; correctness UNKNOWN
+- Dtype choice: config default `dtype: str = "bfloat16"`; `openbmb/VoxCPM2` config.json has "dtype": "bfloat16" [VERIFIED voxcpm2.py tag 2.0.3 and main; HF config.json]. `pick_runtime_dtype` changes dtype only on Apple MPS; "CUDA and CPU keep whatever the checkpoint was trained with". No `is_bf16_supported` or compute-capability check anywhere [VERIFIED utils.py 2.0.3 and main]. The print is `Running on device: {device}, dtype: {dtype}`. The model is `.to(bf16)` at load (inference); AudioVAE forced to float32 [VERIFIED].
+- Can it be set? `from_pretrained(hf_model_id, load_denoiser, zipenhancer_model_id, cache_dir, local_files_only, optimize, device, lora_config, lora_weights_path, **kwargs)`; kwargs go to `__init__`, which has no extra params, so a `dtype=` kwarg would raise TypeError; no VOXCPM_* env var except VOXCPM_MPS_DTYPE (MPS only) [VERIFIED core.py main]. The only route found: edit `dtype` in a local copy of config.json (read by `from_local` via `model_validate_json`) and load from that path. Whether from_pretrained accepts a local dir: not verified. fp16 string is accepted by `get_dtype` ("float16"/"fp16") [VERIFIED].
+- Cost of bf16 on T4: REPORTED only: one third-party Kaggle T4 ModernBERT fine-tune: bf16 1.29 s/batch vs fp16 0.30 s/batch (4.3x), post undated (course "Spring 2026"), n=1, training not inference; `torch.cuda.is_bf16_supported()` returns True on T4 so libraries are not warned [REPORTED earino.github.io]. PyTorch forum/XLA issue say T4 emulates bf16 slowly [REPORTED]. No PyTorch official doc found.
+- L4 vs T4: your n=1 numbers (T4 RTF ~2.0, L4 ~1.15, different days) are consistent with, but do not prove, bf16 cost. L4 compute capability and native bf16 not checked this session (UNVERIFIED). Both are far above the official RTX 4090 RTF ~0.3 for VoxCPM2 with torch.compile, inference_timesteps=10 (FAQ, undated) [REPORTED-by-maintainers' docs, treat VERIFIED as claim only], so something else (compile warm-up counted? cold cache? timesteps?) also matters. UNKNOWN.
+- fp16 risk: no VoxCPM source tests fp16 on CUDA. Maintainer comment that low precision (bf16/fp16) glitches the diffusion loop on Apple MPS [VERIFIED utils.py docstring] is a warning sign, not CUDA evidence. fp16 has narrower range than bf16 so overflow is possible: UNVERIFIED.
+- Recommended: do not ship fp16 default. Benchmark first (below).
+- Cheap benchmark (T4, 10 min): same text/seed, copy config.json with dtype float16, run bf16 vs fp16 x3 each, `optimize=False` and True; record RTF, `torch.isfinite` on outputs, and run whisper/wav2vec2 WER + listen. Falsified if fp16 RTF is not <70% of bf16 or output has NaN/inf/artifacts.
+
+## (e) Unauthenticated HF Hub warning — HARMLESS; token advisable
+- Limits (Sept 2025 table, page version Sept '25, "subject to change"): anonymous per IP: API 500, Resolvers 3,000, Pages 100 per 5 min; Free user 1,000/5,000/200 [VERIFIED huggingface.co/docs/hub/rate-limits]. Downloads count as Resolver calls. The docs say passing HF_TOKEN is "the number one" fix for rate limiting.
+- Risk of no token: anonymous limits are per IP; Colab shares IPs (my inference, UNVERIFIED) so 429s are plausible on busy days. Model + processor load needs few resolver calls, so a single run is far under 3,000. Docs make no speed claim tied to the warning; "faster downloads" in the warning is unverified by us.
+- Safe setup: Colab Secrets (key icon) named HF_TOKEN with notebook access on; huggingface_hub reads `userdata.get("HF_TOKEN")` automatically [REPORTED via mirrored huggingface_hub/utils/_auth.py, not the official file; needs confirming]. `HF_TOKEN` env var is official [VERIFIED env-vars docs]. Use a read-only, fine-grained token; never paste into a cell. Do not make it mandatory in the notebook.
+- Falsify: set the secret, rerun; warning should vanish. If it persists, auto-read is wrong; fall back to `os.environ["HF_TOKEN"]=userdata.get("HF_TOKEN")` before importing huggingface_hub (env vars are read at import time) [VERIFIED].
+
+## (f) torch 2.14.1+cu130 on T4 — SUPPORTED (sm_75 kept); driver UNKNOWN
+- CUDA 13.0 removed offline compilation for compute capability < 7.5 (Maxwell, Pascal, Volta); "Turing (7.5) is the cutoff" [VERIFIED NVIDIA blog, 2025-08-06, "removed support for offline compilation of GPUs of compute capability prior to 7.5 in CUDA 13.0"; R580 is last driver branch for the old archs]. Release notes: cuFFT/cuSPARSE 13.0 "Removed/Dropped support for ... pre-Turing" [VERIFIED docs.nvidia.com release notes, v13.5 page]. T4 (Turing, 7.5) is unaffected.
+- PyTorch: notice dated 2026-09-04: "CUDA 13.x builds cover Turing (7.5) through Blackwell"; 2.14 is the last release with CUDA 12.x wheels [VERIFIED dev-discuss.pytorch.org]. RELEASE.md 2.14 row lists CUDA 13.0 (cuDNN 9.24.0.43) and 12.6 [VERIFIED]. torch 2.14.1 exists, uploaded 2026-09-30, pins cuda-toolkit==13.0.3, nvidia-*-cu13 [VERIFIED pypi]. The explicit arch list of the 2.14 cu130 wheel was not found (only the 2.15 13.2/13.4 table lists Turing 7.5); check with `torch.cuda.get_arch_list()`.
+- Driver: CUDA 13.0 needs R580+ ("CUDA 13.0 | R580"; minor-version compat >=580) [VERIFIED NVIDIA release notes]. Colab's T4 driver: not found. A July 2026 third-party post reports Colab nvidia-smi supports up to CUDA 13.0 with nvcc 12.8 [REPORTED, single]. Your run generated audio on cuda, so driver is adequate in practice.
+- Falsify: `nvidia-smi` header (Driver >= 580) and `torch.cuda.get_arch_list()` contains `sm_75`, plus a bf16 matmul runs.
+
+## Objections to my conclusions
+1. "(a) harmless" rests on us not using gcsfs; a Colab-preinstalled library the user imports later (pandas gs://, BigQuery helpers) could break with older fsspec. Open: not tested.
+2. "(b) harmless" relies on code reading. If our alignment code passes `mask_time_indices` or runs `model.train()`, random embedding enters the output. Also I could not see why the key is missing; a different missing-key set in another model would need re-checking.
+3. "(d) bf16 costs 4x" extrapolates from a training benchmark with unknown date; inference with torch.compile + CUDA graphs on a 2B model may be memory-bound, so the ratio may be small. The observed T4/L4 gap (1.7x) may come from memory bandwidth/SM count instead. fp16 could also glitch. Only the benchmark settles it.
+
+## Open questions
+- Colab's actual driver version; whether `drive.mount` touches fsspec; why the datasets<4 cap exists; why the wav2vec2 checkpoint lacks the key; whether from_pretrained accepts a local patched config dir; why both our RTFs are far above the official 0.3.
+
+## Sources
+- https://pypi.org/pypi/voxcpm/json ; https://github.com/OpenBMB/VoxCPM/blob/main/pyproject.toml
+- https://pypi.org/pypi/datasets/3.6.0/json ; https://pypi.org/pypi/gcsfs/json ; https://pypi.org/pypi/huggingface-hub/json ; https://pypi.org/pypi/torch/2.14.1/json
+- https://raw.githubusercontent.com/OpenBMB/VoxCPM/2.0.3/src/voxcpm/model/voxcpm2.py ; .../model/utils.py (2.0.3, main) ; .../src/voxcpm/core.py (main) ; .../modules/audiovae/audio_vae_v2.py
+- https://huggingface.co/openbmb/VoxCPM2/raw/main/config.json ; https://voxcpm.readthedocs.io/en/latest/faq.html (undated)
+- https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/wav2vec2/modeling_wav2vec2.py ; .../whisper/modeling_whisper.py ; .../wav2vec2/convert_wav2vec2_original_pytorch_checkpoint_to_pytorch.py
+- https://huggingface.co/facebook/wav2vec2-base-960h/raw/main/config.json ; .../discussions/16 ; https://github.com/huggingface/transformers/issues/33995 ; https://discuss.huggingface.co/t/.../25184
+- https://huggingface.co/docs/hub/rate-limits ; https://huggingface.co/docs/huggingface_hub/main/en/package_reference/environment_variables
+- https://earino.github.io/applied-deep-learning/site/blog/05_bf16_on_t4.html (REPORTED, undated)
+- https://developer.nvidia.com/blog/whats-new-and-important-in-cuda-toolkit-13-0/ (2025-08-06) ; https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html
+- https://dev-discuss.pytorch.org/t/notice-cuda-12-6-wheels-will-no-longer-be-published-from-pytorch-2-15-drops-maxwell-pascal-volta/3432 (2026-09-04) ; https://github.com/pytorch/pytorch/blob/main/RELEASE.md
+- https://datawookie.dev/blog/2026-07-31-running-llms-google-colab/ (REPORTED)

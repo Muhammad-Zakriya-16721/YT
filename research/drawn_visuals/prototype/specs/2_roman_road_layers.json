@@ -1,0 +1,299 @@
+{
+ "title": "Cross-section of a Roman road",
+ "duration": 9.5,
+ "label": "Schematic, not to scale; layers simplified",
+ "elements": [
+  {
+   "type": "rect",
+   "id": "subgrade",
+   "x": 20,
+   "y": 66,
+   "w": 90,
+   "h": 10,
+   "fill": "earth",
+   "color": "ink",
+   "width": 0.3,
+   "layer": 1
+  },
+  {
+   "type": "rect",
+   "id": "statumen",
+   "x": 20,
+   "y": 58,
+   "w": 90,
+   "h": 8,
+   "fill": "stone",
+   "color": "ink",
+   "width": 0.3,
+   "layer": 1
+  },
+  {
+   "type": "rect",
+   "id": "rudus",
+   "x": 20,
+   "y": 50,
+   "w": 90,
+   "h": 8,
+   "fill": "sand",
+   "color": "ink",
+   "width": 0.3,
+   "layer": 1
+  },
+  {
+   "type": "rect",
+   "id": "nucleus",
+   "x": 20,
+   "y": 44,
+   "w": 90,
+   "h": 6,
+   "fill": "gold",
+   "color": "ink",
+   "width": 0.3,
+   "layer": 1
+  },
+  {
+   "type": "rect",
+   "id": "crusta",
+   "x": 20,
+   "y": 40,
+   "w": 90,
+   "h": 4,
+   "fill": "gray",
+   "color": "ink",
+   "width": 0.3,
+   "layer": 1
+  },
+  {
+   "type": "polyline",
+   "id": "ld0",
+   "points": [
+    [
+     110,
+     71.0
+    ],
+    [
+     114,
+     71.0
+    ]
+   ],
+   "width": 0.3,
+   "color": "gray"
+  },
+  {
+   "type": "text",
+   "id": "lb0",
+   "x": 116,
+   "y": 71.0,
+   "text": "subgrade: compacted earth",
+   "size": 3.2,
+   "align": "left"
+  },
+  {
+   "type": "polyline",
+   "id": "ld1",
+   "points": [
+    [
+     110,
+     62.0
+    ],
+    [
+     114,
+     62.0
+    ]
+   ],
+   "width": 0.3,
+   "color": "gray"
+  },
+  {
+   "type": "text",
+   "id": "lb1",
+   "x": 116,
+   "y": 62.0,
+   "text": "statumen: large stones",
+   "size": 3.2,
+   "align": "left"
+  },
+  {
+   "type": "polyline",
+   "id": "ld2",
+   "points": [
+    [
+     110,
+     54.0
+    ],
+    [
+     114,
+     54.0
+    ]
+   ],
+   "width": 0.3,
+   "color": "gray"
+  },
+  {
+   "type": "text",
+   "id": "lb2",
+   "x": 116,
+   "y": 54.0,
+   "text": "rudus: rubble and gravel",
+   "size": 3.2,
+   "align": "left"
+  },
+  {
+   "type": "polyline",
+   "id": "ld3",
+   "points": [
+    [
+     110,
+     47.0
+    ],
+    [
+     114,
+     47.0
+    ]
+   ],
+   "width": 0.3,
+   "color": "gray"
+  },
+  {
+   "type": "text",
+   "id": "lb3",
+   "x": 116,
+   "y": 47.0,
+   "text": "nucleus: fine gravel mix",
+   "size": 3.2,
+   "align": "left"
+  },
+  {
+   "type": "polyline",
+   "id": "ld4",
+   "points": [
+    [
+     110,
+     42.0
+    ],
+    [
+     114,
+     42.0
+    ]
+   ],
+   "width": 0.3,
+   "color": "gray"
+  },
+  {
+   "type": "text",
+   "id": "lb4",
+   "x": 116,
+   "y": 42.0,
+   "text": "summa crusta: paving",
+   "size": 3.2,
+   "align": "left"
+  },
+  {
+   "type": "text",
+   "id": "note",
+   "x": 65,
+   "y": 22,
+   "text": "layers are built from the bottom up",
+   "size": 3.8,
+   "bold": true
+  }
+ ],
+ "steps": [
+  {
+   "id": "subgrade",
+   "action": "grow",
+   "start": 0.5,
+   "duration": 0.9
+  },
+  {
+   "id": "ld0",
+   "action": "fade_in",
+   "start": 1.4,
+   "duration": 0.3
+  },
+  {
+   "id": "lb0",
+   "action": "fade_in",
+   "start": 1.4,
+   "duration": 0.4
+  },
+  {
+   "id": "statumen",
+   "action": "grow",
+   "start": 1.8,
+   "duration": 0.9
+  },
+  {
+   "id": "ld1",
+   "action": "fade_in",
+   "start": 2.7,
+   "duration": 0.3
+  },
+  {
+   "id": "lb1",
+   "action": "fade_in",
+   "start": 2.7,
+   "duration": 0.4
+  },
+  {
+   "id": "rudus",
+   "action": "grow",
+   "start": 3.1,
+   "duration": 0.9
+  },
+  {
+   "id": "ld2",
+   "action": "fade_in",
+   "start": 4.0,
+   "duration": 0.3
+  },
+  {
+   "id": "lb2",
+   "action": "fade_in",
+   "start": 4.0,
+   "duration": 0.4
+  },
+  {
+   "id": "nucleus",
+   "action": "grow",
+   "start": 4.4,
+   "duration": 0.9
+  },
+  {
+   "id": "ld3",
+   "action": "fade_in",
+   "start": 5.300000000000001,
+   "duration": 0.3
+  },
+  {
+   "id": "lb3",
+   "action": "fade_in",
+   "start": 5.300000000000001,
+   "duration": 0.4
+  },
+  {
+   "id": "crusta",
+   "action": "grow",
+   "start": 5.7,
+   "duration": 0.9
+  },
+  {
+   "id": "ld4",
+   "action": "fade_in",
+   "start": 6.6000000000000005,
+   "duration": 0.3
+  },
+  {
+   "id": "lb4",
+   "action": "fade_in",
+   "start": 6.6000000000000005,
+   "duration": 0.4
+  },
+  {
+   "id": "note",
+   "action": "fade_in",
+   "start": 7.2,
+   "duration": 0.6
+  }
+ ]
+}

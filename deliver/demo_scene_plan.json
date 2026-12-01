@@ -1,0 +1,158 @@
+{
+  "section": "scene_plan",
+  "name": "demo",
+  "data": {
+    "scenes": [
+      {
+        "paragraph": 1,
+        "asset": {
+          "source": "wellcome",
+          "id": "cjtr9mdh",
+          "url": "https://iiif.wellcomecollection.org/image/V0020176/full/1600,/0/default.jpg",
+          "page_url": "https://wellcomecollection.org/works/r7zu74bt",
+          "title": "The Roman aqueduct at Segovia. Engraving.",
+          "creator": "",
+          "licence": "PD",
+          "credit": ""
+        },
+        "note": "Segovia aqueduct engraving: matches 'Roman aqueducts'"
+      },
+      {
+        "paragraph": 2,
+        "asset": {
+          "source": "wellcome",
+          "id": "bvphbxh8",
+          "url": "https://iiif.wellcomecollection.org/image/V0014488/full/1600,/0/default.jpg",
+          "page_url": "https://wellcomecollection.org/works/hr8r6wjk",
+          "title": "Smyrna, Turkey: remains of the Roman aqueduct. Process print by E.N.A.",
+          "creator": "",
+          "licence": "PD",
+          "credit": ""
+        },
+        "note": "Smyrna print of a ruined aqueduct (no real picture of an underground channel found)"
+      },
+      {
+        "paragraph": 2,
+        "starts_at": "gentle constant slope",
+        "generated": {
+          "kind": "slope"
+        },
+        "note": "drawn schematic, labelled not to scale"
+      },
+      {
+        "paragraph": 3,
+        "asset": {
+          "source": "wellcome",
+          "id": "fd9yc4et",
+          "url": "https://iiif.wellcomecollection.org/image/V0031015/full/1600,/0/default.jpg",
+          "page_url": "https://wellcomecollection.org/works/u2jq4a3j",
+          "title": "Pont du Gard, Roman aqueduct, N\u00eemes, France: the River Gard is seen flowing beneath the aqueduct. Photograph, 1910/1936?.",
+          "creator": "",
+          "licence": "PD",
+          "credit": ""
+        },
+        "note": "Pont du Gard photo: arches across a valley",
+        "annotations": [
+          {
+            "kind": "box",
+            "x": 0.14,
+            "y": 0.15,
+            "w": 0.84,
+            "h": 0.17,
+            "color": "yellow",
+            "start_s": 0.1,
+            "duration_s": 2.1
+          }
+        ]
+      },
+      {
+        "paragraph": 3,
+        "starts_at": "engineers built arches",
+        "asset": {
+          "source": "wellcome",
+          "id": "gyxc5k3d",
+          "url": "https://iiif.wellcomecollection.org/image/V0012838/full/1600,/0/default.jpg",
+          "page_url": "https://wellcomecollection.org/works/qvekc9x3",
+          "title": "Aqueduct, Lisbon, Portugal: panoramic view over the Valley of Alcantra. Coloured line engraving by T. Bowles after R. Black.",
+          "creator": "",
+          "licence": "PD",
+          "credit": ""
+        },
+        "crop": {
+          "x": 0.05,
+          "y": 0.2,
+          "w": 0.6,
+          "h": 0.5
+        },
+        "note": "Lisbon valley panorama, detail crop",
+        "annotations": [
+          {
+            "kind": "spotlight",
+            "x": 0.42,
+            "y": 0.31,
+            "w": 0.16,
+            "h": 0.34,
+            "anim": "fade",
+            "start_s": 0.3,
+            "duration_s": 2.6
+          },
+          {
+            "kind": "label",
+            "x": 0.46,
+            "y": 0.24,
+            "text": "Arches carry the channel",
+            "color": "yellow",
+            "anim": "pop",
+            "start_s": 0.8,
+            "duration_s": 3.2
+          }
+        ]
+      },
+      {
+        "paragraph": 4,
+        "generated": {
+          "kind": "siphon",
+          "phase": "fill"
+        },
+        "note": "drawn schematic: pipe fills down and up the valley"
+      },
+      {
+        "paragraph": 5,
+        "generated": {
+          "kind": "siphon",
+          "phase": "rise"
+        },
+        "note": "drawn schematic: water rises to the level line"
+      },
+      {
+        "paragraph": 6,
+        "asset": {
+          "source": "wellcome",
+          "id": "t96c9wh5",
+          "url": "https://iiif.wellcomecollection.org/image/V0031018/full/1600,/0/default.jpg",
+          "page_url": "https://wellcomecollection.org/works/pzrpq68g",
+          "title": "The Roman aqueduct, Segovia, Spain. Photograph, 1880/1910?.",
+          "creator": "",
+          "licence": "PD",
+          "credit": ""
+        },
+        "note": "Segovia photo"
+      },
+      {
+        "paragraph": 6,
+        "starts_at": "still stand",
+        "asset": {
+          "source": "wellcome",
+          "id": "y86tav86",
+          "url": "https://iiif.wellcomecollection.org/image/V0031014/full/1600,/0/default.jpg",
+          "page_url": "https://wellcomecollection.org/works/sc8hs3zr",
+          "title": "Roman aqueduct, Merida, near Badajoz, Spain. Photograph Foto Aida, 1910/1936?.",
+          "creator": "",
+          "licence": "PD",
+          "credit": ""
+        },
+        "note": "Merida: ruined arches"
+      }
+    ]
+  }
+}

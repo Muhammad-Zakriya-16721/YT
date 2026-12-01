@@ -1,0 +1,171 @@
+{
+ "title": "Before and after (demo numbers)",
+ "duration": 8.0,
+ "label": "Schematic comparison - numbers are placeholders, not data",
+ "elements": [
+  {
+   "type": "polyline",
+   "id": "base",
+   "points": [
+    [
+     20,
+     70
+    ],
+    [
+     140,
+     70
+    ]
+   ],
+   "width": 0.8,
+   "color": "ink",
+   "visible": true
+  },
+  {
+   "type": "rect",
+   "id": "b1",
+   "x": 35,
+   "y": 52,
+   "w": 30,
+   "h": 18,
+   "fill": "stone",
+   "color": "ink",
+   "width": 0.3
+  },
+  {
+   "type": "rect",
+   "id": "b2",
+   "x": 95,
+   "y": 24,
+   "w": 30,
+   "h": 46,
+   "fill": "water",
+   "color": "ink",
+   "width": 0.3
+  },
+  {
+   "type": "text",
+   "id": "t1",
+   "x": 50,
+   "y": 76,
+   "text": "Before",
+   "size": 4.5,
+   "bold": true
+  },
+  {
+   "type": "text",
+   "id": "t2",
+   "x": 110,
+   "y": 76,
+   "text": "After",
+   "size": 4.5,
+   "bold": true
+  },
+  {
+   "type": "counter",
+   "id": "c1",
+   "x": 50,
+   "y": 45,
+   "value": 0,
+   "suffix": " units",
+   "size": 6.5
+  },
+  {
+   "type": "counter",
+   "id": "c2",
+   "x": 110,
+   "y": 17,
+   "value": 0,
+   "suffix": " units",
+   "size": 6.5,
+   "color": "green"
+  },
+  {
+   "type": "arrow",
+   "id": "arr",
+   "from": [
+    70,
+    60
+   ],
+   "to": [
+    90,
+    44
+   ],
+   "width": 1.2,
+   "color": "red"
+  },
+  {
+   "type": "text",
+   "id": "x25",
+   "x": 80,
+   "y": 36,
+   "text": "x 2.5",
+   "size": 5,
+   "bold": true,
+   "color": "red"
+  }
+ ],
+ "steps": [
+  {
+   "id": "t1",
+   "action": "fade_in",
+   "start": 0,
+   "duration": 0.4
+  },
+  {
+   "id": "b1",
+   "action": "grow",
+   "start": 0.3,
+   "duration": 1.0
+  },
+  {
+   "id": "c1",
+   "action": "fade_in",
+   "start": 0.3,
+   "duration": 0.3
+  },
+  {
+   "id": "c1",
+   "action": "count",
+   "start": 0.3,
+   "duration": 1.0,
+   "to": 100
+  },
+  {
+   "id": "arr",
+   "action": "draw_on",
+   "start": 2.3,
+   "duration": 0.8
+  },
+  {
+   "id": "x25",
+   "action": "fade_in",
+   "start": 2.8,
+   "duration": 0.4
+  },
+  {
+   "id": "t2",
+   "action": "fade_in",
+   "start": 3.2,
+   "duration": 0.4
+  },
+  {
+   "id": "b2",
+   "action": "grow",
+   "start": 3.4,
+   "duration": 1.4
+  },
+  {
+   "id": "c2",
+   "action": "fade_in",
+   "start": 3.4,
+   "duration": 0.3
+  },
+  {
+   "id": "c2",
+   "action": "count",
+   "start": 3.4,
+   "duration": 1.4,
+   "to": 250
+  }
+ ]
+}

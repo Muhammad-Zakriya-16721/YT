@@ -1,0 +1,369 @@
+"""The controller behind the UI: one open video. No Gradio here, so everything is testable with a fake voice model.
+
+Sections (subtitle_style, channel_look, render, scene_plan, package) live in <video>/sections.json; `script` lives in project.json.
+Anything the UI can set can be pasted as JSON through apply_paste(); docs() gives the AI instructions for a section.
+"""
+import json
+import os
+import re
+import threading
+import time
+
+from . import assets, ass, package, render, spec, store, timeline
+from .subtitles import Word
+
+VIDEO_SECTIONS = ("subtitle_style", "channel_look", "render", "scene_plan", "package")
+SHORTS_MAX_S = 180   # 3 minutes (support.google.com/youtube/answer/15424877, read 2026-12-02)
+SOFT_MIN_PX = None   # None = warn when an image's longest side is under 80% of the output width (it gets upscaled and looks soft; judgement value). Tests override it.
+
+
+def split_paragraphs(text):
+    """Blank line = new paragraph, whatever the line endings (a Windows paste used \r\n and became ONE paragraph)."""
+    return [p.strip() for p in re.split(r"\n\s*\n", (text or "").replace("\r\n", "\n").replace("\r", "\n")) if p.strip()]
+
+
+def whole_number(n, what, low=1, high=None):
+    """Gradio gives None for an empty box and floats for numbers: accept only whole numbers in range, with a message a person can act on."""
+    if n is None or isinstance(n, bool) or float(n) != int(float(n)):
+        raise ValueError(f"{what} must be a whole number")
+    n = int(n)
+    if n < low or (high is not None and n > high):
+        raise ValueError(f"{what} must be between {low} and {high}" if high is not None else f"{what} must be {low} or more")
+    return n
+
+
+class Session:
+    def __init__(self, root, make_engine, shared=None):
+        """root = where videos live (local disk on Colab, synced to Drive); shared = voices and presets (Drive). Default: same folder."""
+        self.root, self.make_engine, self.shared = root, make_engine, shared or root
+        self.engine = self.dir = self.project = None
+        self.sections, self.dropped, self._invalid = {}, [], {}
+        self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}
+        self._cancel = threading.Event()
+        self._rt = None
+        self.lock = threading.RLock()
+
+    # ------------------------------------------------------------ video
+    def _check_idle(self):
+        """Opening another video while a render or the voice engine still works on this one would mix their files (found by the audit)."""
+        if self._rt and self._rt.is_alive():
+            raise ValueError("a render is running: wait for it (or cancel it) before opening another video")
+        if self.engine is not None and self.engine.state in ("running", "paused"):
+            raise ValueError("voice generation is running: stop it before opening another video")
+
+    def new_video(self, channel, number, title, paragraphs, voice_id, settings=None, voice_sig=None):
+        self._check_idle()
+        d = store.video_dir(self.root, channel, number, title)
+        os.makedirs(d, exist_ok=True)
+        pj = os.path.join(d, "project.json")
+        if os.path.exists(pj):
+            raise ValueError(f"EP{int(number):02d} '{title}' already exists in channel {channel}. Open it instead.")
+        proj = store.new_project(channel, number, title, paragraphs, voice_id, settings, voice_sig=voice_sig)
+        store.atomic_write_json(pj, proj)
+        return self._attach(d, proj)
+
+    def open_video(self, channel, number, title):
+        self._check_idle()
+        d = store.video_dir(self.root, channel, number, title)
+        return self._attach(d, store.load_project(os.path.join(d, "project.json")))
+
+    def _attach(self, d, proj):
+        with self.lock:
+            self.dir, self.project = d, proj
+            self.engine = self.make_engine(proj, d)
+            sp = os.path.join(d, "sections.json")
+            self.sections, self.dropped, self._invalid = {}, [], {}
+            if os.path.exists(sp):
+                with open(sp, encoding="utf-8") as f:
+                    for k, v in json.load(f).items():
+                        try:
+                            self.sections[k] = spec.validate(k, v)
+                        except spec.SpecError:
+                            self.dropped.append(k)                  # a section that no longer validates is not trusted and not used, but its raw text stays in the file
+                            self._invalid[k] = v
+            return self
+
+    def _need(self):
+        if not self.dir:
+            raise ValueError("no video is open")
+
+    def _enq(self, rel):
+        """Queue a file for the Drive copy (only when the engine has a sync queue, i.e. on Colab)."""
+        if self.engine is not None:
+            self.engine._enqueue(rel)
+
+    def _save_sections(self):
+        store.atomic_write_json(os.path.join(self.dir, "sections.json"), {**self._invalid, **{k: v.model_dump() for k, v in self.sections.items()}})
+        self._enq("sections.json")
+
+    # ------------------------------------------------------------ JSON sections
+    def get(self, section):
+        """Current value (a model) or the defaults when never set; None for sections that have no defaults."""
+        self._need()
+        if section == "script":
+            return spec.validate("script", {"title": self.project["title"], "paragraphs": [q["text"] for q in self.project["paragraphs"]]})
+        if section in self.sections:
+            return self.sections[section]
+        try:
+            return spec.SECTIONS[section]()
+        except Exception:
+            return None
+
+    def get_json(self, section):
+        m = self.get(section)
+        return json.dumps({"section": section, "name": "", "data": m.model_dump()} if m else {"section": section, "name": "", "data": {}}, indent=2, ensure_ascii=False)
+
+    def _check_section(self, section, model, look=None):
+        """Everything that can make applying a section fail, checked BEFORE anything is changed (so a list paste is all-or-nothing)."""
+        if section in ("script", "scene_plan"):
+            self._need()
+        if section == "script":
+            n = len(self.project["paragraphs"])
+            if len(model.paragraphs) != n:
+                raise spec.SpecError([("script.paragraphs", f"{len(model.paragraphs)} paragraphs, the open video has {n}. Changing the count needs a new video.")])
+        if section == "scene_plan":
+            n, look = len(self.project["paragraphs"]), look or self.get("channel_look")
+            errs = []
+            for i, sc in enumerate(model.scenes):
+                if sc.paragraph > n:
+                    errs.append((f"scene_plan.scenes[{i}].paragraph", f"scene_plan refers to paragraph {sc.paragraph} but the script has {n}"))
+                a = sc.asset
+                if a and a.source not in look.sources:
+                    errs.append((f"scene_plan.scenes[{i}].asset.source", f"source '{a.source}' is not allowed by channel_look.sources {look.sources}"))
+                if a and a.licence not in look.licences:
+                    errs.append((f"scene_plan.scenes[{i}].asset.licence", f"licence '{a.licence}' is not allowed by channel_look.licences {look.licences}"))
+            if errs:
+                raise spec.SpecError(errs)
+
+    def set_section(self, section, model):
+        self._need()
+        self._check_section(section, model)
+        if section == "script":
+            old = self.project["paragraphs"]
+            for i, t in enumerate(model.paragraphs):
+                if t != old[i]["text"]:
+                    self.engine.update_text(i, t)
+        with self.lock:
+            self.sections[section] = model                              # script keeps its `sources` here for the description
+            self._invalid.pop(section, None)
+            if section in self.dropped:
+                self.dropped.remove(section)
+            self._save_sections()
+
+    def apply_paste(self, text, default_section=None):
+        """Applies pasted JSON. Every section is validated, including the checks that need the open video, before any is applied: all or nothing."""
+        items = spec.parse_paste(text, default_section)
+        pending_look = next((m for sec, _, m in reversed(items) if sec == "channel_look"), None)      # a channel_look in the same paste counts for the scene plan after it
+        for sec, name, m in items:
+            self._check_section(sec, m, pending_look)
+        out = []
+        for sec, name, m in items:
+            self.set_section(sec, m)
+            if name and sec in ("subtitle_style", "channel_look", "render"):
+                store.save_preset(self.shared, sec, name, m.model_dump())
+                out.append(f"{sec}: applied and saved as preset '{name}'")
+            else:
+                out.append(f"{sec}: applied")
+        return out
+
+    def docs(self, section=None):
+        return spec.docs(section) if section else spec.all_docs()
+
+    def presets(self, section):
+        return store.list_presets(self.shared, section)
+
+    def load_preset(self, section, name):
+        m = spec.validate(section, store.load_preset(self.shared, section, name))
+        self.set_section(section, m)
+        return m
+
+    def save_preset(self, section, name):
+        store.save_preset(self.shared, section, name, self.get(section).model_dump())
+
+    # ------------------------------------------------------------ timeline and images
+    def _spans(self):
+        return self.engine.paragraph_spans()
+
+    def timeline(self):
+        self._need()
+        plan = self.get("scene_plan") if "scene_plan" in self.sections else None
+        spans = self._spans()
+        if not spans:
+            return [], ["no paragraph has finished audio yet"]
+        if plan is None:
+            return [], ["no scene plan yet: paste one, or ask an AI using the scene_plan instructions"]
+        return timeline.resolve(plan, spans, self.get("channel_look"), total=spans[-1]["end"])
+
+    def fetch_images(self, on_status=None):
+        """Downloads every asset in the plan, writes rights.json. Returns (paths by scene number, rights entries, problems)."""
+        self._need()
+        plan = self.sections.get("scene_plan")
+        if not plan:
+            raise ValueError("no scene plan")
+        paths, rights, problems = {}, [], []
+        folder = os.path.join(self.dir, "images")
+        for n, sc in enumerate(plan.scenes, 1):
+            if not sc.asset:
+                continue
+            a = sc.asset.model_dump()
+            try:
+                p = assets.fetch(a, folder)
+            except Exception as e:
+                problems.append(f"scene {n}: could not fetch ({e})")
+                continue
+            paths[n] = p
+            ent = assets.rights_entry(a, p)
+            rights.append(ent)
+            fw, fh = render.frame_size(self.get("render"))
+            vertical = fh > fw                                          # a vertical frame is filled by the picture's HEIGHT, so judge the short side
+            if (min(ent["size_px"]) if vertical else max(ent["size_px"])) < (SOFT_MIN_PX or int(0.8 * (fh if vertical else fw))):
+                problems.append(f"scene {n}: only {ent['size_px'][0]}x{ent['size_px'][1]} px, may look soft with a slow zoom")
+            if on_status:
+                on_status(n, len(plan.scenes))
+        store.atomic_write_json(os.path.join(self.dir, "rights.json"), rights)
+        self._enq("rights.json")
+        for p in paths.values():
+            self._enq(os.path.relpath(p, self.dir))
+        return paths, rights, problems
+
+    # ------------------------------------------------------------ render
+    def check_ready(self):
+        """Plain list of what blocks or weakens a render, for the 'Before you render' checklist. [(level, text)], level block|warn."""
+        self._need()
+        out = []
+        snap = self.engine.snapshot()["paragraphs"]
+        not_done = [i + 1 for i, p in enumerate(snap) if p["audio"] != "done"]
+        if not_done:                                                    # an edited paragraph is reset to 'queued': its old audio must not ship under new text
+            out.append(("block", f"paragraph(s) {', '.join(map(str, not_done))} have no finished audio (generate the voice first)"))
+        ep = os.path.join(self.dir, "episode.wav")
+        if not os.path.exists(ep):
+            out.append(("block", "no combined audio yet (generate the voice first)"))
+        elif not not_done:
+            newest = max((os.path.getmtime(store.safe_join(self.dir, q["audio_file"])) for q in self.project["paragraphs"] if q.get("audio_file")), default=0)
+            if os.path.getmtime(ep) < newest - 1:
+                out.append(("block", "the combined audio is older than a paragraph's audio: press Generate voice again to rebuild it"))
+        if not self.engine.global_words():
+            out.append(("warn", "no word timings: captions will be missing"))
+        segs, warns = self.timeline()
+        if not segs:
+            out += [("block", w) for w in warns]
+        else:
+            out += [("warn", w) for w in warns]
+        rs = self.get("render")
+        if rs.aspect == "9:16":
+            total = (segs[-1].end if segs else 0) + rs.outro_s
+            if total > SHORTS_MAX_S:                                    # YouTube Help 15424877: square or vertical, up to three minutes (for uploads after 2024-10-15)
+                out.append(("warn", f"{total:.0f} s is over 3 minutes: YouTube only classifies vertical or square videos up to 3 minutes as Shorts"))
+            if rs.resolution == "1440p":
+                out.append(("warn", "YouTube's Shorts help lists 1080p as the maximum resolution for Shorts"))
+        return out
+
+    def render(self, kind="draft", blocking=False):
+        """Starts a render in the background. kind: 'draft' (480p, fast) or 'final' (render section settings)."""
+        self._need()
+        blocks = [t for lv, t in self.check_ready() if lv == "block"]
+        if blocks:
+            raise ValueError("cannot render: " + "; ".join(blocks))
+        with self.lock:
+            if self._rt and self._rt.is_alive():
+                raise ValueError("a render is already running")
+            self._cancel.clear()
+            self.render_state = {"state": "running", "progress": 0.0, "error": None, "out": None, "kind": kind, "seconds": None}
+            self._rt = threading.Thread(target=self._render_job, args=(kind,), daemon=True)
+            self._rt.start()
+        if blocking:
+            self._rt.join()
+        return self.render_state
+
+    def cancel_render(self):
+        self._cancel.set()
+
+    def _render_job(self, kind):
+        t0 = time.time()
+        try:
+            rs = self.get("render")
+            if kind == "draft":
+                rs = rs.model_copy(update={"resolution": "480p", "x264_preset": "veryfast", "crf": 28})
+            segs, _ = self.timeline()
+            paths, _, problems = self.fetch_images()
+            missing = [p for p in problems if "could not fetch" in p]
+            if missing:                                                 # never ship a dark card where an image should be
+                raise RuntimeError("render stopped, images missing: " + "; ".join(missing))
+            if rs.outro_s and kind != "draft":
+                segs[-1].end += rs.outro_s
+            W, H = render.frame_size(rs)
+            words = [Word(t, s, e) for t, s, e in self.engine.global_words()]
+            ass_path = os.path.join(self.dir, f"captions_{kind}.ass")
+            with open(ass_path, "w", encoding="utf-8") as f:
+                f.write(ass.build_ass(words, self.get("subtitle_style"), W, H) if words else "")
+            out = os.path.join(self.dir, ("draft" if kind == "draft" else "final") + ("_vertical" if rs.aspect == "9:16" else "") + ".mp4")
+
+            def prog(x):
+                self.render_state["progress"] = x
+            render.render(segs, os.path.join(self.dir, "episode.wav"), ass_path if words else None, out, rs, paths,
+                          on_progress=prog, cancel=self._cancel.is_set, cache_dir=os.path.join(self.dir, "render_cache"))
+            self._enq(os.path.basename(out))
+            self.render_state.update(state="done", out=out, seconds=round(time.time() - t0, 1))
+        except Exception as e:
+            self.render_state.update(state="cancelled" if "cancelled" in str(e) else "failed", error=str(e), seconds=round(time.time() - t0, 1))
+
+    def style_preview(self, sample=None):
+        """PNG of the current caption style on the first available image (or a dark card), so a style can be judged without a render."""
+        self._need()
+        import subprocess
+        st = self.get("subtitle_style")
+        text = sample or (self.project["paragraphs"][0]["text"] if self.project["paragraphs"] else "Sample caption text")
+        toks = text.split()[:14] or ["Sample"]
+        words = [Word(w, 0.2 + i * 0.3, 0.2 + i * 0.3 + 0.25) for i, w in enumerate(toks)]
+        t = 0.2 + 0.3 * (len(toks) // 2) + 0.1                                    # a moment mid-sentence: some words spoken, some not
+        W, H = render.frame_size(self.get("render").model_copy(update={"resolution": "720p"}))
+        ap, out = os.path.join(self.dir, "style_preview.ass"), os.path.join(self.dir, "style_preview.png")
+        with open(ap, "w", encoding="utf-8") as f:
+            f.write(ass.build_ass(words, st, W, H))
+        imgs = os.path.join(self.dir, "images")
+        pic = next((os.path.join(imgs, n) for n in sorted(os.listdir(imgs))), None) if os.path.isdir(imgs) else None
+        src = (["-loop", "1", "-i", pic] if pic else ["-f", "lavfi", "-i", f"color=c=0x3a3631:s={W}x{H}"])
+        vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}," if pic else "") + render.ass_filter(ap)
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *src, "-vf", vf, "-ss", f"{t:.2f}", "-frames:v", "1", out], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError("preview failed: " + r.stderr[-400:])
+        return out
+
+    # ------------------------------------------------------------ package
+    def credit_entries(self):
+        """Credit lines come from the scene plan itself (always current), not from rights.json (which only exists after a render and goes stale)."""
+        plan = self.sections.get("scene_plan")
+        keys = ("source", "id", "title", "creator", "licence", "credit", "page_url")
+        return [{k: getattr(sc.asset, k) for k in keys} for sc in (plan.scenes if plan else []) if sc.asset]
+
+    def package_text(self):
+        self._need()
+        pk = self.sections.get("package")
+        if not pk:
+            raise ValueError("no package yet: paste a package section (title, description, chapters)")
+        sc = self.sections.get("script")
+        spans = self._spans()
+        duration = (spans[-1]["end"] + self.get("render").outro_s) if spans else None
+        desc, problems = package.assemble(pk, self.credit_entries(), sc.sources if sc else (), duration)
+        if not sc or not sc.sources:
+            problems.append("no sources listed: add `sources` to the script section (wrong dates and names are the main risk)")
+        if not self.credit_entries():
+            problems.append("the scene plan has no pictures, so the description has no image credits")
+        return {"title": pk.title, "description": desc, "tags": pk.tags, "problems": problems}
+
+    # ------------------------------------------------------------ info cards (opened on demand, never always visible)
+    def info(self, paragraph=None):
+        self._need()
+        s = self.engine.snapshot()
+        if paragraph is None:
+            return {"video": self.project["folder"], "voice": self.project["voice_id"], "paragraphs": len(s["paragraphs"]),
+                    "audio_done": sum(1 for p in s["paragraphs"] if p["audio"] == "done"), "engine": s["state"], "eta_s": s["eta_s"],
+                    "drive_sync": s["sync"], "drive_pending": s["sync_pending"], "render": dict(self.render_state),
+                    "generation_seconds_total": round(sum(p["gen"] for p in s["paragraphs"]), 1),
+                    "sections_dropped_on_open": list(self.dropped)}
+        if not 0 <= paragraph < len(s["paragraphs"]):
+            raise ValueError(f"paragraph {paragraph + 1} does not exist (the video has {len(s['paragraphs'])})")
+        q, p = self.project["paragraphs"][paragraph], s["paragraphs"][paragraph]
+        return {"paragraph": paragraph + 1, "characters": len(q["text"]), "audio": p["audio"], "check": p["check"], "subtitles": p["subs"],
+                "duration_s": p["duration"], "generation_seconds": round(p["gen"], 1), "attempts": q.get("iters"),
+                "check_result": q.get("check_result")}

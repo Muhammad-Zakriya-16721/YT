@@ -1,0 +1,336 @@
+"""Project files: atomic JSON, folder names, resume scan, and a local-to-Drive sync queue.
+
+Rules (from the official Colab FAQ, read 2026-11-27): Drive access from Colab is slow and can hit quota errors,
+"reduce read/writes from Drive", and interrupted moves can lose data. So everything is written to local disk first
+and copied to Drive afterwards, one file at a time, verified by size, retried later on failure.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import tempfile
+import time
+import wave
+
+from .textprep import fold
+
+SCHEMA = 1
+# The CTC aligner's word STARTS run late on real VoxCPM audio. By ear (sync preview, one clip, 2026-11-29) 0.20-0.25 s earlier looked right;
+# against Whisper word times on 82 words the starts were 0.11 s late (stdev 0.08) and the ENDS matched (-0.04 s). So the shift applies to
+# starts only. Positive = earlier. Re-measure with more clips.
+DEFAULT_SUB_SHIFT = 0.0   # user, 2026-11-29: 0 is fine for sidecar and highlight; the range they like is 0-0.3. (Measured aligner start lateness vs Whisper ~0.11 s, n=1.)
+
+
+# User listened (L4 GPU, 2026-11-29, n=1): chunks of ~200 chars had robotic words and slower pace (pace spread 12.6%, pitch 13.4%);
+# ~380 chars (pace 3.4%, pitch 1.1%) and ~560 chars (6.0%, 0.9%) sounded good. 380 is the tested middle; prompt-continuation is required.
+DEFAULT_MAX_CHUNK_CHARS = 380
+
+
+def slug(s):
+    """Letters, digits and underscores only; safe as a folder name on Drive."""
+    out = re.sub(r"[^A-Za-z0-9]+", "_", fold(s).strip()).strip("_")
+    if not out and re.search(r"\w", s):                                        # e.g. "日本語": a stable name instead of a shared empty one
+        out = "u" + hashlib.sha1(s.strip().encode("utf-8")).hexdigest()[:8]
+    return out
+
+
+def folder_name(number, title):
+    return f"EP{int(number):02d}_{slug(title) or 'Untitled'}"
+
+
+def safe_join(root, *parts):
+    """Join under root and refuse anything that escapes it (names come from user input)."""
+    path = os.path.realpath(os.path.join(root, *parts))
+    base = os.path.realpath(root)
+    if path != base and not path.startswith(base + os.sep):
+        raise ValueError("path escapes project folder")
+    return path
+
+
+def atomic_write_json(path, obj):
+    d = os.path.dirname(path)
+    os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def load_project(path):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("schema", 0) > SCHEMA:
+        raise ValueError(f"project file is from a newer version (schema {data['schema']})")
+    return data
+
+
+def new_project(channel, number, title, paragraphs, voice_id, settings=None, pronunciations=None, voice_sig=None):
+    return {
+        "schema": SCHEMA, "channel": channel, "number": int(number), "title": title,
+        "folder": folder_name(number, title), "voice_id": voice_id, "voice_sig": voice_sig,
+        "settings": settings or {"steps": 10, "cfg": 2.0, "pause": 0.6, "sub_shift": DEFAULT_SUB_SHIFT,
+                                 "max_chunk_chars": DEFAULT_MAX_CHUNK_CHARS},
+        "pronunciations": pronunciations or {},
+        "paragraphs": [{"text": t, "flags": {"audio": True, "check": True, "subs": True},
+                        "audio_file": None, "duration": None, "iters": None, "check_result": None, "words": None}
+                       for t in paragraphs],
+        "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "updated": None,
+    }
+
+
+_RANGES = {"steps": (1, 50, True), "cfg": (0.5, 5.0, False), "pause": (0.0, 30.0, False), "chunk_gap": (0.0, 5.0, False),
+           "max_chunk_chars": (100, 1000, True), "sub_shift": (-1.0, 1.0, False), "sub_end_shift": (-1.0, 1.0, False)}
+
+
+def validate_project(d):
+    """Checks a project dict that came from outside (import, Drive) and returns a clean copy. Raises ValueError with a plain message.
+    Never trusts: types, numeric ranges (a huge value would allocate gigabytes), file paths (must stay inside the project folder)."""
+    if not isinstance(d, dict):
+        raise ValueError("project file is not a JSON object")
+    if not isinstance(d.get("schema", 0), int) or d.get("schema", 0) > SCHEMA:
+        raise ValueError(f"project file is from a newer version (schema {d.get('schema')})")
+    paras = d.get("paragraphs")
+    if not isinstance(paras, list) or not paras or len(paras) > 2000:
+        raise ValueError("project needs 1 to 2000 paragraphs")
+    out = {k: d.get(k) for k in ("channel", "title", "voice_id", "voice_sig", "created", "updated", "calibration", "auto_pronunciations")
+           if k in d}
+    out["schema"] = SCHEMA
+    try:
+        out["number"] = int(d.get("number", 1))
+    except (TypeError, ValueError):
+        raise ValueError("episode number must be a whole number")
+    for k in ("channel", "title", "voice_id"):
+        if not isinstance(d.get(k, ""), str):
+            raise ValueError(f"{k} must be text")
+    out["folder"] = folder_name(out["number"], d.get("title") or "")
+    st = d.get("settings", {})
+    if not isinstance(st, dict):
+        raise ValueError("settings must be an object")
+    clean = dict(st)
+    for k, (lo, hi, is_int) in _RANGES.items():
+        if k in st:
+            v = st[k]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+                raise ValueError(f"setting {k} must be a number from {lo} to {hi}")
+            clean[k] = int(v) if is_int else float(v)
+    out["settings"] = clean
+    pr = d.get("pronunciations", {})
+    if not isinstance(pr, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in pr.items()):
+        raise ValueError("pronunciations must map text to text")
+    out["pronunciations"] = pr
+    out["paragraphs"] = []
+    for i, q in enumerate(paras):
+        if not isinstance(q, dict) or not isinstance(q.get("text"), str) or len(q["text"]) > 20000:
+            raise ValueError(f"paragraph {i + 1}: text missing or longer than 20000 characters")
+        fl = q.get("flags", {})
+        flags = {k: bool(fl.get(k, True)) if isinstance(fl, dict) else True for k in ("audio", "check", "subs")}
+        af = q.get("audio_file")
+        if af is not None:
+            if not isinstance(af, str):
+                raise ValueError(f"paragraph {i + 1}: audio_file must be text")
+            safe_join("/project", af)                                   # raises if it escapes the project folder
+        out["paragraphs"].append({**{k: q.get(k) for k in ("audio_file", "duration", "iters", "check_result", "words", "fingerprint", "seed",
+                                                          "gen_settings")}, "text": q["text"], "flags": flags})
+    return out
+
+
+def export_project(p, with_progress=False):
+    """JSON text of a project. By default only the script + settings + voice + pronunciations (portable); with_progress keeps audio paths/words."""
+    d = validate_project(p)
+    if not with_progress:
+        for q in d["paragraphs"]:
+            q.update(audio_file=None, duration=None, iters=None, check_result=None, words=None, fingerprint=None, seed=None, gen_settings=None)
+        d["calibration"] = None
+    return json.dumps(d, ensure_ascii=False, indent=2)
+
+
+def import_project(text):
+    try:
+        d = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"not valid JSON: {e}")
+    return validate_project(d)
+
+
+def audio_ok(path):
+    """A finished paragraph file exists and is a readable, non-empty WAV (guards against half-written files)."""
+    try:
+        if os.path.getsize(path) < 64:
+            return False
+        with wave.open(path, "rb") as w:
+            return w.getnframes() > 0
+    except (OSError, wave.Error, EOFError):
+        return False
+
+
+def scan_resume(project, project_dir):
+    """Which paragraphs already have usable audio on disk? Returns list of bools and fixes the project dict."""
+    done = []
+    for p in project["paragraphs"]:
+        f = p.get("audio_file")
+        ok = bool(f) and audio_ok(safe_join(project_dir, f))
+        if not ok:
+            p["audio_file"], p["duration"] = None, None
+        done.append(ok)
+    return done
+
+
+class SyncQueue:
+    """Copies files from `local_root` to `remote_root` (Drive) one at a time; failures stay queued."""
+
+    def __init__(self, local_root, remote_root, copy=shutil.copy2):
+        self.local, self.remote, self._copy = local_root, remote_root, copy
+        self.pending, self.failed, self.done, self.skipped = [], {}, [], []
+        self.last_error = None
+
+    def enqueue(self, rel):
+        safe_join(self.local, rel)
+        if rel not in self.pending and rel not in self.done:
+            self.pending.append(rel)
+        elif rel in self.done:                                   # changed again after being copied
+            self.done.remove(rel)
+            self.pending.append(rel)
+
+    def run_once(self, max_files=None):
+        n = 0
+        for rel in list(self.pending):
+            if max_files is not None and n >= max_files:
+                break
+            src, dst = safe_join(self.local, rel), os.path.join(self.remote, rel)
+            if not os.path.exists(src):                                  # deleted or replaced since it was queued: nothing to copy, do not retry forever
+                self.pending.remove(rel)
+                self.skipped.append(rel)
+                continue
+            tmp = os.path.join(os.path.dirname(dst), ".tmp_" + os.path.basename(dst))
+            try:
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                self._copy(src, tmp)                                     # copy beside the target, then rename: an interrupted copy never leaves a truncated file
+                if os.path.getsize(tmp) != os.path.getsize(src):
+                    raise OSError("size mismatch after copy")
+                os.replace(tmp, dst)
+                self.pending.remove(rel)
+                self.done.append(rel)
+                self.failed.pop(rel, None)
+            except Exception as e:                                       # any failure (not only OSError) keeps the file queued and the loop alive
+                self.failed[rel] = self.failed.get(rel, 0) + 1
+                self.last_error = f"{type(e).__name__}: {e}"
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+            n += 1
+        return n
+
+    @property
+    def state(self):
+        return "ok" if not self.pending else "copying"
+
+    def start(self, interval=2.0):
+        """Copies in a background thread so the UI and generation never wait for Drive. Safe to call once."""
+        import threading
+        if getattr(self, "_thread", None):
+            return
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+
+        def loop():
+            while not self._stop.is_set():
+                with self._lock:
+                    self.run_once(max_files=5)
+                self._stop.wait(interval)
+        self._thread = threading.Thread(target=loop, daemon=True)
+        self._thread.start()
+
+    def flush(self, timeout=60.0):
+        """Waits until everything queued is copied (call before ending a session). True if all copied."""
+        end = time.time() + timeout
+        while self.pending and time.time() < end:
+            if getattr(self, "_thread", None):
+                time.sleep(0.05)
+            else:
+                self.run_once()
+        return not self.pending
+
+    def stop(self):
+        if getattr(self, "_thread", None):
+            self._stop.set()
+            self._thread.join(5)
+            self._thread = None
+
+
+def restore_project(remote_dir, local_dir):
+    """After a Colab reset /content is empty: copy the project folder back from Drive (only files that are missing or differ in size),
+    then the engine's resume scan decides which paragraphs are usable. Returns the list of files copied."""
+    copied = []
+    for base, _, files in os.walk(remote_dir):
+        for f in files:
+            if f.startswith(".tmp_") or f.endswith(".part"):
+                continue
+            src = os.path.join(base, f)
+            rel = os.path.relpath(src, remote_dir)
+            dst = safe_join(local_dir, rel)
+            if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src) or os.path.getmtime(src) > os.path.getmtime(dst) + 1:   # same-size edits count too
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(src, dst)
+                copied.append(rel)
+    return copied
+
+
+# ---- named presets (subtitle style, voice settings, ...) reusable across videos
+def preset_path(root, kind, name):
+    k, n = slug(kind), slug(name)
+    if not k or not n:
+        raise ValueError("preset needs a kind and a name with letters or digits")
+    return safe_join(root, "presets", k, n + ".json")
+
+
+def save_preset(root, kind, name, data):
+    """Saves under a slug of the name; saving the same name again replaces it."""
+    atomic_write_json(preset_path(root, kind, name), {"schema": SCHEMA, "kind": kind, "name": name.strip(), "data": data})
+
+
+def load_preset(root, kind, name):
+    return load_project(preset_path(root, kind, name))["data"]
+
+
+def list_presets(root, kind):
+    d = os.path.join(root, "presets", slug(kind))
+    out = []
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if f.endswith(".json"):
+            out.append(load_project(os.path.join(d, f))["name"])
+    return out
+
+
+def delete_preset(root, kind, name):
+    os.unlink(preset_path(root, kind, name))
+
+
+# ---- Drive layout (decided 2026-11-29)
+# VoxCPM_Studio/
+#   voices/<voice_id>/            ref clips + voice.json (name, consent note, chosen clip, calibration)
+#   presets/<kind>/<name>.json    subtitle styles, voice settings
+#   pronunciations.json           your shared overrides (a video can add its own on top)
+#   cache/                        cmudict.dict, pronunciations_auto.json (safe to delete)
+#   channels/<Channel>/channel.json  and  channels/<Channel>/<EP01_Title>/ (project.json, audio/, subtitles, words.json, preview.html)
+def voice_dir(root, voice_id):
+    return safe_join(root, "voices", slug(voice_id) or "voice")
+
+
+def video_dir(root, channel, number, title):
+    ch = slug(channel)
+    if not ch:
+        raise ValueError("channel needs a name with letters or digits")
+    return safe_join(root, "channels", ch, folder_name(number, title))
+
+
+def shared_file(root, name):
+    return safe_join(root, name)

@@ -1,0 +1,6 @@
+# visual_code - what was actually run (sandbox: 4 CPUs, no GPU, ffmpeg 6.1.1, Pillow 13, numpy 2.5, 2026-12-01)
+- detail_crops.py: ONE image -> 4 shots (push to detail, pan, static 3rd detail, pull back) + 0.4 s dissolves, 1080p30, 10.0 s. Tested on a 3400 px upscale of a 1280 px Wikimedia painting scan. Render 18.8 s wall for 10 s of video (Pillow bicubic float-box resample, piped to libx264 veryfast crf18). Output verified 1920x1080, 30 fps, 10.000 s.
+- jitter_test.py: slow pan (400 src px / 10 s, 1.3x) on a 3400x2400 noise+grid chart. Residual jitter (std px/frame, phase correlation): zoompan naive 0.670; zoompan after scale=8000 lanczos 0.145; detail_crops float-box 0.081. Render: 6.5 s / 9.9 s / 20.9 s per 10 s. Pan only; zoom jitter NOT measured.
+- map_route.py: Natural Earth 50m land (public domain) + matplotlib blit, 3-leg animated route, 1080p30, 10 s: 2.5-3.4 s render. Route is illustrative, not historical.
+- siphon_diagram.py: animated inverted-siphon schematic, 10 s: 3.6 s render. Schematic only.
+- parallax_depth.py: Depth-Anything-V2-Small (Apache-2.0) + cv2.remap parallax, 10 s 1080p: depth inference 1.9 s CPU (incl. load, 1280 px image), render 7.5 s. Tested on one painting; effect subtle at 28 px amplitude; depth map is a smooth blob, not true geometry.

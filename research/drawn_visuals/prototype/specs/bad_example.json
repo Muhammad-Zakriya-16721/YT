@@ -1,0 +1,73 @@
+{
+ "title": "Bad spec",
+ "duration": 5,
+ "elements": [
+  {
+   "type": "text",
+   "id": "a",
+   "x": 80,
+   "y": 45,
+   "text": "First label here",
+   "visible": true
+  },
+  {
+   "type": "text",
+   "id": "b",
+   "x": 84,
+   "y": 46,
+   "text": "Second label here",
+   "visible": true
+  },
+  {
+   "type": "rect",
+   "id": "r",
+   "x": 140,
+   "y": 70,
+   "w": 30,
+   "h": 10,
+   "visible": true
+  },
+  {
+   "type": "text",
+   "id": "a",
+   "x": 10,
+   "y": 10,
+   "text": "dup",
+   "visible": true
+  },
+  {
+   "type": "water",
+   "id": "w",
+   "x": 10,
+   "y": 10,
+   "w": 20,
+   "h": 20,
+   "level": 0
+  }
+ ],
+ "steps": [
+  {
+   "id": "aa",
+   "action": "fade_in",
+   "start": 1
+  },
+  {
+   "id": "r",
+   "action": "fill",
+   "start": 1,
+   "to": 0.5
+  },
+  {
+   "id": "b",
+   "action": "fade_in",
+   "start": 4.5,
+   "duration": 1
+  },
+  {
+   "id": "w",
+   "action": "fill",
+   "start": 1,
+   "to": 0.5
+  }
+ ]
+}

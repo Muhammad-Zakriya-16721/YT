@@ -1,0 +1,196 @@
+{
+ "title": "Three aqueducts of Rome (demo dates)",
+ "duration": 9.0,
+ "label": "Schematic - dates are demo values, verify before use",
+ "elements": [
+  {
+   "type": "polyline",
+   "id": "axis",
+   "points": [
+    [
+     15,
+     45
+    ],
+    [
+     145,
+     45
+    ]
+   ],
+   "width": 1.0,
+   "color": "ink"
+  },
+  {
+   "type": "point",
+   "id": "now",
+   "x": 30,
+   "y": 45,
+   "r": 2.6,
+   "color": "gold",
+   "fill": "gold",
+   "layer": 3
+  },
+  {
+   "type": "point",
+   "id": "p0",
+   "x": 30,
+   "y": 45,
+   "r": 1.6,
+   "color": "ink",
+   "fill": "paper",
+   "layer": 2
+  },
+  {
+   "type": "text",
+   "id": "d0",
+   "x": 30,
+   "y": 35,
+   "text": "312 BC",
+   "size": 6,
+   "bold": true
+  },
+  {
+   "type": "text",
+   "id": "n0",
+   "x": 30,
+   "y": 56,
+   "text": "Aqua Appia",
+   "size": 3.8
+  },
+  {
+   "type": "point",
+   "id": "p1",
+   "x": 80,
+   "y": 45,
+   "r": 1.6,
+   "color": "ink",
+   "fill": "paper",
+   "layer": 2
+  },
+  {
+   "type": "text",
+   "id": "d1",
+   "x": 80,
+   "y": 35,
+   "text": "144 BC",
+   "size": 6,
+   "bold": true
+  },
+  {
+   "type": "text",
+   "id": "n1",
+   "x": 80,
+   "y": 56,
+   "text": "Aqua Marcia",
+   "size": 3.8
+  },
+  {
+   "type": "point",
+   "id": "p2",
+   "x": 130,
+   "y": 45,
+   "r": 1.6,
+   "color": "ink",
+   "fill": "paper",
+   "layer": 2
+  },
+  {
+   "type": "text",
+   "id": "d2",
+   "x": 130,
+   "y": 35,
+   "text": "52 AD",
+   "size": 6,
+   "bold": true
+  },
+  {
+   "type": "text",
+   "id": "n2",
+   "x": 130,
+   "y": 56,
+   "text": "Aqua Claudia",
+   "size": 3.8
+  }
+ ],
+ "steps": [
+  {
+   "id": "axis",
+   "action": "draw_on",
+   "start": 0.2,
+   "duration": 1.2
+  },
+  {
+   "id": "p0",
+   "action": "appear",
+   "start": 1.6,
+   "duration": 0
+  },
+  {
+   "id": "d0",
+   "action": "fade_in",
+   "start": 1.6,
+   "duration": 0.5
+  },
+  {
+   "id": "n0",
+   "action": "fade_in",
+   "start": 1.9000000000000001,
+   "duration": 0.5
+  },
+  {
+   "id": "p1",
+   "action": "appear",
+   "start": 4.1,
+   "duration": 0
+  },
+  {
+   "id": "d1",
+   "action": "fade_in",
+   "start": 4.1,
+   "duration": 0.5
+  },
+  {
+   "id": "n1",
+   "action": "fade_in",
+   "start": 4.3999999999999995,
+   "duration": 0.5
+  },
+  {
+   "id": "now",
+   "action": "move",
+   "start": 2.8999999999999995,
+   "duration": 1.0,
+   "dx": 50
+  },
+  {
+   "id": "p2",
+   "action": "appear",
+   "start": 6.6,
+   "duration": 0
+  },
+  {
+   "id": "d2",
+   "action": "fade_in",
+   "start": 6.6,
+   "duration": 0.5
+  },
+  {
+   "id": "n2",
+   "action": "fade_in",
+   "start": 6.8999999999999995,
+   "duration": 0.5
+  },
+  {
+   "id": "now",
+   "action": "move",
+   "start": 5.3999999999999995,
+   "duration": 1.0,
+   "dx": 50
+  },
+  {
+   "id": "now",
+   "action": "appear",
+   "start": 1.6,
+   "duration": 0
+  }
+ ]
+}

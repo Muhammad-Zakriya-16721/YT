@@ -1,0 +1,329 @@
+{
+ "title": "Roman arch: how the load travels",
+ "duration": 11.5,
+ "label": "Schematic, not to scale - not a historical record",
+ "elements": [
+  {
+   "type": "rect",
+   "id": "ground",
+   "x": 10,
+   "y": 74,
+   "w": 140,
+   "h": 6,
+   "fill": "earth",
+   "color": "brown",
+   "layer": 0
+  },
+  {
+   "type": "rect",
+   "id": "pier_l",
+   "x": 44,
+   "y": 44,
+   "w": 12,
+   "h": 30,
+   "fill": "sand",
+   "color": "brown",
+   "layer": 1
+  },
+  {
+   "type": "rect",
+   "id": "pier_r",
+   "x": 104,
+   "y": 44,
+   "w": 12,
+   "h": 30,
+   "fill": "sand",
+   "color": "brown",
+   "layer": 1
+  },
+  {
+   "type": "arc",
+   "id": "arch",
+   "cx": 80,
+   "cy": 44,
+   "r": 24,
+   "start": 180,
+   "end": 360,
+   "width": 5,
+   "color": "brown",
+   "layer": 2
+  },
+  {
+   "type": "arrow",
+   "id": "load",
+   "from": [
+    80,
+    9.5
+   ],
+   "to": [
+    80,
+    17.5
+   ],
+   "width": 1.2,
+   "color": "red",
+   "layer": 3
+  },
+  {
+   "type": "text",
+   "id": "load_t",
+   "x": 86,
+   "y": 13,
+   "text": "load",
+   "size": 3.5,
+   "color": "red",
+   "align": "left",
+   "bold": true
+  },
+  {
+   "type": "arrow",
+   "id": "fl0",
+   "from": [
+    76.7,
+    20.2
+   ],
+   "to": [
+    65.2,
+    25.1
+   ],
+   "width": 1.0,
+   "color": "red",
+   "layer": 3
+  },
+  {
+   "type": "arrow",
+   "id": "fl1",
+   "from": [
+    63.3,
+    26.7
+   ],
+   "to": [
+    56.9,
+    37.4
+   ],
+   "width": 1.0,
+   "color": "red",
+   "layer": 3
+  },
+  {
+   "type": "arrow",
+   "id": "flp",
+   "from": [
+    50,
+    46
+   ],
+   "to": [
+    50,
+    71
+   ],
+   "width": 1.0,
+   "color": "red",
+   "layer": 3
+  },
+  {
+   "type": "arrow",
+   "id": "fr0",
+   "from": [
+    83.3,
+    20.2
+   ],
+   "to": [
+    94.8,
+    25.1
+   ],
+   "width": 1.0,
+   "color": "red",
+   "layer": 3
+  },
+  {
+   "type": "arrow",
+   "id": "fr1",
+   "from": [
+    96.7,
+    26.7
+   ],
+   "to": [
+    103.1,
+    37.4
+   ],
+   "width": 1.0,
+   "color": "red",
+   "layer": 3
+  },
+  {
+   "type": "arrow",
+   "id": "frp",
+   "from": [
+    110,
+    46
+   ],
+   "to": [
+    110,
+    71
+   ],
+   "width": 1.0,
+   "color": "red",
+   "layer": 3
+  },
+  {
+   "type": "arrow",
+   "id": "thl",
+   "from": [
+    43,
+    60
+   ],
+   "to": [
+    34,
+    60
+   ],
+   "width": 1.0,
+   "color": "green",
+   "layer": 3
+  },
+  {
+   "type": "text",
+   "id": "thl_t",
+   "x": 24,
+   "y": 53,
+   "text": "outward thrust",
+   "size": 3,
+   "color": "green"
+  },
+  {
+   "type": "arrow",
+   "id": "thr",
+   "from": [
+    117,
+    60
+   ],
+   "to": [
+    126,
+    60
+   ],
+   "width": 1.0,
+   "color": "green",
+   "layer": 3
+  },
+  {
+   "type": "text",
+   "id": "thr_t",
+   "x": 136,
+   "y": 53,
+   "text": "outward thrust",
+   "size": 3,
+   "color": "green"
+  },
+  {
+   "type": "text",
+   "id": "msg",
+   "x": 80,
+   "y": 83,
+   "text": "the load runs along the arch into the abutments",
+   "size": 3.2,
+   "bold": true
+  }
+ ],
+ "steps": [
+  {
+   "id": "ground",
+   "action": "fade_in",
+   "start": 0,
+   "duration": 0.6
+  },
+  {
+   "id": "pier_l",
+   "action": "grow",
+   "start": 0.4,
+   "duration": 0.9
+  },
+  {
+   "id": "pier_r",
+   "action": "grow",
+   "start": 0.4,
+   "duration": 0.9
+  },
+  {
+   "id": "arch",
+   "action": "draw_on",
+   "start": 1.4,
+   "duration": 1.8
+  },
+  {
+   "id": "load",
+   "action": "draw_on",
+   "start": 3.6,
+   "duration": 0.7
+  },
+  {
+   "id": "load_t",
+   "action": "fade_in",
+   "start": 3.8,
+   "duration": 0.5
+  },
+  {
+   "id": "fl0",
+   "action": "draw_on",
+   "start": 4.8,
+   "duration": 0.6
+  },
+  {
+   "id": "fl1",
+   "action": "draw_on",
+   "start": 5.5,
+   "duration": 0.6
+  },
+  {
+   "id": "flp",
+   "action": "draw_on",
+   "start": 6.3,
+   "duration": 0.8
+  },
+  {
+   "id": "fr0",
+   "action": "draw_on",
+   "start": 4.8,
+   "duration": 0.6
+  },
+  {
+   "id": "fr1",
+   "action": "draw_on",
+   "start": 5.5,
+   "duration": 0.6
+  },
+  {
+   "id": "frp",
+   "action": "draw_on",
+   "start": 6.3,
+   "duration": 0.8
+  },
+  {
+   "id": "thl",
+   "action": "draw_on",
+   "start": 7.8,
+   "duration": 0.7
+  },
+  {
+   "id": "thl_t",
+   "action": "fade_in",
+   "start": 8.1,
+   "duration": 0.5
+  },
+  {
+   "id": "thr",
+   "action": "draw_on",
+   "start": 7.8,
+   "duration": 0.7
+  },
+  {
+   "id": "thr_t",
+   "action": "fade_in",
+   "start": 8.1,
+   "duration": 0.5
+  },
+  {
+   "id": "msg",
+   "action": "fade_in",
+   "start": 9.0,
+   "duration": 0.6
+  }
+ ]
+}

@@ -1,0 +1,263 @@
+{
+ "title": "A route between three places",
+ "duration": 9.5,
+ "label": "Schematic: positions are illustrative, not a map",
+ "elements": [
+  {
+   "type": "grid",
+   "id": "grid",
+   "x": 10,
+   "y": 12,
+   "w": 140,
+   "h": 64,
+   "step": 10,
+   "color": "stone",
+   "width": 0.15,
+   "visible": true
+  },
+  {
+   "type": "polyline",
+   "id": "leg1",
+   "points": [
+    [
+     30,
+     58
+    ],
+    [
+     48,
+     44
+    ],
+    [
+     62,
+     40
+    ],
+    [
+     85,
+     30
+    ]
+   ],
+   "width": 1.2,
+   "color": "red",
+   "layer": 2
+  },
+  {
+   "type": "polyline",
+   "id": "leg2",
+   "points": [
+    [
+     85,
+     30
+    ],
+    [
+     105,
+     36
+    ],
+    [
+     120,
+     50
+    ],
+    [
+     135,
+     58
+    ]
+   ],
+   "width": 1.2,
+   "color": "red",
+   "layer": 2
+  },
+  {
+   "type": "polyline",
+   "id": "alt",
+   "points": [
+    [
+     30,
+     58
+    ],
+    [
+     60,
+     70
+    ],
+    [
+     100,
+     72
+    ],
+    [
+     135,
+     58
+    ]
+   ],
+   "width": 0.8,
+   "color": "gray",
+   "dash": true,
+   "layer": 1
+  },
+  {
+   "type": "point",
+   "id": "c0",
+   "x": 30,
+   "y": 58,
+   "r": 2.2,
+   "color": "ink",
+   "fill": "gold",
+   "layer": 3
+  },
+  {
+   "type": "text",
+   "id": "cn0",
+   "x": 30,
+   "y": 64,
+   "text": "Start",
+   "size": 4,
+   "bold": true
+  },
+  {
+   "type": "point",
+   "id": "c1",
+   "x": 85,
+   "y": 30,
+   "r": 2.2,
+   "color": "ink",
+   "fill": "gold",
+   "layer": 3
+  },
+  {
+   "type": "text",
+   "id": "cn1",
+   "x": 85,
+   "y": 24,
+   "text": "Midway",
+   "size": 4,
+   "bold": true
+  },
+  {
+   "type": "point",
+   "id": "c2",
+   "x": 135,
+   "y": 58,
+   "r": 2.2,
+   "color": "ink",
+   "fill": "gold",
+   "layer": 3
+  },
+  {
+   "type": "text",
+   "id": "cn2",
+   "x": 135,
+   "y": 64,
+   "text": "Port",
+   "size": 4,
+   "bold": true
+  },
+  {
+   "type": "polyline",
+   "id": "lg1",
+   "points": [
+    [
+     15,
+     82
+    ],
+    [
+     25,
+     82
+    ]
+   ],
+   "width": 1.2,
+   "color": "red",
+   "visible": true
+  },
+  {
+   "type": "text",
+   "id": "lgt1",
+   "x": 27,
+   "y": 82,
+   "text": "main route",
+   "size": 2.8,
+   "align": "left",
+   "visible": true
+  },
+  {
+   "type": "polyline",
+   "id": "lg2",
+   "points": [
+    [
+     62,
+     82
+    ],
+    [
+     72,
+     82
+    ]
+   ],
+   "width": 0.8,
+   "color": "gray",
+   "dash": true,
+   "visible": true
+  },
+  {
+   "type": "text",
+   "id": "lgt2",
+   "x": 74,
+   "y": 82,
+   "text": "alternative track",
+   "size": 2.8,
+   "align": "left",
+   "visible": true
+  }
+ ],
+ "steps": [
+  {
+   "id": "leg1",
+   "action": "draw_on",
+   "start": 1.2,
+   "duration": 1.8
+  },
+  {
+   "id": "leg2",
+   "action": "draw_on",
+   "start": 3.6,
+   "duration": 1.8
+  },
+  {
+   "id": "alt",
+   "action": "draw_on",
+   "start": 6.2,
+   "duration": 1.8
+  },
+  {
+   "id": "c0",
+   "action": "fade_in",
+   "start": 0.3,
+   "duration": 0.4
+  },
+  {
+   "id": "cn0",
+   "action": "fade_in",
+   "start": 0.5,
+   "duration": 0.4
+  },
+  {
+   "id": "c1",
+   "action": "fade_in",
+   "start": 2.4,
+   "duration": 0.4
+  },
+  {
+   "id": "cn1",
+   "action": "fade_in",
+   "start": 2.6,
+   "duration": 0.4
+  },
+  {
+   "id": "c2",
+   "action": "fade_in",
+   "start": 4.5,
+   "duration": 0.4
+  },
+  {
+   "id": "cn2",
+   "action": "fade_in",
+   "start": 4.7,
+   "duration": 0.4
+  }
+ ]
+}

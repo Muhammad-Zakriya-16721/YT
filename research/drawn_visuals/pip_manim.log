@@ -1,0 +1,66 @@
+Collecting manim
+  Downloading manim-0.22.1-py3-none-any.whl.metadata (10 kB)
+Requirement already satisfied: audioop-lts>=0.2.1 in /usr/local/lib/python3.13/site-packages (from manim) (0.2.2)
+Collecting av>=15.0 (from manim)
+  Downloading av-19.0.2-cp312-abi3-manylinux_2_28_x86_64.whl.metadata (5.0 kB)
+Requirement already satisfied: beautifulsoup4>=4.12 in /usr/local/lib/python3.13/site-packages (from manim) (4.15.0)
+Requirement already satisfied: click>=8.0 in /usr/local/lib/python3.13/site-packages (from manim) (8.5.0)
+Collecting cloup>=2.0.0 (from manim)
+  Downloading cloup-4.0.0-py3-none-any.whl.metadata (6.3 kB)
+Collecting decorator>=5.1.0 (from manim)
+  Downloading decorator-5.3.2-py3-none-any.whl.metadata (4.1 kB)
+Collecting isosurfaces>=0.1.1 (from manim)
+  Downloading isosurfaces-0.1.2-py3-none-any.whl.metadata (3.3 kB)
+Collecting manimpango<1.0.0,>=0.7.0 (from manim)
+  Downloading manimpango-0.7.1.tar.gz (4.1 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.1/4.1 MB 4.2 MB/s eta 0:00:00
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'error'
+  error: subprocess-exited-with-error
+  
+  × Getting requirements to build wheel did not run successfully.
+  │ exit code: 1
+  ╰─> [30 lines of output]
+      Package 'pangocairo' was not found
+      Traceback (most recent call last):
+        File "<string>", line 137, in check_min_version
+        File "/usr/local/lib/python3.13/subprocess.py", line 420, in check_call
+          raise CalledProcessError(retcode, cmd)
+      subprocess.CalledProcessError: Command '['pkg-config', '--print-errors', '--atleast-version', '1.30.0', 'pangocairo']' returned non-zero exit status 1.
+      
+      During handling of the above exception, another exception occurred:
+      
+      Traceback (most recent call last):
+        File "/usr/lib/python3/dist-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 353, in <module>
+          main()
+          ~~~~^^
+        File "/usr/lib/python3/dist-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 335, in main
+          json_out['return_val'] = hook(**hook_input['kwargs'])
+                                   ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/usr/lib/python3/dist-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 118, in get_requires_for_build_wheel
+          return hook(config_settings)
+        File "/tmp/pip-build-env-_wm9qdp5/overlay/lib/python3.13/site-packages/setuptools/build_meta.py", line 333, in get_requires_for_build_wheel
+          return self._get_build_requires(config_settings, requirements=[])
+                 ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/tmp/pip-build-env-_wm9qdp5/overlay/lib/python3.13/site-packages/setuptools/build_meta.py", line 301, in _get_build_requires
+          self.run_setup()
+          ~~~~~~~~~~~~~~^^
+        File "/tmp/pip-build-env-_wm9qdp5/overlay/lib/python3.13/site-packages/setuptools/build_meta.py", line 317, in run_setup
+          exec(code, locals())  # noqa: S102 # exec is intentional here
+          ~~~~^^^^^^^^^^^^^^^^
+        File "<string>", line 204, in <module>
+        File "<string>", line 140, in check_min_version
+      RequiredDependencyException: pangocairo >= 1.30.0 is required
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+error: subprocess-exited-with-error
+
+× Getting requirements to build wheel did not run successfully.
+│ exit code: 1
+╰─> See above for output.
+
+note: This error originates from a subprocess, and is likely not a problem with pip.
+done 1
