@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8"><title>mock</title><style>
+:root{--bg:#171614;--rail:#141311;--raise:#1e1c19;--sunk:#12110f;--pop:#242220;--line:rgba(255,244,228,.08);--line2:rgba(255,244,228,.14);--text:#ebe6dd;--mute:#aea89b;--faint:#948e82;--clay:#d08a5c;--clay2:#e6b48f;--clay-soft:rgba(208,138,92,.14);--ok:#93b57a;--warn:#d6a24a;--bad:#d4695a;--ui:"Inter","SF Pro Text","Segoe UI",system-ui,sans-serif;--serif:"Iowan Old Style","Charter","Source Serif 4",Georgia,"DejaVu Serif",serif;--mono:"JetBrains Mono","SF Mono",ui-monospace,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:1440px;height:900px}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--ui);overflow:hidden;position:relative}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-rows:46px 1fr;height:900px}
+.top{display:grid;grid-template-columns:300px 1fr 340px;align-items:center;border-bottom:1px solid var(--line)}
+.brand{padding:0 20px;font-weight:600;white-space:nowrap}.brand span{color:var(--faint);font-weight:400}
+.tabs{display:flex;gap:26px;justify-content:center;height:100%}
+.tab{color:var(--mute);height:100%;display:flex;align-items:center;position:relative;gap:6px}.tab.on{color:var(--text)}.tab.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--clay);border-radius:2px}
+.tab .tag{font-size:10px;padding:0 6px}
+.topr{display:flex;justify-content:flex-end;gap:10px;padding:0 20px;align-items:center}
+.btn{border:1px solid var(--line2);border-radius:8px;padding:7px 13px;white-space:nowrap;display:inline-flex;gap:6px;align-items:center;color:var(--text)}
+.btn.pri{background:var(--clay);border-color:var(--clay);color:#1c120b;font-weight:600}.btn.sm{padding:4px 10px;font-size:12px}.btn.dim{color:var(--mute)}.btn.danger{border-color:rgba(212,105,90,.5);color:#e48f81}.btn.dis{opacity:.4}
+.btn.ic{width:30px;height:30px;padding:0;justify-content:center;border-radius:50%;font:600 13px var(--serif);font-style:italic}
+.cap{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}.sub{color:var(--mute)}.faint{color:var(--faint)}
+h1.t{font:500 26px/1.25 var(--serif);letter-spacing:-.01em}h2.t{font:500 19px/1.3 var(--serif)}
+.tag{font-size:11px;color:var(--faint);border:1px solid var(--line);border-radius:99px;padding:1px 9px;white-space:nowrap;display:inline-block}
+.tag.ok{color:var(--ok);border-color:rgba(147,181,122,.35)}.tag.wn{color:var(--warn);border-color:rgba(214,162,74,.35)}.tag.bd{color:#e48f81;border-color:rgba(212,105,90,.4)}.tag.cl{color:var(--clay2);border-color:rgba(208,138,92,.45);background:var(--clay-soft)}
+.card{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card.sel{border-color:rgba(208,138,92,.5)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.g8{gap:8px}.g12{gap:12px}.fl{display:flex}.col{display:flex;flex-direction:column}.wrap{flex-wrap:wrap}
+.ph{background:repeating-linear-gradient(135deg,#2a2825 0 10px,#262421 10px 20px);border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--faint);font:11px var(--mono)}
+.inp{background:var(--sunk);border:1px solid var(--line2);border-radius:8px;padding:8px 11px;color:var(--text);min-height:34px}
+.inp.area{min-height:80px}
+.seg2{display:inline-flex;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:2px}.seg2 b{font-weight:400;padding:4px 11px;border-radius:6px;color:var(--mute)}.seg2 b.on{background:#2c2924;color:var(--text)}
+.cb{width:18px;height:18px;border-radius:6px;border:1.5px solid var(--faint);flex:none;display:grid;place-items:center}.cb.on{background:var(--clay);border-color:var(--clay);color:#1b130d;font-size:12px;font-weight:700}
+.rad{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--faint);flex:none;display:grid;place-items:center}.rad.on{border-color:var(--clay)}.rad.on:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--clay)}
+.sw{width:32px;height:19px;border-radius:99px;background:var(--line2);position:relative;flex:none}.sw:after{content:"";position:absolute;top:2.5px;left:2.5px;width:14px;height:14px;border-radius:99px;background:var(--mute)}.sw.on{background:var(--clay)}.sw.on:after{left:15.5px;background:#1b130d}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;flex:none}.dot.ok{background:var(--ok)}.dot.wn{background:var(--warn)}.dot.bd{background:var(--bad)}.dot.cl{background:var(--clay)}
+.bar{height:6px;border-radius:9px;background:var(--line2);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--clay),var(--clay2))}
+.tbl .r,.tbl .h{display:grid;align-items:center;gap:14px}.tbl .r{padding:9px 0;border-top:1px solid var(--line)}.tbl .h{color:var(--faint);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 0}
+.body{display:grid;min-height:0}
+.rail{background:var(--rail);border-right:1px solid var(--line);padding:18px 0;min-height:0;overflow:hidden}
+.rail .cap{padding:0 20px;margin-bottom:8px}
+.ri{padding:8px 20px;display:flex;align-items:center;gap:10px;color:var(--mute)}.ri.on{background:var(--clay-soft);color:var(--text);box-shadow:inset 2px 0 var(--clay)}
+.main{padding:26px 34px;min-height:0;overflow:hidden}
+.pk{border:1px dashed rgba(208,138,92,.5);color:var(--clay2);background:var(--clay-soft);border-radius:8px;padding:6px 11px;font-size:12px;display:inline-flex;gap:6px}
+.stamp{position:absolute;left:14px;bottom:8px;font:10px var(--mono);color:var(--faint);opacity:.8;z-index:5}
+.tools{display:flex;gap:8px;align-items:center}
+</style></head><body>
+<div class="app"><div class="top"><div class="brand">Voice Studio</div><div class="tabs"></div>
+<div class="topr"><span class="faint" style="font-size:12px">Saved just now</span><span class="btn ic" title="Info">i</span><span class="btn sm dim">Settings</span></div></div><div class="main" style="padding:30px 0;display:grid;grid-template-columns:1fr 1100px 1fr"><div></div><div><div class="row" style="margin-bottom:22px"><div><div class="cap">New video &middot; step 1 of 4</div><h1 class="t" style="margin-top:4px">Video and voice</h1></div><div class="fl g12" style="align-items:center"><div class="fl g8" style="align-items:center;color:var(--text)"><span class="num" style="width:22px;height:22px;border-radius:50%;border:1px solid var(--clay);display:grid;place-items:center;font-size:11px;">1</span>Video + Voice</div><span class="faint">&mdash;</span><div class="fl g8" style="align-items:center;color:var(--faint)"><span class="num" style="width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:11px;">2</span>Script</div><span class="faint">&mdash;</span><div class="fl g8" style="align-items:center;color:var(--faint)"><span class="num" style="width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:11px;">3</span>Hear it</div><span class="faint">&mdash;</span><div class="fl g8" style="align-items:center;color:var(--faint)"><span class="num" style="width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:11px;">4</span>Done</div></div></div>
+<div class="fl g12" style="align-items:flex-start"><div class="card" style="flex:1;padding:22px"><div class="cap" style="margin-bottom:12px">Video</div>
+<div class="col g12" style="gap:14px"><div><div class="sub" style="margin-bottom:5px">Working title</div><div class="inp">Aqueducts of Rome</div></div>
+<div><div class="sub" style="margin-bottom:5px">Format</div><div class="fl g12" style="align-items:center"><span class="seg2"><b class="on">16:9 video</b><b>9:16 Short</b></span><span class="faint" style="font-size:12px">Changeable later; Shorts re-cuts picks.</span></div></div>
+<div><div class="sub" style="margin-bottom:5px">Target length</div><div class="fl g8" style="align-items:center"><div class="inp num" style="width:90px">8:00</div><span class="faint">min (estimate only)</span></div></div>
+<div><div class="sub" style="margin-bottom:5px">Channel look</div><div class="inp">Archive-first, warm grain, serif cards &#9662;</div></div>
+<div class="row"><span class="lab sub">AI-made media may appear in this video</span><span class="sw on"></span></div>
+<div class="faint" style="font-size:12px">When on, the Package step reminds you about the AI-use disclosure.</div></div></div>
+<div class="card" style="flex:1;padding:22px"><div class="row" style="margin-bottom:12px"><span class="cap">Narrator voice</span><span class="btn sm">&#8593; Import voice</span></div>
+<div class="col" style="gap:10px"><div class="card sel" style="padding:12px 14px"><div class="row"><div class="fl g12" style="align-items:center"><div class="rad on"></div><div><div style="font-weight:600">narrator_v2</div><div class="faint" style="font-size:12px">Your voice &middot; Drive &middot; 14 s reference</div></div></div><div class="fl g8" style="align-items:center"><span class="tag ok">ready</span><span class="btn sm">&#9654; Sample</span></div></div></div><div class="card " style="padding:12px 14px"><div class="row"><div class="fl g12" style="align-items:center"><div class="rad "></div><div><div style="font-weight:600">narrator_calm (placeholder)</div><div class="faint" style="font-size:12px">Imported &middot; 9 s reference</div></div></div><div class="fl g8" style="align-items:center"><span class="btn sm">&#9654; Sample</span></div></div></div><div class="card " style="padding:12px 14px"><div class="row"><div class="fl g12" style="align-items:center"><div class="rad "></div><div><div style="font-weight:600">Describe a voice...</div><div class="faint" style="font-size:12px">Design from a text description</div></div></div><div class="fl g8" style="align-items:center"><span class="tag">new</span><span class="btn sm">&#9654; Sample</span></div></div></div></div>
+<div style="margin-top:16px"><div class="row"><span class="lab sub">Speed</span><span class="num">1.00&times;</span></div><div style="height:2px;background:var(--line2);margin:12px 0;position:relative"><i style="position:absolute;left:0;width:42%;height:2px;background:var(--clay)"></i><i style="position:absolute;left:42%;top:-6px;width:14px;height:14px;border-radius:50%;background:var(--text)"></i></div></div>
+<div class="faint" style="font-size:12px">Speed applies to new audio only; existing paragraphs keep their audio.</div></div></div>
+<div class="row" style="margin-top:22px"><span class="btn dim">Cancel</span><div class="fl g8"><span class="btn">&#123;&#125; Paste project JSON</span><span class="btn pri">Next: Script &rarr;</span></div></div></div><div></div></div></div>
+<div class="stamp">MOCK - invented demo content (placeholder text), not real data</div></body></html>
