@@ -1,6 +1,8 @@
 # Project: faceless YouTube history/engineering channel + "Voice Studio"
 
-Read first: `notes/yt-history-channel-notes.md` (running record), `notes/WORKING_RULES.md`, `research/visual_pipeline_plan.md` (v2 plan).
+Read first: `research/master_plan_v3.md` (CURRENT plan + build order), `notes/yt-history-channel-notes.md` (running record; last section = user answers, authoritative), `notes/WORKING_RULES.md`. Older plans (`visual_pipeline_plan.md`, `phase1_plan_v2.md`, `user_media_plan.md`) are inputs; master_plan_v3 wins where they differ. Skills drafts: `skills/`.
+
+User is token-limited: short replies. Build sessions work on a branch (`slice1`), push it, and do not edit `research/` or `notes/` except appending to notes.
 
 ## User preferences
 - No guessing/hallucination; verify facts; direct answers, no fluff; save important info in notes (before and after compaction).
@@ -12,6 +14,9 @@ Read first: `notes/yt-history-channel-notes.md` (running record), `notes/WORKING
 - `research/` evidence reports. `notes/` running notes + rules. `deliver/` notebooks + demo JSON.
 - `skills/` AI-facing pipelines (script -> visuals -> package). 
 - Not in repo: voices (Drive `VoxCPM_Studio/voices/narrator_v2`), videos, zips.
+
+## Settings
+`studio-app/settings.json` (gitignored, NOT in the repo) holds `wikimedia_contact`: a throwaway email the user gave 2026-12-02. Ask the user for it again in a new session; the code reads it from that file or from Drive `VoxCPM_Studio/settings.json`, never hard-coded, never logged.
 
 ## Status
 Colab full test (`deliver/colab_full_test.ipynb`) awaiting user run on 2nd Google account; polished UI starts after it. Colab MCP postponed.
