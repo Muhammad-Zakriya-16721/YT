@@ -68,6 +68,15 @@ def _row(beat, n, c):
                        safe_line(c.get("licence") or "?", 12), size, safe_line(c.get("source") or "?", 20)])
 
 
+def _record_json(rec):
+    """One plan record as compact JSON for the AI. The media_* fields only matter for a 'media' record: left out otherwise (they would only be noise in an archive packet)."""
+    import json
+    d = rec.model_dump(exclude_none=True)
+    if rec.show != "media":
+        d = {k: v for k, v in d.items() if k not in ("media_in_s", "media_fit")}
+    return json.dumps(d, separators=(",", ":"), ensure_ascii=False)
+
+
 def picks_packet(title, beats, plan, candidates, beat_ids=None, now=None):
     """Round 2: the AI chooses results. beat_ids default = needs_picks(). Candidate text (websites) is inside the UNTRUSTED fence, the narration inside the script fence."""
     ids = list(beat_ids) if beat_ids is not None else needs_picks(beats, plan)
@@ -80,7 +89,7 @@ def picks_packet(title, beats, plan, candidates, beat_ids=None, now=None):
             "as before, changing only \"picks\" (up to 4 ids like \"12.3\"), or write better \"queries\" if nothing fits.\n"
             "Never invent ids: use only ids listed. You only see titles here; if you can view images, the numbered sheet is contact_<beat>.png\n"
             "(ask the user for it if unsure).")
-    cur = "\n".join(recs[i].model_dump_json(exclude_none=True, exclude_defaults=False) for i in ids) or "(none)"
+    cur = "\n".join(_record_json(recs[i]) for i in ids) or "(none)"
     web = [WEB_BEGIN]
     for i in ids:
         pool = candidates.get(str(i)) or []

@@ -20,7 +20,7 @@ SELECT = sys.argv[2:] or ["bug4", "bug6"]
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": 1440, "height": 900}); pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7895"); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector("#vs-rail")
+    pg.goto("http://127.0.0.1:7895"); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     if "bug6" in SELECT:
         # BUG-6: no video open -> banner says so; after a video exists the banner must clear by itself (timer refresh) without any click
         time.sleep(1.5)
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     if "bug4" in SELECT:
         if not S.dir:
             S.new_video("History", 1, "Shot", DEMO, "narrator", settings={"steps": 10, "cfg": 2.0, "pause": 0.6, "sub_format": "srt"})
-            pg.reload(); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector("#vs-rail")
+            pg.reload(); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
         bs = S.beats()
         pg.locator("#vs-rail label").nth(1).click(); pg.wait_for_selector("#vs-apply"); time.sleep(0.8)
         h0 = pg.evaluate("document.documentElement.scrollHeight"); box0 = pg.locator("#vs-plan-code").bounding_box()["height"] if pg.locator("#vs-plan-code").count() else None

@@ -24,16 +24,17 @@ CSS = """
 KEYS_JS = """() => {
   document.body.classList.add('dark');
   if (window.__vsKeys) return; window.__vsKeys = true;
+  // capture phase: Gradio's own handlers must not also see the key (a focused checkbox toggles on Enter, a code box inserts a line)
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       const c = [...document.querySelectorAll('.vs-close')].find(el => el.offsetParent !== null);
       if (c) { e.preventDefault(); c.click(); }
     }
     if (e.ctrlKey && e.key === 'Enter') {
-      const b = ['vs-apply', 'vs-compile'].map(i => document.getElementById(i)).find(el => el && el.offsetParent !== null);
-      if (b) { e.preventDefault(); b.click(); }
+      const b = ['vs-apply', 'vs-compile', 'vs-compile-main'].map(i => document.getElementById(i)).find(el => el && el.offsetParent !== null);
+      if (b) { e.preventDefault(); e.stopPropagation(); b.click(); }
     }
-  });
+  }, true);
 }"""
 
 
@@ -109,6 +110,7 @@ def layout():
                     ns.addpick_btn = gr.Button("Add as an extra picture", scale=2)
                     ns.unpick_btn = gr.Button("Clear pick", scale=1)
                 ns.viewer_head = gr.Markdown("")
+                ns.sel_img = gr.HTML("", elem_id="vs-selected")
                 ns.sheet = gr.Image(label="Numbered sheet", interactive=False, height=240, buttons=[])
                 ns.cand_df = gr.Dataframe(headers=V.CAND_HEADERS, datatype=["str", "str", "str", "str", "str", "str", "str", "markdown"], interactive=False, wrap=True,
                                           label="Results (click a row to select its number)", column_widths=["6%", "25%", "13%", "8%", "8%", "10%", "20%", "10%"])
@@ -269,8 +271,8 @@ def wire(ns, S, open_btn, demo, timer):
     def show_beat(beat):
         sheet, rows, head, err = V.viewer(S, int(beat or 1))
         warn = V.pick_warnings(S)
-        return sheet, rows, head, warn, _html(err) if err else gr.update()
-    VOUT = [ns.sheet, ns.cand_df, ns.viewer_head, ns.pick_warn, ns.banner]
+        return sheet, rows, head, warn, _html(err) if err else gr.update(), V.candidate_html(S, int(beat or 1), 1)
+    VOUT = [ns.sheet, ns.cand_df, ns.viewer_head, ns.pick_warn, ns.banner, ns.sel_img]
     ns.pk_beat.change(show_beat, ns.pk_beat, VOUT)
     ns.prev_btn.click(lambda b: max(1, int(b or 1) - 1), ns.pk_beat, ns.pk_beat)
     ns.next_btn.click(lambda b: int(b or 0) + 1, ns.pk_beat, ns.pk_beat)
@@ -279,15 +281,16 @@ def wire(ns, S, open_btn, demo, timer):
         n = V.next_needing_pick(S, int(b or 0))
         return n if n else gr.update(), (gr.update() if n else _html(U.Msg("ok", "No beat needs a pick.")))
     ns.next_need.click(go_next_need, ns.pk_beat, [ns.pk_beat, ns.banner])
-    ns.rail.change(lambda step, b: show_beat(b) if step == "picks" else [gr.update()] * 5, [ns.rail, ns.pk_beat], VOUT)
+    ns.rail.change(lambda step, b: show_beat(b) if step == "picks" else [gr.update()] * 6, [ns.rail, ns.pk_beat], VOUT)
 
-    def pick_from_row(evt: gr.SelectData):
-        return evt.index[0] + 1
-    ns.cand_df.select(pick_from_row, None, ns.pk_n)
+    def pick_from_row(beat, evt: gr.SelectData):
+        n = evt.index[0] + 1
+        return n, V.candidate_html(S, int(beat or 1), n)                  # selecting a row shows THAT result's own picture
+    ns.cand_df.select(pick_from_row, ns.pk_beat, [ns.pk_n, ns.sel_img])
 
     def do_pick(beat, n, step, only, add=False):
         msg = V.choose(S, int(beat or 0), int(n or 0), add=add)
-        sheet, rows, head, warn, _ = show_beat(beat)
+        sheet, rows, head, warn, _, _img = show_beat(beat)
         return pack(refresh_parts(step, only), {ns.banner: _html(msg)}) + [head, warn]
     POUT = OUT + [ns.viewer_head, ns.pick_warn]
     ns.pick_btn.click(lambda b, n, st_, o: do_pick(b, n, st_, o), [ns.pk_beat, ns.pk_n, ns.rail, ns.only_problems], POUT)
@@ -295,7 +298,7 @@ def wire(ns, S, open_btn, demo, timer):
 
     def do_unpick(beat, step, only):
         msg = V.unpick(S, int(beat or 0))
-        sheet, rows, head, warn, _ = show_beat(beat)
+        sheet, rows, head, warn, _, _img = show_beat(beat)
         return pack(refresh_parts(step, only), {ns.banner: _html(msg)}) + [head, warn]
     ns.unpick_btn.click(do_unpick, [ns.pk_beat, ns.rail, ns.only_problems], POUT)
 

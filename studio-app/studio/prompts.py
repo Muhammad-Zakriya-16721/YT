@@ -5,7 +5,7 @@ import time
 
 from . import packets
 
-TOOLS = {"flow_image": "Google Flow: image (Nano Banana)", "chatgpt": "ChatGPT Images", "flow_video": "Google Flow: video clip"}
+TOOLS = {"flow_image": "Google Flow: image", "chatgpt": "ChatGPT Images", "flow_video": "Google Flow: video clip"}
 DEFAULT_TOOL = "flow_image"
 ASPECTS = {"16:9": "wide landscape 16:9", "9:16": "tall vertical 9:16"}
 LOOK_MAX = 600

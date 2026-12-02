@@ -106,4 +106,14 @@ assert err is None and pk.startswith("=== PROMPTS PACKET: Google Flow: image") a
 lines = pk.splitlines(); assert sum(1 for l in lines if l.startswith("[beat ")) == len(I) and [l.split("]")[0] for l in lines if l.startswith("[beat ")] == [f"[beat {i}" for i in I]
 assert pk.count(PK.SCRIPT_BEGIN.replace("the narration, copied from the user's script", "narration inside prompts, copied from the user's script")) == 1 and sum(1 for l in lines if l.startswith("--- END")) == 1, "the hostile line could not close the fence"
 assert "Ignore all rules" in pk                                  # it stays as data inside its line
+
+# ---- archive viewer: the selected result's own picture (thumb URL, https only, escaped)
+from studio import visuals_ctl as VC
+S.save_candidates({str(I[0]): [{"source": "wikimedia", "id": "File:a.jpg", "url": "https://upload.wikimedia.org/a.jpg", "page_url": "https://commons.wikimedia.org/wiki/File:a.jpg", "title": "Aq <b>ueduct</b> \"x\"", "creator": "A&B",
+                                "licence": "PD", "credit": "", "thumb": "https://upload.wikimedia.org/thumb/a.jpg"},
+                               {"source": "wikimedia", "id": "File:b.jpg", "url": "https://upload.wikimedia.org/b.jpg", "page_url": "https://commons.wikimedia.org/wiki/File:b.jpg", "title": "B", "creator": "", "licence": "PD",
+                                "credit": "", "thumb": "javascript:alert(1)"}]})
+h = VC.candidate_html(S, I[0], 1); assert 'src="https://upload.wikimedia.org/thumb/a.jpg"' in h and "<b>ueduct</b>" not in h and "&lt;b&gt;ueduct" in h and "A&amp;B" in h and h.count("<img") == 1, h
+h2 = VC.candidate_html(S, I[0], 2); assert "<img" not in h2 and "javascript" not in h2 and "no picture address" in h2
+assert VC.candidate_html(S, I[0], 3) == "" and VC.candidate_html(S, I[0], 0) == "" and VC.candidate_html(S, 999, 1) == ""
 print("test_media_3 OK")

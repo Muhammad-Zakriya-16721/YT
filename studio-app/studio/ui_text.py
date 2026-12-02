@@ -136,7 +136,7 @@ _ACTIONS = (
     ("no record", "Copy plan packet and ask the AI to add this beat."),
     ("stale", "Copy plan packet and ask the AI to redo this beat."),
     ("has a record for beat", "Delete that record or re-plan."),
-    ("no pick yet", "Pick a result in step 4 (or compile as a draft)."),
+    ("no pick yet", "Drop a picture, GIF or clip on this beat (Visuals), or compile as a draft."),
     ("out of range", "Choose a number that exists in the beat's results."),
     ("belongs to beat", "Fix the pick: it must come from this beat's results."),
     ("not allowed by channel_look", "Change the pick, or change channel_look."),
@@ -167,7 +167,7 @@ def compile_summary(result):
         return Msg("error", f"Not compiled: {blocks} problem{'s' if blocks != 1 else ''}. scene_plan is unchanged.", "See the table for what to do.")
     head = f"Compiled {result['scenes']} scenes" + (f" with {warns} warning{'s' if warns != 1 else ''}." if warns else ".")
     if result.get("draft"):
-        return Msg("warn", "DRAFT: " + head + f" {len(result['gaps'])} beat(s) have no image yet: a Final render will be refused.", "Pick images, then compile again without 'allow gaps'.")
+        return Msg("warn", "DRAFT: " + head + f" {len(result['gaps'])} beat(s) have no image yet: a Final render will be refused.", "Add a visual to every beat marked 'needs media', then compile again without 'allow gaps'.")
     return Msg("ok", head)
 
 

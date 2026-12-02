@@ -32,7 +32,7 @@ S.save_candidates({str(i): [cand(i, 1), cand(i, 2)] for i in I})
 def rec(b, **kw): return {"beat": b.id, "sha": b.sha, "show": "picture", "queries": [f"q{b.id}"], **kw}
 V.apply_plan(S, json.dumps({"beats": [rec(bs[0], picks=[f"{I[0]}.1"])] + [rec(b) for b in bs[1:]]}))
 msg, rows, credits = V.compile_run(S); assert msg.level == "error" and msg.text == f"Not compiled: {len(I) - 1} problems. scene_plan is unchanged." and rows[0][:2] == ["✖ BLOCK", I[1]], msg
-assert "Pick a result in step 4" in rows[0][3] and "scene_plan" not in S.sections and chip("compile") == ("○", "not yet")
+assert "Drop a picture" in rows[0][3] and "scene_plan" not in S.sections and chip("compile") == ("○", "not yet")
 msg, rows, credits = V.compile_run(S, allow_gaps=True)
 assert msg.level == "warn" and msg.text.startswith("DRAFT:") and f"{len(I) - 1} beat(s) have no image yet" in msg.text and "Final render will be refused" in msg.text, msg
 assert credits.count("\n") == 0 and "Photo: Ann, CC BY 4.0" in credits and sum(1 for r in rows if r[0] == "▲ warn") >= len(I) - 1

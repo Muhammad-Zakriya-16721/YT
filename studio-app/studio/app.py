@@ -6,7 +6,7 @@ import os
 
 import gradio as gr
 
-from . import assets, spec, store, visuals_ui, voices
+from . import assets, media_ui, spec, store, visuals_ui, voices
 from .session import Session, split_paragraphs, whole_number
 
 CSS = """
@@ -14,7 +14,7 @@ CSS = """
 .gradio-container{background:var(--bg)!important;color:var(--text);max-width:1280px!important}
 h1,h2,h3{font-family:Charter,'Iowan Old Style',Georgia,serif;font-weight:500}
 .err{color:#e07a6a}.ok{color:#8fbf8f}
-""" + visuals_ui.CSS
+""" + visuals_ui.CSS + media_ui.CSS
 
 
 def _safe(fn):
@@ -124,9 +124,13 @@ def build(root, S: Session, models=None):
 
             # ------------------------------------------------ visuals
             with gr.Tab("Visuals"):
-                vis = visuals_ui.layout()
-                gr.Markdown("---")
-                with gr.Accordion("Advanced: scene plan JSON and manual image search", open=False):
+                mui = media_ui.layout()
+                with gr.Accordion("Search archives (optional)", open=False):
+                    gr.Markdown("The archive search (museums and Wikimedia Commons) is on hold: it works as before, but your own pictures, GIFs and clips above are the main source.")
+                    vis = visuals_ui.layout()
+                    gr.Markdown("---")
+                    adv = gr.Accordion("Advanced: scene plan JSON and manual image search", open=False)
+                with adv:
                     plan_json = gr.Code(language="json", lines=14, label="Scene plan (JSON)")
                     with gr.Row():
                         plan_load = gr.Button("Reload")
@@ -192,7 +196,7 @@ def build(root, S: Session, models=None):
             voice = voices.load_voice(S.shared, v) if v else None
             S.new_video(c, n, t, paras, v, voice_sig=voices.signature(voice) if voice else None)
             return f"Created EP{int(n):02d}: {len(paras)} paragraphs"
-        new_btn.click(_safe(do_new), [ch, num, ttl, script_txt, voice_dd], status).then(
+        new_ev = new_btn.click(_safe(do_new), [ch, num, ttl, script_txt, voice_dd], status).then(
             lambda: gr.update(choices=list_videos(root)), None, video_pick)
 
         def do_info():
@@ -307,6 +311,7 @@ def build(root, S: Session, models=None):
             return txt, out
         timer.tick(rtick, None, [rstat, video])
         visuals_ui.wire(vis, S, open_btn, demo, timer)
+        media_ui.wire(mui, S, demo, timer, open_btn, new_ev)
         visuals_ui.wire_checklist(chk, S)
 
         def do_pk():
@@ -324,5 +329,6 @@ def launch(root, make_engine, models=None, shared=None, **kw):
     # Gradio serves (and moves into its cache) only files under the cwd, the temp dir and allowed_paths. The project folder (Colab: /content/studio_local) is usually none of
     # those, so contact sheets and final.mp4 never showed. Allow the project folder only; anything else on disk stays refused.
     allowed = [os.path.abspath(root)] + [p for p in (kw.pop("allowed_paths", None) or [])]
+    kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
     demo.launch(theme=gr.themes.Base(primary_hue="orange", neutral_hue="stone"), css=CSS, allowed_paths=allowed, **kw)
     return S, demo

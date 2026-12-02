@@ -88,7 +88,7 @@ assert U.from_exception(OSError("disk full")).text.startswith("Could not save: d
 
 # ---- compile problems -> next action, summary
 P_ = C.Problem
-for text_, key in (("beat 5: stale, the script text changed", "redo"), ("beat 9: no record in the visual_plan", "add this beat"), ("beat 3: show 'picture' but no pick yet", "step 4"),
+for text_, key in (("beat 5: stale, the script text changed", "redo"), ("beat 9: no record in the visual_plan", "add this beat"), ("beat 3: show 'picture' but no pick yet", "Drop a picture"),
                    ("beat 3: pick 3.9 is out of range (beat 3 has 8 results)", "exists"), ("beat 3: pick 4.2 belongs to beat 4", "this beat"), ("beat 3: pick 3.2: licence 'CC-BY' is not allowed by channel_look.licences.", "channel_look")):
     assert key in U.next_action(P_("block", text_, 3)), text_
 assert U.next_action(P_("block", "something new")) == ""

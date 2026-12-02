@@ -185,6 +185,22 @@ def viewer(S, beat):
     return (r + (None,)) if r else (None, [], "", err)
 
 
+def candidate_html(S, beat, n):
+    """The SELECTED result of a beat as HTML: its own picture (the candidate's thumb URL, https only, loaded by the browser) with title, creator and licence. '' when there is no such result."""
+    import html
+    if not S.dir:
+        return ""
+    cands = S._candidates().get(str(beat)) or []
+    if not 1 <= int(n or 0) <= len(cands):
+        return ""
+    c = cands[int(n) - 1]
+    url = c.get("thumb") or c.get("url") or ""
+    url = url if url.startswith("https://") and not any(ch in url for ch in "\"'<>\\ \r\n") else ""
+    e = lambda x: html.escape(str(x or ""))
+    cap = f"<b>{beat}.{int(n)}</b>  {e(c.get('title') or '(untitled)')} · {e(c.get('creator') or 'unknown')} · {e(c.get('licence'))}"
+    return f'<div class="vs-sel" role="group" aria-label="Selected result">{cap}<br>' + (f'<img src="{e(url)}" alt="{e(c.get("title"))}" referrerpolicy="no-referrer" style="max-width:100%;max-height:300px;margin-top:6px">' if url else "<i>(no picture address for this result)</i>") + "</div>"
+
+
 def choose(S, beat, n, add=False):
     """Pick result n of this beat (replaces the current pick unless add). -> Msg"""
     def run():
