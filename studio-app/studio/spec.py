@@ -321,8 +321,9 @@ def validate(section, data):
         raise SpecError(_errs(e))
 
 
-def parse_paste(text, default_section=None):
-    """Parse pasted text into [(section, name, model)]. Accepts one envelope, a list, or bare data when default_section is given."""
+def parse_paste(text, default_section=None, strict_section=False):
+    """Parse pasted text into [(section, name, model)]. Accepts one envelope, a list, or bare data when default_section is given.
+    strict_section (with default_section): an envelope for another section is rejected, for a box that takes exactly one section."""
     if len(text) > MAX_PASTE:
         raise SpecError([("json", f"paste is {len(text):,} characters, the limit is {MAX_PASTE:,}")])
     try:
@@ -337,6 +338,8 @@ def parse_paste(text, default_section=None):
             raise SpecError([(where or "root", "expected a JSON object")])
         if "section" in it and set(it) <= {"section", "name", "data"} and "data" in it:
             sec, name, data = it["section"], it.get("name", ""), it["data"]
+            if strict_section and default_section and sec != default_section:
+                raise SpecError([(where or "root", f"this box takes {default_section}; that looks like {sec}")])
         elif default_section:
             sec, name, data = default_section, "", it
         else:

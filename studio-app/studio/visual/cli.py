@@ -52,7 +52,7 @@ def main(argv=None):
             words = {i: B.words_of(t) for i, t in enumerate(script.paragraphs, 1)}
             cands = json.load(open(args[2], encoding="utf-8"))
             sp, problems = C.compile_plan(plan, beats, words, cands, spec.ChannelLook())
-            for lv, t in problems:
+            for lv, t, _ in problems:
                 print(("BLOCK: " if lv == "block" else "warn: ") + t)
             if sp is None:
                 print("nothing written"); return 1

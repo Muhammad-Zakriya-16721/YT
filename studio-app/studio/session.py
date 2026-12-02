@@ -152,9 +152,9 @@ class Session:
                 self.dropped.remove(section)
             self._save_sections()
 
-    def apply_paste(self, text, default_section=None):
+    def apply_paste(self, text, default_section=None, strict_section=False):
         """Applies pasted JSON. Every section is validated, including the checks that need the open video, before any is applied: all or nothing."""
-        items = spec.parse_paste(text, default_section)
+        items = spec.parse_paste(text, default_section, strict_section)
         pending_look = next((m for sec, _, m in reversed(items) if sec == "channel_look"), None)      # a channel_look in the same paste counts for the scene plan after it
         for sec, name, m in items:
             self._check_section(sec, m, pending_look)
@@ -219,7 +219,7 @@ class Session:
         self._enq("visual/candidates.json")
 
     def compile_visuals(self):
-        """visual_plan -> scene_plan. Returns {"written": bool, "problems": [(level, text)], "scenes": int}; with any 'block' problem nothing is written."""
+        """visual_plan -> scene_plan. Returns {"written": bool, "problems": [Problem(level, text, beat)], "scenes": int}; with any 'block' problem nothing is written."""
         self._need()
         with self.lock:
             self._check_idle("compiling visuals")

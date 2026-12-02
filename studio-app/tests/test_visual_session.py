@@ -132,7 +132,7 @@ S1 = "The water ran down the long channel to the city."
 bs_, sc_, _ = resolve_scenes([S1 + " " + S1 + " Then it stopped at the old gate in the wall."])
 assert len(bs_) == 3 and bs_[0].sha == bs_[1].sha and abs(sc_[1][1] - sc_[1][2]["words"][bs_[1].tok0][1]) < 1e-6
 bs_, sc_, pr = resolve_scenes([S1 + " " + S1])
-assert sc_ and [x[0]["starts_at"] for x in sc_] == ["", ""] and any(lv == "warn" and "approximate" in t for lv, t in pr), pr   # no unique phrase: evenly spaced, with a warning
+assert sc_ and [x[0]["starts_at"] for x in sc_] == ["", ""] and any(lv == "warn" and "approximate" in t for lv, t, _b in pr), pr   # no unique phrase: evenly spaced, with a warning
 assert sc_[1][1] > sc_[0][1]
 # a paragraph that is only a pause marker: one empty beat, still gets a scene
 bs_, sc_, pr = resolve_scenes(["The arches carried the water across the valley.", "[pause 2]", "The channel ran on below the hill."])
@@ -142,13 +142,13 @@ S = mk(["Rome built the arches across the valley in a few years.", "The water ra
 paste(S, pic_plan(S)); assert S.compile_visuals()["written"]; before = S.get("scene_plan").model_dump(); old = S.beats()
 S.engine.set_auto_pronunciations({"Rome": "Roam"}); new = S.beats()
 assert new[0].sha != old[0].sha and new[1].sha == old[1].sha
-res = S.compile_visuals(); assert not res["written"] and any("beat 1: stale" in t for lv, t in res["problems"]) and S.get("scene_plan").model_dump() == before
+res = S.compile_visuals(); assert not res["written"] and any("beat 1: stale" in t for lv, t, _b in res["problems"]) and S.get("scene_plan").model_dump() == before
 # a script edit that changes the beat count
 S = mk(["Rome built the arches across the valley in a few years.", "The water ran down the channel to the city."], 4)
 paste(S, pic_plan(S)); assert S.compile_visuals()["written"]; before = S.get("scene_plan").model_dump()
 S.set_section("script", spec.validate("script", {"title": "t", "paragraphs": ["Rome built the arches across the valley in a few years.", "The water ran down the channel to the city. It reached the market square before the sun was fully up."]}))
 assert len(S.beats()) == 3
-res = S.compile_visuals(); assert not res["written"] and any("beat 3: no record" in t for lv, t in res["problems"]) and S.get("scene_plan").model_dump() == before
+res = S.compile_visuals(); assert not res["written"] and any("beat 3: no record" in t for lv, t, _b in res["problems"]) and S.get("scene_plan").model_dump() == before
 print("A4 ok")
 
 # ======== compile refused during a real render; B3 the render works from ONE snapshot of the plan

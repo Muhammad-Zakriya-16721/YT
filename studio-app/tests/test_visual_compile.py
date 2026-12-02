@@ -30,7 +30,7 @@ def run(plan, bs, words, cands, lk=look):
     return C.compile_plan(spec.validate("visual_plan", plan), bs, words, cands, lk)
 
 
-def blocks(pr): return [t for lv, t in pr if lv == "block"]
+def blocks(pr): return [t for lv, t, _b in pr if lv == "block"]
 
 
 # ---- end to end: split -> compile -> resolve: no "not found", every scene starts at its beat's first word
@@ -143,7 +143,7 @@ assert json.load(open(os.path.join(S.dir, "visual", "scene_plan.prev.json"))) ==
 # a stale record blocks and changes nothing
 S.set_section("script", spec.validate("script", {"title": "Demo", "paragraphs": [demo[0] + " Really."] + demo[1:]}))
 res = S.compile_visuals()
-assert not res["written"] and any("stale" in t for lv, t in res["problems"]) and S.get("scene_plan").model_dump() == plan1
+assert not res["written"] and any("stale" in t for lv, t, _b in res["problems"]) and S.get("scene_plan").model_dump() == plan1
 # refused while a render or the engine runs
 S._rt = type("T", (), {"is_alive": lambda self: True})()
 try: S.compile_visuals()

@@ -1,8 +1,16 @@
 """visual_plan + beats + search results -> scene_plan dict. Pure and deterministic. Nothing the AI wrote becomes an Asset: pictures are copied from the search results."""
+from typing import NamedTuple, Optional
+
 from pydantic import ValidationError
 
 from .. import assets, spec
 from .beats import anchor_at
+
+class Problem(NamedTuple):
+    level: str                    # "block" | "warn"
+    text: str
+    beat: Optional[int] = None    # beat id the problem belongs to, None when it concerns the whole plan
+
 
 ASSET_KEYS = ("source", "id", "url", "page_url", "title", "creator", "licence", "credit")
 
@@ -23,38 +31,38 @@ def _asset(cand, look):
 def compile_plan(plan, beats, words_by_paragraph, candidates, look):
     """plan: VisualPlan. beats: split_beats() result. words_by_paragraph: {paragraph (1-based): [[text, start, end], ...]}.
     candidates: {beat_id (str): [candidate dict, ...]} as written by finder.run. look: ChannelLook.
-    Returns (scene_plan dict, problems [(level, text)]). Any 'block' problem means the dict must not be used."""
+    Returns (scene_plan dict, problems [Problem(level, text, beat)]). Any 'block' problem means the dict must not be used."""
     problems, scenes = [], []
     recs = {r.beat: r for r in plan.beats}
     ids = {b.id for b in beats}
     for n in sorted(set(recs) - ids):
-        problems.append(("block", f"visual_plan has a record for beat {n}, but the script now has only {len(beats)} beats"))
+        problems.append(Problem("block", f"visual_plan has a record for beat {n}, but the script now has only {len(beats)} beats", n))
     cursor = {}                                                         # paragraph -> where timeline.resolve will search next
     for b in beats:
         r, tag = recs.get(b.id), f"beat {b.id}"
         if r is None:
-            problems.append(("block", f"{tag}: no record in the visual_plan"))
+            problems.append(Problem("block", f"{tag}: no record in the visual_plan", b.id))
             continue
         if r.sha != b.sha:
-            problems.append(("block", f"{tag}: stale, the script text changed (sha {r.sha} != {b.sha}); rewrite this record"))
+            problems.append(Problem("block", f"{tag}: stale, the script text changed (sha {r.sha} != {b.sha}); rewrite this record", b.id))
             continue
         shows = []                                                      # (generated or asset, note) per scene of this beat
         if r.show == "picture":
             if not r.picks:
-                problems.append(("block", f"{tag}: show 'picture' but no pick yet"))
+                problems.append(Problem("block", f"{tag}: show 'picture' but no pick yet", b.id))
                 continue
             ok = True
             for pick in dict.fromkeys(r.picks):
                 pb, pn = pick.split(".")
                 pool = candidates.get(pb) or []
                 if int(pb) != b.id:
-                    problems.append(("block", f"{tag}: pick {pick} belongs to beat {pb}"))
+                    problems.append(Problem("block", f"{tag}: pick {pick} belongs to beat {pb}", b.id))
                 elif not 1 <= int(pn) <= len(pool):
-                    problems.append(("block", f"{tag}: pick {pick} is out of range (beat {pb} has {len(pool)} results)"))
+                    problems.append(Problem("block", f"{tag}: pick {pick} is out of range (beat {pb} has {len(pool)} results)", b.id))
                 else:
                     a, err = _asset(pool[int(pn) - 1], look)
                     if err:
-                        problems.append(("block", f"{tag}: pick {pick}: {err}"))
+                        problems.append(Problem("block", f"{tag}: pick {pick}: {err}", b.id))
                     else:
                         shows.append({"asset": a})
                         continue
@@ -67,7 +75,7 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look):
             shows.append({"generated": {"kind": "text_card", "title": r.card.title, "text": r.card.text}})
         words = words_by_paragraph.get(b.paragraph) or []
         if b.n_tok and len(words) < b.tok0 + b.n_tok:
-            problems.append(("block", f"{tag}: the word list of paragraph {b.paragraph} ({len(words)} words) does not match the script"))
+            problems.append(Problem("block", f"{tag}: the word list of paragraph {b.paragraph} ({len(words)} words) does not match the script", b.id))
             continue
         first, last, m = not any(s["paragraph"] == b.paragraph for s in scenes), -1, len(shows)
         for j, show in enumerate(shows):
@@ -78,18 +86,18 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look):
                 phrase, idx = anchor_at(words, idx, cursor.get(b.paragraph, 0))
                 if phrase is None or idx <= last:
                     if j == 0:                                          # no unique phrase: the scene is spaced evenly by timeline.resolve instead
-                        problems.append(("warn", f"{tag}: no unique starting phrase in paragraph {b.paragraph}, timing of this scene is approximate"))
+                        problems.append(Problem("warn", f"{tag}: no unique starting phrase in paragraph {b.paragraph}, timing of this scene is approximate", b.id))
                         phrase, idx = "", b.tok0
                     else:
-                        problems.append(("warn", f"{tag}: extra pick {j + 1} could not be placed and was left out"))
+                        problems.append(Problem("warn", f"{tag}: extra pick {j + 1} could not be placed and was left out", b.id))
                         continue
                 else:
                     cursor[b.paragraph] = idx + 1
             last = idx
             scenes.append({"paragraph": b.paragraph, "starts_at": phrase, "beat": b.id, "note": r.note, **show})
-    if any(lv == "block" for lv, _ in problems):
+    if any(p.level == "block" for p in problems):
         return None, problems
     try:
         return spec.validate("scene_plan", {"scenes": scenes}).model_dump(), problems
     except spec.SpecError as e:
-        return None, problems + [("block", str(e))]
+        return None, problems + [Problem("block", str(e))]
