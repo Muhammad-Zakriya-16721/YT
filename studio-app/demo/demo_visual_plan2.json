@@ -1,0 +1,943 @@
+{
+ "section": "visual_plan",
+ "name": "roads test plan",
+ "data": {
+  "beats": [
+   {
+    "beat": 1,
+    "sha": "a2e58103",
+    "show": "picture",
+    "queries": [
+     "Roman road",
+     "Roman road Pompeii"
+    ]
+   },
+   {
+    "beat": 2,
+    "sha": "a5998afa",
+    "show": "card",
+    "card": {
+     "title": "312 BC",
+     "text": "The Appian Way begins"
+    }
+   },
+   {
+    "beat": 3,
+    "sha": "7be4aed8",
+    "show": "picture",
+    "queries": [
+     "Roman road cross section",
+     "Roman road construction"
+    ]
+   },
+   {
+    "beat": 4,
+    "sha": "5e92d304",
+    "show": "diagram",
+    "diagram": {
+     "title": "Road cross-section: built from the bottom up",
+     "duration": 13.5,
+     "label": "Schematic, thicknesses not to scale",
+     "elements": [
+      {
+       "type": "rect",
+       "id": "sub",
+       "x": 14,
+       "y": 62,
+       "w": 86,
+       "h": 10,
+       "fill": "earth",
+       "color": "brown",
+       "width": 0.4,
+       "layer": 1
+      },
+      {
+       "type": "text",
+       "id": "sub_t",
+       "x": 105,
+       "y": 67.0,
+       "text": "subgrade: earth",
+       "size": 3.2,
+       "color": "ink",
+       "bold": true,
+       "align": "left",
+       "layer": 6
+      },
+      {
+       "type": "rect",
+       "id": "stat",
+       "x": 14,
+       "y": 52,
+       "w": 86,
+       "h": 10,
+       "fill": "#c9c2b0",
+       "color": "brown",
+       "width": 0.4,
+       "layer": 1
+      },
+      {
+       "type": "polygon",
+       "id": "stat0",
+       "points": [
+        [
+         18.0,
+         60.6
+        ],
+        [
+         19.5,
+         54.2
+        ],
+        [
+         26.0,
+         53.4
+        ],
+        [
+         31.5,
+         55.2
+        ],
+        [
+         32.0,
+         60.6
+        ]
+       ],
+       "fill": "stone",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "polygon",
+       "id": "stat1",
+       "points": [
+        [
+         34.5,
+         60.6
+        ],
+        [
+         36.0,
+         54.2
+        ],
+        [
+         42.5,
+         53.4
+        ],
+        [
+         48.0,
+         55.2
+        ],
+        [
+         48.5,
+         60.6
+        ]
+       ],
+       "fill": "stone",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "polygon",
+       "id": "stat2",
+       "points": [
+        [
+         51.0,
+         60.6
+        ],
+        [
+         52.5,
+         54.2
+        ],
+        [
+         59.0,
+         53.4
+        ],
+        [
+         64.5,
+         55.2
+        ],
+        [
+         65.0,
+         60.6
+        ]
+       ],
+       "fill": "stone",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "polygon",
+       "id": "stat3",
+       "points": [
+        [
+         67.5,
+         60.6
+        ],
+        [
+         69.0,
+         54.2
+        ],
+        [
+         75.5,
+         53.4
+        ],
+        [
+         81.0,
+         55.2
+        ],
+        [
+         81.5,
+         60.6
+        ]
+       ],
+       "fill": "stone",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "polygon",
+       "id": "stat4",
+       "points": [
+        [
+         84.0,
+         60.6
+        ],
+        [
+         85.5,
+         54.2
+        ],
+        [
+         92.0,
+         53.4
+        ],
+        [
+         97.5,
+         55.2
+        ],
+        [
+         98.0,
+         60.6
+        ]
+       ],
+       "fill": "stone",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "text",
+       "id": "stat_t",
+       "x": 105,
+       "y": 57.0,
+       "text": "statumen: large stones",
+       "size": 3.2,
+       "color": "ink",
+       "bold": true,
+       "align": "left",
+       "layer": 6
+      },
+      {
+       "type": "rect",
+       "id": "rud",
+       "x": 14,
+       "y": 42,
+       "w": 86,
+       "h": 10,
+       "fill": "sand",
+       "color": "brown",
+       "width": 0.4,
+       "layer": 1
+      },
+      {
+       "type": "point",
+       "id": "rud0",
+       "x": 19.0,
+       "y": 45.6,
+       "r": 1.2,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud1",
+       "x": 41.5,
+       "y": 46.4,
+       "r": 1.1,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud2",
+       "x": 53.3,
+       "y": 46.1,
+       "r": 1.1,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud3",
+       "x": 73.3,
+       "y": 44.9,
+       "r": 1.2,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud4",
+       "x": 89.2,
+       "y": 46.5,
+       "r": 0.9,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud5",
+       "x": 21.7,
+       "y": 51.1,
+       "r": 1.0,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud6",
+       "x": 39.8,
+       "y": 50.4,
+       "r": 1.2,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud7",
+       "x": 54.0,
+       "y": 51.4,
+       "r": 1.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud8",
+       "x": 72.0,
+       "y": 50.4,
+       "r": 1.4,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "rud9",
+       "x": 90.2,
+       "y": 50.8,
+       "r": 0.9,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "text",
+       "id": "rud_t",
+       "x": 105,
+       "y": 47.0,
+       "text": "rudus: gravel in mortar",
+       "size": 3.2,
+       "color": "ink",
+       "bold": true,
+       "align": "left",
+       "layer": 6
+      },
+      {
+       "type": "rect",
+       "id": "nuc",
+       "x": 14,
+       "y": 34,
+       "w": 86,
+       "h": 8,
+       "fill": "sand",
+       "color": "brown",
+       "width": 0.4,
+       "layer": 1
+      },
+      {
+       "type": "point",
+       "id": "nuc0",
+       "x": 21.4,
+       "y": 36.6,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "nuc1",
+       "x": 32.4,
+       "y": 40.1,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "nuc2",
+       "x": 41.5,
+       "y": 36.9,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "nuc3",
+       "x": 52.5,
+       "y": 40.0,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "nuc4",
+       "x": 63.6,
+       "y": 37.1,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "nuc5",
+       "x": 75.4,
+       "y": 39.7,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "nuc6",
+       "x": 85.5,
+       "y": 36.8,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "point",
+       "id": "nuc7",
+       "x": 94.0,
+       "y": 40.0,
+       "r": 0.5,
+       "fill": "brown",
+       "color": "brown",
+       "width": 0.2,
+       "layer": 2
+      },
+      {
+       "type": "text",
+       "id": "nuc_t",
+       "x": 105,
+       "y": 38.0,
+       "text": "nucleus: fine layer",
+       "size": 3.2,
+       "color": "ink",
+       "bold": true,
+       "align": "left",
+       "layer": 6
+      },
+      {
+       "type": "rect",
+       "id": "sum",
+       "x": 14,
+       "y": 28,
+       "w": 86,
+       "h": 6,
+       "fill": "stone",
+       "color": "brown",
+       "width": 0.4,
+       "layer": 1
+      },
+      {
+       "type": "rect",
+       "id": "sum0",
+       "x": 15.0,
+       "y": 28.6,
+       "w": 20,
+       "h": 4.8,
+       "fill": "white",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "rect",
+       "id": "sum1",
+       "x": 36.5,
+       "y": 28.6,
+       "w": 20,
+       "h": 4.8,
+       "fill": "white",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "rect",
+       "id": "sum2",
+       "x": 58.0,
+       "y": 28.6,
+       "w": 20,
+       "h": 4.8,
+       "fill": "white",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "rect",
+       "id": "sum3",
+       "x": 79.5,
+       "y": 28.6,
+       "w": 20,
+       "h": 4.8,
+       "fill": "white",
+       "color": "brown",
+       "width": 0.3,
+       "layer": 2
+      },
+      {
+       "type": "text",
+       "id": "sum_t",
+       "x": 105,
+       "y": 31.0,
+       "text": "summa crusta: paving",
+       "size": 3.2,
+       "color": "ink",
+       "bold": true,
+       "align": "left",
+       "layer": 6
+      },
+      {
+       "type": "arrow",
+       "id": "ld0",
+       "from": [
+        57,
+        14
+       ],
+       "to": [
+        57,
+        27
+       ],
+       "color": "red",
+       "width": 1.2,
+       "layer": 6
+      },
+      {
+       "type": "arrow",
+       "id": "ld1",
+       "from": [
+        57,
+        33
+       ],
+       "to": [
+        38,
+        61
+       ],
+       "color": "red",
+       "width": 0.7,
+       "layer": 6
+      },
+      {
+       "type": "arrow",
+       "id": "ld2",
+       "from": [
+        57,
+        33
+       ],
+       "to": [
+        76,
+        61
+       ],
+       "color": "red",
+       "width": 0.7,
+       "layer": 6
+      },
+      {
+       "type": "arrow",
+       "id": "ld3",
+       "from": [
+        57,
+        33
+       ],
+       "to": [
+        57,
+        61
+       ],
+       "color": "red",
+       "width": 0.7,
+       "layer": 6
+      },
+      {
+       "type": "text",
+       "id": "ld_t",
+       "x": 63,
+       "y": 18,
+       "text": "wheel load",
+       "size": 3.2,
+       "color": "red",
+       "bold": true,
+       "align": "left",
+       "layer": 6
+      },
+      {
+       "type": "text",
+       "id": "msg",
+       "x": 80,
+       "y": 80,
+       "text": "each layer spreads the load wider",
+       "size": 3.2,
+       "color": "ink",
+       "bold": true,
+       "align": "center",
+       "layer": 7
+      }
+     ],
+     "steps": [
+      {
+       "id": "sub",
+       "action": "grow",
+       "start": 0.3,
+       "duration": 0.8
+      },
+      {
+       "id": "sub_t",
+       "action": "fade_in",
+       "start": 0.8,
+       "duration": 0.4
+      },
+      {
+       "id": "stat",
+       "action": "grow",
+       "start": 2.0,
+       "duration": 0.8
+      },
+      {
+       "id": "stat0",
+       "action": "fade_in",
+       "start": 2.7,
+       "duration": 0.4
+      },
+      {
+       "id": "stat1",
+       "action": "fade_in",
+       "start": 2.7,
+       "duration": 0.4
+      },
+      {
+       "id": "stat2",
+       "action": "fade_in",
+       "start": 2.7,
+       "duration": 0.4
+      },
+      {
+       "id": "stat3",
+       "action": "fade_in",
+       "start": 2.7,
+       "duration": 0.4
+      },
+      {
+       "id": "stat4",
+       "action": "fade_in",
+       "start": 2.7,
+       "duration": 0.4
+      },
+      {
+       "id": "stat_t",
+       "action": "fade_in",
+       "start": 2.5,
+       "duration": 0.4
+      },
+      {
+       "id": "rud",
+       "action": "grow",
+       "start": 3.7,
+       "duration": 0.8
+      },
+      {
+       "id": "rud0",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud1",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud2",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud3",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud4",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud5",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud6",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud7",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud8",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud9",
+       "action": "fade_in",
+       "start": 4.4,
+       "duration": 0.4
+      },
+      {
+       "id": "rud_t",
+       "action": "fade_in",
+       "start": 4.2,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc",
+       "action": "grow",
+       "start": 5.4,
+       "duration": 0.8
+      },
+      {
+       "id": "nuc0",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc1",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc2",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc3",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc4",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc5",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc6",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc7",
+       "action": "fade_in",
+       "start": 6.1,
+       "duration": 0.4
+      },
+      {
+       "id": "nuc_t",
+       "action": "fade_in",
+       "start": 5.9,
+       "duration": 0.4
+      },
+      {
+       "id": "sum",
+       "action": "grow",
+       "start": 7.1000000000000005,
+       "duration": 0.8
+      },
+      {
+       "id": "sum0",
+       "action": "fade_in",
+       "start": 7.8,
+       "duration": 0.4
+      },
+      {
+       "id": "sum1",
+       "action": "fade_in",
+       "start": 7.8,
+       "duration": 0.4
+      },
+      {
+       "id": "sum2",
+       "action": "fade_in",
+       "start": 7.8,
+       "duration": 0.4
+      },
+      {
+       "id": "sum3",
+       "action": "fade_in",
+       "start": 7.8,
+       "duration": 0.4
+      },
+      {
+       "id": "sum_t",
+       "action": "fade_in",
+       "start": 7.6,
+       "duration": 0.4
+      },
+      {
+       "id": "ld0",
+       "action": "draw_on",
+       "start": 9.2,
+       "duration": 0.6
+      },
+      {
+       "id": "ld_t",
+       "action": "fade_in",
+       "start": 9.5,
+       "duration": 0.4
+      },
+      {
+       "id": "ld1",
+       "action": "draw_on",
+       "start": 10.0,
+       "duration": 1.0
+      },
+      {
+       "id": "ld2",
+       "action": "draw_on",
+       "start": 10.0,
+       "duration": 1.0
+      },
+      {
+       "id": "ld3",
+       "action": "draw_on",
+       "start": 10.0,
+       "duration": 1.0
+      },
+      {
+       "id": "msg",
+       "action": "fade_in",
+       "start": 11.3,
+       "duration": 0.5
+      }
+     ]
+    },
+    "note": "road layers build-up (lab recipe); longer than the beat, so a cut-off warning is expected"
+   },
+   {
+    "beat": 5,
+    "sha": "b3060585",
+    "show": "picture",
+    "queries": [
+     "Roman road paving stones",
+     "Roman road curved surface"
+    ]
+   },
+   {
+    "beat": 6,
+    "sha": "a3a94949",
+    "show": "picture",
+    "queries": [
+     "Roman road drainage ditch"
+    ]
+   },
+   {
+    "beat": 7,
+    "sha": "aa70098a",
+    "show": "picture",
+    "queries": [
+     "old Roman road still in use",
+     "Roman road medieval"
+    ]
+   },
+   {
+    "beat": 8,
+    "sha": "d55abbfd",
+    "show": "picture",
+    "queries": [
+     "Appian Way today",
+     "Via Appia Antica"
+    ]
+   }
+  ]
+ }
+}
