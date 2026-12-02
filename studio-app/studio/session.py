@@ -9,7 +9,7 @@ import re
 import threading
 import time
 
-from . import assets, ass, finder, media as media_mod, net, package, packets as packets_mod, render, spec, store, timeline
+from . import assets, ass, finder, media as media_mod, net, package, packets as packets_mod, prompts as prompts_mod, render, spec, store, timeline
 from .subtitles import Word
 from .visual import beats as beats_mod, checks as checks_mod, compile as compile_mod, job as job_mod, search as search_mod, state as state_mod
 
@@ -469,6 +469,155 @@ class Session:
     def import_media(self, path, **fields):
         """Copies an uploaded file into the project IMMEDIATELY (Gradio's temp file vanishes on restart), validates it and registers it. Raises media.MediaError (a ValueError)."""
         return self.media().import_file(path, **fields)
+
+    # ------------------------------------------------------------ beat cards (the Visuals tab): one visual per beat, kept in the visual_plan
+    def _placeholder(self, b):
+        """A picture record without picks: the draft placeholder ('allow gaps' compiles it; a Final render refuses it). Its query is only the first words of the beat."""
+        q = " ".join(b.text.split()[:6])[:80] or f"beat {b.id}"
+        try:
+            spec.validate("visual_plan", {"beats": [{"beat": b.id, "sha": b.sha, "show": "picture", "queries": [q]}]})
+        except spec.SpecError:
+            q = f"beat {b.id}"
+        return {"beat": b.id, "sha": b.sha, "show": "picture", "queries": [q]}
+
+    def edit_records(self, mutate):
+        """Applies mutate(records_by_beat {id: dict}, beats {id: Beat}) to the visual_plan: every beat gets a record first (placeholders for beats without one, and a refreshed sha for a
+        placeholder whose text changed). Does not count as an 'apply' for Undo. Raises ValueError/SpecError when the result is invalid; nothing changes then."""
+        self._need()
+        with self.lock:
+            self._no_search("changing the visuals")
+            beats = {b.id: b for b in self.beats()}
+            plan = self.sections.get("visual_plan")
+            recs = {r["beat"]: r for r in (plan.model_dump(exclude_none=True)["beats"] if plan else [])}
+            for bid, b in beats.items():
+                r = recs.get(bid)
+                if r is None or (r["sha"] != b.sha and r["show"] == "picture" and not r.get("picks")):
+                    recs[bid] = self._placeholder(b)
+            mutate(recs, beats)
+            model = spec.validate("visual_plan", {"beats": [recs[i] for i in sorted(recs) if i in beats]})
+            self._skip_prev = True
+            try:
+                self.set_section("visual_plan", model)
+            finally:
+                self._skip_prev = False
+            return model
+
+    def set_beat_media(self, beat, media_id, **adjust):
+        """Shows the registered media on this beat. adjust: media_fit, media_in_s, media_mode, claim (kept from the old record when not given)."""
+        if self.media().get(media_id) is None:
+            raise ValueError(f"there is no media {media_id}")
+
+        def mut(recs, beats):
+            if beat not in beats:
+                raise ValueError(f"the script has no beat {beat}")
+            old = recs[beat]
+            keep = {k: old[k] for k in ("media_fit", "media_in_s", "media_mode", "claim", "note") if k in old and old.get("show") == "media"}
+            keep.setdefault("claim", old.get("claim"))
+            recs[beat] = {"beat": beat, "sha": beats[beat].sha, "show": "media", "media_id": media_id, **{k: v for k, v in {**keep, **adjust}.items() if v is not None}}
+        return self.edit_records(mut)
+
+    def set_beat_card(self, beat, title, text=""):
+        def mut(recs, beats):
+            recs[beat] = {"beat": beat, "sha": beats[beat].sha, "show": "card", "card": {"title": title, "text": text}}
+        return self.edit_records(mut)
+
+    def set_beat_diagram(self, beat, diagram):
+        def mut(recs, beats):
+            recs[beat] = {"beat": beat, "sha": beats[beat].sha, "show": "diagram", "diagram": diagram}
+        return self.edit_records(mut)
+
+    def clear_beat(self, beat):
+        """Back to the draft placeholder (no visual chosen)."""
+        def mut(recs, beats):
+            recs[beat] = self._placeholder(beats[beat])
+        return self.edit_records(mut)
+
+    def adjust_beat(self, beat, **fields):
+        """media_fit / media_in_s / media_mode / claim of a beat's record (claim also for non-media beats). None clears media_mode and claim."""
+        def mut(recs, beats):
+            r = recs[beat]
+            for k, v in fields.items():
+                if k not in ("media_fit", "media_in_s", "media_mode", "claim"):
+                    raise ValueError(f"cannot adjust '{k}'")
+                if k.startswith("media_") and r["show"] != "media":
+                    raise ValueError(f"beat {beat} does not show media")
+                if v is None or v == "":
+                    r.pop(k, None)
+                else:
+                    r[k] = v
+        return self.edit_records(mut)
+
+    def confirm_beat(self, beat):
+        """The script text of this beat changed: confirm the visual still fits (refreshes the record's sha)."""
+        def mut(recs, beats):
+            recs[beat]["sha"] = beats[beat].sha
+        return self.edit_records(mut)
+
+    def attach_media(self, beat, path, replace=True, **fields):
+        """Upload -> registry -> this beat. Replacing drops the old media when no other beat uses it. fields go to the registry (origin, ai_class, label, tool_note, licence_note, prompt_text)."""
+        old = next((r.media_id for r in (self.sections.get("visual_plan").beats if "visual_plan" in self.sections else []) if r.beat == beat and r.show == "media"), None)
+        e = self.import_media(path, **fields)
+        try:
+            self.set_beat_media(beat, e["id"])
+        except Exception:
+            self.media().remove(e["id"])                         # a failed attach must not leave an orphan upload behind
+            raise
+        if old and replace:
+            self.drop_media_if_unused(old)
+        return e
+
+    def media_users(self, media_id):
+        plan = self.sections.get("visual_plan")
+        return [r.beat for r in (plan.beats if plan else []) if r.show == "media" and r.media_id == media_id]
+
+    def drop_media_if_unused(self, media_id):
+        if self.media().get(media_id) is not None and not self.media_users(media_id):
+            self.media().remove(media_id)
+            return True
+        return False
+
+    def remove_beat_media(self, beat):
+        """'Remove': the beat goes back to the placeholder and its media file is deleted when no other beat uses it."""
+        plan = self.sections.get("visual_plan")
+        old = next((r.media_id for r in (plan.beats if plan else []) if r.beat == beat and r.show == "media"), None)
+        self.clear_beat(beat)
+        if old:
+            self.drop_media_if_unused(old)
+
+    # ---- prompts and per-video media preferences (app-only: <video>/media_prefs.json)
+    def media_prefs(self):
+        self._need()
+        try:
+            with open(os.path.join(self.dir, "media_prefs.json"), encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            d = {}
+        tool = d.get("tool") if d.get("tool") in prompts_mod.TOOLS else prompts_mod.DEFAULT_TOOL
+        return {"tool": tool, "look": prompts_mod.clean_look(d.get("look", ""))}
+
+    def set_media_prefs(self, tool=None, look=None):
+        cur = self.media_prefs()
+        if tool is not None:
+            if tool not in prompts_mod.TOOLS:
+                raise ValueError(f"unknown tool '{tool}'")
+            cur["tool"] = tool
+        if look is not None:
+            cur["look"] = prompts_mod.clean_look(look)
+        store.atomic_write_json(os.path.join(self.dir, "media_prefs.json"), cur)
+        self._enq("media_prefs.json")
+        return cur
+
+    def beat_prompt(self, beat_id, prefs=None):
+        pr = prefs or self.media_prefs()
+        b = next((x for x in self.beats() if x.id == beat_id), None)
+        if b is None:
+            raise ValueError(f"the script has no beat {beat_id}")
+        return prompts_mod.build_prompt(pr["tool"], b.text, pr["look"], self.get("render").aspect, b.est_s if pr["tool"] == "flow_video" else None)
+
+    def prompts_packet(self):
+        self._need()
+        pr = self.media_prefs()
+        return prompts_mod.prompts_packet(self.project["title"], pr["tool"], self.beats(), pr["look"], self.get("render").aspect)
 
     def _candidates(self):
         cp = os.path.join(self.dir, "visual", "candidates.json")
