@@ -4,3 +4,9 @@
 - A3: partial-search resume is cheap now (search_job.json stores planned beats + searched beats): one "Resume search" button after interrupted/cancelled/failed that runs only the unsearched beats. (Deferred item; needs approval.)
 - A3: optional auto-search right after a visual_plan Apply (switch, default off) so the manual path (Search button) and automatic path both exist.
 - A3: finder.find does not check cancel between queries itself (the net.Client does, during waits/requests); fine for real latency, a fake finder in tests finishes its beat.
+- A4: AUTOMATE/MANUAL: "Draft: allow gaps" compile can be automatic before a Draft render (switch "auto-gap draft") while Final stays strict and manual-only; the DRAFT marker lives in the placeholder scene note ("DRAFT: no image picked for beat N").
+- A4: low-res check needs candidate width/height; Wellcome results have width/height None (not judged). A fetch-time size check (already exists in fetch_images) covers them later.
+- A5: picks packet drops "N results hidden: looked like instructions" (clean_candidates drops at save time and keeps no count); store the dropped count per beat in candidates meta if you want it shown.
+- A5: packets omit style kit / visual_defaults lines (deferred to A2); add them to plan_packet when those exist.
+- A5: COPY_JS (clipboard + select-all fallback) is untested in a browser until the A8 Playwright pass with clipboard permission denied.
+- A5: optional automation: "Copy plan packet" could also write the packet to Drive (visual/packets/) so an AI session with file access can read it without paste; manual copy stays the default.
