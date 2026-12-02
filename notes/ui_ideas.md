@@ -10,3 +10,11 @@
 - A5: packets omit style kit / visual_defaults lines (deferred to A2); add them to plan_packet when those exist.
 - A5: COPY_JS (clipboard + select-all fallback) is untested in a browser until the A8 Playwright pass with clipboard permission denied.
 - A5: optional automation: "Copy plan packet" could also write the packet to Drive (visual/packets/) so an AI session with file access can read it without paste; manual copy stays the default.
+- A6: page chrome (Open video row, Status box, Paste accordion) uses ~380 px of a 900 px window, so the picks table sits below the fold; a compact top bar (video dropdown + status on one line) would give the steps the room. Not done: "no redesign".
+- A6/A7 AUTOMATE/MANUAL: after Apply of a plan, an optional "search right away" switch (default off). The manual Search button stays.
+- A7: pick-by-click on a contact sheet needs image coordinates; for now a row click in the results table selects the number, "Use this result" confirms (two deliberate steps, fewer wrong picks).
+- A7: the dataframe cannot colour rows by state; word + glyph carry the state. A custom HTML table would allow red/amber rows and per-row buttons (Stage A2).
+- A8: checklist ticks 7/8 (Draft/Final) only know renders finished in THIS session (render_state is memory only). Persisting a tiny render_meta.json (kind, finished-at, plan hash) would let the tick survive a restart and show "out of date" (spec 2.12 needs mtime/hash logic; the brief says no mtime logic).
+- A8: Info card sits in the narrow left column; a modal or the main column would read better at 1440.
+- A8 AUTOMATE/MANUAL: "Compile" could auto-run after the last pick (switch, default off) and a one-button "Draft render" at the end of step 5; manual compile stays for control.
+- UI: scenes picked from one search page twice (same image in two beats) shows as a warning only; an optional hard block for Final is a one-line change in checks.py.

@@ -85,6 +85,37 @@ with sync_playwright() as pw:
     check("next beat needing a pick selected", pg.locator("#vs-main input[type=number]").first.input_value() == str(bs[1].id))
     pg.screenshot(path=os.path.join(OUT, "step4_picks_next.png"))
     check("1440 no horizontal overflow (step 4)", not overflow(pg))
+    # step 5: compile with a gap (draft), then strict
+    S.set_picks(bs[1].id, []) if S.sections["visual_plan"].beats[1].picks else None
+    for x in bs[2:]: S.set_picks(x.id, [f"{x.id}.1"])
+    pg.locator("#vs-rail label").nth(4).click(); pg.wait_for_selector("#vs-compile"); time.sleep(1)
+    pg.locator("#vs-compile").click(); pg.wait_for_selector("#vs-banner .vs-error", timeout=10000); time.sleep(0.5)
+    check("strict compile blocked with a message", "Not compiled" in pg.locator("#vs-banner").inner_text())
+    pg.screenshot(path=os.path.join(OUT, "step5_compile_blocked.png"))
+    pg.get_by_label("Draft: allow gaps").check(); pg.keyboard.press("Escape"); pg.locator("#vs-compile").click(); pg.wait_for_selector("#vs-banner .vs-warn", timeout=10000); time.sleep(0.5)
+    check("draft compile stamped DRAFT", "DRAFT" in pg.locator("#vs-banner").inner_text() and "scene_plan" in S.sections)
+    pg.get_by_role("button", name="Show timeline").click(); time.sleep(1); pg.screenshot(path=os.path.join(OUT, "step5_compile_draft.png"))
+    S.set_picks(bs[1].id, [f"{bs[1].id}.1"]); pg.get_by_label("Draft: allow gaps").uncheck()
+    pg.keyboard.press("Control+Enter"); pg.wait_for_selector("#vs-banner .vs-ok", timeout=10000)
+    check("Ctrl+Enter compiles", "Compiled" in pg.locator("#vs-banner").inner_text())
+    pg.get_by_role("button", name="Restore previous scene plan").click(); pg.wait_for_function("document.querySelector('#vs-banner').innerText.includes('back')", timeout=10000)
+    check("restore previous scene plan", "back" in pg.locator("#vs-banner").inner_text())
+    check("1440 no horizontal overflow (step 5)", not overflow(pg))
+    # info card closes with Esc
+    pg.locator("#vs-info").click(); pg.wait_for_selector("#vs-info-card", state="visible"); pg.screenshot(path=os.path.join(OUT, "info_card.png"))
+    check("info card has the video facts", "Wikimedia contact" in pg.locator("#vs-info-card").inner_text())
+    pg.keyboard.press("Escape"); time.sleep(0.5); check("Esc closes the info card", not pg.locator("#vs-info-card").is_visible())
+    # checklist card in the Script tab
+    pg.get_by_role("tab", name="Script").click(); pg.locator("#vs-check-btn").click(); pg.wait_for_selector("#vs-check-card", state="visible"); time.sleep(0.5)
+    pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=os.path.join(OUT, "checklist.png"))
+    check("checklist shows 9 ticks", pg.locator("#vs-check-card tbody tr").count() == 9, str(pg.locator("#vs-check-card tbody tr").count()))
+    pg.keyboard.press("Escape"); time.sleep(0.3); check("Esc closes the checklist", not pg.locator("#vs-check-card").is_visible())
+    # phone width: only 'no horizontal overflow' is promised
+    pg.get_by_role("tab", name="Visuals").click(); pg.set_viewport_size({"width": 390, "height": 800}); time.sleep(0.5)
+    for i, name in enumerate(("beats", "plan", "search", "picks", "compile")):
+        pg.locator("#vs-rail label").nth(i).click(); time.sleep(0.8)
+        check(f"390px no horizontal overflow ({name})", not overflow(pg), str(pg.evaluate("document.documentElement.scrollWidth")))
+    pg.screenshot(path=os.path.join(OUT, "step5_390.png"))
     ctx.close()
     # clipboard denied: the text is selected and the fallback line is shown
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=[]); pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))

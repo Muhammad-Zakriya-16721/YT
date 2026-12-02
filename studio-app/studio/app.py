@@ -71,6 +71,7 @@ def build(root, S: Session, models=None):
         with gr.Tabs():
             # ------------------------------------------------ video + script
             with gr.Tab("Script"):
+                chk = visuals_ui.checklist_card()
                 with gr.Row():
                     ch = gr.Textbox("History", label="Channel")
                     num = gr.Number(1, precision=0, label="Number")
@@ -89,6 +90,7 @@ def build(root, S: Session, models=None):
                     redo_btn = gr.Button("Redo voice")
                     pinfo_btn = gr.Button("Paragraph info")
                 pinfo = gr.JSON(label="Paragraph info", visible=False)
+
 
             # ------------------------------------------------ voices
             with gr.Tab("Voices"):
@@ -305,6 +307,7 @@ def build(root, S: Session, models=None):
             return txt, out
         timer.tick(rtick, None, [rstat, video])
         visuals_ui.wire(vis, S, open_btn, demo, timer)
+        visuals_ui.wire_checklist(chk, S)
 
         def do_pk():
             need_video()

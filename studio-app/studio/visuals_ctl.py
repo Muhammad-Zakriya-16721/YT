@@ -217,6 +217,96 @@ def picks_packet(S):
     return (text or ""), err
 
 
+# ------------------------------------------------------------------ step 5: compile
+PROBLEM_HEADERS = ["Level", "Beat", "Problem", "What to do"]
+TIMELINE_HEADERS = ["Start", "End", "Para", "Scene", "Image", "Motion"]
+
+
+def compile_run(S, allow_gaps=False):
+    """-> (Msg, problem rows, credits text). Blocks nothing in the Session when it fails: scene_plan stays as it was."""
+    res, err = _guard(S, lambda: S.compile_visuals(allow_gaps=bool(allow_gaps)))
+    if err:
+        return err, [], ""
+    return U.compile_summary(res), U.problem_rows(res["problems"]), "\n".join(res["credits"])
+
+
+def timeline_view(S):
+    """-> (rows, warnings text, Msg or None)"""
+    r, err = _guard(S, S.timeline)
+    if err:
+        return [], "", err
+    segs, warns = r
+    return [[f"{g.start:.1f}", f"{g.end:.1f}", g.paragraph, g.scene or "-", (g.asset or {}).get("title") or "(none)", g.motion] for g in segs], "\n".join(warns), None
+
+
+def restore_scene(S):
+    _, err = _guard(S, S.restore_scene_plan)
+    return err or U.Msg("ok", "The scene plan from before the last compile is back.")
+
+
+# ------------------------------------------------------------------ checklist (Script tab) and Visuals info card
+def checklist(S):
+    """The 9 ticks of the video-1 checklist, derived from state only (no mtime logic, nothing stored).
+    -> [(n, name, 'done' | 'not yet', detail, tab)]. Draft/Final say 'done' only for a render finished in this session (the render state is not kept across restarts)."""
+    if not S.dir:
+        return [(i, n, "not yet", "open or create a video first", t) for i, (n, t) in enumerate(CHECK_STEPS, 1)]
+    snap = S.engine.snapshot()["paragraphs"]
+    states = S.beat_states()
+    plan = S.sections.get("visual_plan")
+    picture_ids = {r.beat for r in plan.beats if r.show == "picture"} if plan else set()
+    rs = S.render_state
+    try:
+        pk_ok = "package" in S.sections and not S.package_text()["problems"]
+    except Exception:
+        pk_ok = False
+    voice_ok = bool(snap) and all(p["audio"] == "done" for p in snap)
+    rows = [
+        (bool(snap), f"{len(snap)} paragraph{'s' if len(snap) != 1 else ''}"),
+        (voice_ok, f"{sum(p['audio'] == 'done' for p in snap)} of {len(snap)} paragraphs have audio"),
+        (plan is not None and not any(v.state == st.STALE and "script text" in v.detail or v.state == st.BLOCKED and "no record" in v.detail for v in states.values()), "visual_plan, no missing or stale records" if plan else "no visual_plan yet"),
+        (plan is not None and not any(v.state in (st.NEEDS_SEARCH, st.STALE) for b, v in states.items() if b in picture_ids), "every picture beat has current results" if plan else "needs a plan"),
+        (plan is not None and bool(states) and all(v.state == st.OK for v in states.values()), f"{sum(v.state == st.OK for v in states.values())} of {len(states)} beats are ready" if plan else "needs a plan"),
+        ("scene_plan" in S.sections and not any(p.level == "block" for p in S.plan_problems(allow_gaps=True)) and not any(sc.asset is None and sc.generated is None for sc in S.sections["scene_plan"].scenes),
+         ("draft with gaps: some beats have no image" if any(sc.asset is None and sc.generated is None for sc in S.sections["scene_plan"].scenes) else "scene plan compiled and matches the plan") if "scene_plan" in S.sections else "not compiled yet"),
+        (rs.get("kind") == "draft" and rs.get("state") == "done", "draft render finished (this session)" if rs.get("kind") == "draft" and rs.get("state") == "done" else "no draft render yet"),
+        (rs.get("kind") == "final" and rs.get("state") == "done", "final render finished (this session)" if rs.get("kind") == "final" and rs.get("state") == "done" else "no final render yet"),
+        (pk_ok, "package complete" if pk_ok else "package missing or has problems"),
+    ]
+    return [(i, CHECK_STEPS[i - 1][0], "done" if ok else "not yet", detail, CHECK_STEPS[i - 1][1]) for i, (ok, detail) in enumerate(rows, 1)]
+
+
+CHECK_STEPS = [("Script", "Script"), ("Voice", "Script"), ("Plan", "Visuals, step 2"), ("Search", "Visuals, step 3"), ("Picks", "Visuals, step 4"),
+               ("Compile", "Visuals, step 5"), ("Draft render", "Preview"), ("Final render", "Preview"), ("Package", "Package")]
+
+
+def checklist_markdown(S):
+    rows = checklist(S)
+    lines = ["| | Step | State | Detail | Where |", "|---|---|---|---|---|"]
+    lines += [f"| {'✔' if st_ == 'done' else '○'} | {i}. {name} | {st_} | {detail} | {tab} |" for i, name, st_, detail, tab in rows]
+    nxt = next((r for r in rows if r[2] != "done"), None)
+    return "\n".join(lines) + (f"\n\n**Next:** {nxt[0]}. {nxt[1]} ({nxt[4]}): {nxt[3]}" if nxt else "\n\n**Everything is done.**")
+
+
+def visuals_info(S):
+    """Markdown for the Visuals Info card: what Session.info() has plus visual stats. No GPU, timing or model rows (decision 8)."""
+    if not S.dir:
+        return "Open or create a video first."
+    i = S.info()
+    plan = S.sections.get("visual_plan")
+    states = S.beat_states()
+    n = st.summary(states)
+    shows = {k: sum(1 for r in plan.beats if r.show == k) for k in ("picture", "diagram", "card")} if plan else {}
+    sp = S.sections.get("scene_plan")
+    j = S.search_state()
+    rows = [("Video", i["video"]), ("Voice", i["voice"]), ("Paragraphs", f"{i['paragraphs']} ({i['audio_done']} with audio)"), ("Beats", len(states)),
+            ("Records", ", ".join(f"{v} {k}" for k, v in shows.items()) if plan else "no visual_plan yet"),
+            ("Beat states", ", ".join(f"{v} {k}" for k, v in n.items() if v) or "none"),
+            ("Search", U.progress_text(j) or "not run yet"), ("Scenes", len(sp.scenes) if sp else "no scene plan yet"),
+            ("Wikimedia contact", "set" if S.contact_set() else "missing: add wikimedia_contact in settings.json"),
+            ("Drive copy", f"{i['drive_sync']} ({i['drive_pending']} files waiting)" if i.get("drive_sync") else "off")]
+    return "\n".join(["| Item | Value |", "|---|---|"] + [f"| **{k}** | {v} |" for k, v in rows])
+
+
 # ------------------------------------------------------------------ the left rail
 def _chip_beats(S, states, plan):
     return ("✔", f"{len(states)} beats") if states else ("▲", "no script")
@@ -253,7 +343,19 @@ def _chip_picks(S, states, plan):
     return ("▲", f"{need} need a pick") if need else (("✔", "all picked") if pics and done == len(pics) else ("○", f"{done} of {len(pics)} picked"))
 
 
-CHIPS = {"beats": _chip_beats, "plan": _chip_plan, "search": _chip_search, "picks": _chip_picks}              # compile is added with step 5
+def _chip_compile(S, states, plan):
+    sp = S.sections.get("scene_plan")
+    if plan is None:
+        return "○", "needs a plan"
+    if sp is None:
+        return "○", "not yet"
+    if any(p.level == "block" for p in S.plan_problems(allow_gaps=True)):          # a draft's gaps are not 'out of date'; stale, missing or wrong picks are
+        return "▲", "out of date"
+    gaps = sum(1 for sc in sp.scenes if sc.asset is None and sc.generated is None)
+    return ("▲", f"draft, {gaps} gap{'s' if gaps != 1 else ''}") if gaps else ("✔", f"{len(sp.scenes)} scenes")
+
+
+CHIPS = {"beats": _chip_beats, "plan": _chip_plan, "search": _chip_search, "picks": _chip_picks, "compile": _chip_compile}
 
 
 def chips(S):

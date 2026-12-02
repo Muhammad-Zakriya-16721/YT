@@ -92,7 +92,7 @@ for text_, key in (("beat 5: stale, the script text changed", "redo"), ("beat 9:
                    ("beat 3: pick 3.9 is out of range (beat 3 has 8 results)", "exists"), ("beat 3: pick 4.2 belongs to beat 4", "this beat"), ("beat 3: pick 3.2: licence 'CC-BY' is not allowed by channel_look.licences.", "channel_look")):
     assert key in U.next_action(P_("block", text_, 3)), text_
 assert U.next_action(P_("block", "something new")) == ""
-assert U.problem_rows([P_("block", "beat 3: no pick yet", 3), P_("warn", "x")])[0][:2] == ["BLOCK", 3]
+assert U.problem_rows([P_("block", "beat 3: no pick yet", 3), P_("warn", "x")])[0][:2] == ["✖ BLOCK", 3]
 r = {"written": False, "problems": [P_("block", "a", 1), P_("block", "b", 2), P_("warn", "c")], "scenes": 0, "draft": False, "gaps": []}
 assert U.compile_summary(r).text == "Not compiled: 2 problems. scene_plan is unchanged."
 assert U.compile_summary({**r, "written": True, "scenes": 5, "problems": [P_("warn", "c")]}).text == "Compiled 5 scenes with 1 warning." and U.compile_summary({**r, "written": True, "scenes": 5, "problems": []}).level == "ok"

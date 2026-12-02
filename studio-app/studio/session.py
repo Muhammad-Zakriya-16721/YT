@@ -351,15 +351,15 @@ class Session:
         self._need()
         return search_mod.stale_beats(search_mod.read_meta(os.path.join(self.dir, "visual", search_mod.META_NAME)), self.beats())
 
-    def plan_problems(self):
-        """compile_plan's problems for the current plan, strict, nothing written. [] when there is no visual_plan."""
+    def plan_problems(self, allow_gaps=False):
+        """compile_plan's problems for the current plan (strict unless allow_gaps), nothing written. [] when there is no visual_plan."""
         self._need()
         plan = self.sections.get("visual_plan")
         if plan is None:
             return []
         pron = self.engine._pron()
         words = {i: beats_mod.words_of(q["text"], pron) for i, q in enumerate(self.project["paragraphs"], 1)}
-        return compile_mod.compile_plan(plan, self.beats(), words, self._candidates(), self.get("channel_look"))[1]
+        return compile_mod.compile_plan(plan, self.beats(), words, self._candidates(), self.get("channel_look"), allow_gaps=allow_gaps)[1]
 
     def beat_states(self):
         """{beat id: BeatState(state, detail)} derived from files and the plan (visual/state.py)."""

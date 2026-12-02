@@ -155,8 +155,8 @@ def next_action(problem):
 
 
 def problem_rows(problems):
-    """-> [[level glyph+word, beat, text, next action]] for the problems table (block red / warn amber is the UI's job)."""
-    return [[("BLOCK" if p.level == "block" else "warn"), p.beat if p.beat is not None else "", p.text, next_action(p)] for p in problems]
+    """-> [[glyph + word, beat, text, next action]] for the problems table (the word and glyph carry the level; a dataframe cell cannot be coloured)."""
+    return [[("✖ BLOCK" if p.level == "block" else "▲ warn"), p.beat if p.beat is not None else "", p.text, next_action(p)] for p in problems]
 
 
 def compile_summary(result):

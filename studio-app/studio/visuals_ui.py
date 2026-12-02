@@ -22,6 +22,10 @@ KEYS_JS = """() => {
   document.body.classList.add('dark');
   if (window.__vsKeys) return; window.__vsKeys = true;
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const c = [...document.querySelectorAll('.vs-close')].find(el => el.offsetParent !== null);
+      if (c) { e.preventDefault(); c.click(); }
+    }
     if (e.ctrlKey && e.key === 'Enter') {
       const b = ['vs-apply', 'vs-compile'].map(i => document.getElementById(i)).find(el => el && el.offsetParent !== null);
       if (b) { e.preventDefault(); b.click(); }
@@ -40,6 +44,10 @@ def layout():
     with gr.Row(equal_height=False):
         with gr.Column(scale=1, min_width=230):
             ns.rail = gr.Radio([], label="Steps", elem_id="vs-rail", interactive=True)
+            ns.info_btn = gr.Button("Info", elem_id="vs-info")
+            with gr.Column(visible=False, elem_id="vs-info-card") as ns.info_card:
+                ns.info_md = gr.Markdown("")
+                ns.info_close = gr.Button("Close (Esc)", elem_classes=["vs-close"])
         with gr.Column(scale=4, elem_id="vs-main"):
             ns.banner = gr.HTML("", elem_id="vs-banner")
             ns.panels = {}
@@ -107,7 +115,35 @@ def layout():
                     ns.copy_picks = gr.Button("Copy picks packet")
                 ns.copy_status4 = gr.Markdown("", elem_id="vs-copy4")
                 ns.picks_box = gr.Textbox(label="Picks packet (if copying did not work the text is selected, press Ctrl+C)", lines=5, interactive=False, elem_id="vs-picks-packet")
+            # ------------------------------------------------ 5 Compile
+            with gr.Column(visible=False) as ns.panels["compile"]:
+                gr.Markdown("### 5  Compile\nTurns the plan and your picks into the scene plan. Nothing is written if anything blocks.")
+                with gr.Row():
+                    ns.compile_btn = gr.Button("Compile  (Ctrl+Enter)", variant="primary", elem_id="vs-compile", scale=2)
+                    ns.gaps = gr.Checkbox(label="Draft: allow gaps", info="Beats without a pick become placeholders. A Final render is refused until they are filled.", value=False, scale=3)
+                with gr.Row():
+                    ns.tl_btn = gr.Button("Show timeline")
+                    ns.restore_btn = gr.Button("Restore previous scene plan")
+                ns.prob_df = gr.Dataframe(headers=V.PROBLEM_HEADERS, interactive=False, wrap=True, label="Problems", column_widths=["9%", "8%", "50%", "33%"])
+                ns.credits = gr.Textbox(label="Credit lines (CC-BY pictures; they are added to the description automatically)", lines=3, interactive=False)
+                ns.tl_df = gr.Dataframe(headers=V.TIMELINE_HEADERS, interactive=False, wrap=True, label="Timeline", visible=False)
+                ns.tl_warn = gr.Textbox(label="Timeline warnings", lines=3, interactive=False, visible=False)
     return ns
+
+
+def checklist_card():
+    """The Script-tab checklist card (components; call inside the Script tab)."""
+    ns = SimpleNamespace()
+    ns.btn = gr.Button("Video checklist", elem_id="vs-check-btn")
+    with gr.Column(visible=False, elem_id="vs-check-card") as ns.card:
+        ns.md = gr.Markdown("")
+        ns.close = gr.Button("Close (Esc)", elem_classes=["vs-close"])
+    return ns
+
+
+def wire_checklist(ns, S):
+    ns.btn.click(lambda: (V.checklist_markdown(S), gr.update(visible=True)), None, [ns.md, ns.card])
+    ns.close.click(lambda: gr.update(visible=False), None, ns.card)
 
 
 def _html(msg):
@@ -267,4 +303,25 @@ def wire(ns, S, open_btn, demo, timer):
         return text, _html(err), ""
     ns.copy_picks.click(make_picks_packet, None, [ns.picks_box, ns.banner, ns.copy_status4]).then(
         None, ns.picks_box, ns.copy_status4, js=copy_js("vs-picks-packet"))
+
+    # ---- step 5: compile (synchronous, one atomic write), timeline, restore
+    COUT = OUT + [ns.prob_df, ns.credits]
+
+    def do_compile(gaps, step, only):
+        msg, rows, credits = V.compile_run(S, gaps)
+        return pack(refresh_parts(step, only), {ns.banner: _html(msg)}) + [rows, credits]
+    ns.compile_btn.click(do_compile, [ns.gaps, ns.rail, ns.only_problems], COUT)
+
+    def do_timeline():
+        rows, warns, err = V.timeline_view(S)
+        return gr.update(value=rows, visible=True), gr.update(value=warns, visible=True), (_html(err) if err else gr.update())
+    ns.tl_btn.click(do_timeline, None, [ns.tl_df, ns.tl_warn, ns.banner])
+
+    def do_restore(step, only):
+        return pack(refresh_parts(step, only), {ns.banner: _html(V.restore_scene(S))})
+    ns.restore_btn.click(do_restore, ins, OUT)
+
+    # ---- Info card (Esc or the Close button closes it)
+    ns.info_btn.click(lambda: (V.visuals_info(S), gr.update(visible=True)), None, [ns.info_md, ns.info_card])
+    ns.info_close.click(lambda: gr.update(visible=False), None, ns.info_card)
     return ns
