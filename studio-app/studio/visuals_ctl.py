@@ -337,8 +337,11 @@ def _chip_search(S, states, plan):
 def _chip_picks(S, states, plan):
     if plan is None:
         return "○", "needs a plan"
-    pics = [b for b, v in states.items() if v.state in (st.NEEDS_PICK, st.OK, st.NEEDS_SEARCH) and any(r.beat == b and r.show == "picture" for r in plan.beats)]
-    need = sum(1 for v in states.values() if v.state == st.NEEDS_PICK)
+    pics = [r.beat for r in plan.beats if r.show == "picture" and r.beat in states]
+    blocked = sum(1 for b in pics if states[b].state == st.BLOCKED)
+    if blocked:                                                              # a pick compile would refuse is never 'picked'
+        return "✖", f"{blocked} blocked"
+    need = sum(1 for b in pics if states[b].state == st.NEEDS_PICK)
     done = sum(1 for b in pics if states[b].state == st.OK)
     return ("▲", f"{need} need a pick") if need else (("✔", "all picked") if pics and done == len(pics) else ("○", f"{done} of {len(pics)} picked"))
 

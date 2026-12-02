@@ -321,10 +321,14 @@ class Session:
             if rec.sha != cur[beat]:
                 raise ValueError(f"beat {beat}: the script text changed after this record was made: redo the record first")
             pool = self._candidates().get(str(beat)) or []
+            look = self.get("channel_look")
             for p in picks:
                 pb, pn = p.split(".")
                 if int(pb) != beat or not 1 <= int(pn) <= len(pool):
                     raise ValueError(f"pick {p} is not one of beat {beat}'s {len(pool)} results")
+                why = compile_mod.candidate_problem(pool[int(pn) - 1], look)        # the same check compile_plan runs
+                if why:
+                    raise ValueError(f"Beat {beat}: pick {p}: {why}")
             data = plan.model_dump()
             next(r for r in data["beats"] if r["beat"] == beat)["picks"] = list(dict.fromkeys(picks))
             self._skip_prev = True
