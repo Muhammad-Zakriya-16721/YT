@@ -6,7 +6,7 @@ import os
 
 import gradio as gr
 
-from . import assets, spec, store, voices
+from . import assets, spec, store, visuals_ui, voices
 from .session import Session, split_paragraphs, whole_number
 
 CSS = """
@@ -14,7 +14,7 @@ CSS = """
 .gradio-container{background:var(--bg)!important;color:var(--text);max-width:1280px!important}
 h1,h2,h3{font-family:Charter,'Iowan Old Style',Georgia,serif;font-weight:500}
 .err{color:#e07a6a}.ok{color:#8fbf8f}
-"""
+""" + visuals_ui.CSS
 
 
 def _safe(fn):
@@ -122,23 +122,26 @@ def build(root, S: Session, models=None):
 
             # ------------------------------------------------ visuals
             with gr.Tab("Visuals"):
-                plan_json = gr.Code(language="json", lines=14, label="Scene plan (JSON)")
-                with gr.Row():
-                    plan_load = gr.Button("Reload")
-                    plan_apply = gr.Button("Apply", variant="primary")
-                    plan_tl = gr.Button("Show timeline")
-                tl_table = gr.Dataframe(headers=["Start", "End", "Para", "Scene", "Image", "Motion"], interactive=False)
-                tl_warn = gr.Textbox(label="Warnings", lines=4, interactive=False)
-                gr.Markdown("### Find images")
-                with gr.Row():
-                    q = gr.Textbox(label="Search", scale=3)
-                    src = gr.CheckboxGroup(["cleveland", "aic"], value=["cleveland", "aic"], label="Sources", scale=2)
-                    q_btn = gr.Button("Search", variant="primary")
-                gallery = gr.Gallery(label="Results (open licence only)", columns=4, height=420)
-                found = gr.State([])
-                pick_json = gr.Textbox(label="Selected image as asset JSON (paste into a scene)", lines=8, buttons=["copy"])
-                vis_ai = gr.Button("Copy AI instructions")
-                vis_ai_box = gr.Textbox(lines=8, buttons=["copy"], label="AI instructions: scene_plan")
+                vis = visuals_ui.layout()
+                gr.Markdown("---")
+                with gr.Accordion("Advanced: scene plan JSON and manual image search", open=False):
+                    plan_json = gr.Code(language="json", lines=14, label="Scene plan (JSON)")
+                    with gr.Row():
+                        plan_load = gr.Button("Reload")
+                        plan_apply = gr.Button("Apply", variant="primary")
+                        plan_tl = gr.Button("Show timeline")
+                    tl_table = gr.Dataframe(headers=["Start", "End", "Para", "Scene", "Image", "Motion"], interactive=False)
+                    tl_warn = gr.Textbox(label="Warnings", lines=4, interactive=False)
+                    gr.Markdown("### Find images")
+                    with gr.Row():
+                        q = gr.Textbox(label="Search", scale=3)
+                        src = gr.CheckboxGroup(["cleveland", "aic"], value=["cleveland", "aic"], label="Sources", scale=2)
+                        q_btn = gr.Button("Search", variant="primary")
+                    gallery = gr.Gallery(label="Results (open licence only)", columns=4, height=420)
+                    found = gr.State([])
+                    pick_json = gr.Textbox(label="Selected image as asset JSON (paste into a scene)", lines=8, buttons=["copy"])
+                    vis_ai = gr.Button("Copy AI instructions")
+                    vis_ai_box = gr.Textbox(lines=8, buttons=["copy"], label="AI instructions: scene_plan")
 
             # ------------------------------------------------ preview
             with gr.Tab("Preview"):
@@ -164,7 +167,7 @@ def build(root, S: Session, models=None):
                 pk_ai_box = gr.Textbox(lines=8, buttons=["copy"], label="AI instructions: package")
 
         timer = gr.Timer(1.0)
-        demo.load(None, None, None, js="() => { document.body.classList.add('dark'); }")
+        demo.load(None, None, None, js=visuals_ui.KEYS_JS)
 
         # ---------------------------------------------------------------- wiring
         def do_open(v):
@@ -301,6 +304,7 @@ def build(root, S: Session, models=None):
             shown["out"] = out
             return txt, out
         timer.tick(rtick, None, [rstat, video])
+        visuals_ui.wire(vis, S, open_btn, demo)
 
         def do_pk():
             need_video()

@@ -233,3 +233,24 @@ COPY_JS = """async (text, elem_id) => {
     return %s;
   }
 }""" % ("Copied (%s characters)", json.dumps(COPY_FAILED))
+
+
+# ------------------------------------------------------------------ what an Apply changed
+def plan_diff(old, new):
+    """visual_plan models (old may be None) -> one line: which beats changed, were added or removed. A safeguard before Undo."""
+    n = {r.beat: r for r in new.beats}
+    if old is None:
+        return f"{len(n)} records applied (there was no plan before)."
+    o = {r.beat: r for r in old.beats}
+    changed = sorted(b for b in n if b in o and n[b] != o[b])
+    added, removed = sorted(set(n) - set(o)), sorted(set(o) - set(n))
+    if not (changed or added or removed):
+        return f"{len(n)} records applied: identical to the plan before."
+
+    def lst(x):
+        return ", ".join(map(str, x[:12])) + (f" and {len(x) - 12} more" if len(x) > 12 else "")
+    parts = [f"{len(n)} records applied"]
+    for label, x in (("changed", changed), ("added", added), ("removed", removed)):
+        if x:
+            parts.append(f"beats {lst(x)} {label}")
+    return ": ".join([parts[0], "; ".join(parts[1:])]) + "."

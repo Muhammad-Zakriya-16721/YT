@@ -9,9 +9,9 @@ import re
 import threading
 import time
 
-from . import assets, ass, package, render, spec, store, timeline
+from . import assets, ass, package, packets as packets_mod, render, spec, store, timeline
 from .subtitles import Word
-from .visual import beats as beats_mod, checks as checks_mod, compile as compile_mod, job as job_mod, search as search_mod
+from .visual import beats as beats_mod, checks as checks_mod, compile as compile_mod, job as job_mod, search as search_mod, state as state_mod
 
 VIDEO_SECTIONS = ("subtitle_style", "channel_look", "render", "scene_plan", "package")
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "settings.json")   # studio-app/settings.json, gitignored
@@ -43,6 +43,7 @@ class Session:
         self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}
         self._cancel = threading.Event()
         self._rt = None
+        self._undoing = False
         self._sjob = None                                               # the image search job (visual/job.py); one at a time
         self.lock = threading.RLock()
 
@@ -154,6 +155,9 @@ class Session:
                 if t != old[i]["text"]:
                     self.engine.update_text(i, t)
         with self.lock:
+            if section == "visual_plan" and "visual_plan" in self.sections and not self._undoing:
+                store.atomic_write_json(os.path.join(self.dir, "visual", "visual_plan.prev.json"), self.sections["visual_plan"].model_dump())   # undo depth 1
+                self._enq("visual/visual_plan.prev.json")
             self.sections[section] = model                              # script keeps its `sources` here for the description
             self._invalid.pop(section, None)
             if section in self.dropped:
@@ -251,6 +255,89 @@ class Session:
             raise ValueError("candidates must be {beat_id: [candidate, ...]}")
         store.atomic_write_json(os.path.join(self.dir, "visual", "candidates.json"), {str(k): assets.clean_candidates(v) for k, v in cands.items()})
         self._enq("visual/candidates.json")
+
+    # ------------------------------------------------------------ visuals: undo, states, packets
+    def _prev_path(self, name):
+        return os.path.join(self.dir, "visual", name)
+
+    def can_undo_plan(self):
+        self._need()
+        return os.path.exists(self._prev_path("visual_plan.prev.json"))
+
+    def undo_visual_plan(self):
+        """Puts the visual_plan from before the last apply back (depth 1: the file is removed, so a second press has nothing to do)."""
+        self._need()
+        p = self._prev_path("visual_plan.prev.json")
+        if not os.path.exists(p):
+            raise ValueError("nothing to undo: no earlier visual_plan is kept")
+        with self.lock:
+            with open(p, encoding="utf-8") as f:
+                model = spec.validate("visual_plan", json.load(f))
+            self._undoing = True
+            try:
+                self.set_section("visual_plan", model)
+            finally:
+                self._undoing = False
+            os.remove(p)
+        return model
+
+    def can_restore_scene_plan(self):
+        self._need()
+        return os.path.exists(self._prev_path("scene_plan.prev.json"))
+
+    def restore_scene_plan(self):
+        """Puts the scene plan from before the last compile back (also refused while a search runs, like any scene_plan change)."""
+        self._need()
+        p = self._prev_path("scene_plan.prev.json")
+        if not os.path.exists(p):
+            raise ValueError("no previous scene plan is kept")
+        with open(p, encoding="utf-8") as f:
+            model = spec.validate("scene_plan", json.load(f))
+        self._check_idle("restoring the scene plan")
+        self.set_section("scene_plan", model)
+        return model
+
+    def plan_problems(self):
+        """compile_plan's problems for the current plan, strict, nothing written. [] when there is no visual_plan."""
+        self._need()
+        plan = self.sections.get("visual_plan")
+        if plan is None:
+            return []
+        pron = self.engine._pron()
+        words = {i: beats_mod.words_of(q["text"], pron) for i, q in enumerate(self.project["paragraphs"], 1)}
+        return compile_mod.compile_plan(plan, self.beats(), words, self._candidates(), self.get("channel_look"))[1]
+
+    def beat_states(self):
+        """{beat id: BeatState(state, detail)} derived from files and the plan (visual/state.py)."""
+        self._need()
+        beats = self.beats()
+        plan = self.sections.get("visual_plan")
+        meta = search_mod.read_meta(os.path.join(self.dir, "visual", search_mod.META_NAME))
+        return state_mod.derive(beats, plan, self._candidates(), set(search_mod.stale_beats(meta, beats)), self.plan_problems())
+
+    def beats_view(self, problems_only=False):
+        """[{id, paragraph, text, est_s, start_est_s, state, detail}] for the Beats table. start_est_s is the cumulative estimate (no voice yet)."""
+        self._need()
+        st, t, rows = self.beat_states(), 0.0, []
+        for b in self.beats():
+            if not problems_only or st[b.id].state != state_mod.OK:
+                rows.append({"id": b.id, "paragraph": b.paragraph, "text": b.text, "est_s": b.est_s, "start_est_s": round(t, 1), "state": st[b.id].state, "detail": st[b.id].detail})
+            t += b.est_s
+        return rows
+
+    def contact_set(self):
+        return bool(self._contact())
+
+    def plan_packet(self):
+        self._need()
+        return packets_mod.plan_packet(self.project["title"], self.beats(), self.get("channel_look"), self.contact_set())
+
+    def picks_packet(self):
+        self._need()
+        plan = self.sections.get("visual_plan")
+        if plan is None:
+            raise ValueError("no visual_plan yet: paste one in step 2")
+        return packets_mod.picks_packet(self.project["title"], self.beats(), plan, self._candidates())
 
     def _candidates(self):
         cp = os.path.join(self.dir, "visual", "candidates.json")
