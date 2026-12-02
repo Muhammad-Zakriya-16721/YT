@@ -151,6 +151,8 @@ def search(q, sources, n=12, get=None):
             r = fn(q, n, get=get) if get else fn(q, n)
             res += r
             status[s] = net.status_ok()
+        except net.Cancelled:
+            raise
         except Exception as e:
             status[s] = net.status_of(e)
     return res, status

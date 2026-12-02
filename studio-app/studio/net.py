@@ -10,10 +10,15 @@ GENERIC_UA = "VoiceStudio/1.0 (personal research tool)"
 WIKI_SUFFIXES = ("wikimedia.org", "wikipedia.org")
 GAP_WIKI, GAP_OTHER = 1.5, 0.5          # seconds between two requests to one host
 MAX_RETRY_WAIT, MAX_RETRIES, MAX_FAILS = 60.0, 3, 3
+SLICE = 0.25                            # longest single sleep while a cancel callable is set
 
 
 class HostStopped(RuntimeError):
     pass
+
+
+class Cancelled(Exception):
+    """The caller's cancel callable said stop. Never counted as a host failure; assets.search and finder._thumb let it through."""
 
 
 class RateLimited(requests.HTTPError):
@@ -71,12 +76,31 @@ def headers_for(url, contact=None):
 class Client:
     """Callable like assets._get (url, params -> JSON); get_raw(url, headers=None, timeout) -> response, for thumbnails. Thread-safe."""
 
-    def __init__(self, contact=None, get=requests.get, clock=time.monotonic, sleep=time.sleep):
-        self.contact, self._get, self._clock, self._sleep = contact, get, clock, sleep
+    def __init__(self, contact=None, get=requests.get, clock=time.monotonic, sleep=time.sleep, cancel=None):
+        """cancel: optional callable returning True to stop. It is checked before every request and during every wait (waits are cut into
+        <= SLICE second pieces), so a cancel never waits for a Retry-After. Raises Cancelled."""
+        self.contact, self._get, self._clock, self._sleep, self._cancel = contact, get, clock, sleep, cancel
         self._last, self._fails, self._lock = {}, {}, threading.Lock()
+
+    def _check_cancel(self):
+        if self._cancel and self._cancel():
+            raise Cancelled("cancelled")
+
+    def _wait(self, seconds):
+        if not self._cancel:
+            self._sleep(seconds)
+            return
+        end = self._clock() + seconds
+        while True:
+            self._check_cancel()
+            left = end - self._clock()
+            if left <= 0:
+                return
+            self._sleep(min(left, SLICE))
 
     def _request(self, url, params, timeout):
         host = _host(url)
+        self._check_cancel()
         with self._lock:                                               # serialises requests, which also enforces the gap per host
             if self._fails.get(host, 0) >= MAX_FAILS:
                 raise HostStopped(f"{host}: stopped after {MAX_FAILS} failures in a row")
@@ -84,7 +108,7 @@ class Client:
                 for attempt in range(MAX_RETRIES + 1):
                     wait = self._last.get(host, float("-inf")) + (GAP_WIKI if is_wikimedia(url) else GAP_OTHER) - self._clock()
                     if wait > 0:
-                        self._sleep(wait)
+                        self._wait(wait)
                     self._last[host] = self._clock()
                     r = self._get(url, params=params, headers=headers_for(url, self.contact), timeout=timeout)
                     if r.status_code != 429:
@@ -95,8 +119,10 @@ class Client:
                         ra = None
                     if attempt == MAX_RETRIES:
                         raise RateLimited(ra)
-                    self._sleep(min(max(5.0 if ra is None else ra, 0.0), MAX_RETRY_WAIT))
+                    self._wait(min(max(5.0 if ra is None else ra, 0.0), MAX_RETRY_WAIT))
                 r.raise_for_status()
+            except Cancelled:
+                raise                                                  # not the host's fault
             except Exception:
                 self._fails[host] = self._fails.get(host, 0) + 1
                 raise

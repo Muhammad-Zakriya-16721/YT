@@ -11,7 +11,7 @@ import time
 
 from . import assets, ass, package, render, spec, store, timeline
 from .subtitles import Word
-from .visual import beats as beats_mod, compile as compile_mod, search as search_mod
+from .visual import beats as beats_mod, compile as compile_mod, job as job_mod, search as search_mod
 
 VIDEO_SECTIONS = ("subtitle_style", "channel_look", "render", "scene_plan", "package")
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "settings.json")   # studio-app/settings.json, gitignored
@@ -43,15 +43,21 @@ class Session:
         self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}
         self._cancel = threading.Event()
         self._rt = None
+        self._sjob = None                                               # the image search job (visual/job.py); one at a time
         self.lock = threading.RLock()
 
     # ------------------------------------------------------------ video
     def _check_idle(self, what="opening another video"):
         """Opening another video while a render or the voice engine still works on this one would mix their files (found by the audit)."""
+        self._no_search(what)
         if self._rt and self._rt.is_alive():
             raise ValueError(f"a render is running: wait for it (or cancel it) before {what}")
         if self.engine is not None and self.engine.state in ("running", "paused"):
             raise ValueError(f"voice generation is running: stop it before {what}")
+
+    def _no_search(self, what):
+        if self._sjob and self._sjob.running():
+            raise ValueError(f"busy: an image search is running; cancel it or wait before {what}")
 
     def new_video(self, channel, number, title, paragraphs, voice_id, settings=None, voice_sig=None):
         self._check_idle()
@@ -139,6 +145,8 @@ class Session:
 
     def set_section(self, section, model):
         self._need()
+        if section == "scene_plan":
+            self._no_search("changing the scene plan")
         self._check_section(section, model)
         if section == "script":
             old = self.project["paragraphs"]
@@ -155,6 +163,8 @@ class Session:
     def apply_paste(self, text, default_section=None, strict_section=False):
         """Applies pasted JSON. Every section is validated, including the checks that need the open video, before any is applied: all or nothing."""
         items = spec.parse_paste(text, default_section, strict_section)
+        if any(sec == "scene_plan" for sec, _, _ in items):
+            self._no_search("applying a scene plan")                    # before anything is applied: all or nothing
         pending_look = next((m for sec, _, m in reversed(items) if sec == "channel_look"), None)      # a channel_look in the same paste counts for the scene plan after it
         for sec, name, m in items:
             self._check_section(sec, m, pending_look)
@@ -192,23 +202,44 @@ class Session:
     def beats_table(self):
         return beats_mod.table(self.beats())
 
-    def search_visuals(self):
-        """Searches the plan's picture records that have no pick yet; saves visual/candidates.json and contact sheets in visual/sheets/ (sheets are not synced)."""
+    def start_search(self):
+        """Starts the image search in the background (visual/job.py): picture records with no pick and a current sha. Returns the job's state dict."""
         self._need()
         plan = self.sections.get("visual_plan")
         if plan is None:
             raise ValueError("no visual_plan yet: paste one (see docs('visual_plan'))")
-        found, searched, status, warnings = search_mod.search_plan(self.beats(), plan, self.get("channel_look").sources,
-                                                                   os.path.join(self.dir, "visual", "sheets"), self._contact())
-        if found:
-            with self.lock:
-                path = os.path.join(self.dir, "visual", "candidates.json")
-                old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
-                self.save_candidates({**old, **found})
-        if searched:
-            search_mod.write_meta(os.path.join(self.dir, "visual", search_mod.META_NAME), self.get("channel_look").sources, searched, self.beats(), status)
-            self._enq("visual/" + search_mod.META_NAME)
-        return {"searched": searched, "status": status, "warnings": warnings}
+        with self.lock:
+            self._no_search("starting another search")
+            beats = self.beats()
+            todo, sources, warnings = search_mod.plan_todo(beats, plan, self.get("channel_look").sources)
+            contact = self._contact()
+            if not contact:
+                warnings.append("no wikimedia_contact in settings.json: Wikimedia gets a generic User-Agent and may refuse it")
+            self._sjob = job_mod.SearchJob(self.dir, todo, sources, beats, contact, self.lock, self._enq, warnings).start()
+        return self._sjob.snapshot()
+
+    def search_state(self):
+        """{state: idle|running|done|cancelled|failed|interrupted, total, done, current, searched, warnings, error, cancelling, status {source: {state, text, retry_after}}}.
+        Survives a page reload (memory) and an app restart (visual/search_job.json: a saved 'running' becomes 'interrupted')."""
+        self._need()
+        j = self._sjob
+        if j is not None and j.d == self.dir:
+            return j.snapshot()
+        return job_mod.read_saved(self.dir) or {"state": "idle", "total": 0, "done": 0, "current": None, "searched": [], "warnings": [], "error": None,
+                                                 "cancelling": False, "started": None, "finished": None, "status": {}}
+
+    def cancel_search(self):
+        """True if a running search was told to stop (it ends at the next wait or beat; finished beats are kept)."""
+        return bool(self._sjob and self._sjob.cancel())
+
+    def search_visuals(self):
+        """Blocking search (tests, scripts): start_search, wait, same result shape as before. The UI uses start_search/search_state."""
+        self.start_search()
+        j = self._sjob
+        j.join()
+        if j.info["state"] == "failed":
+            raise ValueError(j.info["error"])
+        return {"searched": j.info["searched"], "status": j.status, "warnings": j.info["warnings"]}
 
     def _contact(self):
         return search_mod.read_contact(SETTINGS_FILE, os.path.join(self.shared, "settings.json"))

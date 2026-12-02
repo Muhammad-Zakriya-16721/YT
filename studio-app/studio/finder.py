@@ -54,6 +54,8 @@ def _thumb(url, size=(300, 200), get=None, contact=None):
         im = Image.open(io.BytesIO(r.content)).convert("RGB")
         im.thumbnail(size)
         return im
+    except net.Cancelled:
+        raise
     except Exception:
         return None
 

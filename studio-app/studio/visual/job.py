@@ -1,0 +1,137 @@
+"""Background image search for one video: beat by beat, cancellable, progress and per-source status readable at any time.
+
+Runs in a thread owned by the Session. It writes only under the video folder it was started for (`d`, captured at start), candidates only via
+store.atomic_write_json under the Session's lock, and a small search_job.json so a restart can say "interrupted" instead of showing a stale "running".
+Cancel is checked between beats and inside net.Client waits; beats finished before the cancel are kept.
+"""
+import json
+import os
+import threading
+import time
+
+from .. import assets, finder, net, store
+from . import search as search_mod
+
+JOB_NAME = "search_job.json"
+PUBLIC = ("state", "total", "done", "current", "searched", "warnings", "error", "cancelling", "started", "finished")
+
+
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+class SearchJob:
+    def __init__(self, d, todo, sources, beats, contact, lock, enq, warnings=()):
+        self.d, self.todo, self.sources, self.beats, self.contact = d, todo, tuple(sources), beats, contact
+        self.lock, self.enq = lock, enq
+        self.cancel_ev = threading.Event()
+        self.thread = None
+        self.status = {}                                              # source -> net.SourceStatus (first non-ok outcome kept)
+        self.info = {"state": "running", "total": len(todo), "done": 0, "current": None, "searched": [], "warnings": list(warnings), "error": None,
+                     "cancelling": False, "started": _now(), "finished": None}
+
+    # -------------------------------------------------------------- files
+    def _path(self, name):
+        return os.path.join(self.d, "visual", name)
+
+    def _write_job(self):
+        store.atomic_write_json(self._path(JOB_NAME), {**self.info, "beats": [t["id"] for t in self.todo], "status": net.status_to_json(self.status)})
+        self.enq("visual/" + JOB_NAME)
+
+    def _merge_candidates(self, found):
+        p = self._path("candidates.json")
+        try:
+            with open(p, encoding="utf-8") as f:
+                old = json.load(f)
+        except (OSError, ValueError):
+            old = {}
+        store.atomic_write_json(p, {**old, **{str(k): assets.clean_candidates(v) for k, v in found.items()}})
+        self.enq("visual/candidates.json")
+
+    # -------------------------------------------------------------- control
+    def start(self):
+        with self.lock:
+            self._write_job()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+        return self
+
+    def running(self):
+        return bool(self.thread and self.thread.is_alive())
+
+    def cancel(self):
+        if not self.running():
+            return False
+        with self.lock:
+            self.info["cancelling"] = True
+        self.cancel_ev.set()
+        return True
+
+    def join(self, timeout=None):
+        if self.thread:
+            self.thread.join(timeout)
+
+    def snapshot(self):
+        with self.lock:
+            return {**{k: (list(v) if isinstance(v, list) else v) for k, v in self.info.items()}, "status": net.status_to_json(self.status)}
+
+    # -------------------------------------------------------------- the work
+    def _scrub(self, text):
+        return text.replace(self.contact, "<contact>") if self.contact else text
+
+    def _run(self):
+        state, error = "done", None
+        client = net.Client(self.contact, cancel=self.cancel_ev.is_set)
+        try:
+            os.makedirs(self._path("sheets"), exist_ok=True)
+            for b in self.todo:
+                if self.cancel_ev.is_set():
+                    state = "cancelled"
+                    break
+                with self.lock:
+                    self.info["current"] = b["id"]
+                found, st = finder.find([b], self.sources, get=client)
+                cands = found[b["id"]]
+                finder.contact_sheet(b, cands, self._path(f"sheets/contact_{b['id']}.png"), get=client.get_raw)
+                with self.lock:
+                    self._merge_candidates({b["id"]: cands})
+                    search_mod.merge_status(self.status, st)
+                    self.info["searched"].append(b["id"])
+                    self.info["done"] += 1
+                    self._write_job()
+        except net.Cancelled:
+            state = "cancelled"
+        except Exception as e:
+            state, error = "failed", self._scrub(f"{type(e).__name__}: {e}")[:300]
+        finally:
+            with self.lock:
+                try:
+                    if self.info["searched"]:
+                        search_mod.write_meta(self._path(search_mod.META_NAME), self.sources, self.info["searched"], self.beats, self.status)
+                        self.enq("visual/" + search_mod.META_NAME)
+                except Exception as e:                               # the job must always reach a final state
+                    state, error = "failed", error or self._scrub(f"{type(e).__name__}: {e}")[:300]
+                self.info.update(state=state, error=error, current=None, finished=_now())
+                try:
+                    self._write_job()
+                except OSError:
+                    pass
+
+
+def read_saved(d):
+    """The job file of video folder d as a public dict, or None. A saved 'running' with no live thread is reported (and stored) as 'interrupted'."""
+    p = os.path.join(d, "visual", JOB_NAME)
+    try:
+        with open(p, encoding="utf-8") as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(j, dict) or "state" not in j:
+        return None
+    if j["state"] == "running":
+        j.update(state="interrupted", current=None, cancelling=False, error="the search was interrupted (the app restarted or crashed): search again; finished beats were kept")
+        try:
+            store.atomic_write_json(p, j)
+        except OSError:
+            pass
+    return {**{k: j.get(k) for k in PUBLIC}, "status": j.get("status", {})}

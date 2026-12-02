@@ -19,9 +19,9 @@ def read_contact(*paths):
     return None
 
 
-def search_plan(beats, plan, sources, sheets_dir, contact=None):
-    """Searches the plan's picture records that have no pick yet (a pick like '3.1' must keep its meaning, so records with picks are left alone)
-    and whose sha still matches. Returns (found {beat_id str: [candidate]}, searched ids, status, warnings)."""
+def plan_todo(beats, plan, sources):
+    """-> (todo [{"id","text","queries"}], usable sources, warnings). Picture records with no pick yet (a pick like '3.1' must keep its meaning, so records
+    with picks are left alone) and whose sha still matches the script."""
     sources = [s for s in sources if s in assets.SEARCHERS]
     if not sources:
         raise ValueError("no source with a search is allowed (channel_look.sources)")
@@ -31,6 +31,20 @@ def search_plan(beats, plan, sources, sheets_dir, contact=None):
     stale = [r.beat for r in plan.beats if r.beat not in cur or cur[r.beat].sha != r.sha]
     if stale:
         warnings.append(f"skipped stale beats {stale} (the script changed): rewrite their records")
+    return todo, sources, warnings
+
+
+def merge_status(total, new):
+    """Keeps the first non-ok outcome per source (a later success must not hide an earlier rate limit)."""
+    for k, v in new.items():
+        if total.get(k) in (None, "ok"):
+            total[k] = v
+    return total
+
+
+def search_plan(beats, plan, sources, sheets_dir, contact=None):
+    """Synchronous search used by the CLI. Returns (found {beat_id str: [candidate]}, searched ids, status, warnings)."""
+    todo, sources, warnings = plan_todo(beats, plan, sources)
     if not contact:
         warnings.append("no wikimedia_contact in settings.json: Wikimedia gets a generic User-Agent and may refuse it")
     if not todo:
