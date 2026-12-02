@@ -104,7 +104,7 @@ SOURCE_HOSTS = {                                                       # a decla
     "cleveland": ("openaccess-cdn.clevelandart.org",),
     "aic": ("www.artic.edu",),
     "wellcome": ("iiif.wellcomecollection.org",),
-    "wikimedia": ("upload.wikimedia.org",),
+    "wikimedia": ("upload.wikimedia.org", "thumb.wikimedia.org"),      # thumb.* serves the 1600 px renditions the Commons API returns for iiurlwidth
 }
 
 
