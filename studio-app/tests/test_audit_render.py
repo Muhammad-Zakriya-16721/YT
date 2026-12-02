@@ -68,7 +68,7 @@ except RuntimeError as e: assert "clip encoder failed" in str(e), str(e)
 else: raise AssertionError
 # long text card titles shrink to fit instead of running off the frame
 from studio import generated
-card = generated.frame({"kind": "text_card", "title": "A very long title that would never fit on one line of a phone screen", "text": "", "phase": "all"}, 1.0, 540, 960)
+card = generated.frame({"kind": "text_card", "title": "A very long title that would never fit on one line of a phone screen", "text": ""}, 1.0, 540, 960)
 arr = np.asarray(card).astype(int); lit = np.nonzero((arr.sum(axis=2) > 200).any(axis=0))[0]
 assert lit.min() > 0 and lit.max() < 539, (lit.min(), lit.max())
 print("audit render extras ok")

@@ -70,7 +70,7 @@ from studio import generated
 t0 = _t.time(); out = annotate.render_clip(seg("push", [dict(bx, t0=0.0, t1=1.0)], 1.0), d + "/i.png", 2560, 1440, 10, d + "/hd.mp4"); ta = _t.time() - t0
 sz = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,nb_frames", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip()
 assert sz.startswith("2560,1440"), sz
-g = Seg(0, 1, 1, 1, None, "none"); g.generated = {"kind": "slope", "title": "", "text": "", "phase": "all"}
+g = Seg(0, 1, 1, 1, None, "none"); g.generated = {"kind": "slope", "title": "", "text": ""}
 t0 = _t.time(); out = generated.render_clip(g, 2560, 1440, 10, d + "/hg.mp4"); tg = _t.time() - t0
 assert subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip() == "2560,1440"
 print(f"1440p clips ok (10 frames: annotated {ta:.1f}s, generated {tg:.1f}s)")

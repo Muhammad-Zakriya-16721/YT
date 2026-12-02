@@ -182,15 +182,22 @@ class Annotation(Base):
 
 class Generated(Base):
     """A visual drawn by the app when no real picture exists. Always a labelled schematic or a text card, never a fake photo."""
-    kind: Literal["siphon", "slope", "text_card"] = Field(..., description="siphon = inverted-siphon cross-section (pipe fills, water rises); slope = channel falling gently (not to scale); text_card = a title and small text on a dark card.")
+    kind: Literal["siphon", "slope", "text_card", "diagram"] = Field(..., description="diagram = a drawing you describe in JSON in 'spec' (any subject; see the diagram instructions); siphon / slope = ready-made diagrams (inverted siphon, channel falling gently); text_card = a title and small text on a dark card.")
+    spec: Optional[dict] = Field(None, description="diagram only: the diagram JSON (title, duration, elements, steps; 160x90 canvas). It is checked when you paste it and the errors tell you what to fix.")
     title: str = Field("", max_length=80, description="Heading. text_card: the big text (required). Diagrams: replaces the default heading.")
     text: str = Field("", max_length=120, description="text_card only: the small line under the title (a date, a place).")
-    phase: Literal["all", "fill", "rise"] = Field("all", description="siphon only: 'fill' = the pipe fills down and up; 'rise' = pipe full, the water rises to the level line; 'all' = both.")
 
     @model_validator(mode="after")
     def _card_needs_title(self):
         if self.kind == "text_card" and not self.title.strip():
             raise ValueError("text_card needs a title")
+        if (self.kind == "diagram") != (self.spec is not None):
+            raise ValueError("'spec' goes with kind 'diagram' and only with it")
+        if self.spec is not None:
+            from . import diagram
+            _, errs, _ = diagram.validate(self.spec)
+            if errs:
+                raise ValueError("diagram spec: " + "; ".join(errs[:6]) + (f" (+{len(errs) - 6} more)" if len(errs) > 6 else ""))
         return self
 
 
@@ -392,6 +399,9 @@ def docs(section, example=None):
             example = None
     if example is not None:
         lines += ["", "EXAMPLE (all defaults)", json.dumps({"section": section, "name": "example", "data": example}, indent=2)]
+    if section == "scene_plan":
+        from . import diagram_schema
+        lines += ["", "DIAGRAMS: a scene may have generated {\"kind\": \"diagram\", \"spec\": <object>}. The object follows this reference:", diagram_schema.instructions()]
     return "\n".join(lines)
 
 

@@ -49,6 +49,14 @@ def annotation_focus(sg, margin=0.35, min_size=0.3):
     return {"x": min(max(cx - w / 2, 0.0), 1 - w), "y": min(max(cy - h / 2, 0.0), 1 - h), "w": w, "h": h}
 
 
+def cues_inside(sg, iw, ih, aspect, pad=0.02):
+    """True when every annotation fits inside the window the video will show (the window region_px gives for sg.crop, as fractions)."""
+    x, y, w, h = region_px(sg.crop, iw, ih, aspect)
+    wx0, wy0, wx1, wy1 = x / iw - 1e-6, y / ih - 1e-6, (x + w) / iw + 1e-6, (y + h) / ih + 1e-6
+    return all(e[0] >= wx0 + pad * (wx1 - wx0) and e[2] <= wx1 - pad * (wx1 - wx0) and e[1] >= wy0 and e[3] <= wy1
+               for e in map(_extent, sg.annotations))
+
+
 def make_fit(path, W, H, out):
     """16:9 (or 9:16) still of an awkwardly shaped picture: the whole picture, centred, over a dark blurred copy of itself.
     The background is cropped to the canvas shape BEFORE it is resized and blurred at quarter size, so huge or extreme pictures stay cheap."""
@@ -148,7 +156,7 @@ def _code_sig():
     import hashlib
     h = hashlib.sha1()
     here = os.path.dirname(os.path.abspath(__file__))
-    for name in ("annotate.py", "generated.py", "images.py"):                 # editing a drawing routine must not reuse old clips
+    for name in ("annotate.py", "generated.py", "images.py", "diagram.py", "diagram_schema.py"):                 # editing a drawing routine must not reuse old clips
         with open(os.path.join(here, name), "rb") as f:
             h.update(f.read())
     return h.hexdigest()[:12]
@@ -261,8 +269,8 @@ def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, f
         pth, fit = (clean.get(sg.scene) if orig else None), False
         if pth and not sg.generated:
             landscape = _size(pth)[0] > _size(pth)[1]
-            if not sg.crop and sg.annotations and W < H and landscape:
-                sg.crop = annotation_focus(sg)                                          # vertical video: keep the cues inside the visible window
+            if sg.annotations and W < H and landscape and (not sg.crop or not cues_inside(sg, *_size(pth), W / H)):
+                sg.crop = annotation_focus(sg)                                          # vertical video: keep ALL cues inside the visible window (also when the author's crop would cut one off)
             wants_fit = sg.fit or needs_fit(pth, W, H)
             if sg.auto and wants_fit:
                 sg.crop = None                                                          # sub-crops of a picture shown on bars would show only the bars

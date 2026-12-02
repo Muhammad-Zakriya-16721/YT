@@ -111,18 +111,9 @@
       {
         "paragraph": 4,
         "generated": {
-          "kind": "siphon",
-          "phase": "fill"
+          "kind": "siphon"
         },
         "note": "drawn schematic: pipe fills down and up the valley"
-      },
-      {
-        "paragraph": 5,
-        "generated": {
-          "kind": "siphon",
-          "phase": "rise"
-        },
-        "note": "drawn schematic: water rises to the level line"
       },
       {
         "paragraph": 6,

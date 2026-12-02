@@ -40,6 +40,6 @@ assert np.abs(f[50, 50] - 90).max() <= 4                                        
 # annotated shot (Python frame renderer) and drawn diagram (text card background) keep exact colours as well
 sg = Seg(0, 2, 1, 1, {"x": 1}, "none"); sg.annotations = [dict(kind="highlight", x=.2, y=.2, w=.5, h=.5, color="#2E86C8", anim="fade", at="", start_s=0, duration_s=2, text="", n=1, x2=None, y2=None, t0=0.0, t1=2.0)]
 o3 = R.render([sg], f"{d}/a.wav", None, f"{d}/an.mp4", RS(burn_captions=False), {1: f"{d}/g.png"}); assert np.abs(rgb(o3, 1.0, 100, 100) - 90).max() <= 4        # untouched corner of the grey picture
-gg = Seg(0, 2, 1, 1, None, "none"); gg.generated = {"kind": "text_card", "title": "X", "text": "", "phase": "all"}
+gg = Seg(0, 2, 1, 1, None, "none"); gg.generated = {"kind": "text_card", "title": "X", "text": ""}
 o4 = R.render([gg], f"{d}/a.wav", None, f"{d}/gen.mp4", RS(burn_captions=False), {}); assert np.abs(rgb(o4, 1.0, 10, 10) - np.array(generated.DARK)).max() <= 4, rgb(o4, 1.0, 10, 10)
 print("colour + audio format ok")

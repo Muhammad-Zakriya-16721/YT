@@ -162,6 +162,12 @@ def resolve(plan, paras, look=None, total=None):
             segs.extend(parts)
             if sc.asset is None and sc.generated is None:
                 warnings.append(f"scene {n}: no image yet (placeholder)")
+            if sc.generated is not None and sc.generated.kind != "text_card":
+                from .generated import spec_of
+                run = spec_of(sc.generated.model_dump())["duration"]
+                if run > seg.dur + 0.05:
+                    warnings.append(f"scene {n}: the diagram runs {run:g}s but its shot lasts {seg.dur:.1f}s, so the end is cut off; "
+                                    "shorten the diagram or give the scene more narration")
     seen = {}
     for sg in segs:                                                    # the same picture twice with the same framing looks like a mistake
         if sg.asset:

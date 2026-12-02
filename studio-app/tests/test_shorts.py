@@ -52,9 +52,10 @@ ws = [Word(w, i * 0.3, i * 0.3 + 0.25) for i, w in enumerate("one two three".spl
 assert "Style: Main,Inter,64," in assmod.build_ass(ws, st, 1080, 1920) and "Style: Main,Inter,64," in assmod.build_ass(ws, st, 1920, 1080) and "Style: Main,Inter,128," in assmod.build_ass(ws, st, 3840, 2160)
 assert "PlayResX: 1080" in assmod.build_ass(ws, st, 1080, 1920) and "PlayResY: 1920" in assmod.build_ass(ws, st, 1080, 1920)
 # drawn diagrams are letterboxed on the same parchment in a vertical frame; text cards fill it
-g = generated.frame({"kind": "siphon", "title": "", "text": "", "phase": "all"}, 1.0, 540, 960)
-assert g.size == (540, 960) and tuple(np.asarray(g)[5, 270]) == generated.PARCH and tuple(np.asarray(g)[955, 270]) == generated.PARCH
-assert generated.frame({"kind": "text_card", "title": "1453", "text": "x", "phase": "all"}, 1.0, 540, 960).size == (540, 960)
+from studio import diagram
+g = diagram.render_frame(diagram.validate(generated.spec_of({"kind": "siphon", "title": ""}))[0], 9.0, 540, 960)
+assert g.size == (540, 960) and tuple(np.asarray(g)[5, 270]) == (244, 239, 228) and tuple(np.asarray(g)[955, 270]) == (244, 239, 228)
+assert generated.frame({"kind": "text_card", "title": "1453", "text": "x"}, 1.0, 540, 960).size == (540, 960)
 # the schema carries the new fields and docs mention them
 from studio.spec import docs
 assert "aspect" in docs("render") and "9:16" in docs("render") and "scenes[].fit" in docs("scene_plan")
@@ -90,3 +91,12 @@ S.timeline = _real_tl
 S.apply_paste(json.dumps({"section": "render", "data": {"aspect": "9:16", "resolution": "720p"}}))
 pv = S.style_preview(); assert Image.open(pv).size == (720, 1280), Image.open(pv).size
 print("shorts session ok")
+
+# vertical: an explicit landscape crop that would cut a cue off is replaced by one centred on the cues (Colab test 2026-12-02: spotlight clipped at the edge)
+from studio.timeline import Seg as _Seg
+_sg = _Seg(start=0, end=3, paragraph=1, scene=1, motion="push", crop={"x": 0.05, "y": 0.2, "w": 0.6, "h": 0.5},
+           annotations=[{"kind": "spotlight", "x": 0.42, "y": 0.31, "w": 0.16, "h": 0.34}], asset={"source": "own"})
+assert not R.cues_inside(_sg, 1600, 900, 9 / 16), "old crop should cut the spotlight"
+_sg.crop = R.annotation_focus(_sg)
+assert R.cues_inside(_sg, 1600, 900, 9 / 16), "focus crop must contain it"
+print("cue window ok")

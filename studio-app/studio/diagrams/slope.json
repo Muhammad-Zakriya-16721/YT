@@ -1,0 +1,265 @@
+{
+ "title": "Water needs a gentle, constant slope",
+ "duration": 8.0,
+ "label": "Schematic, not to scale: the slope is exaggerated",
+ "elements": [
+  {
+   "type": "polygon",
+   "id": "ground",
+   "points": [
+    [
+     0,
+     34
+    ],
+    [
+     160,
+     50
+    ],
+    [
+     160,
+     84
+    ],
+    [
+     0,
+     84
+    ]
+   ],
+   "fill": "earth",
+   "color": "brown",
+   "width": 0.5,
+   "layer": 0
+  },
+  {
+   "type": "polyline",
+   "id": "surface",
+   "points": [
+    [
+     0,
+     34
+    ],
+    [
+     160,
+     50
+    ]
+   ],
+   "color": "brown",
+   "width": 0.8,
+   "layer": 1
+  },
+  {
+   "type": "polygon",
+   "id": "channel",
+   "points": [
+    [
+     14,
+     43.5
+    ],
+    [
+     140,
+     56.1
+    ],
+    [
+     140,
+     64.6
+    ],
+    [
+     14,
+     52
+    ]
+   ],
+   "fill": "paper",
+   "color": "ink",
+   "width": 0.5,
+   "layer": 2
+  },
+  {
+   "type": "polyline",
+   "id": "water",
+   "points": [
+    [
+     17,
+     48.9
+    ],
+    [
+     137,
+     60.9
+    ]
+   ],
+   "color": "water",
+   "width": 5.6,
+   "layer": 3
+  },
+  {
+   "type": "polyline",
+   "id": "level",
+   "points": [
+    [
+     14,
+     46.1
+    ],
+    [
+     146,
+     46.1
+    ]
+   ],
+   "color": "gray",
+   "width": 0.35,
+   "dash": true,
+   "layer": 4
+  },
+  {
+   "type": "arrow",
+   "id": "drop",
+   "from": [
+    146,
+    46.1
+   ],
+   "to": [
+    146,
+    58.1
+   ],
+   "color": "red",
+   "width": 0.9,
+   "layer": 5
+  },
+  {
+   "type": "text",
+   "id": "drop_t",
+   "x": 153,
+   "y": 53,
+   "text": "drop",
+   "size": 3.2,
+   "color": "red",
+   "bold": true
+  },
+  {
+   "type": "arrow",
+   "id": "flow",
+   "from": [
+    38,
+    25
+   ],
+   "to": [
+    96,
+    31
+   ],
+   "color": "water",
+   "width": 1.1,
+   "layer": 5
+  },
+  {
+   "type": "text",
+   "id": "flow_t",
+   "x": 67,
+   "y": 18.5,
+   "text": "water flows downhill",
+   "size": 3.4,
+   "color": "water",
+   "bold": true
+  },
+  {
+   "type": "text",
+   "id": "in_t",
+   "x": 14,
+   "y": 31,
+   "text": "inlet",
+   "size": 3.4,
+   "bold": true,
+   "align": "left"
+  },
+  {
+   "type": "text",
+   "id": "out_t",
+   "x": 140,
+   "y": 41,
+   "text": "outlet",
+   "size": 3.4,
+   "bold": true,
+   "align": "right"
+  },
+  {
+   "type": "text",
+   "id": "msg",
+   "x": 80,
+   "y": 76,
+   "text": "a small, steady fall along the whole length",
+   "size": 3.4,
+   "bold": true,
+   "color": "ink"
+  }
+ ],
+ "steps": [
+  {
+   "id": "ground",
+   "action": "fade_in",
+   "start": 0,
+   "duration": 0.6
+  },
+  {
+   "id": "surface",
+   "action": "fade_in",
+   "start": 0,
+   "duration": 0.6
+  },
+  {
+   "id": "channel",
+   "action": "fade_in",
+   "start": 0.5,
+   "duration": 0.6
+  },
+  {
+   "id": "in_t",
+   "action": "fade_in",
+   "start": 1,
+   "duration": 0.4
+  },
+  {
+   "id": "water",
+   "action": "draw_on",
+   "start": 1.2,
+   "duration": 2.8
+  },
+  {
+   "id": "flow",
+   "action": "draw_on",
+   "start": 1.4,
+   "duration": 1.4
+  },
+  {
+   "id": "flow_t",
+   "action": "fade_in",
+   "start": 1.8,
+   "duration": 0.5
+  },
+  {
+   "id": "out_t",
+   "action": "fade_in",
+   "start": 3.4,
+   "duration": 0.4
+  },
+  {
+   "id": "level",
+   "action": "fade_in",
+   "start": 4.2,
+   "duration": 0.5
+  },
+  {
+   "id": "drop",
+   "action": "draw_on",
+   "start": 4.6,
+   "duration": 0.8
+  },
+  {
+   "id": "drop_t",
+   "action": "fade_in",
+   "start": 5.2,
+   "duration": 0.4
+  },
+  {
+   "id": "msg",
+   "action": "fade_in",
+   "start": 5.8,
+   "duration": 0.6
+  }
+ ]
+}
