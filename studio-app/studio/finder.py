@@ -12,16 +12,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
-from . import assets
+from . import assets, net
 
 
-def find(beats, sources=("wellcome", "cleveland", "aic"), per_query=8, keep=12):
+def find(beats, sources=("wellcome", "cleveland", "aic"), per_query=8, keep=12, get=None):
     """beats: [{"id": 1, "text": "...", "queries": ["..", ".."]}]. Returns {beat_id: [candidate dict, ...]} plus a status dict."""
     out, status = {}, {}
     for b in beats:
         seen, lists = set(), []
         for q in b["queries"]:
-            res, st = assets.search(q, list(sources), per_query)
+            res, st = assets.search(q, list(sources), per_query, **({"get": get} if get else {}))
             for k, v in st.items():
                 status[k] = v if status.get(k) in (None, "ok") else status[k]
             lists.append([r for r in res])
@@ -42,14 +42,14 @@ def find(beats, sources=("wellcome", "cleveland", "aic"), per_query=8, keep=12):
                     seen.add(key)
                     merged.append(r)
             i += 1
-        out[b["id"]] = merged[:keep]
+        out[b["id"]] = assets.clean_candidates(merged)[:keep]           # cleaned BEFORE numbering, so sheet numbers and saved lists agree
     return out, status
 
 
-def _thumb(url, size=(300, 200), get=None):
+def _thumb(url, size=(300, 200), get=None, contact=None):
     from PIL import Image
     try:
-        r = (get or requests.get)(url, headers=assets.UA, timeout=30)
+        r = (get or requests.get)(url, headers=net.headers_for(url, contact), timeout=30)
         r.raise_for_status()
         im = Image.open(io.BytesIO(r.content)).convert("RGB")
         im.thumbnail(size)
@@ -58,13 +58,13 @@ def _thumb(url, size=(300, 200), get=None):
         return None
 
 
-def contact_sheet(beat, cands, path, cols=4, cell=(300, 200), get=None):
+def contact_sheet(beat, cands, path, cols=4, cell=(300, 200), get=None, contact=None):
     """One PNG: the beat text on top, then numbered thumbnails with title, source and licence under each."""
     from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.truetype(os.path.join(os.path.dirname(__file__), "fonts", "Inter-Regular.otf"), 13)
     big = ImageFont.truetype(os.path.join(os.path.dirname(__file__), "fonts", "Inter-Bold.otf"), 16)
     with ThreadPoolExecutor(4) as ex:
-        thumbs = list(ex.map(lambda c: _thumb(c["thumb"], cell, get), cands))
+        thumbs = list(ex.map(lambda c: _thumb(c["thumb"], cell, get, contact), cands))
     cw, ch, cap = cell[0] + 12, cell[1] + 62, 0
     head = 70
     rows = max(1, -(-len(cands) // cols))
@@ -86,12 +86,14 @@ def contact_sheet(beat, cands, path, cols=4, cell=(300, 200), get=None):
     return path
 
 
-def run(beats, outdir, sources=("wellcome", "cleveland", "aic"), **kw):
-    """Search every beat, write contact_<id>.png and candidates.json into outdir. Returns (candidates, status)."""
+def run(beats, outdir, sources=("wellcome", "cleveland", "aic"), contact=None, client=None, **kw):
+    """Search every beat, write contact_<id>.png and candidates.json into outdir. Returns (candidates, status).
+    contact = Wikimedia contact (sent only to Wikimedia hosts); one net.Client (rate limits, retries, circuit breaker) serves searches and thumbnails."""
     os.makedirs(outdir, exist_ok=True)
-    cands, status = find(beats, sources, **kw)
+    client = client or net.Client(contact)
+    cands, status = find(beats, sources, get=client, **kw)
     for b in beats:
-        contact_sheet(b, cands[b["id"]], os.path.join(outdir, f"contact_{b['id']}.png"))
+        contact_sheet(b, cands[b["id"]], os.path.join(outdir, f"contact_{b['id']}.png"), get=client.get_raw)
     with open(os.path.join(outdir, "candidates.json"), "w", encoding="utf-8") as f:
         json.dump({str(k): v for k, v in cands.items()}, f, indent=1, ensure_ascii=False)
     return cands, status

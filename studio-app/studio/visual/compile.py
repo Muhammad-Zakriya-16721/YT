@@ -1,7 +1,7 @@
 """visual_plan + beats + search results -> scene_plan dict. Pure and deterministic. Nothing the AI wrote becomes an Asset: pictures are copied from the search results."""
 from pydantic import ValidationError
 
-from .. import spec
+from .. import assets, spec
 from .beats import anchor_at
 
 ASSET_KEYS = ("source", "id", "url", "page_url", "title", "creator", "licence", "credit")
@@ -10,7 +10,7 @@ ASSET_KEYS = ("source", "id", "url", "page_url", "title", "creator", "licence", 
 def _asset(cand, look):
     """-> (asset dict, error text). Built from an explicit key list; spec.Asset enforces host, licence and credit."""
     try:
-        a = spec.Asset.model_validate({k: cand[k] for k in ASSET_KEYS if cand.get(k) is not None})
+        a = spec.Asset.model_validate({k: (assets.clean_text(cand[k], assets.CAPS[k]) if k in assets.CAPS else cand[k]) for k in ASSET_KEYS if cand.get(k) is not None})
     except (ValidationError, KeyError, TypeError) as e:
         return None, (e.errors()[0]["msg"] if isinstance(e, ValidationError) else f"incomplete search result ({e!r})")
     if a.source not in look.sources:
@@ -77,10 +77,14 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look):
             else:
                 phrase, idx = anchor_at(words, idx, cursor.get(b.paragraph, 0))
                 if phrase is None or idx <= last:
-                    if j == 0:
-                        problems.append(("block", f"{tag}: cannot find a unique starting phrase in paragraph {b.paragraph}"))
-                    continue                                            # an extra pick that cannot be placed is merged away
-                cursor[b.paragraph] = idx + 1
+                    if j == 0:                                          # no unique phrase: the scene is spaced evenly by timeline.resolve instead
+                        problems.append(("warn", f"{tag}: no unique starting phrase in paragraph {b.paragraph}, timing of this scene is approximate"))
+                        phrase, idx = "", b.tok0
+                    else:
+                        problems.append(("warn", f"{tag}: extra pick {j + 1} could not be placed and was left out"))
+                        continue
+                else:
+                    cursor[b.paragraph] = idx + 1
             last = idx
             scenes.append({"paragraph": b.paragraph, "starts_at": phrase, "beat": b.id, "note": r.note, **show})
     if any(lv == "block" for lv, _ in problems):

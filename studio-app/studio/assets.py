@@ -15,7 +15,9 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 
-UA = {"User-Agent": "VoiceStudio/1.0 (personal research tool)", "AIC-User-Agent": "VoiceStudio/1.0 (personal research tool)"}
+from . import net
+
+UA = {"User-Agent": "VoiceStudio/1.0 (personal research tool)", "AIC-User-Agent": "VoiceStudio/1.0 (personal research tool)"}   # generic; never mutated (net.headers_for adds the Wikimedia contact per request)
 JUNK = ("coin", "medal", "token", "stamp", "seal", "jewel", "ring")      # museum searches return these first for Roman topics (measured)
 
 
@@ -137,8 +139,8 @@ def search_commons(q, n=12, get=_get):
 SEARCHERS = {"cleveland": search_cleveland, "aic": search_aic, "wellcome": search_wellcome, "wikimedia": search_commons}
 
 
-def search(q, sources, n=12):
-    """Returns (results, status) where status[source] = 'ok' or an error message (a failing source never hides the others)."""
+def search(q, sources, n=12, get=None):
+    """Returns (results, status) where status[source] = 'ok' or an error message (a failing source never hides the others). get = net.Client for polite requests."""
     res, status = [], {}
     for s in sources:
         fn = SEARCHERS.get(s)
@@ -146,7 +148,7 @@ def search(q, sources, n=12):
             status[s] = "search for this source is not built yet"
             continue
         try:
-            r = fn(q, n)
+            r = fn(q, n, get=get) if get else fn(q, n)
             res += r
             status[s] = "ok"
         except Exception as e:
@@ -177,7 +179,7 @@ def check_url(url, allow_http=False, allow_private=False):
     return url
 
 
-def fetch(asset, folder, allow_http=False, timeout=60, allow_private=False):
+def fetch(asset, folder, allow_http=False, timeout=60, allow_private=False, contact=None):
     """Downloads one asset into folder (cached by URL). Public https only (redirects are re-checked), size and pixel caps, JPEG/PNG/WEBP only,
     and the stored file is upright 8-bit RGB. Errors never echo internal addresses. Returns the local path."""
     from PIL import Image
@@ -190,7 +192,7 @@ def fetch(asset, folder, allow_http=False, timeout=60, allow_private=False):
             return base + ext
     try:
         for _ in range(MAX_REDIRECTS + 1):
-            r = requests.get(url, headers=UA, timeout=timeout, stream=True, allow_redirects=False)
+            r = requests.get(url, headers=net.headers_for(url, contact), timeout=timeout, stream=True, allow_redirects=False)
             if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("Location"):
                 url = check_url(urljoin(url, r.headers["Location"]), allow_http, allow_private)
                 r.close()
@@ -246,3 +248,28 @@ def rights_entry(asset, path=None):
         e["file"] = os.path.basename(path)
         e["size_px"] = list(image_size(path))
     return e
+
+
+# ---- text that comes from outside (museum / Commons records) is data, never instructions
+_INSTR = re.compile(r"ignore\s+(all\s+)?(the\s+)?(previous|above|prior)|disregard\s+(all\s+)?(the\s+)?(previous|above|prior)|system\s+prompt|you\s+are\s+now|<\s*/?\s*(system|assistant|user)\b", re.I)
+
+
+def clean_text(s, n):
+    """One line, no control / bidi / zero-width characters, at most n characters."""
+    import unicodedata
+    s = "".join(" " if c in "\r\n\t" else c for c in str(s or ""))
+    s = "".join(c for c in s if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Zl", "Zp"))
+    return " ".join(s.split())[:n]
+
+
+CAPS = {"title": 80, "creator": 60, "credit": 200}
+
+
+def clean_candidates(cands):
+    """Cleaned copies of search results; a result whose text reads like instructions to an AI is dropped (simple pattern check, not a guarantee)."""
+    out = []
+    for c in cands:
+        d = {**c, **{k: clean_text(c.get(k), n) for k, n in CAPS.items() if k in c}}
+        if not any(_INSTR.search(str(c.get(k) or "")) for k in CAPS):
+            out.append(d)
+    return out

@@ -127,12 +127,13 @@ def resolve_scenes(texts, show=None):
 # a beat that starts with a digit
 bs_, sc_, _ = resolve_scenes(["The crew arrived early in the morning of that day. 1,000 men built the arches in Nîmes before the winter ended."])
 assert len(bs_) == 2 and sc_[1][0]["starts_at"].startswith("1,000") and abs(sc_[1][1] - sc_[1][2]["words"][bs_[1].tok0][1]) < 1e-6
-# two identical sentences in one paragraph: placeable when text follows, blocked (not mis-timed) when they end the paragraph
+# two identical sentences in one paragraph: placeable when text follows, warned (approximate timing) when they end the paragraph
 S1 = "The water ran down the long channel to the city."
 bs_, sc_, _ = resolve_scenes([S1 + " " + S1 + " Then it stopped at the old gate in the wall."])
 assert len(bs_) == 3 and bs_[0].sha == bs_[1].sha and abs(sc_[1][1] - sc_[1][2]["words"][bs_[1].tok0][1]) < 1e-6
 bs_, sc_, pr = resolve_scenes([S1 + " " + S1])
-assert sc_ is None and any("unique starting phrase" in t for lv, t in pr), pr
+assert sc_ and [x[0]["starts_at"] for x in sc_] == ["", ""] and any(lv == "warn" and "approximate" in t for lv, t in pr), pr   # no unique phrase: evenly spaced, with a warning
+assert sc_[1][1] > sc_[0][1]
 # a paragraph that is only a pause marker: one empty beat, still gets a scene
 bs_, sc_, pr = resolve_scenes(["The arches carried the water across the valley.", "[pause 2]", "The channel ran on below the hill."])
 assert [b.n_tok for b in bs_] == [8, 0, 7] and bs_[1].text == "" and [s[0]["paragraph"] for s in sc_] == [1, 2, 3], (bs_, pr)
@@ -179,8 +180,9 @@ print("render snapshot ok")
 # ======== B2 search_visuals: queries -> candidates.json + sheets (not synced); contact only in the User-Agent
 rec = Rec(); S = mk(DEMO, 6, rec); bs = S.beats()
 calls = []
-def fake_search(q, n=12): calls.append(q); return [cand(len(calls), k, id=f"File:c{len(calls)}_{k}.jpg", title=f"{q} {k}") for k in (1, 2, 3)]
-assets.SEARCHERS = {"wikimedia": fake_search, "cleveland": lambda q, n=12: []}
+contacts = []
+def fake_search(q, n=12, get=None): calls.append(q); contacts.append(get.contact); return [cand(len(calls), k, id=f"File:c{len(calls)}_{k}.jpg", title=f"{q} {k}") for k in (1, 2, 3)]
+assets.SEARCHERS = {"wikimedia": fake_search, "cleveland": lambda q, n=12, get=None: []}
 finder._thumb = lambda *a, **k: None
 recs = {b.id: {"beat": b.id, "sha": b.sha, "show": "picture", "queries": [f"query {b.id}"]} for b in bs}
 recs[2] = {"beat": 2, "sha": bs[1].sha, "show": "card", "card": {"title": "x"}}
@@ -192,14 +194,32 @@ buf = io.StringIO()
 with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
     res = S.search_visuals()
 assert CONTACT not in json.dumps(res, default=str) and CONTACT not in buf.getvalue() and not res["warnings"], res
-assert assets.UA["User-Agent"] == f"VoiceStudio/0.1 ({CONTACT})", "contact goes into the User-Agent"
+assert set(contacts) == {CONTACT} and assets.UA == OLD_UA, "the Client carries the contact; the global UA is untouched"
 assert sorted(calls) == [f"query {i}" for i in (1, 4, 5, 6)], calls               # not the card, not the already-picked beat
 c = json.load(open(os.path.join(S.dir, "visual", "candidates.json")))
 assert sorted(c) == ["1", "3", "4", "5", "6"] and c["3"][0]["id"] == "File:c3_1.jpg" and len(c["1"]) == 3
 assert all(os.path.exists(os.path.join(S.dir, "visual", "sheets", f"contact_{i}.png")) for i in (1, 4, 5, 6))
 assert "visual/candidates.json" in rec.got and not any("sheets" in r for r in rec.got), rec.got
 # no settings anywhere: generic User-Agent and a warning (that never contains an address)
-assets.UA.clear(); assets.UA.update(OLD_UA); os.unlink(sf)
-res = S.search_visuals(); assert any("wikimedia_contact" in w for w in res["warnings"]) and assets.UA == OLD_UA, res
-assets.UA.update(OLD_UA)
+os.unlink(sf); contacts.clear(); S.save_candidates({})
+res = S.search_visuals(); assert any("wikimedia_contact" in w for w in res["warnings"]) and set(contacts) == {None}, res
 print("B2 ok")
+
+# ======== licence/source re-checked at fetch and in check_ready (channel_look can change after the plan was written)
+S = mk(["Hello there world, this is a test.", "The Romans chose to build, and the arches carried water."], 7)
+S.engine.start(); S.engine.join(60)
+S.set_section("scene_plan", spec.validate("scene_plan", {"scenes": [{"paragraph": 1, "asset": asset(1)}, {"paragraph": 2, "asset": asset(4)}]}))
+fetched = []; _f = assets.fetch; assets.fetch = lambda a, folder, **k: (fetched.append(a["id"]), _f(a, folder))[1]
+assert not [t for lv, t in S.check_ready() if "no longer allowed" in t] and S.fetch_images()[2] == [] and len(fetched) == 2
+S.apply_paste(json.dumps({"section": "channel_look", "data": {"sources": ["cleveland"]}})); fetched.clear()
+assert any(lv == "block" and "scene 1: source 'wikimedia' is no longer allowed" in t for lv, t in S.check_ready())
+paths, _, probs = S.fetch_images(); assert not paths and fetched == [] and len(probs) == 2, (paths, probs)
+try: S.render("draft")
+except ValueError as e: assert "cannot render" in str(e) and "no longer allowed" in str(e)
+else: raise AssertionError
+S.apply_paste(json.dumps({"section": "channel_look", "data": {"licences": ["CC0"]}}))
+S.apply_paste(json.dumps({"section": "channel_look", "data": {"sources": ["wikimedia"], "licences": ["CC0"]}}))
+assert any("licence 'PD' is no longer allowed" in t for lv, t in S.check_ready() if lv == "block")
+S.apply_paste(json.dumps({"section": "channel_look", "data": {}})); assert not [t for lv, t in S.check_ready() if "no longer allowed" in t]
+assets.fetch = _f
+print("licence recheck ok")

@@ -99,3 +99,8 @@ def anchor_at(words, idx, after=0):
 def anchor(beat, words, prev_idx=0):
     """starts_at phrase for this beat, searched from prev_idx like timeline.resolve does; None if it cannot be placed."""
     return anchor_at(words, beat.tok0, prev_idx)[0]
+
+
+def table(beats):
+    """Plain text an AI copies beat numbers and shas from."""
+    return "\n".join(["id | paragraph | sha | est_s | text"] + [f"{b.id} | {b.paragraph} | {b.sha} | {b.est_s} | {b.text}" for b in beats])

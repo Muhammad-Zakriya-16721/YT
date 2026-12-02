@@ -19,4 +19,4 @@ User is token-limited: short replies. Build sessions work on a branch (`slice1`)
 `studio-app/settings.json` (gitignored, NOT in the repo) holds `wikimedia_contact`: a throwaway email the user gave 2026-12-02. Ask the user for it again in a new session; the code reads it from that file or from Drive `VoxCPM_Studio/settings.json`, never hard-coded, never logged.
 
 ## Status
-Colab full test (`deliver/colab_full_test.ipynb`) awaiting user run on 2nd Google account; polished UI starts after it. Colab MCP postponed.
+Colab full test PASSED 2026-12-02. Slice 1 (beats -> visual_plan -> scene_plan, search, CLI `python3 -m studio.visual.cli`) done on branch `slice1`; next: video 1 visual_plan round with Claude, then polished UI. Colab MCP postponed.

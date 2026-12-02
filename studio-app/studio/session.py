@@ -9,9 +9,9 @@ import re
 import threading
 import time
 
-from . import assets, ass, finder, package, render, spec, store, timeline
+from . import assets, ass, package, render, spec, store, timeline
 from .subtitles import Word
-from .visual import beats as beats_mod, compile as compile_mod
+from .visual import beats as beats_mod, compile as compile_mod, search as search_mod
 
 VIDEO_SECTIONS = ("subtitle_style", "channel_look", "render", "scene_plan", "package")
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "settings.json")   # studio-app/settings.json, gitignored
@@ -190,56 +190,32 @@ class Session:
         return beats_mod.split_beats([q["text"] for q in self.project["paragraphs"]], self.engine._pron())
 
     def beats_table(self):
-        return "\n".join(["id | paragraph | sha | est_s | text"] + [f"{b.id} | {b.paragraph} | {b.sha} | {b.est_s} | {b.text}" for b in self.beats()])
-
-    def _contact(self):
-        for path in (SETTINGS_FILE, os.path.join(self.shared, "settings.json")):
-            try:
-                with open(path, encoding="utf-8") as f:
-                    c = (json.load(f).get("wikimedia_contact") or "").strip()
-            except (OSError, ValueError, AttributeError):
-                continue
-            if c and not any(ch in c for ch in "\r\n()"):
-                return c
-        return None
+        return beats_mod.table(self.beats())
 
     def search_visuals(self):
-        """Searches the plan's picture records that have no pick yet (queries -> numbered results), saves visual/candidates.json and
-        contact sheets in visual/sheets/ (not synced). Records that already have picks keep their results, so a pick like '3.1' never changes meaning."""
+        """Searches the plan's picture records that have no pick yet; saves visual/candidates.json and contact sheets in visual/sheets/ (sheets are not synced)."""
         self._need()
-        plan, look = self.sections.get("visual_plan"), self.get("channel_look")
+        plan = self.sections.get("visual_plan")
         if plan is None:
             raise ValueError("no visual_plan yet: paste one (see docs('visual_plan'))")
-        sources = [s for s in look.sources if s in assets.SEARCHERS]
-        if not sources:
-            raise ValueError("channel_look.sources has no source with a search yet")
-        cur, warnings = {b.id: b for b in self.beats()}, []
-        todo = [{"id": r.beat, "text": cur[r.beat].text, "queries": r.queries} for r in plan.beats
-                if r.show == "picture" and not r.picks and r.beat in cur and cur[r.beat].sha == r.sha]
-        stale = [r.beat for r in plan.beats if r.beat not in cur or cur[r.beat].sha != r.sha]
-        if stale:
-            warnings.append(f"skipped stale beats {stale} (the script changed): rewrite their records")
-        contact = self._contact()
-        if contact:
-            assets.UA["User-Agent"] = f"VoiceStudio/0.1 ({contact})"
-        else:
-            warnings.append("no wikimedia_contact in studio-app/settings.json or VoxCPM_Studio/settings.json: using a generic User-Agent, Wikimedia may refuse it")
-        if not todo:
-            return {"searched": [], "status": {}, "warnings": warnings}
-        sheets = os.path.join(self.dir, "visual", "sheets")
-        found, status = finder.run(todo, sheets, tuple(sources))
-        with self.lock:
-            path = os.path.join(self.dir, "visual", "candidates.json")
-            old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
-            self.save_candidates({**old, **{str(k): v for k, v in found.items()}})
-        return {"searched": [t["id"] for t in todo], "status": status, "warnings": warnings}
+        found, searched, status, warnings = search_mod.search_plan(self.beats(), plan, self.get("channel_look").sources,
+                                                                   os.path.join(self.dir, "visual", "sheets"), self._contact())
+        if found:
+            with self.lock:
+                path = os.path.join(self.dir, "visual", "candidates.json")
+                old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+                self.save_candidates({**old, **found})
+        return {"searched": searched, "status": status, "warnings": warnings}
+
+    def _contact(self):
+        return search_mod.read_contact(SETTINGS_FILE, os.path.join(self.shared, "settings.json"))
 
     def save_candidates(self, cands):
         """Search results {beat_id: [candidate, ...]} (finder.run's candidates.json) that visual_plan picks like '12.3' refer to."""
         self._need()
         if not isinstance(cands, dict) or not all(isinstance(v, list) for v in cands.values()):
             raise ValueError("candidates must be {beat_id: [candidate, ...]}")
-        store.atomic_write_json(os.path.join(self.dir, "visual", "candidates.json"), {str(k): v for k, v in cands.items()})
+        store.atomic_write_json(os.path.join(self.dir, "visual", "candidates.json"), {str(k): assets.clean_candidates(v) for k, v in cands.items()})
         self._enq("visual/candidates.json")
 
     def compile_visuals(self):
@@ -282,6 +258,17 @@ class Session:
             return [], ["no scene plan yet: paste one, or ask an AI using the scene_plan instructions"]
         return timeline.resolve(plan, spans, self.get("channel_look"), total=spans[-1]["end"])
 
+    def _disallowed(self, plan):
+        """['scene N: ...'] for assets that channel_look no longer allows (the look can change after the plan was written)."""
+        look, out = self.get("channel_look"), []
+        for n, sc in enumerate(plan.scenes if plan else [], 1):
+            a = sc.asset
+            if a and a.source not in look.sources:
+                out.append(f"scene {n}: source '{a.source}' is no longer allowed by channel_look.sources")
+            elif a and a.licence not in look.licences:
+                out.append(f"scene {n}: licence '{a.licence}' is no longer allowed by channel_look.licences")
+        return out
+
     def fetch_images(self, on_status=None, plan=None):
         """Downloads every asset in the plan, writes rights.json. Returns (paths by scene number, rights entries, problems)."""
         self._need()
@@ -290,12 +277,14 @@ class Session:
             raise ValueError("no scene plan")
         paths, rights, problems = {}, [], []
         folder = os.path.join(self.dir, "images")
+        bad = self._disallowed(plan)
+        problems += bad
         for n, sc in enumerate(plan.scenes, 1):
-            if not sc.asset:
+            if not sc.asset or any(t.startswith(f"scene {n}: ") for t in bad):
                 continue
             a = sc.asset.model_dump()
             try:
-                p = assets.fetch(a, folder)
+                p = assets.fetch(a, folder, contact=self._contact())
             except Exception as e:
                 problems.append(f"scene {n}: could not fetch ({e})")
                 continue
@@ -332,6 +321,7 @@ class Session:
                 out.append(("block", "the combined audio is older than a paragraph's audio: press Generate voice again to rebuild it"))
         if not self.engine.global_words():
             out.append(("warn", "no word timings: captions will be missing"))
+        out += [("block", t) for t in self._disallowed(self.sections.get("scene_plan"))]
         segs, warns = self.timeline()
         if not segs:
             out += [("block", w) for w in warns]
@@ -375,7 +365,7 @@ class Session:
             plan = self.sections.get("scene_plan")                      # one snapshot: a compile between the two reads must not mix two plans
             segs, _ = self.timeline(plan)
             paths, _, problems = self.fetch_images(plan=plan)
-            missing = [p for p in problems if "could not fetch" in p]
+            missing = [p for p in problems if "could not fetch" in p or "no longer allowed" in p]
             if missing:                                                 # never ship a dark card where an image should be
                 raise RuntimeError("render stopped, images missing: " + "; ".join(missing))
             if rs.outro_s and kind != "draft":

@@ -17,3 +17,10 @@ and on Colab with the real models.
 | `preview.py` | Page that plays the episode and highlights each word, to check timing by ear |
 
 Run all tests: `python3 tests/run_all.py`. Real-model checks: upload the zip to Drive and run `colab_acceptance.ipynb`.
+
+## Release zip for the Colab notebooks
+1. `cd studio-app && python3 make_zip.py` writes `voice-studio-core.zip` (studio/, fonts, demo/, make_*.py; no tests, no settings.json).
+2. Upload it to Google Drive: `My Drive/VoxCPM_Studio/` (replace the old file).
+3. Put `settings.json` (`{"wikimedia_contact": "<throwaway email>"}`) in the same Drive folder; it is never in the zip or the repo.
+4. In Colab: Runtime > Run all (the notebook unzips to `/content/core`).
+5. Rebuild and re-upload the zip after every code change.
