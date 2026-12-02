@@ -154,11 +154,11 @@ def drawn_frame(S, card, height=360):
 
 
 # ------------------------------------------------------------------ actions (each returns a Msg)
-def drop_file(S, beat, path):
+def drop_file(S, beat, path, name=None):
     """A file was dropped on a card: copy it into the project NOW, validate, attach. Origin / AI class are asked for afterwards (Adjust); the beat stays 'blocked' until they are set."""
     if not path:
         return U.Msg("info", "")
-    _, err = _guard(S, lambda: S.attach_media(beat, path, orig_name=os.path.basename(path)))
+    _, err = _guard(S, lambda: S.attach_media(beat, path, orig_name=name or os.path.basename(path)))
     if err:
         return err
     e = S.media().items()[-1]

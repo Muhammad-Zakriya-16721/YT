@@ -30,3 +30,8 @@
 - UI-MAIN M2: claim tags drawn: legend, disputed, speculation (documented draws nothing). The brief named Legend/Disputed; speculation was in the allowed values so it also gets a tag.
 - UI-MAIN: Gradio's Checkbox toggles on Enter; Ctrl+Enter is now caught in the capture phase so it never toggles a focused checkbox or inserts a line in a code box.
 - UI-MAIN: archive "Add as an extra picture" could not be reproduced in the real browser (1.1 + 1.3 stayed picked); a regression check is in tests/playwright_picks_bugs.py. If it still replaces on Colab, send the Picks table and the plan JSON after the click.
+
+## M3 final-look redo (2026-12-02)
+- Bug found by the browser test: "Save settings" must read all fields before the first server reply (a redraw reset the other fields). Fixed; also unsaved field edits + open Adjust sections survive a poll redraw.
+- Idea: Gradio max-width 1280 leaves a band at 1440; widening the container (app.py) would use the space but affects all tabs.
+- Idea: "Out" point field and "Open Flow" link left out (no verified URL / no Out in spec).

@@ -124,7 +124,7 @@ def build(root, S: Session, models=None):
 
             # ------------------------------------------------ visuals
             with gr.Tab("Visuals"):
-                mui = media_ui.layout()
+                mui = media_ui.layout(S)
                 with gr.Accordion("Search archives (optional)", open=False):
                     gr.Markdown("The archive search (museums and Wikimedia Commons) is on hold: it works as before, but your own pictures, GIFs and clips above are the main source.")
                     vis = visuals_ui.layout()
@@ -196,7 +196,7 @@ def build(root, S: Session, models=None):
             voice = voices.load_voice(S.shared, v) if v else None
             S.new_video(c, n, t, paras, v, voice_sig=voices.signature(voice) if voice else None)
             return f"Created EP{int(n):02d}: {len(paras)} paragraphs"
-        new_ev = new_btn.click(_safe(do_new), [ch, num, ttl, script_txt, voice_dd], status).then(
+        new_btn.click(_safe(do_new), [ch, num, ttl, script_txt, voice_dd], status).then(
             lambda: gr.update(choices=list_videos(root)), None, video_pick)
 
         def do_info():
@@ -311,7 +311,6 @@ def build(root, S: Session, models=None):
             return txt, out
         timer.tick(rtick, None, [rstat, video])
         visuals_ui.wire(vis, S, open_btn, demo, timer)
-        media_ui.wire(mui, S, demo, timer, open_btn, new_ev)
         visuals_ui.wire_checklist(chk, S)
 
         def do_pk():
