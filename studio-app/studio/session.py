@@ -9,7 +9,7 @@ import re
 import threading
 import time
 
-from . import assets, ass, finder, net, package, packets as packets_mod, render, spec, store, timeline
+from . import assets, ass, finder, media as media_mod, net, package, packets as packets_mod, render, spec, store, timeline
 from .subtitles import Word
 from .visual import beats as beats_mod, checks as checks_mod, compile as compile_mod, job as job_mod, search as search_mod, state as state_mod
 
@@ -399,6 +399,16 @@ class Session:
         if plan is None:
             raise ValueError("no visual_plan yet: paste one in step 2")
         return packets_mod.picks_packet(self.project["title"], self.beats(), plan, self._candidates())
+
+    # ------------------------------------------------------------ user media (studio/media.py): pictures, GIFs, clips the user made or generated
+    def media(self):
+        """The registry of this video's media (<video>/media.json + <video>/media/). Files are queued for the Drive copy; posters and previews are rebuilt on demand."""
+        self._need()
+        return media_mod.Registry(self.dir, enq=self._enq, lock=self.lock)
+
+    def import_media(self, path, **fields):
+        """Copies an uploaded file into the project IMMEDIATELY (Gradio's temp file vanishes on restart), validates it and registers it. Raises media.MediaError (a ValueError)."""
+        return self.media().import_file(path, **fields)
 
     def _candidates(self):
         cp = os.path.join(self.dir, "visual", "candidates.json")
