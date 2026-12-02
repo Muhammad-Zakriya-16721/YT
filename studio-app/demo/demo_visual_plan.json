@@ -1,0 +1,393 @@
+{
+ "section": "visual_plan",
+ "name": "demo plan",
+ "data": {
+  "beats": [
+   {
+    "beat": 1,
+    "sha": "43a40e87",
+    "show": "picture",
+    "queries": [
+     "Roman aqueduct",
+     "Pont du Gard"
+    ],
+    "note": "opening establishing picture"
+   },
+   {
+    "beat": 2,
+    "sha": "c18aa3af",
+    "show": "card",
+    "card": {
+     "title": "A gentle slope",
+     "text": "gravity does the work"
+    }
+   },
+   {
+    "beat": 3,
+    "sha": "84533dfd",
+    "show": "picture",
+    "queries": [
+     "Roman aqueduct arches valley",
+     "Aqueduct of Segovia"
+    ]
+   },
+   {
+    "beat": 4,
+    "sha": "c556958e",
+    "show": "picture",
+    "queries": [
+     "Roman lead pipe",
+     "inverted siphon aqueduct"
+    ]
+   },
+   {
+    "beat": 5,
+    "sha": "929b2dda",
+    "show": "diagram",
+    "diagram": {
+     "title": "Inverted siphon: water finds its level",
+     "duration": 9.0,
+     "label": "Schematic, not to scale - not a historical record",
+     "elements": [
+      {
+       "type": "polygon",
+       "id": "ground",
+       "points": [
+        [
+         0,
+         30
+        ],
+        [
+         28,
+         30
+        ],
+        [
+         42,
+         44
+        ],
+        [
+         56,
+         58
+        ],
+        [
+         70,
+         64
+        ],
+        [
+         90,
+         64
+        ],
+        [
+         104,
+         58
+        ],
+        [
+         118,
+         44
+        ],
+        [
+         132,
+         32
+        ],
+        [
+         160,
+         32
+        ],
+        [
+         160,
+         84
+        ],
+        [
+         0,
+         84
+        ]
+       ],
+       "fill": "earth",
+       "color": "brown",
+       "width": 0.5,
+       "layer": 0
+      },
+      {
+       "type": "polyline",
+       "id": "pipe",
+       "points": [
+        [
+         30,
+         28.5
+        ],
+        [
+         42,
+         42.5
+        ],
+        [
+         56,
+         56.5
+        ],
+        [
+         70,
+         62.5
+        ],
+        [
+         90,
+         62.5
+        ],
+        [
+         104,
+         56.5
+        ],
+        [
+         118,
+         42.5
+        ],
+        [
+         130,
+         30.5
+        ]
+       ],
+       "color": "ink",
+       "width": 2.6,
+       "layer": 2
+      },
+      {
+       "type": "polyline",
+       "id": "pipe_in",
+       "points": [
+        [
+         30,
+         28.5
+        ],
+        [
+         42,
+         42.5
+        ],
+        [
+         56,
+         56.5
+        ],
+        [
+         70,
+         62.5
+        ],
+        [
+         90,
+         62.5
+        ],
+        [
+         104,
+         56.5
+        ],
+        [
+         118,
+         42.5
+        ],
+        [
+         130,
+         30.5
+        ]
+       ],
+       "color": "paper",
+       "width": 1.6,
+       "layer": 3
+      },
+      {
+       "type": "polyline",
+       "id": "flow",
+       "points": [
+        [
+         30,
+         28.5
+        ],
+        [
+         42,
+         42.5
+        ],
+        [
+         56,
+         56.5
+        ],
+        [
+         70,
+         62.5
+        ],
+        [
+         90,
+         62.5
+        ],
+        [
+         104,
+         56.5
+        ],
+        [
+         118,
+         42.5
+        ],
+        [
+         130,
+         30.5
+        ]
+       ],
+       "color": "water",
+       "width": 1.6,
+       "layer": 4
+      },
+      {
+       "type": "water",
+       "id": "tank_in",
+       "x": 12,
+       "y": 22,
+       "w": 18,
+       "h": 8,
+       "level": 0.75,
+       "fill": "water",
+       "color": "ink",
+       "width": 0.5,
+       "visible": true,
+       "layer": 2
+      },
+      {
+       "type": "water",
+       "id": "tank_out",
+       "x": 130,
+       "y": 22,
+       "w": 18,
+       "h": 10,
+       "level": 0,
+       "fill": "water",
+       "color": "ink",
+       "width": 0.5,
+       "visible": true,
+       "layer": 2
+      },
+      {
+       "type": "polyline",
+       "id": "level",
+       "points": [
+        [
+         30,
+         24
+        ],
+        [
+         130,
+         24
+        ]
+       ],
+       "color": "gray",
+       "width": 0.35,
+       "dash": true,
+       "layer": 5
+      },
+      {
+       "type": "text",
+       "id": "in_t",
+       "x": 21,
+       "y": 17,
+       "text": "inlet tank",
+       "size": 3.4,
+       "bold": true
+      },
+      {
+       "type": "text",
+       "id": "out_t",
+       "x": 139,
+       "y": 17,
+       "text": "outlet tank",
+       "size": 3.4,
+       "bold": true
+      },
+      {
+       "type": "text",
+       "id": "lvl_t",
+       "x": 80,
+       "y": 19,
+       "text": "water rises to the same height",
+       "size": 3.6,
+       "bold": true,
+       "color": "water"
+      },
+      {
+       "type": "text",
+       "id": "pipe_t",
+       "x": 80,
+       "y": 76,
+       "text": "pressure pipe down and up the valley",
+       "size": 3.4,
+       "bold": true
+      }
+     ],
+     "steps": [
+      {
+       "id": "ground",
+       "action": "fade_in",
+       "start": 0,
+       "duration": 0.6
+      },
+      {
+       "id": "pipe",
+       "action": "fade_in",
+       "start": 0.4,
+       "duration": 0.5
+      },
+      {
+       "id": "pipe_in",
+       "action": "fade_in",
+       "start": 0.4,
+       "duration": 0.5
+      },
+      {
+       "id": "in_t",
+       "action": "fade_in",
+       "start": 0.8,
+       "duration": 0.4
+      },
+      {
+       "id": "out_t",
+       "action": "fade_in",
+       "start": 0.8,
+       "duration": 0.4
+      },
+      {
+       "id": "flow",
+       "action": "draw_on",
+       "start": 1.2,
+       "duration": 3.2
+      },
+      {
+       "id": "tank_out",
+       "action": "fill",
+       "start": 4.4,
+       "duration": 1.8,
+       "to": 0.8
+      },
+      {
+       "id": "level",
+       "action": "fade_in",
+       "start": 6.4,
+       "duration": 0.5
+      },
+      {
+       "id": "lvl_t",
+       "action": "fade_in",
+       "start": 6.7,
+       "duration": 0.5
+      },
+      {
+       "id": "pipe_t",
+       "action": "fade_in",
+       "start": 7.4,
+       "duration": 0.5
+      }
+     ]
+    },
+    "note": "preset siphon; runs 9 s so the app should warn it is cut"
+   },
+   {
+    "beat": 6,
+    "sha": "23ab6ff0",
+    "show": "picture",
+    "queries": [
+     "Roman aqueduct ruins"
+    ]
+   }
+  ]
+ }
+}
