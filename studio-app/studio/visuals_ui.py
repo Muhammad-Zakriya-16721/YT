@@ -16,6 +16,9 @@ CSS = """
 .vs-banner.vs-error{border-color:#e07a6a}.vs-banner.vs-warn{border-color:#e0b04a}.vs-banner.vs-ok{border-color:#8fbf8f}
 .vs-banner .vs-action{color:#a39d92;font-size:.9em}.vs-banner pre{white-space:pre-wrap}
 #vs-main{min-width:0}
+/* every JSON/code box keeps a fixed height and scrolls inside (a pasted 300-line JSON used to stretch the whole page) */
+.gradio-container .cm-editor{height:260px;max-height:260px}
+.gradio-container .cm-editor .cm-scroller{height:260px;max-height:260px;overflow:auto!important}
 """
 # Ctrl+Enter presses the visible primary action of the active step (Apply / Compile); every action also has its own button.
 KEYS_JS = """() => {
@@ -64,7 +67,7 @@ def layout():
             # ------------------------------------------------ 2 Plan
             with gr.Column(visible=False) as ns.panels["plan"]:
                 gr.Markdown("### 2  Plan\nPaste the AI's visual_plan JSON. Nothing is applied unless every record is valid.")
-                ns.plan_code = gr.Code(language="json", lines=8, label="visual_plan (JSON)", interactive=True)
+                ns.plan_code = gr.Code(language="json", lines=8, label="visual_plan (JSON)", interactive=True, elem_id="vs-plan-code")
                 with gr.Row():
                     ns.apply_btn = gr.Button("Apply  (Ctrl+Enter)", variant="primary", elem_id="vs-apply")
                     ns.undo_btn = gr.Button("Undo last apply")
@@ -107,8 +110,8 @@ def layout():
                     ns.unpick_btn = gr.Button("Clear pick", scale=1)
                 ns.viewer_head = gr.Markdown("")
                 ns.sheet = gr.Image(label="Numbered sheet", interactive=False, height=240, buttons=[])
-                ns.cand_df = gr.Dataframe(headers=V.CAND_HEADERS, datatype=["str", "str", "str", "str", "str", "str", "markdown"], interactive=False, wrap=True,
-                                          label="Results (click a row to select its number)", column_widths=["7%", "30%", "16%", "9%", "9%", "11%", "18%"])
+                ns.cand_df = gr.Dataframe(headers=V.CAND_HEADERS, datatype=["str", "str", "str", "str", "str", "str", "str", "markdown"], interactive=False, wrap=True,
+                                          label="Results (click a row to select its number)", column_widths=["6%", "25%", "13%", "8%", "8%", "10%", "20%", "10%"])
                 ns.pick_warn = gr.Markdown("")
                 ns.picks_df = gr.Dataframe(headers=V.PICK_HEADERS, interactive=False, wrap=True, label="All beats", column_widths=["7%", "40%", "13%", "40%"])
                 with gr.Row():
@@ -177,8 +180,8 @@ def wire(ns, S, open_btn, demo, timer):
         return pack(refresh_parts(step, only))
 
     def show(step):
-        return [gr.update(visible=(s == step)) for s in steps]
-    ns.rail.change(show, ns.rail, [panels[s] for s in steps])
+        return [gr.update(visible=(s == step)) for s in steps] + [""]                 # changing step clears the banner (it belonged to the step you left)
+    ns.rail.change(show, ns.rail, [panels[s] for s in steps] + [ns.banner])
     ns.beats_refresh.click(refresh, ins, OUT)
     ns.only_problems.change(refresh, ins, OUT)
     open_btn.click(refresh, ins, OUT)
@@ -248,20 +251,18 @@ def wire(ns, S, open_btn, demo, timer):
     last = {"key": None}
 
     def tick(step, only):
-        """1 s poll. Cheap while idle: only the progress text; the rail and tables are rebuilt when the job's (state, done) changes."""
-        if not S.dir:
-            return [gr.update()] * len(OUT)
-        j = S.search_state()
-        key = (j["state"], j["done"])
+        """1 s poll. Cheap while nothing changes: only the progress text while a search runs. When the video, the search state or its progress changes, every card and
+        the banner are rebuilt, so a banner from an earlier state (for example 'Open or create a video first') never outlives it."""
+        j = S.search_state() if S.dir else {"state": "idle", "done": 0}
+        key = (S.dir, j["state"], j["done"])
         if key == last["key"] and j["state"] != "running":
             return [gr.update()] * len(OUT)
         changed = key != last["key"]
         last["key"] = key
-        parts = refresh_parts(step, only) if changed else None
-        if parts is None:
+        if not changed:
             prog, srows, notes, _ = V.search_view(S)
             return [gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), prog, srows, notes_html(notes), gr.update()]
-        return pack(parts, {ns.banner: gr.update()})
+        return pack(refresh_parts(step, only))
     timer.tick(tick, ins, OUT)
 
     # ---- step 4: picks

@@ -321,5 +321,8 @@ def launch(root, make_engine, models=None, shared=None, **kw):
     S = Session(root, make_engine, shared)
     demo = build(root, S, models)
     demo.queue()
-    demo.launch(theme=gr.themes.Base(primary_hue="orange", neutral_hue="stone"), css=CSS, **kw)
+    # Gradio serves (and moves into its cache) only files under the cwd, the temp dir and allowed_paths. The project folder (Colab: /content/studio_local) is usually none of
+    # those, so contact sheets and final.mp4 never showed. Allow the project folder only; anything else on disk stays refused.
+    allowed = [os.path.abspath(root)] + [p for p in (kw.pop("allowed_paths", None) or [])]
+    demo.launch(theme=gr.themes.Base(primary_hue="orange", neutral_hue="stone"), css=CSS, allowed_paths=allowed, **kw)
     return S, demo

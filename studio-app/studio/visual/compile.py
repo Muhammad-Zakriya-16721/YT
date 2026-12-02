@@ -29,6 +29,12 @@ def _asset(cand, look):
     return a.model_dump(), None
 
 
+def candidate_problem(cand, look):
+    """Why compile_plan would refuse this search result as a picture, or None when it is fine (spec.Asset rules, allowed source, allowed licence).
+    Used at pick time so a bad pick is refused with its reason instead of failing later at compile."""
+    return _asset(cand, look)[1]
+
+
 def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=False):
     """plan: VisualPlan. beats: split_beats() result. words_by_paragraph: {paragraph (1-based): [[text, start, end], ...]}.
     candidates: {beat_id (str): [candidate dict, ...]} as written by finder.run. look: ChannelLook.

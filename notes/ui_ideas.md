@@ -18,3 +18,8 @@
 - A8: Info card sits in the narrow left column; a modal or the main column would read better at 1440.
 - A8 AUTOMATE/MANUAL: "Compile" could auto-run after the last pick (switch, default off) and a one-button "Draft render" at the end of step 5; manual compile stays for control.
 - UI: scenes picked from one search page twice (same image in two beats) shows as a warning only; an optional hard block for Final is a one-line change in checks.py.
+- FIX PASS (Colab test 1): sheets for beats of a cancelled search are built on first view (network, up to ~1 min for 12 thumbnails on Wikimedia's 1.5 s gap): show "building sheet..." in the viewer, or build sheets in a background job.
+- FIX PASS: allowed_paths exposes the whole project folder to anyone who can reach the URL; with share=True the random password (auth) is what protects it. A narrower option: copy only sheets and final.mp4 into a served folder.
+- FIX PASS: ranking is word matching on title/creator/date only. A cheap upgrade: boost results whose Commons categories/description (not fetched now) contain the query words; or send the top 12 titles to the AI in the picks packet already sorted (done by numbering).
+- FIX PASS: the repeat threshold (3 beats) and 'matches' words are shown in the viewer only; the picks packet rows are unchanged (6 columns, golden file). Adding a 'matches' column to the packet would help an AI choose; needs a golden update.
+- FIX PASS: Colab full-tab: if proxyPort links 404 from a new tab, the supported way is the SHARE cell (gradio.live link + password). Not testable here.

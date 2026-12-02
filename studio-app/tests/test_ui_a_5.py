@@ -102,7 +102,7 @@ d = U.compile_summary({**r, "written": True, "scenes": 5, "draft": True, "gaps":
 sm = U.source_messages({"wikimedia": {"state": "rate_limited", "text": "x", "retry_after": 7.0}, "wellcome": {"state": "failed", "text": "HostStopped: wellcome.org: stopped after 3 failures in a row", "retry_after": None},
                         "cleveland": {"state": "failed", "text": "ConnectionError: down", "retry_after": None}, "aic": {"state": "ok", "text": "ok", "retry_after": None}})
 assert [m.text.split(" ")[0] for m in sm] == ["Cleveland", "Wellcome", "Wikimedia"] and "Wait 7 seconds" in sm[2].action and "did not answer: down" in sm[0].text and "stopped after 3 failures" in sm[1].text
-assert U.progress_text({"state": "running", "total": 14, "done": 5}) == "Searching: 6 of 14 (5 done)" and "cancelling" in U.progress_text({"state": "running", "total": 3, "done": 0, "cancelling": True})
+assert U.progress_text({"state": "running", "total": 14, "done": 5}) == "Searching: 6 of 14 (5 done)." and "Cancelling" in U.progress_text({"state": "running", "total": 3, "done": 0, "cancelling": True})
 assert U.progress_text({"state": "idle"}) == "" and "interrupted" in U.progress_text({"state": "interrupted", "total": 3, "done": 1})
 
 # ---- banner is escaped; copy helper

@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 
 from . import assets, net
+from .visual import rank
 
 
 def find(beats, sources=("wellcome", "cleveland", "aic"), per_query=8, keep=12, get=None):
@@ -42,7 +43,8 @@ def find(beats, sources=("wellcome", "cleveland", "aic"), per_query=8, keep=12, 
                     seen.add(key)
                     merged.append(r)
             i += 1
-        out[b["id"]] = assets.clean_candidates(merged)[:keep]           # cleaned BEFORE numbering, so sheet numbers and saved lists agree
+        # cleaned, then ranked by the beat's own query words, THEN cut to `keep` and numbered: a good result deep in the interleave rises, and the sheet numbers equal the saved list
+        out[b["id"]] = rank.rank_candidates(assets.clean_candidates(merged), b["queries"])[:keep]
     return out, status
 
 

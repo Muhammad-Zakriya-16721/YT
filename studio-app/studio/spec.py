@@ -104,7 +104,7 @@ SOURCE_HOSTS = {                                                       # a decla
     "cleveland": ("openaccess-cdn.clevelandart.org",),
     "aic": ("www.artic.edu",),
     "wellcome": ("iiif.wellcomecollection.org",),
-    "wikimedia": ("upload.wikimedia.org",),
+    "wikimedia": ("upload.wikimedia.org", "thumb.wikimedia.org"),      # thumb.* serves the 1600 px renditions the Commons API returns for iiurlwidth
 }
 
 
@@ -353,6 +353,7 @@ def parse_paste(text, default_section=None, strict_section=False):
 
 def _walk(schema, defs, path=""):
     rows = []
+    required = set(schema.get("required", []))
     for key, p in schema.get("properties", {}).items():
         if "$ref" in p:
             p = {**defs[p["$ref"].split("/")[-1]], **{k: v for k, v in p.items() if k != "$ref"}}
@@ -378,7 +379,13 @@ def _walk(schema, defs, path=""):
                 t = "list of (" + " | ".join(json.dumps(x) for x in it["enum"]) + ")"
         lim = [f"{n} {p[k]}" for k, n in (("minimum", "min"), ("maximum", "max"), ("minLength", "min length"), ("maxLength", "max length"),
                                           ("minItems", "min items")) if k in p]
-        rows.append((full, t, ", ".join(lim), p.get("default", "(required)") if "default" in p else "(required)", p.get("description", "")))
+        if key in required:
+            default = "(required)"
+        elif "default" in p:
+            default = p["default"]
+        else:                                                           # a default_factory: pydantic leaves 'default' out of the schema
+            default = [] if p.get("type") == "array" else {} if p.get("type") == "object" else None
+        rows.append((full, t, ", ".join(lim), default, p.get("description", "")))
         if p.get("type") == "object" and "properties" in p:
             rows += _walk(p, defs, full + ".")
         elif p.get("type") == "array" and "$ref" in p.get("items", {}):

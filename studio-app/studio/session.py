@@ -223,10 +223,13 @@ class Session:
                 have, stale = self._candidates(), set(search_mod.stale_beats(meta, beats))
                 skip = {b.id for b in beats if have.get(str(b.id)) and b.id not in stale}
             todo, sources, warnings = search_mod.plan_todo(beats, plan, self.get("channel_look").sources, ids=beat_ids, skip=skip)
+            skipped = len(search_mod.plan_todo(beats, plan, self.get("channel_look").sources, ids=beat_ids)[0]) - len(todo)          # beats left alone because they already have results
+            with_picks = sum(1 for r in plan.beats if r.show == "picture" and r.picks and (beat_ids is None or r.beat in beat_ids))
             contact = self._contact()
             if not contact:
                 warnings.append("no wikimedia_contact in settings.json: Wikimedia gets a generic User-Agent and may refuse it")
-            self._sjob = job_mod.SearchJob(self.dir, todo, sources, beats, contact, self.lock, self._enq, warnings).start()
+            self._sjob = job_mod.SearchJob(self.dir, todo, sources, beats, contact, self.lock, self._enq, warnings, skipped, with_picks,
+                                           pinned={r.beat for r in plan.beats if r.picks}).start()
         return self._sjob.snapshot()
 
     def search_state(self):
@@ -237,7 +240,7 @@ class Session:
         if j is not None and j.d == self.dir:
             return j.snapshot()
         return job_mod.read_saved(self.dir) or {"state": "idle", "total": 0, "done": 0, "current": None, "searched": [], "warnings": [], "error": None,
-                                                 "cancelling": False, "started": None, "finished": None, "status": {}}
+                                                 "cancelling": False, "started": None, "finished": None, "status": {}, "skipped": 0, "with_picks": 0, "activity": None}
 
     def cancel_search(self):
         """True if a running search was told to stop (it ends at the next wait or beat; finished beats are kept)."""
@@ -321,10 +324,14 @@ class Session:
             if rec.sha != cur[beat]:
                 raise ValueError(f"beat {beat}: the script text changed after this record was made: redo the record first")
             pool = self._candidates().get(str(beat)) or []
+            look = self.get("channel_look")
             for p in picks:
                 pb, pn = p.split(".")
                 if int(pb) != beat or not 1 <= int(pn) <= len(pool):
                     raise ValueError(f"pick {p} is not one of beat {beat}'s {len(pool)} results")
+                why = compile_mod.candidate_problem(pool[int(pn) - 1], look)        # the same check compile_plan runs
+                if why:
+                    raise ValueError(f"Beat {beat}: pick {p}: {why}")
             data = plan.model_dump()
             next(r for r in data["beats"] if r["beat"] == beat)["picks"] = list(dict.fromkeys(picks))
             self._skip_prev = True

@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     pg.locator("#vs-rail label").nth(2).click(); pg.wait_for_selector("#vs-search")
     pg.locator("#vs-search").click(); pg.wait_for_function("document.querySelector('#vs-progress').innerText.includes('Searching')", timeout=10000)
     time.sleep(1.5); pg.screenshot(path=os.path.join(OUT, "step3_search_running.png"))
-    check("progress shown while running", "Searching:" in pg.locator("#vs-progress").inner_text(), pg.locator("#vs-progress").inner_text())
+    check("progress shown while running", "Searching beat" in pg.locator("#vs-progress").inner_text(), pg.locator("#vs-progress").inner_text())
     pg.reload(); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector("#vs-rail")
     check("reload keeps the running job visible", S.search_state()["state"] == "running" and "Search" in pg.locator("#vs-rail").inner_text() and "searching" in pg.locator("#vs-rail").inner_text())
     pg.wait_for_function("window.__x = 1; true"); end = time.time() + 30
