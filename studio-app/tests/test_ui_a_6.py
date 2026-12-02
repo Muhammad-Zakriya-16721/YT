@@ -21,7 +21,7 @@ S = Session(tempfile.mkdtemp(), lambda proj, d: Engine(proj, d, FakeTTS(), None,
 # ---- no video open: messages, not exceptions
 rows, err = V.beats_rows(S); assert rows == [] and err.text == "Open or create a video first."
 assert V.apply_plan(S, "{}")[0].text == "Open or create a video first." and V.undo_plan(S).level == "error" and V.plan_text(S) == "" and V.plan_packet(S)[1].level == "error"
-assert [c[2] for c in V.chips(S)] == ["open a video"] * 2
+assert [c[2] for c in V.chips(S)] == ["open a video"] * len(V.CHIPS)
 
 S.new_video("History", 1, "V1", DEMO, "narrator", settings=SET)
 bs = S.beats(); N = len(bs)

@@ -19,7 +19,7 @@ def read_contact(*paths):
     return None
 
 
-def plan_todo(beats, plan, sources):
+def plan_todo(beats, plan, sources, ids=None, skip=()):
     """-> (todo [{"id","text","queries"}], usable sources, warnings). Picture records with no pick yet (a pick like '3.1' must keep its meaning, so records
     with picks are left alone) and whose sha still matches the script."""
     sources = [s for s in sources if s in assets.SEARCHERS]
@@ -27,7 +27,7 @@ def plan_todo(beats, plan, sources):
         raise ValueError("no source with a search is allowed (channel_look.sources)")
     cur, warnings = {b.id: b for b in beats}, []
     todo = [{"id": r.beat, "text": cur[r.beat].text, "queries": r.queries} for r in plan.beats
-            if r.show == "picture" and not r.picks and r.beat in cur and cur[r.beat].sha == r.sha]
+            if r.show == "picture" and not r.picks and r.beat in cur and cur[r.beat].sha == r.sha and (ids is None or r.beat in ids) and r.beat not in skip]
     stale = [r.beat for r in plan.beats if r.beat not in cur or cur[r.beat].sha != r.sha]
     if stale:
         warnings.append(f"skipped stale beats {stale} (the script changed): rewrite their records")

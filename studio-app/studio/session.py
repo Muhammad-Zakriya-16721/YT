@@ -9,7 +9,7 @@ import re
 import threading
 import time
 
-from . import assets, ass, package, packets as packets_mod, render, spec, store, timeline
+from . import assets, ass, finder, net, package, packets as packets_mod, render, spec, store, timeline
 from .subtitles import Word
 from .visual import beats as beats_mod, checks as checks_mod, compile as compile_mod, job as job_mod, search as search_mod, state as state_mod
 
@@ -43,7 +43,7 @@ class Session:
         self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}
         self._cancel = threading.Event()
         self._rt = None
-        self._undoing = False
+        self._skip_prev = False
         self._sjob = None                                               # the image search job (visual/job.py); one at a time
         self.lock = threading.RLock()
 
@@ -155,7 +155,7 @@ class Session:
                 if t != old[i]["text"]:
                     self.engine.update_text(i, t)
         with self.lock:
-            if section == "visual_plan" and "visual_plan" in self.sections and not self._undoing:
+            if section == "visual_plan" and "visual_plan" in self.sections and not self._skip_prev:
                 store.atomic_write_json(os.path.join(self.dir, "visual", "visual_plan.prev.json"), self.sections["visual_plan"].model_dump())   # undo depth 1
                 self._enq("visual/visual_plan.prev.json")
             self.sections[section] = model                              # script keeps its `sources` here for the description
@@ -206,8 +206,10 @@ class Session:
     def beats_table(self):
         return beats_mod.table(self.beats())
 
-    def start_search(self):
-        """Starts the image search in the background (visual/job.py): picture records with no pick and a current sha. Returns the job's state dict."""
+    def start_search(self, beat_ids=None, only_missing=False):
+        """Starts the image search in the background (visual/job.py): picture records with no pick and a current sha. Returns the job's state dict.
+        beat_ids: only these beats (a beat that has picks is not searched: clear its picks first, so a pick like '3.1' never changes meaning behind your back).
+        only_missing: skip beats that already have current results (the Search button: 'it only searches beats without results')."""
         self._need()
         plan = self.sections.get("visual_plan")
         if plan is None:
@@ -215,7 +217,12 @@ class Session:
         with self.lock:
             self._no_search("starting another search")
             beats = self.beats()
-            todo, sources, warnings = search_mod.plan_todo(beats, plan, self.get("channel_look").sources)
+            skip = set()
+            if only_missing:
+                meta = search_mod.read_meta(os.path.join(self.dir, "visual", search_mod.META_NAME))
+                have, stale = self._candidates(), set(search_mod.stale_beats(meta, beats))
+                skip = {b.id for b in beats if have.get(str(b.id)) and b.id not in stale}
+            todo, sources, warnings = search_mod.plan_todo(beats, plan, self.get("channel_look").sources, ids=beat_ids, skip=skip)
             contact = self._contact()
             if not contact:
                 warnings.append("no wikimedia_contact in settings.json: Wikimedia gets a generic User-Agent and may refuse it")
@@ -273,11 +280,11 @@ class Session:
         with self.lock:
             with open(p, encoding="utf-8") as f:
                 model = spec.validate("visual_plan", json.load(f))
-            self._undoing = True
+            self._skip_prev = True
             try:
                 self.set_section("visual_plan", model)
             finally:
-                self._undoing = False
+                self._skip_prev = False
             os.remove(p)
         return model
 
@@ -296,6 +303,53 @@ class Session:
         self._check_idle("restoring the scene plan")
         self.set_section("scene_plan", model)
         return model
+
+    def set_picks(self, beat, picks):
+        """Sets the picks of one picture record (ids like '3.2' from this beat's results). Does not count as an 'apply' for Undo. Refused while a search runs."""
+        self._need()
+        self._no_search("changing picks")
+        with self.lock:
+            plan = self.sections.get("visual_plan")
+            if plan is None:
+                raise ValueError("no visual_plan yet: paste one in step 2")
+            rec = next((r for r in plan.beats if r.beat == beat), None)
+            cur = {b.id: b.sha for b in self.beats()}
+            if rec is None or beat not in cur:
+                raise ValueError(f"beat {beat} has no record in the visual_plan")
+            if rec.show != "picture":
+                raise ValueError(f"beat {beat} shows a {rec.show}, not a picture: it takes no picks")
+            if rec.sha != cur[beat]:
+                raise ValueError(f"beat {beat}: the script text changed after this record was made: redo the record first")
+            pool = self._candidates().get(str(beat)) or []
+            for p in picks:
+                pb, pn = p.split(".")
+                if int(pb) != beat or not 1 <= int(pn) <= len(pool):
+                    raise ValueError(f"pick {p} is not one of beat {beat}'s {len(pool)} results")
+            data = plan.model_dump()
+            next(r for r in data["beats"] if r["beat"] == beat)["picks"] = list(dict.fromkeys(picks))
+            self._skip_prev = True
+            try:
+                self.set_section("visual_plan", spec.validate("visual_plan", data))
+            finally:
+                self._skip_prev = False
+
+    def ensure_sheet(self, beat_id):
+        """Path of the beat's contact sheet; builds it when the file is missing (sheets are regenerable and not Drive-synced). None when the beat has no results."""
+        self._need()
+        path = os.path.join(self.dir, "visual", "sheets", f"contact_{beat_id}.png")
+        if os.path.exists(path):
+            return path
+        cands = self._candidates().get(str(beat_id))
+        beat = next((b for b in self.beats() if b.id == beat_id), None)
+        if not cands or beat is None:
+            return None
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        finder.contact_sheet({"id": beat_id, "text": beat.text}, cands, path, get=net.Client(self._contact()).get_raw)
+        return path
+
+    def stale_search_beats(self):
+        self._need()
+        return search_mod.stale_beats(search_mod.read_meta(os.path.join(self.dir, "visual", search_mod.META_NAME)), self.beats())
 
     def plan_problems(self):
         """compile_plan's problems for the current plan, strict, nothing written. [] when there is no visual_plan."""

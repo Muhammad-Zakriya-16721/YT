@@ -15,6 +15,19 @@ S, demo = A.launch(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, aligne
 DEMO = json.load(open(os.path.join(HERE, "..", "demo", "demo_script.json")))["data"]["paragraphs"]
 S.new_video("History", 1, "Shot", DEMO, "narrator", settings={"steps": 10, "cfg": 2.0, "pause": 0.6, "sub_format": "srt"})
 bs = S.beats()
+from studio import finder, net, assets
+from PIL import Image, ImageDraw
+def cand(b, k, **kw):
+    return {"source": "wikimedia", "id": f"File:c{b}_{k}.jpg", "url": f"https://upload.wikimedia.org/c{b}_{k}.jpg", "page_url": f"https://commons.wikimedia.org/wiki/File:c{b}_{k}.jpg", "title": f"Roman aqueduct {b}.{k}",
+            "creator": "Ann Example", "date": "1890", "licence": "PD", "credit": "", "thumb": "https://x/t.jpg", "width": 2000 if k != 2 else 600, "height": 1300 if k != 2 else 400, **kw}
+def slow_find(todo, sources, get=None, **k):
+    time.sleep(0.6); b = todo[0]; return {b["id"]: [cand(b["id"], j) for j in (1, 2, 3)]}, {"wikimedia": net.status_ok(), "aic": net.SourceStatus("HTTPError: HTTP 429 rate limited, retry after 30s", "rate_limited", 30.0)}
+def fake_sheet(b, c, path, get=None, **k):
+    im = Image.new("RGB", (1200, 700), (30, 28, 25)); d = ImageDraw.Draw(im)
+    for i in range(len(c)): d.rectangle((20 + i * 390, 60, 380 + i * 390, 360), fill=(90 + 40 * i, 80, 70)); d.text((30 + i * 390, 70), str(i + 1), fill=(255, 255, 255))
+    d.text((20, 20), f"BEAT {b['id']}", fill=(208, 138, 92)); os.makedirs(os.path.dirname(path), exist_ok=True); im.save(path)
+finder.find, finder.contact_sheet = slow_find, fake_sheet
+assets.SEARCHERS = {"wikimedia": lambda q, n=12, get=None: [], "aic": lambda q, n=12, get=None: []}
 from playwright.sync_api import sync_playwright
 errors, checks = [], []
 def check(name, ok, extra=""):
@@ -33,7 +46,7 @@ with sync_playwright() as pw:
     pg.get_by_role("button", name="Copy plan packet").click(); pg.wait_for_function("document.querySelector('#vs-copy1').innerText.includes('Copied')", timeout=10000)
     clip = pg.evaluate("navigator.clipboard.readText()"); check("packet copied to the clipboard", clip.startswith("=== PLAN PACKET") and clip.rstrip().endswith("=== END PLAN PACKET ==="), pg.locator("#vs-copy1").inner_text())
     # step 2
-    pg.locator("#vs-rail label", has_text="Plan").click(); pg.wait_for_selector("#vs-apply")
+    pg.locator("#vs-rail label").nth(1).click(); pg.wait_for_selector("#vs-apply")
     bad = json.dumps({"beats": [{"beat": bs[0].id, "sha": bs[0].sha, "show": "card", "card": {"title": "T", "text": "x"}}, {"beat": bs[1].id, "sha": "zz", "show": "weird"}]})
     pg.locator("#vs-main .cm-content").first.click(); pg.keyboard.insert_text(bad)
     pg.keyboard.press("Control+Enter"); pg.wait_for_selector("#vs-banner .vs-error", timeout=10000)
@@ -49,6 +62,29 @@ with sync_playwright() as pw:
     pg.get_by_role("button", name="Copy current JSON").click(); pg.wait_for_function("document.querySelector('#vs-copy2').innerText.includes('Copied')", timeout=10000)
     check("current JSON copied", json.loads(pg.evaluate("navigator.clipboard.readText()"))["data"]["beats"][0]["beat"] == bs[0].id)
     check("1440 no horizontal overflow (step 2)", not overflow(pg))
+    # step 3: search runs in the background and the 1 s timer shows progress
+    S.apply_paste(json.dumps({"beats": [{"beat": x.id, "sha": x.sha, "show": "picture", "queries": [f"aqueduct {x.id}"]} for x in bs]}), "visual_plan")
+    pg.locator("#vs-rail label").nth(2).click(); pg.wait_for_selector("#vs-search")
+    pg.locator("#vs-search").click(); pg.wait_for_function("document.querySelector('#vs-progress').innerText.includes('Searching')", timeout=10000)
+    time.sleep(1.5); pg.screenshot(path=os.path.join(OUT, "step3_search_running.png"))
+    check("progress shown while running", "Searching:" in pg.locator("#vs-progress").inner_text(), pg.locator("#vs-progress").inner_text())
+    pg.reload(); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector("#vs-rail")
+    check("reload keeps the running job visible", S.search_state()["state"] == "running" and "Search" in pg.locator("#vs-rail").inner_text() and "searching" in pg.locator("#vs-rail").inner_text())
+    pg.wait_for_function("window.__x = 1; true"); end = time.time() + 30
+    while S.search_state()["state"] == "running" and time.time() < end: time.sleep(0.3)
+    pg.locator("#vs-rail label").nth(2).click(); time.sleep(2); pg.screenshot(path=os.path.join(OUT, "step3_search_done.png"))
+    check("search done, rate limit explained", S.search_state()["state"] == "done" and "rate-limiting" in pg.locator("#vs-main").inner_text())
+    check("1440 no horizontal overflow (step 3)", not overflow(pg))
+    # step 4: viewer, choose, picks table
+    pg.locator("#vs-rail label").nth(3).click(); pg.wait_for_selector("#vs-main img", timeout=15000); time.sleep(1)
+    pg.screenshot(path=os.path.join(OUT, "step4_picks.png"))
+    check("sheet and results shown", pg.locator("#vs-main img").count() >= 1 and "Roman aqueduct 1.1" in pg.locator("#vs-main").inner_text())
+    pg.get_by_role("button", name="Use this result").click(); pg.wait_for_selector("#vs-banner .vs-ok", timeout=10000)
+    check("pick stored", S.sections["visual_plan"].beats[0].picks == [f"{bs[0].id}.1"])
+    pg.get_by_role("button", name="Next beat needing a pick").click(); time.sleep(1.5)
+    check("next beat needing a pick selected", pg.locator("#vs-main input[type=number]").first.input_value() == str(bs[1].id))
+    pg.screenshot(path=os.path.join(OUT, "step4_picks_next.png"))
+    check("1440 no horizontal overflow (step 4)", not overflow(pg))
     ctx.close()
     # clipboard denied: the text is selected and the fallback line is shown
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=[]); pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))

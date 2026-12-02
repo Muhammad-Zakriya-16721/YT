@@ -51,6 +51,10 @@ class SearchJob:
     # -------------------------------------------------------------- control
     def start(self):
         with self.lock:
+            if not self.todo:                                         # nothing to search: finished at once, never 'running' (no flicker, no thread)
+                self.info.update(state="done", finished=_now())
+                self._write_job()
+                return self
             self._write_job()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()

@@ -304,7 +304,7 @@ def build(root, S: Session, models=None):
             shown["out"] = out
             return txt, out
         timer.tick(rtick, None, [rstat, video])
-        visuals_ui.wire(vis, S, open_btn, demo)
+        visuals_ui.wire(vis, S, open_btn, demo, timer)
 
         def do_pk():
             need_video()
