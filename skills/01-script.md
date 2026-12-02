@@ -16,7 +16,7 @@ Status: **documented** = primary text, or 2+ independent reliable sources you op
 
 ## 3. Procedure
 1 Thesis. 2 Source sheet BEFORE prose (fact, source, status): open every source, assume each claim is wrong until checked [O Verification Handbook], copy numbers and quotes from the page. Kurzgesagt: a sourcesheet per video, about a dozen drafts; Fall of Civilizations: 2-3 months an episode [O]. 3 Outline: hook, 4-6 chapters, payoff. 4 Sentences (R12). 5 Read aloud (R19). 6 Run the check, apply R13-R18. 7 Originality (R20-R22). 8 Self-check.
-Check (run in `studio-app`; validates, then prints paragraph, seconds, words, text, and total speech seconds; add pauses):
+Check (in `studio-app`; validates, prints paragraph, seconds, words, text, total speech seconds; add pauses):
 `python3 -c "import json,re,sys;from studio import splitter as s,textprep as t,spec;d=json.load(open(sys.argv[1]))['data'];spec.validate('script',d);R=[(i,round(len(' '.join(q.tts_text for q in t.prepare_paragraph(x)))/13.6,1),len(x.split()),x[:40]) for i,p in enumerate(d['paragraphs'],1) for x in s.sentences(re.sub(r'\[pause[^\]]*\]','',p))];[print(*r) for r in R];print('speech s',round(sum(r[1] for r in R)))" script.json`
 
 ## 4. Hard rules
@@ -32,7 +32,7 @@ Check (run in `studio-app`; validates, then prints paragraph, seconds, words, te
 **Retention**
 - **R8** First 30 s (about 400 spoken characters, 5 beats at most): a concrete checkable fact or tension, and what the viewer will learn. No greeting, channel name, "in this video" or sweep of history. YouTube's Intro metric is the share still watching at 30 s; it advises introducing compelling content earlier [O]. Its 2011 and 2014 hook posts (no data): hook, state the topic, tease [O].
 - **R9** Title and hook promise only what the body delivers [J].
-- **R10** Every beat adds a new fact, step or turn; no recaps [Joos: novel information, not cut speed; earlier session]. Each chapter opens with a question or turn and closes with its answer [J].
+- **R10** Every beat adds a new fact, step or turn; no recaps [Joos: novel information, not cut speed; earlier session]. Chapters open with a turn and end with an answer [J].
 - **R11** Ending: what the evidence does and does not show, 2 beats at most; no moral or call to action [J].
 
 **Ear and TTS**
@@ -46,7 +46,7 @@ Check (run in `studio-app`; validates, then prints paragraph, seconds, words, te
 - **R19** Read every sentence aloud; rewrite what you stumble on [O Smiti Nathan, Westminster].
 
 **Originality** (YouTube bars templated storylines, mass production and "readings of other materials you did not originally create", judged across the channel; same intro and outro allowed [O])
-- **R20** The body holds 3 or more of: our comparison, our labelled arithmetic, an explained source conflict, a chronology no single source gives, a reasoned stance [J count].
+- **R20** The body holds 3 or more of: our comparison, our labelled arithmetic, an explained source conflict, a chronology no single source gives, a reasoned stance [J].
 - **R21** Never follow one source's order or wording; copy 3+ consecutive words only for names and quotes [J].
 - **R22** Differ from 2 of the last 3 videos in hook type (fact, question, scene, conflict), chapter count and closing move [J].
 
@@ -67,7 +67,7 @@ Check passes; no [CHECK] or R16 symbols; every sentence has a status and fits R1
 "sources":["https://pontdugard.fr/en/discover/monument","https://livius.org/articles/place/pont-du-gard","https://lexundria.com/vitr/8.6/cf","https://en.wikipedia.org/wiki/Pont_du_Gard"],
 "paragraphs":[
 "About fifty kilometers of Roman water channel. Over that distance it fell less than half a meter per kilometer. The Pont du Gard bridge is famous, but the hard engineering was the slope you cannot see. [pause 0.5] So how do you hold a slope that gentle for fifty kilometers?",
-"Sources disagree on the exact slope. The monument's own site says 25 centimeters per kilometer. Other references say the whole line fell about 17 meters, which is tiny either way.",
+"Sources disagree on the exact slope. The monument's own site says 25 centimeters per kilometer. Other references say the whole line fell about 17 meters.",
 "The Roman architect Vitruvius gave a minimum fall for water channels. Translations disagree on what he wrote. One says half a foot per hundred feet, another a quarter of an inch.",
 "At half a foot, fifty kilometers would need about 250 meters of fall. The springs sit only about 17 meters above the city. At a quarter of an inch, it would need about 10 meters. Our arithmetic cannot prove which rule the builders knew."]}}
 ```
