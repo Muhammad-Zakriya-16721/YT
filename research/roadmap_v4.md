@@ -34,3 +34,11 @@ Skills 02–05 are written from video 1's real run (Stage A's end), not guessed.
 Option 1 (preferred, to confirm at first use): I start the build session myself with the Remote-session tools (`create_session` + `send_message`; they exist in this session), give it `BUILD_UI1.md`, read only its final report, then verify myself with a short script (fetch branch, run tests, grep for forbidden things) and merge. No copy-paste for you; my context stays small because I never read its transcript. Cost: the build session's tokens + my short verification.
 Option 2 (fallback): you start the session with a one-line prompt, paste me its acceptance block; I verify the same way. Same cost for me; extra manual step for you.
 Either way the briefs (`BUILD_*.md`) must be self-contained, with an acceptance block, so verification is cheap. The user's worry that md briefs cost more tokens is partly right: writing them costs once, but each build session then starts small instead of dragging this session's huge history, which is cheaper overall.
+
+## Milestones (answer to "when will the UI be done?", 2026-12-02; estimates, not promises)
+Observed: Stage A (8 sub-parts) took the build session ~45 min wall time, ~$6.4 of usage, plus my verification (~15 min). The real bottleneck is the user's test + feedback loop between stages (hours to a day), not coding.
+- M1 "usable for video 1 visuals" = Stage A fix pass (pictures visible, Wikimedia picks work, better candidates, full-screen link). ~1 hour after the user's re-test.
+- M2 "review in the Words view" = stages B + C + D (read-only document with thumbnails; edit picks/types/diagrams in place; AI flags + Review-all). ~3 stages, ~1 day of sessions with tests in between.
+- M3 "full publishing loop" = E (preview/render in UI) + S (Shorts maker) + L (AI labels/claim tags).
+- M4 "polished, complete" = W (wizard, Heard-back), F (media upload), H (design polish to mockups), I (package sheet). Several days; order can change after video 1.
+Stage B depends on BUG-1 (images not displayed on Colab) being fixed first.
