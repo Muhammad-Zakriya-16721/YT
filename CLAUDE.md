@@ -2,7 +2,7 @@
 
 Building UI v1? Read `BUILD_UI1.md` FIRST (self-contained brief). (Slice 1 is done: `BUILD_SLICE1.md`.) Otherwise read: `research/master_plan_v3.md` (CURRENT plan + build order), `notes/yt-history-channel-notes.md` (running record; last section = user answers, authoritative), `notes/WORKING_RULES.md`. Older plans (`visual_pipeline_plan.md`, `phase1_plan_v2.md`, `user_media_plan.md`) are inputs; master_plan_v3 wins where they differ. Skills drafts: `skills/`.
 
-User is token-limited: short replies. Build sessions work on a branch (`slice1`), push it, and do not edit `research/` or `notes/` except appending to notes.
+User is token-limited: short replies. Build sessions work on the branch named in their brief (Stage A: `ui-a`), push it, and do not edit `research/` or `notes/` except appending to notes.
 
 ## User preferences
 - No guessing/hallucination; verify facts; direct answers, no fluff; save important info in notes (before and after compaction).
