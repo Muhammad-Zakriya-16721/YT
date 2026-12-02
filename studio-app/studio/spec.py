@@ -202,6 +202,14 @@ class Generated(Base):
         return self
 
 
+class MediaRef(Base):
+    """A scene that shows the user's own media (a picture, GIF or clip uploaded in the Visuals tab and registered in media.json)."""
+    id: str = Field(..., pattern=r"^m\d+$", description="Media id from the registry (m1, m2, ...). The app issues it at upload; never invent one.")
+    in_s: float = Field(0.0, ge=0, le=600, description="Start the clip this many seconds into the file (a trim from the front). Ignored for pictures.")
+    mode: Optional[Literal["hold", "loop", "slow"]] = Field(None, description="What to do when the clip is shorter than the shot: hold = freeze on the last frame (a clip only a little short, up to 20 %, is slowed instead), loop = play again, slow = slow down (to 0.5x at most). Empty = hold for video, loop for a GIF.")
+    fit: Literal["auto", "fit", "fill"] = Field("auto", description="fill = cover the frame (crops the edges), fit = the whole picture over a dimmed blurred copy, auto = fit only when filling would throw away more than 38 % of the picture.")
+
+
 class Scene(Base):
     paragraph: int = Field(..., ge=1, description="1-based paragraph this scene belongs to.")
     starts_at: str = Field("", description="Words in the narration where this scene starts. Matched against the word timings; empty = start of the paragraph (first scene) or evenly after the previous scene.")
@@ -213,11 +221,15 @@ class Scene(Base):
     motion: Optional[Literal["push_pull", "push", "pull", "pan", "none"]] = Field(None, description="Overrides the channel default.")
     note: str = Field("", max_length=300, description="Why this image was chosen / what to look for. Shown in the UI, never rendered.")
     beat: Optional[int] = Field(None, ge=1, description="Set by the app when it compiles a visual_plan: the beat this scene came from. Leave empty when writing by hand.")
+    media: Optional[MediaRef] = Field(None, description="Instead of an archive image: the user's own picture, GIF or clip. A scene has an asset, generated OR media. Crop and annotations work on media pictures only (they are ignored, with a warning, on video and GIF).")
+    claim: Optional[Literal["legend", "disputed", "speculation", "documented"]] = Field(None, description="Set by the app from the visual_plan: how solid the claim behind this picture is. legend / disputed / speculation draw a small tag in the corner of the shot; documented and empty draw nothing.")
 
     @model_validator(mode="after")
     def _exclusive(self):
         if self.generated is not None and (self.asset is not None or self.crop is not None or self.annotations):
             raise ValueError("a generated scene cannot also have asset, crop or annotations")
+        if self.media is not None and (self.asset is not None or self.generated is not None):
+            raise ValueError("a scene shows an asset, generated or media, not several")
         return self
 
 

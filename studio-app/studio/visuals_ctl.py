@@ -243,7 +243,7 @@ def timeline_view(S):
     if err:
         return [], "", err
     segs, warns = r
-    return [[f"{g.start:.1f}", f"{g.end:.1f}", g.paragraph, g.scene or "-", (g.asset or {}).get("title") or "(none)", g.motion] for g in segs], "\n".join(warns), None
+    return [[f"{g.start:.1f}", f"{g.end:.1f}", g.paragraph, g.scene or "-", (g.asset or {}).get("title") or (f"media {g.media['id']}" if g.media else None) or "(none)", g.motion] for g in segs], "\n".join(warns), None
 
 
 def restore_scene(S):
@@ -273,8 +273,8 @@ def checklist(S):
         (plan is not None and not any(v.state == st.STALE and "script text" in v.detail or v.state == st.BLOCKED and "no record" in v.detail for v in states.values()), "visual_plan, no missing or stale records" if plan else "no visual_plan yet"),
         (plan is not None and not any(v.state in (st.NEEDS_SEARCH, st.STALE) for b, v in states.items() if b in picture_ids), "every picture beat has current results" if plan else "needs a plan"),
         (plan is not None and bool(states) and all(v.state == st.OK for v in states.values()), f"{sum(v.state == st.OK for v in states.values())} of {len(states)} beats are ready" if plan else "needs a plan"),
-        ("scene_plan" in S.sections and not any(p.level == "block" for p in S.plan_problems(allow_gaps=True)) and not any(sc.asset is None and sc.generated is None for sc in S.sections["scene_plan"].scenes),
-         ("draft with gaps: some beats have no image" if any(sc.asset is None and sc.generated is None for sc in S.sections["scene_plan"].scenes) else "scene plan compiled and matches the plan") if "scene_plan" in S.sections else "not compiled yet"),
+        ("scene_plan" in S.sections and not any(p.level == "block" for p in S.plan_problems(allow_gaps=True)) and not any(sc.asset is None and sc.generated is None and sc.media is None for sc in S.sections["scene_plan"].scenes),
+         ("draft with gaps: some beats have no image" if any(sc.asset is None and sc.generated is None and sc.media is None for sc in S.sections["scene_plan"].scenes) else "scene plan compiled and matches the plan") if "scene_plan" in S.sections else "not compiled yet"),
         (rs.get("kind") == "draft" and rs.get("state") == "done", "draft render finished (this session)" if rs.get("kind") == "draft" and rs.get("state") == "done" else "no draft render yet"),
         (rs.get("kind") == "final" and rs.get("state") == "done", "final render finished (this session)" if rs.get("kind") == "final" and rs.get("state") == "done" else "no final render yet"),
         (pk_ok, "package complete" if pk_ok else "package missing or has problems"),
@@ -361,7 +361,7 @@ def _chip_compile(S, states, plan):
         return "○", "not yet"
     if any(p.level == "block" for p in S.plan_problems(allow_gaps=True)):          # a draft's gaps are not 'out of date'; stale, missing or wrong picks are
         return "▲", "out of date"
-    gaps = sum(1 for sc in sp.scenes if sc.asset is None and sc.generated is None)
+    gaps = sum(1 for sc in sp.scenes if sc.asset is None and sc.generated is None and sc.media is None)
     return ("▲", f"draft, {gaps} gap{'s' if gaps != 1 else ''}") if gaps else ("✔", f"{len(sp.scenes)} scenes")
 
 

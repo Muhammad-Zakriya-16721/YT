@@ -274,7 +274,7 @@ def build(root, S: Session, models=None):
         def do_tl():
             need_video()
             segs, warns = S.timeline()
-            rows = [[f"{g.start:.1f}", f"{g.end:.1f}", g.paragraph, g.scene or "-", (g.asset or {}).get("title") or "(none)", g.motion] for g in segs]
+            rows = [[f"{g.start:.1f}", f"{g.end:.1f}", g.paragraph, g.scene or "-", (g.asset or {}).get("title") or (f"media {g.media['id']}" if g.media else None) or "(none)", g.motion] for g in segs]
             return rows, "\n".join(warns) or "none"
         plan_tl.click(_safe(do_tl), None, [tl_table, tl_warn])
 

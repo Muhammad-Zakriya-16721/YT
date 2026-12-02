@@ -42,12 +42,17 @@ class Card(Base):
 class Rec(Base):
     beat: int = Field(..., ge=1, description="Beat number from the beats list.")
     sha: str = Field(..., pattern=r"^[0-9a-f]{8}$", description="The beat's sha, copied exactly. If the script text changed, the sha no longer matches and the record is rejected as stale.")
-    show: Literal["picture", "diagram", "card"] = Field(..., description="picture = a real image picked from the search results; diagram = a drawn schematic in 'diagram'; card = a title card in 'card'.")
+    show: Literal["picture", "diagram", "card", "media"] = Field(..., description="picture = a real image picked from the search results; diagram = a drawn schematic in 'diagram'; card = a title card in 'card'; media = the user's own uploaded picture, GIF or clip (media_id).")
     queries: list[str] = Field(default_factory=list, max_length=3, description="picture only, 1-3 search phrases naming CONCRETE things (a place, an object, a person), each 80 characters at most.")
     picks: list[str] = Field(default_factory=list, max_length=4, description="picture only, filled in after the search: ids like '12.3' = image 3 on the sheet for beat 12. Up to 4; several picks give several scenes spread over the beat.")
     diagram: Optional[dict] = Field(None, description="show 'diagram' only: the diagram JSON (see the diagram instructions).")
     card: Optional[Card] = Field(None, description="show 'card' only.")
     note: str = Field("", max_length=300, description="Why this visual / what to look for. Shown in the UI, never rendered.")
+    media_id: Optional[str] = Field(None, pattern=r"^m\d+$", description="show 'media' only: the id the app gave the uploaded file (m1, m2, ...). The app, not the AI, makes these.")
+    media_in_s: float = Field(0.0, ge=0, le=600, description="show 'media' only: start the clip this many seconds in.")
+    media_mode: Optional[Literal["hold", "loop", "slow"]] = Field(None, description="show 'media' only: what to do when the clip is shorter than the beat (empty = hold for video, loop for a GIF).")
+    media_fit: Literal["auto", "fit", "fill"] = Field("auto", description="show 'media' only: fill the frame, or fit the whole picture over blurred bars (auto decides).")
+    claim: Optional[Literal["legend", "disputed", "speculation", "documented"]] = Field(None, description="How solid the claim behind this visual is. legend / disputed / speculation put a small tag on screen; documented or empty does not. The narration must say aloud when it is a legend or disputed.")
 
     @field_validator("queries")
     @classmethod
@@ -68,6 +73,14 @@ class Rec(Base):
 
     @model_validator(mode="after")
     def _match(self):
+        if self.show == "media":
+            if not self.media_id:
+                raise ValueError("show 'media' needs media_id")
+            if self.queries or self.picks or self.diagram is not None or self.card is not None:
+                raise ValueError("show 'media' takes no queries, picks, diagram or card")
+            return self
+        if self.media_id is not None:
+            raise ValueError(f"show '{self.show}' takes no media_id")
         if self.show == "picture":
             if not self.queries:
                 raise ValueError("show 'picture' needs at least one query")

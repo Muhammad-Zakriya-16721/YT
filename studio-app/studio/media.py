@@ -234,6 +234,34 @@ def make_preview(path, p, out, height=480):
     return out
 
 
+# ------------------------------------------------------------------ shot-length policy
+def shot_policy(src_s, shot_s, mode, kind):
+    """What to do when a clip meets a shot of a different length (research/media_import_ux.md): footage left after the in-point `src_s`, shot length `shot_s`.
+    -> {"speed": playback speed (<1 = slower), "loop": bool, "hold": freeze the last frame for the rest, "note": plain-text explanation ('' when it simply fits)}.
+    Long enough: trim. A little short (<= 20 %), mode hold: slowed to fit (never below 0.8x). Else mode hold: last frame holds; loop: plays again (GIF default); slow: slowed down to 0.5x at most, then holds."""
+    mode = mode or ("loop" if kind == "gif" else "hold")
+    src_s = max(src_s, 0.04)
+    if src_s >= shot_s - 0.02:
+        return {"speed": 1.0, "loop": False, "hold": False, "note": ""}
+    head = f"clip {src_s:.1f} s, shot {shot_s:.1f} s: "
+    if mode == "loop":
+        return {"speed": 1.0, "loop": True, "hold": False, "note": head + "it plays again from the start"}
+    if mode == "slow":
+        speed = max(src_s / shot_s, 0.5)
+        hold = src_s / speed < shot_s - 0.02
+        return {"speed": speed, "loop": False, "hold": hold, "note": head + f"slowed to {speed * 100:.0f}%" + (f", then the last frame holds for {shot_s - src_s / speed:.1f} s" if hold else "")}
+    if src_s >= 0.8 * shot_s:
+        speed = src_s / shot_s
+        return {"speed": speed, "loop": False, "hold": False, "note": head + f"slowed to {speed * 100:.0f}% to fill the shot"}
+    return {"speed": 1.0, "loop": False, "hold": True, "note": head + f"the last frame holds for {shot_s - src_s:.1f} s"}
+
+
+def source_seconds(entry, in_s):
+    """Footage available after the in-point for a registry entry (pictures count as endless)."""
+    d = (entry.get("probe") or {}).get("duration") or 0.0
+    return float("inf") if entry.get("kind") == "image" else max(d - float(in_s or 0), 0.0)
+
+
 # ------------------------------------------------------------------ labels and entries
 def default_label(kind, ai_class, origin=None):
     """On-screen tag for AI media: photoreal AI gets one by default (editable later); stylised / none get none."""

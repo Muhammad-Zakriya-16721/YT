@@ -43,7 +43,7 @@ def derive(beats, plan, candidates, stale_search, problems):
         elif blocks.get(b.id):
             out[b.id] = BeatState(BLOCKED, blocks[b.id][0].split(": ", 1)[-1])
         else:
-            out[b.id] = BeatState(OK, {"picture": "picture picked", "diagram": "diagram", "card": "text card"}[r.show])
+            out[b.id] = BeatState(OK, {"picture": "picture picked", "diagram": "diagram", "card": "text card", "media": "your media"}[r.show])
     return out
 
 

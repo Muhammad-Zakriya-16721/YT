@@ -20,15 +20,19 @@ def frame_size(settings):
     return (H, W) if getattr(settings, "aspect", "16:9") == "9:16" else (W, H)
 
 
-def needs_fit(path, W, H, limit=0.62):
-    """True when a forced cover-crop to the video shape would throw away more than (1 - limit) of the image (portraits, panoramas).
-    Exception: in a vertical video a landscape picture is FILLED (a centred, full-height window that drifts and zooms) because a small picture
-    on blurred bars looks weak on a phone; ask for the bars per scene with `fit`."""
-    iw, ih = _size(path)
+def fit_for(iw, ih, W, H, limit=0.62):
+    """The needs_fit rule on a plain width x height (also used for clips, whose size comes from ffprobe)."""
     a, t = iw / ih, W / H
     if t < 1 and a > 1.2:
         return False
     return (a / t if a < t else t / a) < limit
+
+
+def needs_fit(path, W, H, limit=0.62):
+    """True when a forced cover-crop to the video shape would throw away more than (1 - limit) of the image (portraits, panoramas).
+    Exception: in a vertical video a landscape picture is FILLED (a centred, full-height window that drifts and zooms) because a small picture
+    on blurred bars looks weak on a phone; ask for the bars per scene with `fit`."""
+    return fit_for(*_size(path), W, H, limit)
 
 
 def _extent(a):
@@ -156,7 +160,7 @@ def _code_sig():
     import hashlib
     h = hashlib.sha1()
     here = os.path.dirname(os.path.abspath(__file__))
-    for name in ("annotate.py", "generated.py", "images.py", "diagram.py", "diagram_schema.py"):                 # editing a drawing routine must not reuse old clips
+    for name in ("annotate.py", "generated.py", "images.py", "diagram.py", "diagram_schema.py", "media.py"):                 # editing a drawing routine must not reuse old clips
         with open(os.path.join(here, name), "rb") as f:
             h.update(f.read())
     return h.hexdigest()[:12]
@@ -165,13 +169,18 @@ def _code_sig():
 CODE_SIG = _code_sig()
 
 
-def clip_key(sg, path, W, H, fps, fitted=False):
+def media_chain():
+    from . import media as M
+    return M.CHAIN_VERSION
+
+
+def clip_key(sg, path, W, H, fps, fitted=False, extra=None):
     """Cache name for a shot's clip: changes when anything that affects its pixels changes (an edited neighbour does not invalidate it)."""
     import hashlib
     import json
     st = os.stat(path) if path else None
-    blob = json.dumps([shot_frames(sg, fps), sg.motion, sg.crop, sg.annotations, sg.generated, round(sg.start, 3) if sg.annotations else None, bool(sg.asset),
-                       path and os.path.basename(path), st and (st.st_size, int(st.st_mtime)), W, H, fps, UPSCALE, fitted, CODE_SIG, 7], sort_keys=True, default=str)
+    blob = json.dumps([shot_frames(sg, fps), sg.motion, sg.crop, sg.media, sg.claim, sg.annotations, sg.generated, round(sg.start, 3) if sg.annotations else None, bool(sg.asset),
+                       path and os.path.basename(path), st and (st.st_size, int(st.st_mtime)), W, H, fps, UPSCALE, fitted, CODE_SIG, 8, extra], sort_keys=True, default=str)
     return hashlib.sha1(blob.encode()).hexdigest()[:20]
 
 
@@ -203,14 +212,80 @@ def pipe_frames(out, W, H, fps, frames, crf, cancel=None, ffmpeg="ffmpeg"):
     return out
 
 
-def render_shot(sg, path, W, H, fps, out, cancel=None):
+CLAIM_TAGS = {"legend": "Legend", "disputed": "Disputed", "speculation": "Speculation"}
+
+
+def shot_tags(sg, media):
+    """{'tl': AI label, 'tr': claim tag} text for a shot (None = nothing). The AI label belongs to the media (editable in the media card), the claim tag to the scene."""
+    info = (media or {}).get(sg.media["id"]) if sg.media else None
+    return {"tl": (info or {}).get("label") or None, "tr": CLAIM_TAGS.get(sg.claim)}
+
+
+def tag_png(tags, W, H, path):
+    """A transparent full-frame PNG with small rounded tags in the top corners (AI label left, claim tag right). Size follows the frame height."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    size = max(14, round(H * 0.030))
+    font = ImageFont.truetype(os.path.join(FONTS_DIR, "Inter-Bold.otf"), size)
+    pad, margin = round(size * 0.55), round(min(W, H) * 0.035)
+    for pos in ("tl", "tr"):
+        text = tags.get(pos)
+        if not text:
+            continue
+        l, t, r, b = d.textbbox((0, 0), text, font=font)
+        w, h = r - l + 2 * pad, b - t + 2 * pad
+        x = margin if pos == "tl" else W - margin - w
+        d.rounded_rectangle((x, margin, x + w, margin + h), radius=round(h * 0.28), fill=(18, 17, 15, 190))
+        d.text((x + pad - l, margin + pad - t), text, font=font, fill=(240, 236, 228, 255))
+    im.save(path)
+    return path
+
+
+def apply_tags(clip, tags, W, H, fps):
+    """Burns the corner tags into a finished clip (one extra near-lossless pass, only for shots that have a tag). Replaces the file."""
+    png, out = clip + ".tag.png", clip + ".tagged.mp4"
+    try:
+        tag_png(tags, W, H, png)
+        r = subprocess.run(["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", clip, "-i", png, "-filter_complex", "[0:v][1:v]overlay=0:0:format=yuv420",
+                            "-an", "-r", str(fps)] + CLIP_ARGS + [out], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError("could not draw the on-screen tag: " + r.stderr[-400:])
+        os.replace(out, clip)
+    finally:
+        for f in (png, out):
+            if os.path.exists(f):
+                os.remove(f)
+
+
+def media_clip(sg, info, W, H, fps, out):
+    """One shot of the user's video / GIF clip: trimmed from the in-point, slowed / held / looped by media.shot_policy, filled or fitted, at exactly the shot's frame count."""
+    from . import media as M
+    frames = shot_frames(sg, fps)
+    p = info["probe"]
+    pol = M.shot_policy(M.source_seconds({"kind": info["kind"], "probe": p}, sg.media["in_s"]), frames / fps, sg.media.get("mode"), info["kind"])
+    fit = {"fit": True, "fill": False}.get(sg.media.get("fit"), None)
+    if fit is None:
+        fit = fit_for(p["display_w"], p["display_h"], W, H)
+    cmd = M.normalise_cmd(info["path"], out, p, W, H, fps, "fit" if fit else "fill", sg.media["in_s"], frames=frames, speed=pol["speed"], loop=pol["loop"])
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError("ffmpeg failed on a media clip: " + r.stderr[-800:])
+
+
+def render_shot(sg, path, W, H, fps, out, cancel=None, media=None):
     """Renders one shot to `out` (atomic: a half-written clip is never left behind). Dispatches to the right renderer."""
     import threading
     part = out[:-4] + f".{os.getpid()}.{threading.get_ident()}.part.mp4"         # two workers must never share a half-written file
+    info = (media or {}).get(sg.media["id"]) if sg.media else None
     try:
+        if sg.media and (info is None or not os.path.exists(info["path"])):
+            raise RuntimeError(f"media {sg.media['id']} is missing: upload it again")
         if sg.generated:
             from . import generated
             generated.render_clip(sg, W, H, fps, part, cancel=cancel)
+        elif sg.media and info["kind"] != "image":
+            media_clip(sg, info, W, H, fps, part)
         elif sg.annotations and path:
             from . import annotate
             annotate.render_clip(sg, path, W, H, fps, part, cancel=cancel)
@@ -218,6 +293,9 @@ def render_shot(sg, path, W, H, fps, out, cancel=None):
             r = subprocess.run(shot_cmd(sg, path, W, H, fps, part), capture_output=True, text=True)
             if r.returncode:
                 raise RuntimeError("ffmpeg failed on a shot: " + r.stderr[-800:])
+        tags = shot_tags(sg, media)
+        if any(tags.values()):
+            apply_tags(part, tags, W, H, fps)
         os.replace(part, out)
     finally:
         if os.path.exists(part):
@@ -237,7 +315,7 @@ def build_final_command(list_path, audio, ass, out, settings, total, fps=None, f
                   "-c:a", "aac", "-ar", "48000", "-b:a", f"{settings.audio_kbps}k", "-movflags", "+faststart", "-t", f"{total:.3f}", out]
 
 
-def render(segs, audio, ass, out, settings, image_paths, on_progress=None, cancel=None, fps=None, cache_dir=None, workers=None):
+def render(segs, audio, ass, out, settings, image_paths, on_progress=None, cancel=None, fps=None, cache_dir=None, workers=None, media=None):
     """Renders the video. Each shot becomes its own clip (a few at a time), then one final pass joins them. on_progress(0..1); cancel() -> True stops.
     cache_dir keeps the clips: a crash resumes from the finished shots, and a small edit re-renders only the shots that changed.
     Raises RuntimeError with ffmpeg's message on failure."""
@@ -245,12 +323,12 @@ def render(segs, audio, ass, out, settings, image_paths, on_progress=None, cance
     import tempfile
     work = tempfile.mkdtemp(prefix="render_", dir=os.path.dirname(os.path.abspath(out)))
     try:
-        return _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, fps or settings.fps, cache_dir or os.path.join(work, "clips"), workers, work)
+        return _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, fps or settings.fps, cache_dir or os.path.join(work, "clips"), workers, work, media)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, fps, cache, workers, work):
+def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, fps, cache, workers, work, media=None):
     import threading
     import time
     from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -259,26 +337,34 @@ def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, f
     tmp = out + ".part.mp4"
     W, H = frame_size(settings)
     os.makedirs(cache, exist_ok=True)
-    clean = {k: images.normalized_copy(v, cache) for k, v in image_paths.items()}      # upright 8-bit RGB (EXIF, 16-bit, alpha handled); a no-op for normal JPEGs
+    media = media or {}
+    for sg in segs:
+        if sg.media and sg.media["id"] not in media:
+            raise RuntimeError(f"media {sg.media['id']} is missing: upload it again")
+    still = lambda sg: bool(sg.media and media[sg.media["id"]]["kind"] == "image")          # a picture from the user: drawn like an archive picture (zoom, crop, cues)
+    imgs = {**image_paths, **{sg.scene: media[sg.media["id"]]["path"] for sg in segs if still(sg)}}
+    clean = {k: images.normalized_copy(v, cache) for k, v in imgs.items()}              # upright 8-bit RGB (EXIF, 16-bit, alpha handled); a no-op for normal JPEGs. Video is never opened with PIL
     fit_files = {}
     shots = []                                                                          # (segment, picture to use, clip path), in playing order
     for sg in segs:
         if shot_frames(sg, fps) <= 0:
             continue                                                                    # shorter than one frame: it occupies no frame, so it is left out
-        orig = image_paths.get(sg.scene) if sg.asset else None
+        orig = imgs.get(sg.scene) if (sg.asset or still(sg)) else None
         pth, fit = (clean.get(sg.scene) if orig else None), False
         if pth and not sg.generated:
             landscape = _size(pth)[0] > _size(pth)[1]
             if sg.annotations and W < H and landscape and (not sg.crop or not cues_inside(sg, *_size(pth), W / H)):
                 sg.crop = annotation_focus(sg)                                          # vertical video: keep ALL cues inside the visible window (also when the author's crop would cut one off)
-            wants_fit = sg.fit or needs_fit(pth, W, H)
+            mfit = sg.media.get("fit") if sg.media else None
+            wants_fit = True if mfit == "fit" else False if mfit == "fill" else (sg.fit or needs_fit(pth, W, H))
             if sg.auto and wants_fit:
                 sg.crop = None                                                          # sub-crops of a picture shown on bars would show only the bars
             if wants_fit and not sg.crop and not sg.annotations:
                 if pth not in fit_files:
                     fit_files[pth] = make_fit(pth, W, H, os.path.join(work, f"fit{len(fit_files)}.jpg"))
                 pth, fit = fit_files[pth], True
-        shots.append((sg, pth, os.path.join(cache, clip_key(sg, orig, W, H, fps, fit) + ".mp4")))
+        ident = {"media": media[sg.media["id"]]["sha8"], "chain": media_chain(), "tags": shot_tags(sg, media)} if sg.media else {"tags": shot_tags(sg, media)}
+        shots.append((sg, pth, os.path.join(cache, clip_key(sg, orig, W, H, fps, fit, ident) + ".mp4")))
     if not shots:
         raise ValueError("nothing to render: every shot is shorter than one frame")
     todo, seen = [], set()
@@ -293,7 +379,8 @@ def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, f
     cancelled = lambda: bool(cancel and cancel())
     n_workers = workers or max(1, min(4, (os.cpu_count() or 2) // 2))
     with ThreadPoolExecutor(n_workers) as ex:
-        futs = {ex.submit(render_shot, sg, pth, W, H, fps, outp, cancelled): sg for sg, pth, outp in todo}
+        extra = {"media": media} if media else {}                                         # (only passed when there is media: keeps simple wrappers of render_shot working)
+        futs = {ex.submit(render_shot, sg, pth, W, H, fps, outp, cancelled, **extra): sg for sg, pth, outp in todo}
         try:
             for f in as_completed(futs):
                 f.result()

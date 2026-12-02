@@ -366,7 +366,7 @@ class Session:
             return []
         pron = self.engine._pron()
         words = {i: beats_mod.words_of(q["text"], pron) for i, q in enumerate(self.project["paragraphs"], 1)}
-        return compile_mod.compile_plan(plan, self.beats(), words, self._candidates(), self.get("channel_look"), allow_gaps=allow_gaps)[1]
+        return compile_mod.compile_plan(plan, self.beats(), words, self._candidates(), self.get("channel_look"), allow_gaps=allow_gaps, media=self._media_by_id())[1]
 
     def beat_states(self):
         """{beat id: BeatState(state, detail)} derived from files and the plan (visual/state.py)."""
@@ -406,6 +406,66 @@ class Session:
         self._need()
         return media_mod.Registry(self.dir, enq=self._enq, lock=self.lock)
 
+    # ---- app-only review state (never pasteable): <video>/review.json
+    def review(self):
+        self._need()
+        try:
+            with open(os.path.join(self.dir, "review.json"), encoding="utf-8") as f:
+                d = json.load(f)
+            return d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _save_review(self, d):
+        store.atomic_write_json(os.path.join(self.dir, "review.json"), d)
+        self._enq("review.json")
+
+    def set_no_label(self, media_id, on=True):
+        """The explicit tick 'show this photoreal AI media WITHOUT an on-screen label' (stored in review.json, app-only)."""
+        self._need()
+        if self.media().get(media_id) is None:
+            raise ValueError(f"there is no media {media_id}")
+        with self.lock:
+            d = self.review()
+            ids = [x for x in d.get("no_label", []) if x != media_id] + ([media_id] if on else [])
+            self._save_review({**d, "no_label": sorted(ids)})
+
+    def media_blockers(self, plan):
+        """['scene N: ...'] reasons a render must not start because of the user's media: missing entry or file, origin / AI class not chosen, photoreal AI without a label."""
+        out, seen, by_id, no_label = [], set(), self._media_by_id(), set(self.review().get("no_label", []))
+        for n, sc in enumerate(plan.scenes if plan else [], 1):
+            if not sc.media or sc.media.id in seen:
+                continue
+            mid = sc.media.id
+            seen.add(mid)
+            e = by_id.get(mid)
+            if e is None:
+                out.append(f"scene {n}: media {mid} is not in this video's media list")
+            elif not os.path.exists(os.path.join(self.dir, e["file"])):
+                out.append(f"scene {n}: the file of media {mid} is missing from the project (upload it again)")
+            elif not e.get("origin") or not e.get("ai_class"):
+                out.append(f"scene {n}: media {mid}: choose where it comes from (origin) and whether it is AI (AI class)")
+            elif e["ai_class"] == "photoreal" and not (e.get("label") or "").strip() and mid not in no_label:
+                out.append(f"scene {n}: media {mid} is photoreal AI: give it an on-screen label, or tick 'no label'")
+        return out
+
+    def render_media(self, plan):
+        """{id: {path, kind, probe, label, sha8}} for the media a scene plan uses (what the renderer needs; labels are read here so editing one needs no recompile)."""
+        out = {}
+        for sc in plan.scenes if plan else []:
+            e = sc.media and self._media_by_id().get(sc.media.id)
+            if e:
+                out[e["id"]] = {"path": os.path.join(self.dir, e["file"]), "kind": e["kind"], "probe": e["probe"], "label": (e.get("label") or "").strip(),
+                                "sha8": e["sha8"], "ai": e.get("ai_class") in ("photoreal", "stylised") or e.get("origin") in ("ai_chatgpt", "ai_flow")}
+        return out
+
+    def uses_ai_media(self, plan=None):
+        plan = plan or self.sections.get("scene_plan")
+        return any(m["ai"] for m in self.render_media(plan).values())
+
+    def _media_by_id(self):
+        return {e["id"]: e for e in self.media().items()} if self.dir else {}
+
     def import_media(self, path, **fields):
         """Copies an uploaded file into the project IMMEDIATELY (Gradio's temp file vanishes on restart), validates it and registers it. Raises media.MediaError (a ValueError)."""
         return self.media().import_file(path, **fields)
@@ -438,7 +498,7 @@ class Session:
             cands = self._candidates()
             pron = self.engine._pron()
             words = {i: beats_mod.words_of(q["text"], pron) for i, q in enumerate(self.project["paragraphs"], 1)}
-            sp, problems = compile_mod.compile_plan(plan, self.beats(), words, cands, self.get("channel_look"), allow_gaps=allow_gaps)
+            sp, problems = compile_mod.compile_plan(plan, self.beats(), words, cands, self.get("channel_look"), allow_gaps=allow_gaps, media=self._media_by_id())
             problems = list(problems) + [compile_mod.Problem("warn", w.text, w.beat) for w in checks_mod.pick_warnings(plan, cands, render.frame_size(self.get("render")))]
             if sp is None:
                 return {"written": False, "problems": problems, "scenes": 0, "draft": False, "gaps": [], "credits": []}
@@ -453,7 +513,7 @@ class Session:
 
     @staticmethod
     def _is_placeholder(sc):
-        return sc.asset is None and sc.generated is None
+        return sc.asset is None and sc.generated is None and sc.media is None
 
     # ------------------------------------------------------------ timeline and images
     def _spans(self):
@@ -467,7 +527,7 @@ class Session:
             return [], ["no paragraph has finished audio yet"]
         if plan is None:
             return [], ["no scene plan yet: paste one, or ask an AI using the scene_plan instructions"]
-        return timeline.resolve(plan, spans, self.get("channel_look"), total=spans[-1]["end"])
+        return timeline.resolve(plan, spans, self.get("channel_look"), total=spans[-1]["end"], media=self._media_by_id())
 
     def _disallowed(self, plan):
         """['scene N: ...'] for assets that channel_look no longer allows (the look can change after the plan was written)."""
@@ -534,6 +594,7 @@ class Session:
         if not self.engine.global_words():
             out.append(("warn", "no word timings: captions will be missing"))
         out += [("block", t) for t in self._disallowed(self.sections.get("scene_plan"))]
+        out += [("block", t) for t in self.media_blockers(self.sections.get("scene_plan"))]
         plan = self.sections.get("scene_plan")
         gaps = [n for n, sc in enumerate(plan.scenes, 1) if self._is_placeholder(sc)] if plan else []
         if gaps and kind == "final":
@@ -596,7 +657,7 @@ class Session:
             def prog(x):
                 self.render_state["progress"] = x
             render.render(segs, os.path.join(self.dir, "episode.wav"), ass_path if words else None, out, rs, paths,
-                          on_progress=prog, cancel=self._cancel.is_set, cache_dir=os.path.join(self.dir, "render_cache"))
+                          on_progress=prog, cancel=self._cancel.is_set, cache_dir=os.path.join(self.dir, "render_cache"), media=self.render_media(plan))
             self._enq(os.path.basename(out))
             self.render_state.update(state="done", out=out, seconds=round(time.time() - t0, 1))
         except Exception as e:
@@ -639,7 +700,7 @@ class Session:
         sc = self.sections.get("script")
         spans = self._spans()
         duration = (spans[-1]["end"] + self.get("render").outro_s) if spans else None
-        desc, problems = package.assemble(pk, self.credit_entries(), sc.sources if sc else (), duration)
+        desc, problems = package.assemble(pk, self.credit_entries(), sc.sources if sc else (), duration, ai_note=self.uses_ai_media())
         if not sc or not sc.sources:
             problems.append("no sources listed: add `sources` to the script section (wrong dates and names are the main risk)")
         if not self.credit_entries():

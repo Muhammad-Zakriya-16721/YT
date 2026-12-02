@@ -21,6 +21,8 @@ class Seg:
     generated: dict | None = None  # spec.Generated fields: a drawn schematic/text card instead of an image
     auto: bool = False             # True when the app invented this shot by splitting a long scene
     annotations: list = field(default_factory=list)   # drawn cues with absolute times: spec.Annotation fields + t0, t1
+    media: dict | None = None      # spec.MediaRef fields: the user's own picture / GIF / clip (looked up in the media registry at render time)
+    claim: str | None = None       # legend | disputed | speculation | documented: the first three draw a small tag in the corner
 
     @property
     def dur(self):
@@ -68,6 +70,22 @@ def _split(sg, look):
     return out
 
 
+def _media_warnings(n, sc, seg, media):
+    """Plain-text notes about a media scene: missing file, crop on a clip, how a clip of a different length is handled."""
+    from . import media as media_mod
+    e = (media or {}).get(sc.media.id)
+    if e is None:
+        return [f"scene {n}: media {sc.media.id} is not in this video's media list"]
+    out = []
+    if e["kind"] != "image":
+        if sc.crop:
+            out.append(f"scene {n}: a crop is ignored on a video or GIF clip")
+        pol = media_mod.shot_policy(media_mod.source_seconds(e, sc.media.in_s), seg.dur, sc.media.mode, e["kind"])
+        if pol["note"]:
+            out.append(f"scene {n}: {pol['note']}")
+    return out
+
+
 MIN_GAP = 0.5      # seconds between two phrase anchors in one paragraph
 MIN_SCENE = 0.2    # shortest scene the spreading step will create
 
@@ -96,9 +114,9 @@ def _spread(starts, t0, t1):
     return starts
 
 
-def resolve(plan, paras, look=None, total=None):
+def resolve(plan, paras, look=None, total=None, media=None):
     """plan: validated ScenePlan. paras: [{"start","end","words":[[text,s,e],...]}] on the global timeline.
-    Returns (segments, warnings). Never raises on content problems: they come back as warnings the UI shows."""
+    media: {media id: registry entry} so clip lengths and missing files can be reported. Returns (segments, warnings). Never raises on content problems: they come back as warnings the UI shows."""
     from .spec import ChannelLook
     look = look or ChannelLook()
     warn_s = look.shot_warn_s
@@ -138,7 +156,8 @@ def resolve(plan, paras, look=None, total=None):
             if mo == "push_pull":
                 mo, flip = ("push" if flip % 2 == 0 else "pull"), flip + 1
             seg = Seg(s, e, pi, n, sc.asset.model_dump() if sc.asset else None, mo, sc.note, sc.crop.model_dump() if sc.crop else None,
-                      generated=sc.generated.model_dump() if sc.generated else None, fit=sc.fit)
+                      generated=sc.generated.model_dump() if sc.generated else None, fit=sc.fit,
+                      media=sc.media.model_dump() if sc.media else None, claim=sc.claim)
             i0 = next((i for i, w in enumerate(P["words"]) if w[1] >= s - 0.05), 0)         # an `at` phrase is looked for from the start of THIS scene
             for an in sc.annotations:
                 ta = None
@@ -153,15 +172,17 @@ def resolve(plan, paras, look=None, total=None):
                 d = an.model_dump()
                 d.update(t0=ta, t1=min(ta + an.duration_s, e))
                 seg.annotations.append(d)
-                if not sc.asset:
-                    warnings.append(f"scene {n}: annotation needs an image (it is drawn on the image)")
+                if not sc.asset and not (sc.media and (media or {}).get(sc.media.id, {}).get("kind", "image") == "image"):
+                    warnings.append(f"scene {n}: annotation needs an image (it is drawn on the image)" if not sc.media else f"scene {n}: annotations are not supported on video or GIF clips and are ignored")
             parts = [seg] if seg.annotations else _split(seg, look)
             if len(parts) > 1:
                 warnings.append(f"scene {n} ({seg.dur:.0f}s) was split into {len(parts)} shots automatically; the extra crops are generic, so "
                                 "add your own scenes or crops for important moments")
             segs.extend(parts)
-            if sc.asset is None and sc.generated is None:
+            if sc.asset is None and sc.generated is None and sc.media is None:
                 warnings.append(f"scene {n}: no image yet (placeholder)")
+            if sc.media is not None:
+                warnings.extend(_media_warnings(n, sc, seg, media))
             if sc.generated is not None and sc.generated.kind != "text_card":
                 from .generated import spec_of
                 run = spec_of(sc.generated.model_dump())["duration"]
@@ -170,8 +191,8 @@ def resolve(plan, paras, look=None, total=None):
                                     "shorten the diagram or give the scene more narration")
     seen = {}
     for sg in segs:                                                    # the same picture twice with the same framing looks like a mistake
-        if sg.asset:
-            key = (sg.asset["source"], sg.asset["id"], tuple(sorted((sg.crop or {}).items())))
+        if sg.asset or sg.media:
+            key = (sg.asset["source"], sg.asset["id"], tuple(sorted((sg.crop or {}).items()))) if sg.asset else ("media", sg.media["id"], sg.media["in_s"], tuple(sorted((sg.crop or {}).items())))
             if key in seen and sg.scene != seen[key]:
                 warnings.append(f"scene {sg.scene} repeats the image of scene {seen[key]} with the same framing; use a different crop or image")
             seen.setdefault(key, sg.scene)

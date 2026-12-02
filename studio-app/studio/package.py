@@ -30,6 +30,9 @@ def chapters_text(chapters):
     return "\n".join(f"{_t(c.at_s)} {c.title}" for c in sorted(chapters, key=lambda c: c.at_s))
 
 
+AI_NOTE = "Some visuals are AI-generated."        # added to the description only when the video uses AI media
+
+
 def credits_text(entries):
     """Credit lines for every image used. CC-BY needs its credit line; CC0 and public domain are listed anyway as a courtesy."""
     seen, lines = set(), []
@@ -44,10 +47,10 @@ def credits_text(entries):
     return ("Images (cropped, zoomed and animated for this video; originals are unaltered at the links):\n" + "\n".join(lines)) if lines else ""
 
 
-def assemble(pkg, entries, sources=(), duration=None):
+def assemble(pkg, entries, sources=(), duration=None, ai_note=False):
     """Final description = your text + chapters + sources + credits. Returns (description, problems)."""
     src = "Sources:\n" + "\n".join(f"- {x}" for x in sources) if sources else ""
-    parts = [pkg.description.strip(), chapters_text(pkg.chapters) if pkg.chapters else "", src, credits_text(entries)]
+    parts = [pkg.description.strip(), chapters_text(pkg.chapters) if pkg.chapters else "", src, AI_NOTE if ai_note else "", credits_text(entries)]
     desc = "\n\n".join(p for p in parts if p)
     problems = chapter_problems(pkg.chapters, duration) if pkg.chapters else []
     if len(desc) > 5000:

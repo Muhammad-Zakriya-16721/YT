@@ -35,10 +35,10 @@ def candidate_problem(cand, look):
     return _asset(cand, look)[1]
 
 
-def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=False):
+def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=False, media=None):
     """plan: VisualPlan. beats: split_beats() result. words_by_paragraph: {paragraph (1-based): [[text, start, end], ...]}.
     candidates: {beat_id (str): [candidate dict, ...]} as written by finder.run. look: ChannelLook.
-    allow_gaps: DRAFT mode. A picture beat without a pick becomes a scene with no asset (the app's flagged placeholder, note starts with GAP_NOTE) plus a warn,
+    media: {media id: registry entry} of the user's uploads (a 'media' record whose id is not in it blocks). allow_gaps: DRAFT mode. A picture beat without a pick becomes a scene with no asset (the app's flagged placeholder, note starts with GAP_NOTE) plus a warn,
     instead of a block. A pick that is wrong (other beat, out of range, not allowed) still blocks. Strict (False) is the default and the only mode a Final render accepts.
     Returns (scene_plan dict, problems [Problem(level, text, beat)]). Any 'block' problem means the dict must not be used."""
     problems, scenes = [], []
@@ -81,6 +81,11 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=F
                 ok = False
             if not ok:
                 continue
+        elif r.show == "media":
+            if r.media_id not in (media or {}):
+                problems.append(Problem("block", f"{tag}: media {r.media_id} does not exist (it was removed, or the id is wrong)", b.id))
+                continue
+            shows.append({"media": {"id": r.media_id, "in_s": r.media_in_s, "mode": r.media_mode, "fit": r.media_fit}})
         elif r.show == "diagram":
             shows.append({"generated": {"kind": "diagram", "spec": r.diagram}})
         else:
@@ -106,7 +111,7 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=F
                 else:
                     cursor[b.paragraph] = idx + 1
             last = idx
-            scenes.append({"paragraph": b.paragraph, "starts_at": phrase, "beat": b.id, "note": r.note, **show})
+            scenes.append({"paragraph": b.paragraph, "starts_at": phrase, "beat": b.id, "note": r.note, "claim": r.claim, **show})
     if any(p.level == "block" for p in problems):
         return None, problems
     try:
