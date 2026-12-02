@@ -28,6 +28,11 @@ with sync_playwright() as pw:
         S.new_video("History", 1, "Shot", DEMO, "narrator", settings={"steps": 10, "cfg": 2.0, "pause": 0.6, "sub_format": "srt"})
         time.sleep(3)
         check("video exists: stale banner cleared by the timer", "Open or create" not in pg.locator("#vs-banner").inner_text(), repr(pg.locator("#vs-banner").inner_text()[:60]))
+        pg.locator("#vs-rail label").nth(1).click(); pg.wait_for_selector("#vs-apply"); pg.locator("#vs-main .cm-content").first.click(); pg.keyboard.insert_text("{nope")
+        pg.keyboard.press("Control+Enter"); pg.wait_for_selector("#vs-banner .vs-error", timeout=10000)
+        check("an action error shows", "Not valid JSON" in pg.locator("#vs-banner").inner_text())
+        pg.locator("#vs-rail label").nth(0).click(); time.sleep(1.2)
+        check("changing step clears the banner", pg.locator("#vs-banner").inner_text().strip() == "", repr(pg.locator("#vs-banner").inner_text()[:50]))
         check("video exists: table shows the beats", pg.locator("#vs-main table tbody tr").count() >= 1 or "Roman" in pg.locator("#vs-main").inner_text())
     if "bug4" in SELECT:
         if not S.dir:

@@ -180,8 +180,8 @@ def wire(ns, S, open_btn, demo, timer):
         return pack(refresh_parts(step, only))
 
     def show(step):
-        return [gr.update(visible=(s == step)) for s in steps]
-    ns.rail.change(show, ns.rail, [panels[s] for s in steps])
+        return [gr.update(visible=(s == step)) for s in steps] + [""]                 # changing step clears the banner (it belonged to the step you left)
+    ns.rail.change(show, ns.rail, [panels[s] for s in steps] + [ns.banner])
     ns.beats_refresh.click(refresh, ins, OUT)
     ns.only_problems.change(refresh, ins, OUT)
     open_btn.click(refresh, ins, OUT)
@@ -251,20 +251,18 @@ def wire(ns, S, open_btn, demo, timer):
     last = {"key": None}
 
     def tick(step, only):
-        """1 s poll. Cheap while idle: only the progress text; the rail and tables are rebuilt when the job's (state, done) changes."""
-        if not S.dir:
-            return [gr.update()] * len(OUT)
-        j = S.search_state()
-        key = (j["state"], j["done"])
+        """1 s poll. Cheap while nothing changes: only the progress text while a search runs. When the video, the search state or its progress changes, every card and
+        the banner are rebuilt, so a banner from an earlier state (for example 'Open or create a video first') never outlives it."""
+        j = S.search_state() if S.dir else {"state": "idle", "done": 0}
+        key = (S.dir, j["state"], j["done"])
         if key == last["key"] and j["state"] != "running":
             return [gr.update()] * len(OUT)
         changed = key != last["key"]
         last["key"] = key
-        parts = refresh_parts(step, only) if changed else None
-        if parts is None:
+        if not changed:
             prog, srows, notes, _ = V.search_view(S)
             return [gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), prog, srows, notes_html(notes), gr.update()]
-        return pack(parts, {ns.banner: gr.update()})
+        return pack(refresh_parts(step, only))
     timer.tick(tick, ins, OUT)
 
     # ---- step 4: picks
