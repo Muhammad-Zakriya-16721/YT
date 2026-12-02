@@ -144,6 +144,7 @@ class Crop(Base):
         return self
 
 
+MAX_PASTE = 2_000_000
 PALETTE = {"yellow": "#F0E442", "orange": "#E69F00", "blue": "#56B4E9", "green": "#009E73", "red": "#D55E00", "pink": "#CC79A7", "white": "#FFFFFF"}   # Okabe-Ito set (colour-blind safe) + white
 
 
@@ -211,6 +212,7 @@ class Scene(Base):
     asset: Optional[Asset] = Field(None, description="The image. Empty = a placeholder the app flags as 'needs image'.")
     motion: Optional[Literal["push_pull", "push", "pull", "pan", "none"]] = Field(None, description="Overrides the channel default.")
     note: str = Field("", max_length=300, description="Why this image was chosen / what to look for. Shown in the UI, never rendered.")
+    beat: Optional[int] = Field(None, ge=1, description="Set by the app when it compiles a visual_plan: the beat this scene came from. Leave empty when writing by hand.")
 
     @model_validator(mode="after")
     def _exclusive(self):
@@ -293,6 +295,8 @@ SECTIONS = {
     "render": Render,
     "package": Package,
 }
+from .visual.plan import VisualPlan                      # noqa: E402  (plan.py does not import spec, so no cycle)
+SECTIONS["visual_plan"] = VisualPlan
 # Sections that are saved as reusable named presets (script/scene_plan/package belong to one video only).
 PRESETABLE = ("subtitle_style", "channel_look", "render")
 
@@ -319,6 +323,8 @@ def validate(section, data):
 
 def parse_paste(text, default_section=None):
     """Parse pasted text into [(section, name, model)]. Accepts one envelope, a list, or bare data when default_section is given."""
+    if len(text) > MAX_PASTE:
+        raise SpecError([("json", f"paste is {len(text):,} characters, the limit is {MAX_PASTE:,}")])
     try:
         obj = json.loads(text)
     except json.JSONDecodeError as e:

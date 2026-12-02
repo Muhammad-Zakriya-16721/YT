@@ -11,6 +11,7 @@ import time
 
 from . import assets, ass, package, render, spec, store, timeline
 from .subtitles import Word
+from .visual import beats as beats_mod, compile as compile_mod
 
 VIDEO_SECTIONS = ("subtitle_style", "channel_look", "render", "scene_plan", "package")
 SHORTS_MAX_S = 180   # 3 minutes (support.google.com/youtube/answer/15424877, read 2026-12-02)
@@ -44,12 +45,12 @@ class Session:
         self.lock = threading.RLock()
 
     # ------------------------------------------------------------ video
-    def _check_idle(self):
+    def _check_idle(self, what="opening another video"):
         """Opening another video while a render or the voice engine still works on this one would mix their files (found by the audit)."""
         if self._rt and self._rt.is_alive():
-            raise ValueError("a render is running: wait for it (or cancel it) before opening another video")
+            raise ValueError(f"a render is running: wait for it (or cancel it) before {what}")
         if self.engine is not None and self.engine.state in ("running", "paused"):
-            raise ValueError("voice generation is running: stop it before opening another video")
+            raise ValueError(f"voice generation is running: stop it before {what}")
 
     def new_video(self, channel, number, title, paragraphs, voice_id, settings=None, voice_sig=None):
         self._check_idle()
@@ -179,6 +180,45 @@ class Session:
 
     def save_preset(self, section, name):
         store.save_preset(self.shared, section, name, self.get(section).model_dump())
+
+    # ------------------------------------------------------------ visual plan -> scene plan
+    def beats(self):
+        self._need()
+        return beats_mod.split_beats([q["text"] for q in self.project["paragraphs"]], self.engine._pron())
+
+    def save_candidates(self, cands):
+        """Search results {beat_id: [candidate, ...]} (finder.run's candidates.json) that visual_plan picks like '12.3' refer to."""
+        self._need()
+        if not isinstance(cands, dict) or not all(isinstance(v, list) for v in cands.values()):
+            raise ValueError("candidates must be {beat_id: [candidate, ...]}")
+        store.atomic_write_json(os.path.join(self.dir, "visual", "candidates.json"), {str(k): v for k, v in cands.items()})
+        self._enq("visual/candidates.json")
+
+    def compile_visuals(self):
+        """visual_plan -> scene_plan. Returns {"written": bool, "problems": [(level, text)], "scenes": int}; with any 'block' problem nothing is written."""
+        self._need()
+        with self.lock:
+            self._check_idle("compiling visuals")
+            plan = self.sections.get("visual_plan")
+            if plan is None:
+                raise ValueError("no visual_plan yet: paste one (see docs('visual_plan'))")
+            cp = os.path.join(self.dir, "visual", "candidates.json")
+            cands = {}
+            if os.path.exists(cp):
+                with open(cp, encoding="utf-8") as f:
+                    cands = json.load(f)
+            pron = self.engine._pron()
+            words = {i: beats_mod.words_of(q["text"], pron) for i, q in enumerate(self.project["paragraphs"], 1)}
+            sp, problems = compile_mod.compile_plan(plan, self.beats(), words, cands, self.get("channel_look"))
+            if sp is None:
+                return {"written": False, "problems": problems, "scenes": 0}
+            model = spec.validate("scene_plan", sp)
+            self._check_section("scene_plan", model)
+            if "scene_plan" in self.sections:
+                store.atomic_write_json(os.path.join(self.dir, "visual", "scene_plan.prev.json"), self.sections["scene_plan"].model_dump())
+                self._enq("visual/scene_plan.prev.json")
+            self.set_section("scene_plan", model)
+            return {"written": True, "problems": problems, "scenes": len(model.scenes)}
 
     # ------------------------------------------------------------ timeline and images
     def _spans(self):

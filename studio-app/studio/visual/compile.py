@@ -1,0 +1,91 @@
+"""visual_plan + beats + search results -> scene_plan dict. Pure and deterministic. Nothing the AI wrote becomes an Asset: pictures are copied from the search results."""
+from pydantic import ValidationError
+
+from .. import spec
+from .beats import anchor_at
+
+ASSET_KEYS = ("source", "id", "url", "page_url", "title", "creator", "licence", "credit")
+
+
+def _asset(cand, look):
+    """-> (asset dict, error text). Built from an explicit key list; spec.Asset enforces host, licence and credit."""
+    try:
+        a = spec.Asset.model_validate({k: cand[k] for k in ASSET_KEYS if cand.get(k) is not None})
+    except (ValidationError, KeyError, TypeError) as e:
+        return None, (e.errors()[0]["msg"] if isinstance(e, ValidationError) else f"incomplete search result ({e!r})")
+    if a.source not in look.sources:
+        return None, f"source '{a.source}' is not allowed by channel_look.sources"
+    if a.licence not in look.licences:
+        return None, f"licence '{a.licence}' is not allowed by channel_look.licences"
+    return a.model_dump(), None
+
+
+def compile_plan(plan, beats, words_by_paragraph, candidates, look):
+    """plan: VisualPlan. beats: split_beats() result. words_by_paragraph: {paragraph (1-based): [[text, start, end], ...]}.
+    candidates: {beat_id (str): [candidate dict, ...]} as written by finder.run. look: ChannelLook.
+    Returns (scene_plan dict, problems [(level, text)]). Any 'block' problem means the dict must not be used."""
+    problems, scenes = [], []
+    recs = {r.beat: r for r in plan.beats}
+    ids = {b.id for b in beats}
+    for n in sorted(set(recs) - ids):
+        problems.append(("block", f"visual_plan has a record for beat {n}, but the script now has only {len(beats)} beats"))
+    cursor = {}                                                         # paragraph -> where timeline.resolve will search next
+    for b in beats:
+        r, tag = recs.get(b.id), f"beat {b.id}"
+        if r is None:
+            problems.append(("block", f"{tag}: no record in the visual_plan"))
+            continue
+        if r.sha != b.sha:
+            problems.append(("block", f"{tag}: stale, the script text changed (sha {r.sha} != {b.sha}); rewrite this record"))
+            continue
+        shows = []                                                      # (generated or asset, note) per scene of this beat
+        if r.show == "picture":
+            if not r.picks:
+                problems.append(("block", f"{tag}: show 'picture' but no pick yet"))
+                continue
+            ok = True
+            for pick in dict.fromkeys(r.picks):
+                pb, pn = pick.split(".")
+                pool = candidates.get(pb) or []
+                if int(pb) != b.id:
+                    problems.append(("block", f"{tag}: pick {pick} belongs to beat {pb}"))
+                elif not 1 <= int(pn) <= len(pool):
+                    problems.append(("block", f"{tag}: pick {pick} is out of range (beat {pb} has {len(pool)} results)"))
+                else:
+                    a, err = _asset(pool[int(pn) - 1], look)
+                    if err:
+                        problems.append(("block", f"{tag}: pick {pick}: {err}"))
+                    else:
+                        shows.append({"asset": a})
+                        continue
+                ok = False
+            if not ok:
+                continue
+        elif r.show == "diagram":
+            shows.append({"generated": {"kind": "diagram", "spec": r.diagram}})
+        else:
+            shows.append({"generated": {"kind": "text_card", "title": r.card.title, "text": r.card.text}})
+        words = words_by_paragraph.get(b.paragraph) or []
+        if b.n_tok and len(words) < b.tok0 + b.n_tok:
+            problems.append(("block", f"{tag}: the word list of paragraph {b.paragraph} ({len(words)} words) does not match the script"))
+            continue
+        first, last, m = not any(s["paragraph"] == b.paragraph for s in scenes), -1, len(shows)
+        for j, show in enumerate(shows):
+            idx = b.tok0 + j * b.n_tok // m
+            if first and j == 0:
+                phrase = ""
+            else:
+                phrase, idx = anchor_at(words, idx, cursor.get(b.paragraph, 0))
+                if phrase is None or idx <= last:
+                    if j == 0:
+                        problems.append(("block", f"{tag}: cannot find a unique starting phrase in paragraph {b.paragraph}"))
+                    continue                                            # an extra pick that cannot be placed is merged away
+                cursor[b.paragraph] = idx + 1
+            last = idx
+            scenes.append({"paragraph": b.paragraph, "starts_at": phrase, "beat": b.id, "note": r.note, **show})
+    if any(lv == "block" for lv, _ in problems):
+        return None, problems
+    try:
+        return spec.validate("scene_plan", {"scenes": scenes}).model_dump(), problems
+    except spec.SpecError as e:
+        return None, problems + [("block", str(e))]
