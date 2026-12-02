@@ -205,6 +205,9 @@ class Session:
                 path = os.path.join(self.dir, "visual", "candidates.json")
                 old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
                 self.save_candidates({**old, **found})
+        if searched:
+            search_mod.write_meta(os.path.join(self.dir, "visual", search_mod.META_NAME), self.get("channel_look").sources, searched, self.beats(), status)
+            self._enq("visual/" + search_mod.META_NAME)
         return {"searched": searched, "status": status, "warnings": warnings}
 
     def _contact(self):

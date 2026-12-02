@@ -16,6 +16,43 @@ class HostStopped(RuntimeError):
     pass
 
 
+class RateLimited(requests.HTTPError):
+    """The server kept answering 429 after the retries. retry_after = seconds it asked for (None when it gave no usable value)."""
+
+    def __init__(self, retry_after=None):
+        self.retry_after = retry_after
+        super().__init__("HTTP 429 rate limited" + (f", retry after {retry_after:g}s" if retry_after is not None else ""))
+
+
+class SourceStatus(str):
+    """Per-source search outcome. A str (the short text, so old text checks and JSON keep working) with .state 'ok' | 'rate_limited' | 'failed'
+    and .retry_after (seconds or None). The UI reads .state, never the text."""
+
+    def __new__(cls, text, state="failed", retry_after=None):
+        o = super().__new__(cls, text)
+        o.state, o.retry_after = state, retry_after
+        return o
+
+    def __reduce__(self):
+        return (SourceStatus, (str(self), self.state, self.retry_after))
+
+
+def status_ok():
+    return SourceStatus("ok", "ok")
+
+
+def status_of(exc):
+    """Exception -> SourceStatus. Rate limiting is told apart by type (RateLimited), not by matching message text."""
+    text = f"{type(exc).__name__}: {exc}"[:200]
+    if isinstance(exc, RateLimited):
+        return SourceStatus(text, "rate_limited", exc.retry_after)
+    return SourceStatus(text, "failed")
+
+
+def status_to_json(st):
+    return {k: {"state": getattr(v, "state", "ok" if v == "ok" else "failed"), "text": str(v), "retry_after": getattr(v, "retry_after", None)} for k, v in st.items()}
+
+
 def _host(url):
     return (urlparse(url).hostname or "").lower()
 
@@ -50,13 +87,15 @@ class Client:
                         self._sleep(wait)
                     self._last[host] = self._clock()
                     r = self._get(url, params=params, headers=headers_for(url, self.contact), timeout=timeout)
-                    if r.status_code != 429 or attempt == MAX_RETRIES:
+                    if r.status_code != 429:
                         break
                     try:
                         ra = float(r.headers.get("Retry-After", ""))   # the seconds form; a date form falls back to a short wait
                     except (TypeError, ValueError):
-                        ra = 5.0
-                    self._sleep(min(max(ra, 0.0), MAX_RETRY_WAIT))
+                        ra = None
+                    if attempt == MAX_RETRIES:
+                        raise RateLimited(ra)
+                    self._sleep(min(max(5.0 if ra is None else ra, 0.0), MAX_RETRY_WAIT))
                 r.raise_for_status()
             except Exception:
                 self._fails[host] = self._fails.get(host, 0) + 1

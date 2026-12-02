@@ -23,7 +23,7 @@ def find(beats, sources=("wellcome", "cleveland", "aic"), per_query=8, keep=12, 
         for q in b["queries"]:
             res, st = assets.search(q, list(sources), per_query, **({"get": get} if get else {}))
             for k, v in st.items():
-                status[k] = v if status.get(k) in (None, "ok") else status[k]
+                status[k] = v if status.get(k) in (None, "ok") else status[k]            # the first non-ok outcome of a source is kept (a SourceStatus, or a plain str from a fake)
             lists.append([r for r in res])
         # round-robin over (query, source) groups so no single source dominates the sheet
         groups = []

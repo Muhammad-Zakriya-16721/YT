@@ -140,19 +140,19 @@ SEARCHERS = {"cleveland": search_cleveland, "aic": search_aic, "wellcome": searc
 
 
 def search(q, sources, n=12, get=None):
-    """Returns (results, status) where status[source] = 'ok' or an error message (a failing source never hides the others). get = net.Client for polite requests."""
+    """Returns (results, status) where status[source] is a net.SourceStatus (a str; .state ok | rate_limited | failed, .retry_after). A failing source never hides the others. get = net.Client for polite requests."""
     res, status = [], {}
     for s in sources:
         fn = SEARCHERS.get(s)
         if not fn:
-            status[s] = "search for this source is not built yet"
+            status[s] = net.SourceStatus("search for this source is not built yet", "failed")
             continue
         try:
             r = fn(q, n, get=get) if get else fn(q, n)
             res += r
-            status[s] = "ok"
+            status[s] = net.status_ok()
         except Exception as e:
-            status[s] = f"{type(e).__name__}: {e}"[:200]
+            status[s] = net.status_of(e)
     return res, status
 
 

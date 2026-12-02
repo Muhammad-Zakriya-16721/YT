@@ -200,6 +200,9 @@ c = json.load(open(os.path.join(S.dir, "visual", "candidates.json")))
 assert sorted(c) == ["1", "3", "4", "5", "6"] and c["3"][0]["id"] == "File:c3_1.jpg" and len(c["1"]) == 3
 assert all(os.path.exists(os.path.join(S.dir, "visual", "sheets", f"contact_{i}.png")) for i in (1, 4, 5, 6))
 assert "visual/candidates.json" in rec.got and not any("sheets" in r for r in rec.got), rec.got
+mt = json.load(open(os.path.join(S.dir, "visual", "search_meta.json")))                  # A2: written at search end, synced, no address in it
+assert sorted(mt["beats"], key=int) == ["1", "4", "5", "6"] and mt["beats"]["1"] == bs[0].sha and "visual/search_meta.json" in rec.got and CONTACT not in json.dumps(mt), mt
+assert not os.path.exists(os.path.join(S.dir, "visual", "sheets", "candidates.json"))   # finder.run's stray file is gone
 # no settings anywhere: generic User-Agent and a warning (that never contains an address)
 os.unlink(sf); contacts.clear(); S.save_candidates({})
 res = S.search_visuals(); assert any("wikimedia_contact" in w for w in res["warnings"]) and set(contacts) == {None}, res
