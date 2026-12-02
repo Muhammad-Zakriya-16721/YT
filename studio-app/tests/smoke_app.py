@@ -35,6 +35,9 @@ with sync_playwright() as pw:
     # AI instructions
     pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('textarea')].some(t=>t.value.includes('RULES FOR THE AI'))", timeout=10000)
     print("4 ai docs shown")
+    pg.get_by_label("AI instructions for").click(); pg.get_by_role("option", name="visual_plan").click()
+    pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('textarea')].some(t=>t.value.includes('Section: visual_plan'))", timeout=10000)
+    print("4b visual_plan docs shown")
     pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=os.path.join(root, "shot.png"))
     b.close()
 print("page errors:", errors)

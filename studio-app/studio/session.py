@@ -9,11 +9,12 @@ import re
 import threading
 import time
 
-from . import assets, ass, package, render, spec, store, timeline
+from . import assets, ass, finder, package, render, spec, store, timeline
 from .subtitles import Word
 from .visual import beats as beats_mod, compile as compile_mod
 
 VIDEO_SECTIONS = ("subtitle_style", "channel_look", "render", "scene_plan", "package")
+SETTINGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "settings.json")   # studio-app/settings.json, gitignored
 SHORTS_MAX_S = 180   # 3 minutes (support.google.com/youtube/answer/15424877, read 2026-12-02)
 SOFT_MIN_PX = None   # None = warn when an image's longest side is under 80% of the output width (it gets upscaled and looks soft; judgement value). Tests override it.
 
@@ -168,6 +169,8 @@ class Session:
         return out
 
     def docs(self, section=None):
+        if section == "visual_plan" and self.dir:                       # the AI copies beat numbers and shas from this table
+            return spec.docs(section) + "\n\nBEATS (copy beat and sha exactly)\n" + self.beats_table()
         return spec.docs(section) if section else spec.all_docs()
 
     def presets(self, section):
@@ -185,6 +188,51 @@ class Session:
     def beats(self):
         self._need()
         return beats_mod.split_beats([q["text"] for q in self.project["paragraphs"]], self.engine._pron())
+
+    def beats_table(self):
+        return "\n".join(["id | paragraph | sha | est_s | text"] + [f"{b.id} | {b.paragraph} | {b.sha} | {b.est_s} | {b.text}" for b in self.beats()])
+
+    def _contact(self):
+        for path in (SETTINGS_FILE, os.path.join(self.shared, "settings.json")):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    c = (json.load(f).get("wikimedia_contact") or "").strip()
+            except (OSError, ValueError, AttributeError):
+                continue
+            if c and not any(ch in c for ch in "\r\n()"):
+                return c
+        return None
+
+    def search_visuals(self):
+        """Searches the plan's picture records that have no pick yet (queries -> numbered results), saves visual/candidates.json and
+        contact sheets in visual/sheets/ (not synced). Records that already have picks keep their results, so a pick like '3.1' never changes meaning."""
+        self._need()
+        plan, look = self.sections.get("visual_plan"), self.get("channel_look")
+        if plan is None:
+            raise ValueError("no visual_plan yet: paste one (see docs('visual_plan'))")
+        sources = [s for s in look.sources if s in assets.SEARCHERS]
+        if not sources:
+            raise ValueError("channel_look.sources has no source with a search yet")
+        cur, warnings = {b.id: b for b in self.beats()}, []
+        todo = [{"id": r.beat, "text": cur[r.beat].text, "queries": r.queries} for r in plan.beats
+                if r.show == "picture" and not r.picks and r.beat in cur and cur[r.beat].sha == r.sha]
+        stale = [r.beat for r in plan.beats if r.beat not in cur or cur[r.beat].sha != r.sha]
+        if stale:
+            warnings.append(f"skipped stale beats {stale} (the script changed): rewrite their records")
+        contact = self._contact()
+        if contact:
+            assets.UA["User-Agent"] = f"VoiceStudio/0.1 ({contact})"
+        else:
+            warnings.append("no wikimedia_contact in studio-app/settings.json or VoxCPM_Studio/settings.json: using a generic User-Agent, Wikimedia may refuse it")
+        if not todo:
+            return {"searched": [], "status": {}, "warnings": warnings}
+        sheets = os.path.join(self.dir, "visual", "sheets")
+        found, status = finder.run(todo, sheets, tuple(sources))
+        with self.lock:
+            path = os.path.join(self.dir, "visual", "candidates.json")
+            old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+            self.save_candidates({**old, **{str(k): v for k, v in found.items()}})
+        return {"searched": [t["id"] for t in todo], "status": status, "warnings": warnings}
 
     def save_candidates(self, cands):
         """Search results {beat_id: [candidate, ...]} (finder.run's candidates.json) that visual_plan picks like '12.3' refer to."""
@@ -224,9 +272,9 @@ class Session:
     def _spans(self):
         return self.engine.paragraph_spans()
 
-    def timeline(self):
+    def timeline(self, plan=None):
         self._need()
-        plan = self.get("scene_plan") if "scene_plan" in self.sections else None
+        plan = plan or (self.get("scene_plan") if "scene_plan" in self.sections else None)
         spans = self._spans()
         if not spans:
             return [], ["no paragraph has finished audio yet"]
@@ -234,10 +282,10 @@ class Session:
             return [], ["no scene plan yet: paste one, or ask an AI using the scene_plan instructions"]
         return timeline.resolve(plan, spans, self.get("channel_look"), total=spans[-1]["end"])
 
-    def fetch_images(self, on_status=None):
+    def fetch_images(self, on_status=None, plan=None):
         """Downloads every asset in the plan, writes rights.json. Returns (paths by scene number, rights entries, problems)."""
         self._need()
-        plan = self.sections.get("scene_plan")
+        plan = plan or self.sections.get("scene_plan")
         if not plan:
             raise ValueError("no scene plan")
         paths, rights, problems = {}, [], []
@@ -324,8 +372,9 @@ class Session:
             rs = self.get("render")
             if kind == "draft":
                 rs = rs.model_copy(update={"resolution": "480p", "x264_preset": "veryfast", "crf": 28})
-            segs, _ = self.timeline()
-            paths, _, problems = self.fetch_images()
+            plan = self.sections.get("scene_plan")                      # one snapshot: a compile between the two reads must not mix two plans
+            segs, _ = self.timeline(plan)
+            paths, _, problems = self.fetch_images(plan=plan)
             missing = [p for p in problems if "could not fetch" in p]
             if missing:                                                 # never ship a dark card where an image should be
                 raise RuntimeError("render stopped, images missing: " + "; ".join(missing))

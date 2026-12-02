@@ -408,6 +408,11 @@ def docs(section, example=None):
     if section == "scene_plan":
         from . import diagram_schema
         lines += ["", "DIAGRAMS: a scene may have generated {\"kind\": \"diagram\", \"spec\": <object>}. The object follows this reference:", diagram_schema.instructions()]
+    if section == "visual_plan":
+        from . import diagram_schema
+        lines += ["", "WORKFLOW: round 1 = one record per beat (copy beat and sha from the BEATS table), show 'picture' with 1-3 queries naming concrete things, or 'diagram' / 'card'. "
+                  "The app searches and shows numbered results per beat. Round 2 = add picks ('12.3' = result 3 of beat 12). The app compiles the plan into the scene plan; any stale, missing or out-of-range record blocks it.",
+                  "DIAGRAMS: a record with show 'diagram' has a 'diagram' object. It follows this reference:", diagram_schema.instructions()]
     return "\n".join(lines)
 
 
