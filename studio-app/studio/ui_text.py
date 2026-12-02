@@ -192,11 +192,39 @@ def source_messages(status):
     return out
 
 
+_HOSTS = (("wikimedia.org", "wikimedia"), ("wikipedia.org", "wikimedia"), ("artic.edu", "aic"), ("clevelandart.org", "cleveland"), ("wellcomecollection.org", "wellcome"))
+
+
+def host_name(host):
+    """'commons.wikimedia.org' -> 'Wikimedia' (unknown hosts are shown as they are)."""
+    h = (host or "").lower()
+    return next((SOURCE_NAMES[src] for suf, src in _HOSTS if h == suf or h.endswith("." + suf)), host or "a source")
+
+
+def _plural(n, one, many):
+    return f"{n} {one if n == 1 else many}"
+
+
 def progress_text(state):
-    """'Beat 6 of 14 (4 searched)' from search_state(); '' when idle."""
+    """What the search is doing RIGHT NOW, from search_state(): the beat, thumbnails, a rate-limit wait with its countdown, how many beats are skipped and why, a cancel in progress."""
     s, total, done = state.get("state"), state.get("total") or 0, state.get("done") or 0
     if s == "running":
-        return f"Searching: {min(done + 1, total)} of {total} ({done} done)" + (" - cancelling..." if state.get("cancelling") else "")
+        if state.get("cancelling"):
+            return f"Cancelling: finishing the current request ({done} of {total} beats done; finished beats are kept). A request already sent can take up to 30 s."
+        a, skipped, picks = state.get("activity"), state.get("skipped") or 0, state.get("with_picks") or 0
+        if a and a.get("kind") == "rate_limited":
+            head = f"Waiting for {host_name(a.get('host'))} (rate limited), retry in {int(-(-a.get('left', 0) // 1))} s. {done} of {total} done."
+        elif a and a.get("kind") == "thumbnails":
+            head = f"Beat {a['beat']}: downloading thumbnails. {done} of {total} done."
+        elif a and a.get("kind") == "searching":
+            head = f"Searching beat {a['beat']} ({a['index']} of {a['total']}). {done} done."
+        else:
+            head = f"Searching: {min(done + 1, total)} of {total} ({done} done)."
+        if skipped:
+            head += f" {_plural(skipped, 'other beat already has results and is', 'other beats already have results and are')} skipped."
+        if picks:
+            head += f" {_plural(picks, 'beat with a pick is', 'beats with picks are')} not searched (clear a pick to search it again)."
+        return head
     return {"done": f"Search finished: {done} of {total} beats.", "cancelled": f"Search cancelled after {done} of {total} beats; finished beats were kept.",
             "failed": f"Search failed after {done} of {total} beats: {state.get('error')}", "interrupted": f"Search was interrupted after {done} of {total} beats: search again (finished beats were kept)."}.get(s, "")
 

@@ -76,27 +76,41 @@ def headers_for(url, contact=None):
 class Client:
     """Callable like assets._get (url, params -> JSON); get_raw(url, headers=None, timeout) -> response, for thumbnails. Thread-safe."""
 
-    def __init__(self, contact=None, get=requests.get, clock=time.monotonic, sleep=time.sleep, cancel=None):
+    def __init__(self, contact=None, get=requests.get, clock=time.monotonic, sleep=time.sleep, cancel=None, note=None):
         """cancel: optional callable returning True to stop. It is checked before every request and during every wait (waits are cut into
-        <= SLICE second pieces), so a cancel never waits for a Retry-After. Raises Cancelled."""
-        self.contact, self._get, self._clock, self._sleep, self._cancel = contact, get, clock, sleep, cancel
+        <= SLICE second pieces), so a cancel never waits for a Retry-After. Raises Cancelled.
+        note: optional callable told what a long wait is for: note({"kind": "rate_limited", "host": h, "left": seconds}) every slice, then note(None) when it ends."""
+        self.contact, self._get, self._clock, self._sleep, self._cancel, self._note = contact, get, clock, sleep, cancel, note
         self._last, self._fails, self._lock = {}, {}, threading.Lock()
 
     def _check_cancel(self):
         if self._cancel and self._cancel():
             raise Cancelled("cancelled")
 
-    def _wait(self, seconds):
+    def _wait(self, seconds, host=None, why=None):
+        tell = self._note if (self._note and why) else None
         if not self._cancel:
-            self._sleep(seconds)
+            if tell:
+                tell({"kind": why, "host": host, "left": seconds})
+            try:
+                self._sleep(seconds)
+            finally:
+                if tell:
+                    tell(None)
             return
         end = self._clock() + seconds
-        while True:
-            self._check_cancel()
-            left = end - self._clock()
-            if left <= 0:
-                return
-            self._sleep(min(left, SLICE))
+        try:
+            while True:
+                self._check_cancel()
+                left = end - self._clock()
+                if left <= 0:
+                    return
+                if tell:
+                    tell({"kind": why, "host": host, "left": left})
+                self._sleep(min(left, SLICE))
+        finally:
+            if tell:
+                tell(None)
 
     def _request(self, url, params, timeout):
         host = _host(url)
@@ -119,7 +133,7 @@ class Client:
                         ra = None
                     if attempt == MAX_RETRIES:
                         raise RateLimited(ra)
-                    self._wait(min(max(5.0 if ra is None else ra, 0.0), MAX_RETRY_WAIT))
+                    self._wait(min(max(5.0 if ra is None else ra, 0.0), MAX_RETRY_WAIT), host, "rate_limited")
                 r.raise_for_status()
             except Cancelled:
                 raise                                                  # not the host's fault

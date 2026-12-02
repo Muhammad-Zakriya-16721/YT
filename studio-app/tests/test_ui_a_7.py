@@ -48,7 +48,7 @@ assert V.picks_rows(S)[0][0][1].startswith("○ needs search")
 gate_on[0] = True
 msg = V.search_start(S); assert msg.level == "info" and f"Searching {N - 1} beats" in msg.text, msg
 wait(lambda: S.search_state()["done"] == 1)
-prog, rows, notes, running = V.search_view(S); assert running and prog.startswith("Searching: 2 of ") and "done" in prog, prog
+prog, rows, notes, running = V.search_view(S); assert running and "(2 of " in prog and "1 done" in prog, prog
 assert chip("search")[1].startswith("searching")
 try: S.compile_visuals()
 except ValueError as e: assert U.from_exception(e).level == "warn" and U.from_exception(e).text.startswith("busy"), e

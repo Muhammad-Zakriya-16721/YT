@@ -13,7 +13,7 @@ from .. import assets, finder, net, store
 from . import search as search_mod
 
 JOB_NAME = "search_job.json"
-PUBLIC = ("state", "total", "done", "current", "searched", "warnings", "error", "cancelling", "started", "finished")
+PUBLIC = ("state", "total", "done", "current", "searched", "warnings", "error", "cancelling", "started", "finished", "skipped", "with_picks")
 
 
 def _now():
@@ -21,14 +21,15 @@ def _now():
 
 
 class SearchJob:
-    def __init__(self, d, todo, sources, beats, contact, lock, enq, warnings=()):
+    def __init__(self, d, todo, sources, beats, contact, lock, enq, warnings=(), skipped=0, with_picks=0):
         self.d, self.todo, self.sources, self.beats, self.contact = d, todo, tuple(sources), beats, contact
         self.lock, self.enq = lock, enq
         self.cancel_ev = threading.Event()
         self.thread = None
         self.status = {}                                              # source -> net.SourceStatus (first non-ok outcome kept)
+        self._phase, self._wait_note = None, None                     # what the job is doing / what a long wait is for (shown in the progress panel)
         self.info = {"state": "running", "total": len(todo), "done": 0, "current": None, "searched": [], "warnings": list(warnings), "error": None,
-                     "cancelling": False, "started": _now(), "finished": None}
+                     "cancelling": False, "started": _now(), "finished": None, "skipped": skipped, "with_picks": with_picks}
 
     # -------------------------------------------------------------- files
     def _path(self, name):
@@ -77,7 +78,16 @@ class SearchJob:
 
     def snapshot(self):
         with self.lock:
-            return {**{k: (list(v) if isinstance(v, list) else v) for k, v in self.info.items()}, "status": net.status_to_json(self.status)}
+            act = (self._wait_note or self._phase) if self.info["state"] == "running" else None
+            return {**{k: (list(v) if isinstance(v, list) else v) for k, v in self.info.items()}, "status": net.status_to_json(self.status), "activity": dict(act) if act else None}
+
+    def _on_note(self, note):
+        with self.lock:
+            self._wait_note = note
+
+    def _set_phase(self, phase):
+        with self.lock:
+            self._phase = phase
 
     # -------------------------------------------------------------- the work
     def _scrub(self, text):
@@ -85,7 +95,7 @@ class SearchJob:
 
     def _run(self):
         state, error = "done", None
-        client = net.Client(self.contact, cancel=self.cancel_ev.is_set)
+        client = net.Client(self.contact, cancel=self.cancel_ev.is_set, note=self._on_note)
         try:
             os.makedirs(self._path("sheets"), exist_ok=True)
             for b in self.todo:
@@ -94,8 +104,10 @@ class SearchJob:
                     break
                 with self.lock:
                     self.info["current"] = b["id"]
+                self._set_phase({"kind": "searching", "beat": b["id"], "index": self.info["done"] + 1, "total": self.info["total"]})
                 found, st = finder.find([b], self.sources, get=client)
                 cands = found[b["id"]]
+                self._set_phase({"kind": "thumbnails", "beat": b["id"]})
                 finder.contact_sheet(b, cands, self._path(f"sheets/contact_{b['id']}.png"), get=client.get_raw)
                 with self.lock:
                     self._merge_candidates({b["id"]: cands})
@@ -115,6 +127,7 @@ class SearchJob:
                         self.enq("visual/" + search_mod.META_NAME)
                 except Exception as e:                               # the job must always reach a final state
                     state, error = "failed", error or self._scrub(f"{type(e).__name__}: {e}")[:300]
+                self._phase = self._wait_note = None
                 self.info.update(state=state, error=error, current=None, finished=_now())
                 try:
                     self._write_job()
@@ -138,4 +151,4 @@ def read_saved(d):
             store.atomic_write_json(p, j)
         except OSError:
             pass
-    return {**{k: j.get(k) for k in PUBLIC}, "status": j.get("status", {})}
+    return {**{k: j.get(k) for k in PUBLIC}, "status": j.get("status", {}), "activity": None}
