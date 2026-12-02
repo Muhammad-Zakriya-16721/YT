@@ -16,6 +16,9 @@ CSS = """
 .vs-banner.vs-error{border-color:#e07a6a}.vs-banner.vs-warn{border-color:#e0b04a}.vs-banner.vs-ok{border-color:#8fbf8f}
 .vs-banner .vs-action{color:#a39d92;font-size:.9em}.vs-banner pre{white-space:pre-wrap}
 #vs-main{min-width:0}
+/* every JSON/code box keeps a fixed height and scrolls inside (a pasted 300-line JSON used to stretch the whole page) */
+.gradio-container .cm-editor{height:260px;max-height:260px}
+.gradio-container .cm-editor .cm-scroller{height:260px;max-height:260px;overflow:auto!important}
 """
 # Ctrl+Enter presses the visible primary action of the active step (Apply / Compile); every action also has its own button.
 KEYS_JS = """() => {
@@ -64,7 +67,7 @@ def layout():
             # ------------------------------------------------ 2 Plan
             with gr.Column(visible=False) as ns.panels["plan"]:
                 gr.Markdown("### 2  Plan\nPaste the AI's visual_plan JSON. Nothing is applied unless every record is valid.")
-                ns.plan_code = gr.Code(language="json", lines=8, label="visual_plan (JSON)", interactive=True)
+                ns.plan_code = gr.Code(language="json", lines=8, label="visual_plan (JSON)", interactive=True, elem_id="vs-plan-code")
                 with gr.Row():
                     ns.apply_btn = gr.Button("Apply  (Ctrl+Enter)", variant="primary", elem_id="vs-apply")
                     ns.undo_btn = gr.Button("Undo last apply")
