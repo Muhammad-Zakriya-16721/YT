@@ -212,7 +212,15 @@ if not DRY:
     from studio import app
     S_app, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT, server_port=7860, share=False, prevent_thread_lock=True, quiet=True)
     from google.colab import output
-    output.serve_kernel_port_as_iframe(7860, height='1100')
+    from IPython.display import display, HTML
+    output.serve_kernel_port_as_iframe(7860, height='1500')      # taller than before; the app also fits a full browser tab (link below)
+    try:
+        URL = output.eval_js("google.colab.kernel.proxyPort(7860)")
+        display(HTML('<p><b>Bigger window:</b> <a href="' + URL + '" target="_blank">open the app in its own browser tab</a></p>'))
+        print('Full-tab link:', URL)
+        print('If that link shows "404 Not Found" in a new tab, tell Claude (this Colab then only serves the app inside this notebook page). Use the optional SHARE cell below instead.')
+    except Exception as e:
+        print('Could not build the full-tab link:', repr(e)[:200], '- tell Claude. The app above still works.')
     print("""
 CLICK-THROUGH CHECKLIST (tell Claude which step fails and what the page shows):
  1. The page loads, dark, with tabs Script / Voices / Subtitles / Visuals / Preview / Package.
@@ -224,6 +232,22 @@ CLICK-THROUGH CHECKLIST (tell Claude which step fails and what the page shows):
  7. Script tab: create a NEW video (Title 'Click test', two short paragraphs, pick the voice) and press 'Generate voice'. While it runs the table and progress line update about once a second.
  8. While it runs, reload the browser tab, reopen the video: progress must continue, not restart.
 """)
+'''))
+
+C.append(code('''
+# OPTIONAL: a public full-tab link (gradio share=True), protected by a random password. Set SHARE = True and run this cell. Default: off.
+# Anyone who has BOTH the link and the password can use the app and download files of the project folder. The password is only printed here, never saved.
+SHARE = False
+if SHARE:
+    assert not DRY, 'the app cell above did not run in this mode'
+    import secrets
+    PASSWORD = secrets.token_urlsafe(9)
+    demo.close()
+    S_app, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT,
+                             server_port=7860, share=True, auth=('studio', PASSWORD), prevent_thread_lock=True, quiet=True)
+    print('Open this link in a new tab:', getattr(demo, 'share_url', None) or '(no share link was created: tell Claude what this cell printed above)')
+    print('Username: studio    Password:', PASSWORD)
+    print('Open your video again from the list at the top of the page (this is a new session of the app).')
 '''))
 
 if __name__ == "__main__":
