@@ -131,7 +131,7 @@ def research_beat(S, beat, confirmed):
 
 # ------------------------------------------------------------------ step 4: picks
 PICK_HEADERS = ["Beat", "State", "Picks", "Text"]
-CAND_HEADERS = ["#", "Title", "Creator", "Date", "Licence", "Size", "Source page"]
+CAND_HEADERS = ["#", "Title", "Creator", "Date", "Licence", "Size", "Why shown", "Source page"]
 
 
 def picks_rows(S, only_picture=True):
@@ -154,6 +154,13 @@ def _size(c):
     return f"{int(w)}x{int(h)}" if isinstance(w, (int, float)) and isinstance(h, (int, float)) else "?"
 
 
+def _why(c):
+    """Rank reason (visual/rank.py): the query words this result matched, or that it was moved to the end because it repeats across beats."""
+    if c.get("demoted"):
+        return "repeat: also found for other beats, moved to the end"
+    return "matches: " + ", ".join(c["matches"]) if c.get("matches") else ""
+
+
 def _link(c):
     u = c.get("page_url") or ""
     return f"[open]({u})" if u.startswith("https://") and not any(ch in u for ch in "()[] \n") else ""
@@ -172,7 +179,7 @@ def viewer(S, beat):
         if rec and rec.picks:
             head += f"\n\nPicked: {', '.join(rec.picks)}"
         path = S.ensure_sheet(beat) if cands else None
-        rows = [[f"{beat}.{n}", c.get("title") or "(untitled)", c.get("creator") or "unknown", c.get("date") or "?", c.get("licence") or "?", _size(c), _link(c)] for n, c in enumerate(cands, 1)]
+        rows = [[f"{beat}.{n}", c.get("title") or "(untitled)", c.get("creator") or "unknown", c.get("date") or "?", c.get("licence") or "?", _size(c), _why(c), _link(c)] for n, c in enumerate(cands, 1)]
         return path, rows, head
     r, err = _guard(S, run)
     return (r + (None,)) if r else (None, [], "", err)

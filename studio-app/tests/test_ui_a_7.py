@@ -66,9 +66,9 @@ assert V.search_start(S).text == "All picture beats already have picks, or the p
 assert chip("search") == ("✔", "done") and chip("picks")[0] == "▲" and chip("picks")[1] == f"{N - 1} need a pick"
 
 # ---- viewer: sheet exists; a missing sheet is rebuilt automatically (decision 12); candidate rows
-sheets.clear(); p = os.path.join(S.dir, "visual", "sheets", f"contact_{I[0]}.png"); os.remove(p)
+sheets.clear(); p = os.path.join(S.dir, "visual", "sheets", f"contact_{I[0]}.png"); (os.path.exists(p) and os.remove(p))
 sheet, rows, head, err = V.viewer(S, I[0]); assert err is None and sheet == p and os.path.exists(p) and sheets == [I[0]], sheets
-assert rows[0] == [f"{I[0]}.1", f"Aqueduct {I[0]}.1", "Ann", "1890", "PD", "2000x1300", f"[open](https://commons.wikimedia.org/wiki/File:c{I[0]}_1.jpg)"] and len(rows) == 2
+assert rows[0] == [f"{I[0]}.1", f"Aqueduct {I[0]}.1", "Ann", "1890", "PD", "2000x1300", "", f"[open](https://commons.wikimedia.org/wiki/File:c{I[0]}_1.jpg)"] and len(rows) == 2
 assert "needs pick" in head and bs[0].text in head
 assert V.viewer(S, I[2])[0] is None and V.viewer(S, 999)[3].level == "error"                                    # a card beat has no sheet; unknown beat -> message
 # ---- choose / extra / clear / limits, pick warnings, states

@@ -228,7 +228,8 @@ class Session:
             contact = self._contact()
             if not contact:
                 warnings.append("no wikimedia_contact in settings.json: Wikimedia gets a generic User-Agent and may refuse it")
-            self._sjob = job_mod.SearchJob(self.dir, todo, sources, beats, contact, self.lock, self._enq, warnings, skipped, with_picks).start()
+            self._sjob = job_mod.SearchJob(self.dir, todo, sources, beats, contact, self.lock, self._enq, warnings, skipped, with_picks,
+                                           pinned={r.beat for r in plan.beats if r.picks}).start()
         return self._sjob.snapshot()
 
     def search_state(self):

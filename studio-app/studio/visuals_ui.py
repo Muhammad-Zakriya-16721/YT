@@ -110,8 +110,8 @@ def layout():
                     ns.unpick_btn = gr.Button("Clear pick", scale=1)
                 ns.viewer_head = gr.Markdown("")
                 ns.sheet = gr.Image(label="Numbered sheet", interactive=False, height=240, buttons=[])
-                ns.cand_df = gr.Dataframe(headers=V.CAND_HEADERS, datatype=["str", "str", "str", "str", "str", "str", "markdown"], interactive=False, wrap=True,
-                                          label="Results (click a row to select its number)", column_widths=["7%", "30%", "16%", "9%", "9%", "11%", "18%"])
+                ns.cand_df = gr.Dataframe(headers=V.CAND_HEADERS, datatype=["str", "str", "str", "str", "str", "str", "str", "markdown"], interactive=False, wrap=True,
+                                          label="Results (click a row to select its number)", column_widths=["6%", "25%", "13%", "8%", "8%", "10%", "20%", "10%"])
                 ns.pick_warn = gr.Markdown("")
                 ns.picks_df = gr.Dataframe(headers=V.PICK_HEADERS, interactive=False, wrap=True, label="All beats", column_widths=["7%", "40%", "13%", "40%"])
                 with gr.Row():

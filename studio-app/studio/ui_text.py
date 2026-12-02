@@ -215,7 +215,7 @@ def progress_text(state):
         if a and a.get("kind") == "rate_limited":
             head = f"Waiting for {host_name(a.get('host'))} (rate limited), retry in {int(-(-a.get('left', 0) // 1))} s. {done} of {total} done."
         elif a and a.get("kind") == "thumbnails":
-            head = f"Beat {a['beat']}: downloading thumbnails. {done} of {total} done."
+            head = (f"Downloading thumbnails: beat {a['beat']} ({a['index']} of {a['total']})." if a.get("index") else f"Beat {a['beat']}: downloading thumbnails. {done} of {total} done.")
         elif a and a.get("kind") == "searching":
             head = f"Searching beat {a['beat']} ({a['index']} of {a['total']}). {done} done."
         else:

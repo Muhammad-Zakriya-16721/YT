@@ -10,7 +10,7 @@ import threading
 import time
 
 from .. import assets, finder, net, store
-from . import search as search_mod
+from . import rank, search as search_mod
 
 JOB_NAME = "search_job.json"
 PUBLIC = ("state", "total", "done", "current", "searched", "warnings", "error", "cancelling", "started", "finished", "skipped", "with_picks")
@@ -21,9 +21,9 @@ def _now():
 
 
 class SearchJob:
-    def __init__(self, d, todo, sources, beats, contact, lock, enq, warnings=(), skipped=0, with_picks=0):
+    def __init__(self, d, todo, sources, beats, contact, lock, enq, warnings=(), skipped=0, with_picks=0, pinned=()):
         self.d, self.todo, self.sources, self.beats, self.contact = d, todo, tuple(sources), beats, contact
-        self.lock, self.enq = lock, enq
+        self.lock, self.enq, self.pinned = lock, enq, set(pinned)
         self.cancel_ev = threading.Event()
         self.thread = None
         self.status = {}                                              # source -> net.SourceStatus (first non-ok outcome kept)
@@ -48,6 +48,17 @@ class SearchJob:
             old = {}
         store.atomic_write_json(p, {**old, **{str(k): assets.clean_candidates(v) for k, v in found.items()}})
         self.enq("visual/candidates.json")
+
+    def _demote_repeats(self):
+        """Once, at the end: a result found for 3+ beats goes to the end of the beats searched NOW (never of a beat with a pick). Numbers are final from here on."""
+        if not self.info["searched"]:
+            return []
+        allc = self._read_candidates()
+        changed = rank.demote_repeats(allc, self.info["searched"], self.pinned)
+        if changed:
+            store.atomic_write_json(self._path("candidates.json"), {**allc, **changed})
+            self.enq("visual/candidates.json")
+        return [int(b) for b in changed]
 
     # -------------------------------------------------------------- control
     def start(self):
@@ -93,32 +104,69 @@ class SearchJob:
     def _scrub(self, text):
         return text.replace(self.contact, "<contact>") if self.contact else text
 
+    def _search_all(self, client):
+        """Phase 1: every beat's results are found, ranked and saved one by one (a cancel keeps the finished beats). Sheets come later, after the repeats are demoted,
+        so a sheet always shows the final numbers."""
+        for b in self.todo:
+            if self.cancel_ev.is_set():
+                return "cancelled"
+            with self.lock:
+                self.info["current"] = b["id"]
+            self._set_phase({"kind": "searching", "beat": b["id"], "index": self.info["done"] + 1, "total": self.info["total"]})
+            found, st = finder.find([b], self.sources, get=client)
+            with self.lock:
+                self._merge_candidates({b["id"]: found[b["id"]]})
+                self._drop_sheet(b["id"])                              # the old sheet (if any) shows the old numbers
+                search_mod.merge_status(self.status, st)
+                self.info["searched"].append(b["id"])
+                self.info["done"] += 1
+                self._write_job()
+        return "done"
+
+    def _drop_sheet(self, beat_id):
+        try:
+            os.remove(self._path(f"sheets/contact_{beat_id}.png"))
+        except OSError:
+            pass
+
+    def _build_sheets(self, client):
+        """Phase 2: one numbered contact sheet per searched beat (the viewer also rebuilds a missing one on demand)."""
+        cands = self._read_candidates()
+        by_id = {t["id"]: t for t in self.todo}
+        n = len(self.info["searched"])
+        for k, bid in enumerate(self.info["searched"], 1):
+            if self.cancel_ev.is_set():
+                raise net.Cancelled("cancelled")
+            self._set_phase({"kind": "thumbnails", "beat": bid, "index": k, "total": n})
+            finder.contact_sheet(by_id[bid], cands.get(str(bid), []), self._path(f"sheets/contact_{bid}.png"), get=client.get_raw)
+
+    def _read_candidates(self):
+        try:
+            with open(self._path("candidates.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
     def _run(self):
         state, error = "done", None
         client = net.Client(self.contact, cancel=self.cancel_ev.is_set, note=self._on_note)
         try:
             os.makedirs(self._path("sheets"), exist_ok=True)
-            for b in self.todo:
-                if self.cancel_ev.is_set():
-                    state = "cancelled"
-                    break
-                with self.lock:
-                    self.info["current"] = b["id"]
-                self._set_phase({"kind": "searching", "beat": b["id"], "index": self.info["done"] + 1, "total": self.info["total"]})
-                found, st = finder.find([b], self.sources, get=client)
-                cands = found[b["id"]]
-                self._set_phase({"kind": "thumbnails", "beat": b["id"]})
-                finder.contact_sheet(b, cands, self._path(f"sheets/contact_{b['id']}.png"), get=client.get_raw)
-                with self.lock:
-                    self._merge_candidates({b["id"]: cands})
-                    search_mod.merge_status(self.status, st)
-                    self.info["searched"].append(b["id"])
-                    self.info["done"] += 1
-                    self._write_job()
+            state = self._search_all(client)
         except net.Cancelled:
             state = "cancelled"
         except Exception as e:
             state, error = "failed", self._scrub(f"{type(e).__name__}: {e}")[:300]
+        try:
+            with self.lock:
+                for bid in self._demote_repeats():                      # their sheets (if any) show the old numbers
+                    self._drop_sheet(bid)
+            if state == "done":
+                self._build_sheets(client)
+        except net.Cancelled:
+            state = "cancelled"
+        except Exception as e:
+            state, error = "failed", error or self._scrub(f"{type(e).__name__}: {e}")[:300]
         finally:
             with self.lock:
                 try:
@@ -152,3 +200,4 @@ def read_saved(d):
         except OSError:
             pass
     return {**{k: j.get(k) for k in PUBLIC}, "status": j.get("status", {}), "activity": None}
+
