@@ -11,7 +11,7 @@ import time
 
 from . import assets, ass, package, render, spec, store, timeline
 from .subtitles import Word
-from .visual import beats as beats_mod, compile as compile_mod, job as job_mod, search as search_mod
+from .visual import beats as beats_mod, checks as checks_mod, compile as compile_mod, job as job_mod, search as search_mod
 
 VIDEO_SECTIONS = ("subtitle_style", "channel_look", "render", "scene_plan", "package")
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "settings.json")   # studio-app/settings.json, gitignored
@@ -252,31 +252,50 @@ class Session:
         store.atomic_write_json(os.path.join(self.dir, "visual", "candidates.json"), {str(k): assets.clean_candidates(v) for k, v in cands.items()})
         self._enq("visual/candidates.json")
 
-    def compile_visuals(self):
-        """visual_plan -> scene_plan. Returns {"written": bool, "problems": [Problem(level, text, beat)], "scenes": int}; with any 'block' problem nothing is written."""
+    def _candidates(self):
+        cp = os.path.join(self.dir, "visual", "candidates.json")
+        if os.path.exists(cp):
+            with open(cp, encoding="utf-8") as f:
+                return json.load(f)
+        return {}
+
+    def pick_checks(self):
+        """Warn-level checks of the current picks (low resolution, same image twice): [PickWarning(code, text, beat)]. Empty without a visual_plan."""
+        self._need()
+        plan = self.sections.get("visual_plan")
+        if plan is None:
+            return []
+        return checks_mod.pick_warnings(plan, self._candidates(), render.frame_size(self.get("render")))
+
+    def compile_visuals(self, allow_gaps=False):
+        """visual_plan -> scene_plan. Returns {"written": bool, "problems": [Problem(level, text, beat)], "scenes": int, "draft": bool, "gaps": [beat ids], "credits": [CC-BY lines]};
+        with any 'block' problem nothing is written. allow_gaps=True (draft): a picture beat without a pick becomes a flagged placeholder; the result is stamped draft
+        and a Final render refuses it (check_ready)."""
         self._need()
         with self.lock:
             self._check_idle("compiling visuals")
             plan = self.sections.get("visual_plan")
             if plan is None:
                 raise ValueError("no visual_plan yet: paste one (see docs('visual_plan'))")
-            cp = os.path.join(self.dir, "visual", "candidates.json")
-            cands = {}
-            if os.path.exists(cp):
-                with open(cp, encoding="utf-8") as f:
-                    cands = json.load(f)
+            cands = self._candidates()
             pron = self.engine._pron()
             words = {i: beats_mod.words_of(q["text"], pron) for i, q in enumerate(self.project["paragraphs"], 1)}
-            sp, problems = compile_mod.compile_plan(plan, self.beats(), words, cands, self.get("channel_look"))
+            sp, problems = compile_mod.compile_plan(plan, self.beats(), words, cands, self.get("channel_look"), allow_gaps=allow_gaps)
+            problems = list(problems) + [compile_mod.Problem("warn", w.text, w.beat) for w in checks_mod.pick_warnings(plan, cands, render.frame_size(self.get("render")))]
             if sp is None:
-                return {"written": False, "problems": problems, "scenes": 0}
+                return {"written": False, "problems": problems, "scenes": 0, "draft": False, "gaps": [], "credits": []}
             model = spec.validate("scene_plan", sp)
             self._check_section("scene_plan", model)
             if "scene_plan" in self.sections:
                 store.atomic_write_json(os.path.join(self.dir, "visual", "scene_plan.prev.json"), self.sections["scene_plan"].model_dump())
                 self._enq("visual/scene_plan.prev.json")
             self.set_section("scene_plan", model)
-            return {"written": True, "problems": problems, "scenes": len(model.scenes)}
+            gaps = [sc.beat for sc in model.scenes if self._is_placeholder(sc)]
+            return {"written": True, "problems": problems, "scenes": len(model.scenes), "draft": bool(gaps), "gaps": gaps, "credits": checks_mod.credit_lines(model)}
+
+    @staticmethod
+    def _is_placeholder(sc):
+        return sc.asset is None and sc.generated is None
 
     # ------------------------------------------------------------ timeline and images
     def _spans(self):
@@ -338,8 +357,9 @@ class Session:
         return paths, rights, problems
 
     # ------------------------------------------------------------ render
-    def check_ready(self):
-        """Plain list of what blocks or weakens a render, for the 'Before you render' checklist. [(level, text)], level block|warn."""
+    def check_ready(self, kind=None):
+        """Plain list of what blocks or weakens a render, for the 'Before you render' checklist. [(level, text)], level block|warn.
+        kind='final': scenes still without an image (placeholders, e.g. from a draft compile with allow_gaps) block it. Drafts only get the timeline's warning."""
         self._need()
         out = []
         snap = self.engine.snapshot()["paragraphs"]
@@ -356,6 +376,10 @@ class Session:
         if not self.engine.global_words():
             out.append(("warn", "no word timings: captions will be missing"))
         out += [("block", t) for t in self._disallowed(self.sections.get("scene_plan"))]
+        plan = self.sections.get("scene_plan")
+        gaps = [n for n, sc in enumerate(plan.scenes, 1) if self._is_placeholder(sc)] if plan else []
+        if gaps and kind == "final":
+            out.append(("block", f"scene(s) {', '.join(map(str, gaps))} still have no image (placeholder): pick images and compile again; a draft compile with gaps is not for a final render"))
         segs, warns = self.timeline()
         if not segs:
             out += [("block", w) for w in warns]
@@ -373,7 +397,7 @@ class Session:
     def render(self, kind="draft", blocking=False):
         """Starts a render in the background. kind: 'draft' (480p, fast) or 'final' (render section settings)."""
         self._need()
-        blocks = [t for lv, t in self.check_ready() if lv == "block"]
+        blocks = [t for lv, t in self.check_ready(kind) if lv == "block"]
         if blocks:
             raise ValueError("cannot render: " + "; ".join(blocks))
         with self.lock:

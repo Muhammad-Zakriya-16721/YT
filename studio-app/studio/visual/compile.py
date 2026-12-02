@@ -12,6 +12,7 @@ class Problem(NamedTuple):
     beat: Optional[int] = None    # beat id the problem belongs to, None when it concerns the whole plan
 
 
+GAP_NOTE = "DRAFT: no image picked for"
 ASSET_KEYS = ("source", "id", "url", "page_url", "title", "creator", "licence", "credit")
 
 
@@ -28,9 +29,11 @@ def _asset(cand, look):
     return a.model_dump(), None
 
 
-def compile_plan(plan, beats, words_by_paragraph, candidates, look):
+def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=False):
     """plan: VisualPlan. beats: split_beats() result. words_by_paragraph: {paragraph (1-based): [[text, start, end], ...]}.
     candidates: {beat_id (str): [candidate dict, ...]} as written by finder.run. look: ChannelLook.
+    allow_gaps: DRAFT mode. A picture beat without a pick becomes a scene with no asset (the app's flagged placeholder, note starts with GAP_NOTE) plus a warn,
+    instead of a block. A pick that is wrong (other beat, out of range, not allowed) still blocks. Strict (False) is the default and the only mode a Final render accepts.
     Returns (scene_plan dict, problems [Problem(level, text, beat)]). Any 'block' problem means the dict must not be used."""
     problems, scenes = [], []
     recs = {r.beat: r for r in plan.beats}
@@ -48,7 +51,10 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look):
             continue
         shows = []                                                      # (generated or asset, note) per scene of this beat
         if r.show == "picture":
-            if not r.picks:
+            if not r.picks and allow_gaps:
+                problems.append(Problem("warn", f"{tag}: no pick yet, left as a placeholder (draft)", b.id))
+                shows.append({"note": f"{GAP_NOTE} beat {b.id}"})
+            elif not r.picks:
                 problems.append(Problem("block", f"{tag}: show 'picture' but no pick yet", b.id))
                 continue
             ok = True
