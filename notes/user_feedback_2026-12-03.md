@@ -22,3 +22,11 @@ Run: Demo 2 (Pantheon script, 12 paragraphs); voices generated fine and sound go
 - Start NEW sessions for each major task, with all results saved (repo notes) so tokens stay low.
 - User asks for deep thinking, critique/orchestration against my own decisions, questions via AskUserQuestion, no slop.
 - "Now that all voices are generated, what is next?" -> the guided next step does not exist yet (answered in chat).
+
+## ANSWERS (AskUserQuestion, 2026-12-03)
+- Per-video steps CONFIRMED: **Script -> Voice -> Scenes -> Subtitles -> Review -> Render -> Package**. Tab formerly "Visuals" is now **"Scenes"**. Each step gets its own very detailed/thorough editing areas, lots of QoL, "one button does a combo" features; to be researched/expanded step by step as they are built.
+- Global (top row) tabs: **Home, Voices, Styles, Library** (+ "there could be more, think carefully" -> candidates: Docs, Activity (jobs), Settings).
+- From inside ANY step the user must be able to open a detailed/advanced panel for every small and big thing (e.g. on Voice: all advanced voice options). EVERY section/thing gets: its own JSON editor/paste area, full detailed docs to understand it, and AI instructions to copy to another AI. ("If there is anything better than JSON we can switch.")
+- Subtitles: full live review/editing (colours, style, pacing, words, everything), saveable as presets, paste JSON.
+- GIF: turn any clip/card/diagram/anything into a GIF via a live dashboard/window with JSON + tools/kits/options (editable), not just an export button.
+- Process: new session per major task; results saved in repo notes.
