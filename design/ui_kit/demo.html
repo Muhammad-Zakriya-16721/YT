@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VS UI kit demo</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+/* demo page chrome only (d- prefix); the kit itself is ui.css */
+html{scroll-behavior:auto}
+body{margin:0;background:var(--vs-bg);color:var(--vs-text);font:13px/1.5 var(--vs-ui)}
+.d-wrap{display:grid;grid-template-columns:188px minmax(0,1fr);min-height:100vh}
+.d-idx{position:sticky;top:0;align-self:start;height:100vh;padding:28px 0 20px 24px;border-right:1px solid var(--vs-line);background:var(--vs-rail);overflow:auto}
+.d-idx b{display:block;font:500 15px var(--vs-serif);margin-bottom:2px}
+.d-idx small{display:block;color:var(--vs-faint);margin-bottom:22px}
+.d-idx a{display:flex;gap:10px;padding:5px 0;color:var(--vs-mute);text-decoration:none;transition:color var(--vs-d-1)}
+.d-idx a:hover{color:var(--vs-text)}
+.d-idx a span{font:11px var(--vs-mono);color:var(--vs-faint);width:18px;padding-top:2px}
+.d-main{padding:34px 40px 160px;max-width:1180px}
+.d-head h1{font:500 30px/1.2 var(--vs-serif);letter-spacing:-.01em;margin:6px 0 8px}
+.d-head p{color:var(--vs-mute);max-width:62ch;margin:0}
+.d-sec{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;padding:30px 0;border-top:1px solid var(--vs-line);margin-top:30px}
+.d-sec h2{font:500 18px/1.3 var(--vs-serif);margin:0 0 6px}
+.d-sec .n{font:11px var(--vs-mono);color:var(--vs-clay)}
+.d-sec .note{color:var(--vs-faint);font-size:12px;margin:0}
+.d-rows{display:grid;gap:22px}
+.d-row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.d-lab{width:100%;font:11px var(--vs-mono);color:var(--vs-faint);margin-bottom:2px}
+.d-sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.d-sw i{display:block;height:36px;border-radius:6px;border:1px solid var(--vs-line2);margin-bottom:4px}
+.d-sw span{font:11px var(--vs-mono);color:var(--vs-mute);display:block}
+.d-tbl{border-collapse:collapse;width:100%}
+.d-tbl td,.d-tbl th{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--vs-line);font:12px var(--vs-mono);color:var(--vs-mute)}
+.d-tbl th{color:var(--vs-faint);font-weight:400}
+.d-box{width:240px}
+.d-clip{height:92px;overflow:hidden;border:1px dashed var(--vs-line3);border-radius:8px;padding:10px;width:260px}
+.d-rail{width:300px;padding:8px;border:1px solid var(--vs-line);border-radius:12px;background:var(--vs-rail)}
+.d-script{font:16px/1.7 var(--vs-serif);color:#d9d3c8;max-width:52ch;margin:0}
+.d-motion{display:grid;grid-template-columns:90px 1fr;gap:8px 12px;align-items:center;width:100%}
+.d-track{height:14px;position:relative;border-radius:7px;background:var(--vs-sunk);border:1px solid var(--vs-line)}
+.d-dot{position:absolute;left:2px;top:2px;width:8px;height:8px;border-radius:50%;background:var(--vs-clay);transform:translateX(0)}
+.d-dot.go{transform:translateX(calc(var(--w) - 14px))}
+@media (max-width:1100px){.d-wrap{grid-template-columns:1fr}.d-idx{display:none}.d-sec{grid-template-columns:1fr}}
+</style></head>
+<body>
+<div class="d-wrap">
+<nav class="d-idx" aria-label="Sections">
+  <b>VS kit</b><small>v0.1 &middot; 2026-12-03</small>
+  <a href="#tokens"><span>01</span>Tokens</a><a href="#buttons"><span>02</span>Buttons</a><a href="#icons"><span>03</span>Icon buttons</a>
+  <a href="#select"><span>04</span>Dropdown</a><a href="#toggles"><span>05</span>Switch, check, radio</a><a href="#nav"><span>06</span>Segmented, tabs</a>
+  <a href="#fields"><span>07</span>Fields, stepper</a><a href="#overlays"><span>08</span>Tooltip, popover, dialog</a><a href="#toasts"><span>09</span>Toasts</a>
+  <a href="#loading"><span>10</span>Progress, loaders</a><a href="#chips"><span>11</span>Chips, cards</a><a href="#rail"><span>12</span>Paragraph rail</a>
+</nav>
+<main class="d-main">
+<header class="d-head"><div class="vs-cap">Voice Studio &middot; interface kit</div><h1>Components, every state</h1>
+<p>Plain HTML, CSS and one script. Everything here animates transform and opacity only, and falls back to fades under reduced motion.</p></header>
+
+<!-- 01 tokens -->
+<section class="d-sec" id="tokens"><div><span class="n">01</span><h2>Tokens</h2><p class="note">Colour, space, radius, elevation and motion live as CSS variables on :root.</p></div>
+<div class="d-rows">
+  <div class="d-sw" id="sw"></div>
+  <table class="d-tbl"><tr><th>space</th><td>4</td><td>8</td><td>12</td><td>16</td><td>24</td><td>32</td><td>48</td></tr><tr><th>radius</th><td>4</td><td>6</td><td>8</td><td>12</td><td>pill</td><td></td><td></td></tr></table>
+  <div><div class="d-lab">motion (press Replay)</div>
+    <div class="d-motion" id="mo" style="--w:100%"></div>
+    <div class="d-row" style="margin-top:12px"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="replay">Replay</button></div></div>
+  <div class="d-row"><span class="vs-cap">Type</span><span style="font:500 22px var(--vs-serif)">Serif headings, script text</span><span>Inter-first UI sans</span><span class="vs-num">0:07.0 mono numerals</span></div>
+</div></section>
+
+<!-- 02 buttons -->
+<section class="d-sec" id="buttons"><div><span class="n">02</span><h2>Button</h2><p class="note">Press scales to .965 in 90 ms and springs back. Loading keeps the label in flow, so width does not change.</p></div>
+<div class="d-rows" id="btnrows"></div></section>
+
+<!-- 03 icon buttons -->
+<section class="d-sec" id="icons"><div><span class="n">03</span><h2>Icon button</h2><p class="note">Hand-drawn inline SVG, 24 grid, 1.75 stroke. 32 px target (WCAG 2.5.8 needs 24).</p></div>
+<div class="d-rows">
+  <div class="d-row" id="iconrow"></div>
+  <div class="d-row">
+    <button class="vs-ibtn vs-ibtn--solid" id="pp" aria-label="Play" aria-pressed="false"><span class="vs-swap"><span data-vs-icon="play" data-size="18"></span><span data-vs-icon="pause" data-size="18"></span></span></button>
+    <button class="vs-ibtn vs-ibtn--outline" id="cp" aria-label="Copy prompt" aria-pressed="false" data-vs-tip="Copy prompt"><span class="vs-swap"><span data-vs-icon="copy"></span><span data-vs-icon="check"></span></span></button>
+    <button class="vs-ibtn vs-ibtn--outline" id="rt" aria-label="Retry" data-vs-tip="Retry"><span data-vs-icon="retry"></span></button>
+    <button class="vs-ibtn vs-ibtn--outline" aria-busy="true" aria-label="Working"></button>
+    <button class="vs-ibtn vs-ibtn--outline" disabled aria-label="Disabled"><span data-vs-icon="close"></span></button>
+  </div>
+</div></section>
+
+<!-- 04 select -->
+<section class="d-sec" id="select"><div><span class="n">04</span><h2>Dropdown</h2><p class="note">Custom select-only combobox. Opens above if there is no room below, and renders in a body layer so overflow:hidden parents cannot clip it. Try: arrows, Home/End, typing letters, Esc.</p></div>
+<div class="d-rows">
+  <div class="d-row" style="align-items:flex-start">
+    <div class="vs-select d-box" data-vs="select" data-placeholder="Choose a voice" id="sel1">
+      <span class="vs-select__label">Voice</span>
+      <button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button>
+      <div class="vs-list">
+        <div role="option" data-value="narrator" data-selected><span>Narrator v2<small>calm, 0.97x</small></span></div>
+        <div role="option" data-value="archive"><span>Archive reader<small>dry, close mic</small></span></div>
+        <div role="option" data-value="night"><span>Night shift<small>low, slow</small></span></div>
+        <div role="option" data-value="bright" aria-disabled="true"><span>Bright (not trained)<small>unavailable</small></span></div>
+        <div role="option" data-value="aqueduct"><span>Aqueduct tour<small>warm</small></span></div>
+      </div>
+    </div>
+    <div class="vs-select d-box" data-vs="select" data-placeholder="Pick a licence" id="sel2">
+      <span class="vs-select__label">On-screen label (empty state)</span>
+      <button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button>
+      <div class="vs-list"><div role="option" data-value="ai">AI illustration</div><div role="option" data-value="dram">Dramatisation, not real footage</div><div role="option" data-value="arch">Archive footage</div><div role="option" data-value="rec">Reconstruction</div></div>
+    </div>
+    <div class="vs-select d-box" data-vs="select">
+      <span class="vs-select__label">Disabled</span>
+      <button class="vs-select__btn" type="button" disabled><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button>
+      <div class="vs-list"><div role="option" data-selected>Locked</div></div>
+    </div>
+  </div>
+  <div class="d-row" style="align-items:flex-start">
+    <div class="d-clip"><div class="vs-cap" style="margin-bottom:6px">inside overflow:hidden</div>
+      <div class="vs-select" data-vs="select" id="sel3"><button class="vs-select__btn" type="button" aria-label="Speed"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button>
+      <div class="vs-list"><div role="option" data-value="0.9">0.9x</div><div role="option" data-value="1" data-selected>1.0x</div><div role="option" data-value="1.1">1.1x</div><div role="option" data-value="1.2">1.2x</div></div></div></div>
+    <div class="vs-select d-box" data-vs="select" id="sel4"><span class="vs-select__label">Long list (scrolls, 30 options)</span>
+      <button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button>
+      <div class="vs-list" id="longlist"></div></div>
+  </div>
+</div></section>
+
+<!-- 05 toggles -->
+<section class="d-sec" id="toggles"><div><span class="n">05</span><h2>Switch, checkbox, radio</h2><p class="note">Native inputs underneath, so Space, form value and screen-reader state come for free. Switch uses role=switch.</p></div>
+<div class="d-rows">
+  <div class="d-row"><label class="vs-switch"><input type="checkbox" role="switch"><span class="vs-switch__track"><i></i></span>Off</label>
+    <label class="vs-switch"><input type="checkbox" role="switch" checked><span class="vs-switch__track"><i></i></span>On</label>
+    <label class="vs-switch"><input type="checkbox" role="switch" disabled><span class="vs-switch__track"><i></i></span>Disabled</label>
+    <label class="vs-switch"><input type="checkbox" role="switch" checked disabled><span class="vs-switch__track"><i></i></span>Disabled on</label></div>
+  <div class="d-row"><label class="vs-check"><input type="checkbox"><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span>Unchecked</label>
+    <label class="vs-check"><input type="checkbox" checked><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span>Checked</label>
+    <label class="vs-check"><input type="checkbox" id="indet"><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span>Indeterminate</label>
+    <label class="vs-check"><input type="checkbox" disabled><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span>Disabled</label></div>
+  <div class="d-row" role="radiogroup" aria-label="Heard back"><label class="vs-radio"><input type="radio" name="hb" checked><span class="vs-radio__dot"></span>Sounds right</label>
+    <label class="vs-radio"><input type="radio" name="hb"><span class="vs-radio__dot"></span>Redo this one</label>
+    <label class="vs-radio"><input type="radio" name="hb"><span class="vs-radio__dot"></span>Not heard yet</label>
+    <label class="vs-radio"><input type="radio" name="hb2" disabled><span class="vs-radio__dot"></span>Disabled</label></div>
+</div></section>
+
+<!-- 06 segmented + tabs -->
+<section class="d-sec" id="nav"><div><span class="n">06</span><h2>Segmented, tabs</h2><p class="note">Sliding thumb and underline move with transform. Panels cross-fade (old out 130 ms, new in 300 ms). Arrow keys switch tabs (automatic activation: the panels are already in the page).</p></div>
+<div class="d-rows">
+  <div class="d-row"><div class="vs-seg" data-vs="seg" role="radiogroup" aria-label="Render quality"><i class="vs-seg__thumb"></i><button class="vs-seg__opt" role="radio" data-value="draft" aria-checked="true">Draft</button><button class="vs-seg__opt" role="radio" data-value="final" aria-checked="false">Final</button></div>
+    <div class="vs-seg" data-vs="seg" role="radiogroup" aria-label="Format"><i class="vs-seg__thumb"></i><button class="vs-seg__opt" role="radio" aria-checked="false">16:9</button><button class="vs-seg__opt" role="radio" aria-checked="true">9:16</button><button class="vs-seg__opt" role="radio" aria-checked="false">1:1</button><button class="vs-seg__opt" role="radio" aria-checked="false" disabled>4:5</button></div></div>
+  <div class="vs-tabs" data-vs="tabs" id="tabs1" style="max-width:560px">
+    <div class="vs-tabs__list" role="tablist" aria-label="Project sections">
+      <button class="vs-tabs__tab" role="tab" aria-selected="true" aria-controls="p-script">Script</button>
+      <button class="vs-tabs__tab" role="tab" aria-selected="false" aria-controls="p-voice">Voice</button>
+      <button class="vs-tabs__tab" role="tab" aria-selected="false" aria-controls="p-visuals">Visuals</button>
+      <button class="vs-tabs__tab" role="tab" aria-selected="false" aria-controls="p-package">Package</button>
+      <i class="vs-tabs__ind"></i></div>
+    <div class="vs-panels" style="padding-top:16px">
+      <div role="tabpanel" id="p-script"><p class="d-script">Everything depended on a gentle slope. Surveyors used a chorobates, a long table with a groove of water. (placeholder text)</p></div>
+      <div role="tabpanel" id="p-voice"><p class="d-script">Narrator v2, speed 1.0x. Nine paragraphs, five with audio. (placeholder)</p></div>
+      <div role="tabpanel" id="p-visuals"><p class="d-script">Fourteen beats, seven with media. (placeholder)</p></div>
+      <div role="tabpanel" id="p-package"><p class="d-script">Titles, description, disclosure checklist 3 of 5. (placeholder)</p></div>
+    </div></div>
+</div></section>
+
+<!-- 07 fields -->
+<section class="d-sec" id="fields"><div><span class="n">07</span><h2>Text field, stepper</h2><p class="note">Label floats up (transform), a clay line grows from the centre on focus. Error uses border, line and text, not colour alone.</p></div>
+<div class="d-rows">
+  <div class="d-row" style="align-items:flex-start;gap:20px">
+    <div style="width:200px"><div class="vs-field"><input class="vs-field__ctl" id="f1" placeholder=" "><label class="vs-field__label" for="f1">Video title</label><i class="vs-field__line"></i></div></div>
+    <div style="width:200px"><div class="vs-field"><input class="vs-field__ctl" id="f2" placeholder=" " value="Aqueducts of Rome"><label class="vs-field__label" for="f2">Filled</label><i class="vs-field__line"></i></div></div>
+    <div style="width:200px"><div class="vs-field" data-invalid><input class="vs-field__ctl" id="f3" placeholder=" " value="x" aria-invalid="true" aria-describedby="f3h"><label class="vs-field__label" for="f3">Invalid</label><i class="vs-field__line"></i></div><div class="vs-help" id="f3h">Needs at least 3 characters.</div></div>
+    <div style="width:200px"><div class="vs-field"><input class="vs-field__ctl" id="f4" placeholder=" " disabled value="Locked"><label class="vs-field__label" for="f4">Disabled</label><i class="vs-field__line"></i></div></div>
+  </div>
+  <div style="max-width:520px"><div class="vs-field"><textarea class="vs-field__ctl" id="f5" placeholder=" "></textarea><label class="vs-field__label" for="f5">Paragraph text</label><i class="vs-field__line"></i></div></div>
+  <div class="d-row"><label style="color:var(--vs-mute)">In</label><div class="vs-stepper" data-vs="stepper"><button class="vs-stepper__b" data-dir="-1" aria-label="Decrease"><span data-vs-icon="minus" data-size="14"></span></button><input type="number" value="3" min="0" max="10" step="0.5" aria-label="In seconds"><button class="vs-stepper__b" data-dir="1" aria-label="Increase"><span data-vs-icon="plus" data-size="14"></span></button></div>
+    <div class="vs-stepper" data-vs="stepper"><button class="vs-stepper__b" data-dir="-1" aria-label="Decrease"><span data-vs-icon="minus" data-size="14"></span></button><input type="number" value="0" min="0" max="10" aria-label="At minimum"><button class="vs-stepper__b" data-dir="1" aria-label="Increase"><span data-vs-icon="plus" data-size="14"></span></button></div>
+    <span class="vs-cap">hold to repeat</span></div>
+</div></section>
+
+<!-- 08 overlays -->
+<section class="d-sec" id="overlays"><div><span class="n">08</span><h2>Tooltip, popover, dialog</h2><p class="note">Tooltip: 450 ms hover delay, instant on keyboard focus, none if another closed less than 400 ms ago. Dialog: focus moves in, Tab is trapped, Esc and scrim close, focus returns to the opener.</p></div>
+<div class="d-rows"><div class="d-row">
+  <button class="vs-btn vs-btn--secondary" id="tt" data-vs-tip="Makes audio for this paragraph only">Hover or focus me</button>
+  <button class="vs-btn vs-btn--secondary" id="popbtn" data-vs-popover="pop1" aria-expanded="false" aria-haspopup="dialog" aria-controls="pop1">Popover</button>
+  <button class="vs-btn vs-btn--primary" id="dlgbtn" data-vs-open="dlg1" aria-haspopup="dialog">Open dialog</button>
+  <button class="vs-btn vs-btn--danger" id="dlgbtn2" data-vs-open="dlg2" aria-haspopup="dialog">Delete audio&hellip;</button>
+</div></div></section>
+<div class="vs-pop vs-pop--panel" id="pop1" role="dialog" aria-label="Audio details" hidden><div class="vs-cap" style="margin-bottom:6px">Audio &middot; paragraph 4</div><p style="margin:0 0 12px;color:var(--vs-mute)">Made 14:02 from the older text. Regenerate before rendering.</p><div class="d-row"><button class="vs-btn vs-btn--primary vs-btn--sm">Regenerate</button><button class="vs-btn vs-btn--ghost vs-btn--sm" data-vs-popover="pop1">Close</button></div></div>
+<div class="vs-modal" id="dlg1" hidden><div class="vs-scrim"></div><div class="vs-dialog" aria-labelledby="dlg1t" aria-describedby="dlg1d"><h2 id="dlg1t">Paste visual plan JSON</h2><p id="dlg1d">Replaces the plan for the whole video. You can undo this.</p>
+  <div class="vs-field" style="margin-top:14px"><textarea class="vs-field__ctl" id="f6" placeholder=" " data-autofocus></textarea><label class="vs-field__label" for="f6">JSON</label><i class="vs-field__line"></i></div>
+  <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" data-vs-close>Cancel</button><button class="vs-btn vs-btn--primary" data-vs-close>Apply</button></div></div></div>
+<div class="vs-modal" id="dlg2" hidden><div class="vs-scrim"></div><div class="vs-dialog" aria-labelledby="dlg2t"><h2 id="dlg2t">Delete audio for paragraph 4?</h2><p>The text stays. You would need to make the audio again.</p>
+  <div class="vs-dialog__foot"><button class="vs-btn vs-btn--secondary" data-vs-close data-autofocus>Keep it</button><button class="vs-btn vs-btn--danger" data-vs-close>Delete audio</button></div></div></div>
+
+<!-- 09 toasts -->
+<section class="d-sec" id="toasts"><div><span class="n">09</span><h2>Toasts</h2><p class="note">Stack bottom right, aria-live=polite region; errors use role=alert. Timer pauses on hover and focus. Others slide to close the gap (FLIP).</p></div>
+<div class="d-rows"><div class="d-row">
+  <button class="vs-btn vs-btn--secondary" data-toast="ok">Success</button><button class="vs-btn vs-btn--secondary" data-toast="info">Info</button>
+  <button class="vs-btn vs-btn--secondary" data-toast="warn">Warning</button><button class="vs-btn vs-btn--secondary" data-toast="bad">Error</button>
+</div></div></section>
+
+<!-- 10 loading -->
+<section class="d-sec" id="loading"><div><span class="n">10</span><h2>Progress, loaders</h2><p class="note">Determinate bar eases (480 ms out). Indeterminate sweeps. The inline working loader uses five levels bars, which fits an audio tool, plus an elapsed counter.</p></div>
+<div class="d-rows" style="max-width:560px">
+  <div><div class="d-lab">determinate</div><div class="vs-progress" id="pr1" role="progressbar" aria-label="Audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35"><i class="vs-progress__fill" style="--p:.35"></i></div>
+    <div class="d-row" style="margin-top:10px"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="prgo">Run to 100%</button><span class="vs-num" id="prt" style="color:var(--vs-mute)">35%</span></div></div>
+  <div><div class="d-lab">indeterminate</div><div class="vs-progress" data-indeterminate role="progressbar" aria-label="Loading"><i class="vs-progress__fill"></i></div></div>
+  <div class="d-row"><span class="vs-spinner"></span><span class="vs-spinner vs-spinner--lg"></span>
+    <span class="vs-working" id="wk" role="status"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Making audio</span><span class="vs-working__t">0:00</span></span>
+    <button class="vs-btn vs-btn--primary" id="busyb">Make audio</button></div>
+  <div><div class="d-lab">skeleton</div><div style="display:grid;gap:10px;max-width:420px"><div class="vs-skel" style="width:40%;height:16px"></div><div class="vs-skel"></div><div class="vs-skel" style="width:92%"></div><div class="vs-skel" style="width:70%"></div></div></div>
+</div></section>
+
+<!-- 11 chips cards -->
+<section class="d-sec" id="chips"><div><span class="n">11</span><h2>Chips, cards</h2><p class="note">Status = colour + glyph shape + word. Cards lift 2 px on hover and press down; selected has a clay border.</p></div>
+<div class="d-rows">
+  <div class="d-row" id="chiprow"></div>
+  <div class="d-row" style="align-items:stretch">
+    <button class="vs-card vs-card--link" style="width:220px"><div class="vs-cap">Beat 3 &middot; 0:15</div><div style="font:500 15px var(--vs-serif);margin:6px 0 10px">Everything depended on a gentle slope.</div><span class="vs-chip" data-tone="ok"><span data-vs-icon="reviewed"></span>ready</span></button>
+    <button class="vs-card vs-card--link is-hover" style="width:220px"><div class="vs-cap">Hover state</div><div style="font:500 15px var(--vs-serif);margin:6px 0 10px">Held for the screenshot.</div><span class="vs-chip" data-tone="warn"><span data-vs-icon="flagged"></span>warning</span></button>
+    <button class="vs-card vs-card--link" data-selected style="width:220px"><div class="vs-cap">Selected</div><div style="font:500 15px var(--vs-serif);margin:6px 0 10px">The Aqua Claudia still stands.</div><span class="vs-chip" data-tone="bad"><span data-vs-icon="blocked"></span>blocked</span></button>
+  </div>
+</div></section>
+
+<!-- 12 rail -->
+<section class="d-sec" id="rail"><div><span class="n">12</span><h2>Paragraph rail</h2><p class="note">FLIP list: items glide to new positions, enter with fade and 6 px drop, leave with fade and 8 px slide. Reordering never jumps.</p></div>
+<div class="d-rows"><div class="d-row" style="align-items:flex-start;gap:24px">
+  <div class="d-rail"><ul class="vs-rail" id="rail1" aria-label="Paragraphs"></ul></div>
+  <div class="d-row" style="flex-direction:column;align-items:flex-start;gap:8px"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="r-add">Add paragraph</button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="r-up">Move selected up</button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="r-shuf">Shuffle</button><button class="vs-btn vs-btn--danger vs-btn--sm" id="r-del">Remove selected</button></div>
+</div></div></section>
+<p class="note" style="margin-top:60px;color:var(--vs-faint)">Placeholder demo text only.</p>
+</main></div>
+<script src="ui.js"></script>
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  // tokens
+  var cols=[['bg','--vs-bg'],['rail','--vs-rail'],['raise','--vs-raise'],['sunk','--vs-sunk'],['pop','--vs-pop'],['text','--vs-text'],['mute','--vs-mute'],['faint','--vs-faint'],['clay','--vs-clay'],['clay2','--vs-clay2'],['ok','--vs-ok'],['warn','--vs-warn'],['bad','--vs-bad'],['info','--vs-info']];
+  $('#sw').innerHTML=cols.map(function(c){return '<div><i style="background:var('+c[1]+')"></i><span>'+c[0]+' '+getComputedStyle(document.documentElement).getPropertyValue(c[1]).trim()+'</span></div>'}).join('');
+  var mo=[['press','--vs-d-press','--vs-ease-out'],['hover','--vs-d-1','--vs-ease-out'],['popover','--vs-d-2','--vs-ease-out'],['slide','--vs-d-3','--vs-ease-out'],['progress','--vs-d-4','--vs-ease-out'],['exit','--vs-d-exit','--vs-ease-in']];
+  $('#mo').innerHTML=mo.map(function(m){var cs=getComputedStyle(document.documentElement);return '<span class="vs-num" style="color:var(--vs-mute)">'+m[0]+' '+cs.getPropertyValue(m[1]).trim()+'</span><div class="d-track"><i class="d-dot" style="transition:transform var('+m[1]+') var('+m[2]+')"></i></div>'}).join('');
+  $('#replay').onclick=function(){document.querySelectorAll('.d-dot').forEach(function(d){d.style.transition='none';d.classList.remove('go');void d.offsetWidth;d.style.transition='';requestAnimationFrame(function(){d.classList.add('go')})})};
+  // buttons grid
+  var V=['primary','secondary','ghost','danger'],H='';
+  V.forEach(function(v){var c='vs-btn vs-btn--'+v;H+='<div class="d-row"><span class="d-lab">'+v+': default / hover / press / focus / loading / disabled / small</span>'+
+    '<button class="'+c+'">Make audio</button><button class="'+c+' is-hover">Hover</button><button class="'+c+' is-press">Press</button><button class="'+c+' is-focus">Focus</button><button class="'+c+'" aria-busy="true">Loading</button><button class="'+c+'" disabled>Disabled</button><button class="'+c+' vs-btn--sm">Small</button></div>'});
+  H+='<div class="d-row"><span class="d-lab">with icon, and a live loading toggle (click)</span><button class="vs-btn vs-btn--secondary"><span data-vs-icon="copy" data-size="14"></span>Copy prompt</button><button class="vs-btn vs-btn--secondary" id="lb">Click to load 2 s</button></div>';
+  $('#btnrows').innerHTML=H;
+  $('#lb').onclick=function(){var b=this;VS.busy(b,true);setTimeout(function(){VS.busy(b,false)},2000)};
+  // icon row
+  $('#iconrow').innerHTML=['play','pause','stop','copy','check','chevron','plus','close','info','retry'].map(function(n){return '<button class="vs-ibtn vs-ibtn--outline" aria-label="'+n+'" data-vs-tip="'+n+'"><span data-vs-icon="'+n+'"></span></button>'}).join('');
+  document.getElementById('pp').onclick=function(){var on=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',on);this.setAttribute('aria-label',on?'Pause':'Play')};
+  document.getElementById('cp').onclick=function(){var b=this;b.setAttribute('aria-pressed','true');setTimeout(function(){b.setAttribute('aria-pressed','false')},1400)};
+  // long list
+  $('#longlist').innerHTML=Array.from({length:30},function(_,i){return '<div role="option" data-value="'+(i+1)+'"'+(i==3?' data-selected':'')+'>Option '+(i+1)+'</div>'}).join('');
+  document.getElementById('indet').indeterminate=true;
+  // toasts
+  var T={ok:['Audio ready','Paragraph 4 is 0:15 long.'],info:['Saved','Autosaved to Drive.'],warn:['Audio is stale','Text changed after this audio was made.'],bad:['Could not reach Drive','Retry in a moment.']};
+  document.querySelectorAll('[data-toast]').forEach(function(b){b.onclick=function(){var k=b.dataset.toast;VS.toast({tone:k,title:T[k][0],body:T[k][1],timeout:k==='bad'?8000:5000})}});
+  // progress
+  var pv=.35,pt;$('#prgo').onclick=function(){clearInterval(pt);pv=0;pt=setInterval(function(){pv=Math.min(1,pv+.1+Math.random()*.1);VS.progress($('#pr1'),pv);$('#prt').textContent=Math.round(pv*100)+'%';if(pv>=1)clearInterval(pt)},420)};
+  VS.working($('#wk'),true);
+  $('#busyb').onclick=function(){var b=this;VS.busy(b,true);setTimeout(function(){VS.busy(b,false)},2500)};
+  // chips
+  var C=[['unreviewed','neutral','unreviewed'],['reviewed','ok','reviewed'],['flagged','warn','flagged by AI'],['needs','info','needs pick'],['blocked','bad','blocked'],['stale','clay','stale']];
+  $('#chiprow').innerHTML=C.map(function(c){return '<span class="vs-chip" data-tone="'+c[1]+'"><span data-vs-icon="'+c[0]+'"></span>'+c[2]+'</span>'}).join('')+'<span class="vs-chip vs-chip--text" data-tone="neutral">no audio</span>';
+  // rail
+  var names=['Introduction','Why Rome needed water','The first aqueduct','Gradients and surveyors','Arches and siphons','The Aqua Claudia'],R=$('#rail1'),sel=null,k=0;
+  function item(t){k++;var li=document.createElement('li');li.className='vs-rail__item';li.tabIndex=-1;li.innerHTML='<span class="vs-rail__n vs-num"></span><span class="vs-rail__t"></span>';li.querySelector('.vs-rail__t').textContent=t;li.onclick=function(){pick(li)};return li}
+  function num(){Array.prototype.forEach.call(R.children,function(li,i){li.querySelector('.vs-rail__n').textContent=i+1})}
+  function pick(li){sel=li;Array.prototype.forEach.call(R.children,function(x){x.removeAttribute('aria-current')});if(li)li.setAttribute('aria-current','true')}
+  names.forEach(function(n){R.appendChild(item(n))});num();pick(R.children[3]);
+  $('#r-add').onclick=function(){var li=item('New paragraph '+k);VS.flip(R,function(){R.insertBefore(li,sel?sel.nextSibling:null);num()});pick(li)};
+  $('#r-up').onclick=function(){if(!sel||!sel.previousElementSibling)return;VS.flip(R,function(){R.insertBefore(sel,sel.previousElementSibling);num()})};
+  $('#r-shuf').onclick=function(){VS.flip(R,function(){var a=Array.prototype.slice.call(R.children).sort(function(){return Math.random()-.5});a.forEach(function(x){R.appendChild(x)});num()})};
+  $('#r-del').onclick=function(){if(!sel)return;var d=sel,n=d.nextElementSibling||d.previousElementSibling;pick(n);VS.remove(d,num)};
+})();
+</script>
+</body></html>
