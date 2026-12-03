@@ -5,6 +5,9 @@ Labels: VERIFIED = checked in repo/tests this project; USER = stated by the user
 You are the MAIN session: you plan, spawn build/verify sub-sessions (create_session, send_message, get_session, list_events kinds ["result"] limit 100, send_later for checks), merge verified branches, relay all questions to the user with AskUserQuestion (max 4 per call, recommended option first), send screenshots/zips with SendUserFile. You do NOT write page code yourself except tiny merge fixes. The user is token-limited: short direct replies, no fluff, no guessing, label verified/unverified.
 **CURRENT PHASE = PLANNING ONLY. Do not start any build session until the user explicitly says to start.** First action in a new session: read the files below, then answer the user's check questions (e.g. the 8 steps, the build order, the rules for questions/suggestions/verification) correctly from the docs.
 
+## 0b. HARD RULE: no guessing, no assuming, no hanging (USER, 2026-12-03)
+Never guess, assume, infer a preference, or silently pick when something is unclear, missing or contradictory (in docs, specs, code, user intent, tool behaviour). Verify from files/tests/sources, or ASK the user with AskUserQuestion (max 4 per call, recommendation first) and wait. Never stall silently either: if blocked, ask right away. Label every claim VERIFIED / UNVERIFIED. Every brief you write for a sub-session MUST repeat this rule verbatim, including: sub-sessions ask via AskUserQuestion if they have it, else via `notes/questions/<page>.md` + stop; and the notes/questions/ and notes/suggestions/ folders are explicitly allowed for them to create.
+
 ## 1. Read in this order
 1. `CLAUDE.md` (project rules). 2. `notes/user_feedback_2026-12-03.md` (ALL user feedback; the end holds the latest answers; critical). 3. `notes/ORCHESTRATION_V3.md` (the plan). 4. `design/ia_v3/BUILD_PLAN.md` (18 sessions), `RULES.md`, `OPEN.md`, `TRACE.md`, `README.md`, `spec/*.md` (one per page/part), `png/` (49 mockups), `html/`. 5. `notes/WORKING_RULES.md`, `notes/yt-history-channel-notes.md` (running record), `notes/ui_ideas.md` (extras queue). 6. `research/master_plan_v3.md`, `research/roadmap_v4.md`, `research/user_requirements_ledger.md` as needed. Do not edit `research/`; notes only by appending.
 
@@ -46,3 +49,9 @@ Permission to start build session 1; whether to run the design session again for
 
 ## 9. Session ids
 Old main: `session_01UUs9acGwp7g9a7PsBxFGxR`. Design session (idle, branch design-v3, merged): `session_01UUs9acRQKEM7NfKn89kdZh`. Child sessions report to the session that created them, so create build/verifier sessions from the NEW main.
+
+## 10. Known doc inconsistencies to fix before "start build" (found by the new main, VERIFIED by it)
+- `design/ia_v3/spec/home.md` says "7-step strip"; RULES R15 says 8 steps -> fix spec to 8.
+- BUILD_PLAN deps vs wave list: dependencies win (USER); publish the corrected wave list in ORCHESTRATION_V3.md.
+- `CLAUDE.md` and `research/roadmap_v4.md` describe the old stage flow: update CLAUDE.md status/pointers to v3 (research/ stays untouched; add a note instead).
+- Before "start build" read the specs not yet read: card, diagram, gif, library, settings, styles, switcher_plus, voices, package, palette_firstrun, and look at the PNGs.
