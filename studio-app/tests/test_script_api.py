@@ -60,6 +60,13 @@ j = json.loads(A.act(S, root, {"op": "script_json"})["text"]); j["data"]["paragr
 r = A.act(S, root, {"op": "paste", "text": json.dumps(j)}); assert r["ok"] and r["state"]["paragraphs"][2]["status"] == "stale" and r["state"]["paragraphs"][2]["can_undo"], r
 j["data"]["paragraphs"].append("extra"); assert not A.act(S, root, {"op": "paste", "text": json.dumps(j)})["ok"]
 assert "script" in A.act(S, root, {"op": "ai"})["text"].lower()
+# writing aids, paste cleanup, rail filter memory
+sp, hints = A.reading("Built in 312 BC."); assert sp == "Built in three twelve B C." and hints == []
+assert A.reading("Plain words only.") == (None, []) and A.reading("a_b | c")[1][0].startswith("The voice may stumble on")
+assert "chunks" in A.reading("word " * 120)[1][-1] and A.clean_text("\u201cHi\u201d\u00a0there   x\t\u200bok\n\nNext") == '"Hi" there x ok\n\nNext'
+r = A.act(S, root, {"op": "filter", "filter": "stale"}); assert r["state"]["filter"] == "stale" and not A.act(S, root, {"op": "filter", "filter": "nope"})["ok"]
+st = A.act(S, root, {"op": "poll"})["state"]; assert "spoken" in st["paragraphs"][0] and "hints" in st["paragraphs"][0]
+r = A.act(S, root, {"op": "create", "channel": "History", "number": 7, "title": "Clean", "text": "\u201cOne\u201d  here.\n\nTwo.", "clean": True}); assert r["ok"] and r["state"]["paragraphs"][0]["text"] == '"One" here.'
 # a failing engine shows a message, per-paragraph failed state and Retry works
 class Boom:
     def __call__(self, *a, **k): raise RuntimeError("model out of memory")

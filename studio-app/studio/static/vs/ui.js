@@ -10,7 +10,8 @@
   function id(p) { return 'vs-' + p + '-' + (++uid); }
   function $(s, r) { return (r || doc).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); }
-  function reduced() { return mq.matches; }
+  var forcedMotion = null;
+  function reduced() { return forcedMotion == null ? mq.matches : forcedMotion; }
   function tok(n) { return getComputedStyle(doc.documentElement).getPropertyValue(n).trim(); }
   function ms(s) { s = String(s).trim(); return /ms$/.test(s) ? parseFloat(s) : parseFloat(s) * 1000 || 0; }
   function dur(el) { // longest computed transition (ms), so close timers follow CSS, incl. reduced motion
@@ -40,7 +41,9 @@
     flagged: '<path d="M12 4.5l8.5 14.5h-17z"/><path d="M12 10v4"/><circle cx="12" cy="16.4" r=".5" fill="currentColor"/>',
     needs: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.3 2c-.7.4-1.1.8-1.1 1.6"/><circle cx="12" cy="16.3" r=".5" fill="currentColor"/>',
     blocked: '<path d="M8.6 4h6.8L20 8.6v6.8L15.4 20H8.6L4 15.4V8.6z"/><path d="M8.5 12h7"/>',
-    stale: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.8 1.6"/>'
+    stale: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l2.8 1.6"/>',
+    bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4L18 18M18 6l-1.6 1.6M7.6 16.4L6 18"/>'
   };
   function icon(name, size) {
     return '<svg class="vs-i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"' + (size ? ' style="width:' + size + 'px;height:' + size + 'px"' : '') + '>' + (ICONS[name] || '') + '</svg>';
@@ -413,6 +416,7 @@
 
   window.VS = {
     init: init, icon: icon, toast: toast, flip: flip, remove: remove, progress: progress, busy: busy, working: working,
-    open: openModal, close: closeModal, reduced: reduced, version: '0.1.0'
+    open: openModal, close: closeModal, reduced: reduced, version: '0.2.0',
+    setMotion: function (m) { forcedMotion = m === 'reduce' ? true : m === 'full' ? false : null; doc.documentElement.setAttribute('data-vs-motion', m || 'system'); }
   };
 })();
