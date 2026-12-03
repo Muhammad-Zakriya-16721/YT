@@ -36,3 +36,7 @@ Run: Demo 2 (Pantheon script, 12 paragraphs); voices generated fine and sound go
 - No extra Docs/Activity tabs (Docs in inspectors, Activity = bell history). Login: "Server reachable" only after sign-in.
 - NEW STEP "Look": chosen at start of Scenes; pick saved Look or define via JSON/form; own page with docs, prompts, AI instructions, inspector. Sent to design session (design-v3).
 - Not approved yet: user wants one more deep full pass (inspect all mockups, fix, more QoL/additions, new Look page) before build starts. Build session 1 waits.
+
+## Answers on v3.1 open items (2026-12-03, evening)
+- Look AI proposals: Copy-instructions + paste-answer path first (no API). First run: create deletable demo video from public-domain text: yes. Settings: backup/export all projects zip: yes (Drive limits checked later). Look change after prompts copied: mark stale + bulk "Copy again", never auto-regenerate: yes.
+- USER ORDER: PLANNING PHASE ONLY. Do NOT start building without explicit permission. Keep asking open questions via AskUserQuestion.
