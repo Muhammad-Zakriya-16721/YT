@@ -14,3 +14,8 @@ Branch `v3-NN-name` off current main; read CLAUDE.md, RULES.md, the page spec, m
 1 -> 2 -> {3 Home, 4 Script} -> {5 Voice, 7 Look} -> {6 Voices, 8 Scenes} -> {9 Prompts, 10 Card} -> {11 Diagram, 12 GIF} -> {13 Subtitles, 18 Library/Settings} -> {14 Styles, 15 Review} -> 16 Render -> 17 Package. (Respect `Depends on` in BUILD_PLAN.)
 ## Merge rule
 Main merges one branch at a time after verifier + screenshot check; reruns run_all; rebuilds zip + notebook only at Colab checkpoints.
+
+## Answers 2026-12-03 (new MAIN session, AskUserQuestion)
+- Dependencies win over the wave list: BUILD_PLAN says 4 needs 3 and 7 needs 5, so 3+4 and 5+7 must NOT run in parallel. MAIN publishes a corrected wave list before "start build".
+- Merge target: verified v3-NN branches are merged into `main` (user granted push permission to main + v3-NN branches from the orchestrator).
+- Still planning only; no build until the user says "start build".
