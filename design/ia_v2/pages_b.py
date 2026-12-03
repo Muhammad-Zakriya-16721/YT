@@ -117,7 +117,7 @@ def switcher():
  <a href="#" class="pi hov"><span class="sli">%(v)s</span><div class="t"><b>New video</b><small>Blank. Paste a script, press Start process</small></div></a>
  <a href="#" class="pi"><span class="sli">%(sh)s</span><div class="t"><b>New short</b><small>Vertical 9:16, up to 60 s</small></div></a>
  <div class="pop-foot" style="display:block"><a href="#" class="pi" style="padding:6px 0">%(br)s<div class="t"><b style="font-weight:400;color:var(--vs-mute)">Import project JSON</b></div></a></div></div>
- <div class="mono faint" style="position:absolute;left:660px;top:262px;font-size:11px;z-index:30">Both menus shown together for review. Only one is open at a time.</div>''' % dict(
+''' % dict(
         s=ic('search', 15), rows=rows, i=ic('info', 14), v=ic('video', 16), sh=ic('short', 16), br=ic('braces', 14))
     pages_a.scenes_step('IA9_switcher_plus_menu', pops=pops, sw_open=True, plus_open=True)
 

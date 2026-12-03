@@ -20,6 +20,7 @@
     var g = document.body.dataset;
     bind('.gt .ind', '[aria-current]', g.gfrom && '[data-k="' + g.gfrom + '"]');
     bind('.steps .ind', '[aria-selected="true"]', g.sfrom && '[data-k="' + g.sfrom + '"]');
+    bind('.ptabs .ind', '[aria-selected="true"]', 'a:first-child');
     var pl = document.querySelector('.pl'); if (pl) setTimeout(function () { pl.classList.add('go'); }, 30);
     var ao = document.querySelector('[data-autoopen] .vs-select__btn');
     if (ao) setTimeout(function () { ao.click(); }, 500);
