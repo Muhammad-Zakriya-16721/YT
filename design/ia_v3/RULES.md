@@ -25,3 +25,12 @@ Tests are Playwright (Chromium) at 1100, 1440, 1920 wide unless stated. "Gate" =
 
 ## Anti-slop checklist (kit spec, applied to every screen)
 1 no purple/blue gradient; 2 no glassmorphism or blur (note: the login card must be flat; v3 removes the blur); 3 no emoji/icon-font icons; 4 no grid of identical rounded cards with heavy shadows; 5 not everything centred; 6 no decorative blobs/orbs (the login sun ring is the one allowed prop and carries the single focal point); 7 no default type; 8 no bounce on every hover; 9 no animation without a job; 10 no spinner-only waits; 11 no colour-only status; 12 no unstyled native popups or invisible focus.
+
+## v3.1 additions
+| # | Rule | Verified by |
+|---|---|---|
+| R15 | **Eight steps** (Script, Voice, Look, Scenes, Subtitles, Review, Render, Package) everywhere: row 2, Video home, strips, hints, counts. "n/8". | DOM test: step list equals the constant on every page; fixture counts match across footer, row 2 and Video home. |
+| R16 | **Hint bar** is one sentence, dismissible per video, never about another video, absent on offline pages. | Test per R14 plus banner pages. |
+| R17 | **Look is chosen before Scenes** and prompts always include look + hidden preamble; changing the look marks prompts stale. | Test: copy in Scenes starts with preamble and contains the look text; change look -> chips "stale". |
+| R18 | **Every disabled control says why** (tooltip or text); no 40 %-opacity-only disabled primary. | Test: each `[disabled]` has `aria-describedby` or `data-vs-tip`; primary disabled contrast >= 3:1 for its label. |
+| R19 | **Nothing about server state on the public login page.** | Test: unauthenticated GET shows no status text. |

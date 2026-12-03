@@ -18,16 +18,16 @@ Sources: `notes/user_feedback_2026-12-03.md` (F-items) and `research/user_requir
 | F-B5 | Error repeats when server stopped; Connection lost; need connection manager | `V3_10a` reconnecting, `V3_10b` stopped, Saved chip popover |
 | F-B6 | Visuals cards cramped prompt; upload zone shifted; chevron spins like clock hand; progress bar plain | Scenes master/detail (prompt column, one drop zone), RULES R3, motion design 3 (filling ticks) |
 | F-B7 | On-screen tag dropdown default -> custom + (i) | Scenes On-screen tag select with (i), RULES R5 |
-| F-B8 | Prompts must carry look + hidden AI instructions; paste place for AI prompts/JSON; per-video look first | Prompt builder `V3_16`, Scenes prompt column, paste-in override, R13 |
+| F-B8 | Prompts must carry look + hidden AI instructions; paste place for AI prompts/JSON; per-video look first | **Look step** `V3_21` (+inspector `V3_21b`, paste-in, hidden preamble chain), prompt builder `V3_16`, Scenes prompt column, R13 |
 | F-B9 | Cards/diagrams full-screen editors, custom or pasted JSON, save as style/design, own tab/functions | `V3_12a`, `V3_12b`, Styles tabs Cards/Diagrams |
 | F-B10 | GIF making (whole GIF; research) | GIF studio `V3_15`; sources A/B/C of `research/login_colab_gif.md` section 4 all offered |
-| F-B11 | share=True only; login page excellent, animated, props | Login `V3_11` (+ error, lockout), `connection_login` spec |
+| F-B11 | share=True only; login page excellent, animated, props | Login `V3_11` (+ error, lockout); no server status shown before sign-in (user decision) |
 | F-B12 | Video select dropdown+Open looks bad | Switcher menu with rows, no Open button |
 | F-D1 | New sessions per task with notes saved | `BUILD_PLAN.md` (one brief per session) |
 | F-D2 | Deep thinking, critique, AskUserQuestion, no slop | `critique/` (4 critiques, 2 verifications), RULES anti-slop |
 | F-D3 | "What is next after all voices?" | Voice footer Next + combo "Make rest, then listen through"; Video home Next best action |
-| F-A1 | Steps confirmed Script->Voice->Scenes->Subtitles->Review->Render->Package; "Scenes" name; very detailed editing, QoL, combos | Shell + every spec "QoL / COMBO" |
-| F-A2 | Global tabs Home, Voices, Styles, Library (+ think: Docs, Activity, Settings) | Row 1; Settings in row 1; Docs/Activity proposed (`library_settings`, NOT YET mocked: needs your decision) |
+| F-A1 | Steps confirmed Script->Voice->Scenes->Subtitles->Review->Render->Package; **v3.1 inserts Look between Voice and Scenes (user decision 2026-12-03)**; "Scenes" name; very detailed editing, QoL, combos | Shell + every spec "QoL / COMBO" |
+| F-A2 | Global tabs Home, Voices, Styles, Library (+ think: Docs, Activity, Settings) | Row 1 incl. Settings (`V3_23`) and Library (`V3_22`). **Decision: no Docs/Activity tabs**: Docs live in each inspector (`V3_17b` shows the Docs tab), Activity = bell history |
 | F-A3 | From any step open detailed panel for every thing; JSON editor/paste, full docs, AI instructions (better than JSON allowed) | Section Inspector (`spec/section_inspector.md`, V3_17-20), "Advanced" in row 2 and per-group links. JSON stays; schema-generated Form is the "better than JSON" front |
 | F-A4 | Subtitles full live review/editing, presets, JSON | Subtitle studio `V3_06`, `V3_06b`, `V3_18` |
 | F-A5 | GIF from any clip/card/diagram via live dashboard with JSON + kits | GIF studio source picker + JSON tab; "Make GIF" in Scenes, editors, Library, Render result |
@@ -78,8 +78,18 @@ Sources: `notes/user_feedback_2026-12-03.md` (F-items) and `research/user_requir
 | Ledger (C) preferences | short replies etc.: BUILD_PLAN briefs repeat them |
 
 ## C. Items not yet covered (honest list)
-1. Library page (reusable media browser) and Docs/Activity tabs: proposed only, no mockup (decision needed).
-2. Settings full page: gear popover only (QoL F spec exists in `BUILD_UI3_QOL.md`).
+1. Docs/Activity tabs: decided against (see F-A2).
+2. Library and Settings: now drawn (`V3_22`, `V3_23`); backup/export scope to confirm in session 18.
 3. Per-paragraph task deselect (R10): named in spec, not drawn.
 4. Look proposals "3 looks" generation logic: depends on AI; UI shown, rules in prompt-builder session.
 5. Mobile/touch: not designed (user works on desktop).
+
+## D. v3.1 additions (QoL, each justified; extras logged in `notes/ui_ideas.md`)
+| Addition | Justification (user source) |
+|---|---|
+| "What is next" hint bar per step | F-P1 "what is next", F-D3, F-P5 (hints only for the opened video) |
+| First-run guide + demo script (`V3_24`) | first-time-user findings in critiques A/B |
+| Ctrl K palette drawn (`V3_25`) | `BUILD_UI3_QOL.md` C, "any QoL" request |
+| Search candidates row in Scenes | critique B: media workflow hidden; fills 1920 width |
+| Look test prompts, stale marking | F-B8 |
+| Per-field reset, Docs tab drawn (`V3_17b`) | F-A3 "full docs for every field" |

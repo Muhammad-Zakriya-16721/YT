@@ -1,15 +1,9 @@
-# Open questions (recommended default first) and known gaps
-1. Docs and Activity tabs? Default: no tabs; Docs live inside each inspector, Activity = bell history. Library/Settings need a design pass before build.
-2. Look proposals: automatic (AI proposes 3 per video) or only from saved looks? Default: AI proposes 3 + saved looks.
-3. Footer combo buttons ("Search missing", "Make rest then listen"): keep as secondary? Default yes.
-4. Strict forward with Preview on locked steps (read-only): default yes.
-5. Default scope of inspector Apply: This video (default) vs channel default. Default: this video.
-6. Login shows "Server reachable" before auth; reveals server state to anyone with the link. Default: remove it from the public login, keep after login.
-7. Rate limit is global behind the tunnel, so an attacker can lock the owner out (tested in login research). Default: accept, show lockout countdown; add owner reset by restarting the cell.
-8. Where is Whisper alignment shown when it fails? Default: word track banner "Timing from script estimate" + Re-align.
-## Known gaps after verification (not fixed in mockups)
-- Card editor: empty lower-left and small JSON box at 1440 (spec asks full JSON editor tab).
-- "Copy these steps" check state and recording-checks-pending state are specified, not drawn.
-- Inspector: per-field reset appears on hover (specified, not drawn); Docs tab content not drawn; Render drawer used 480 px for the 1100 demo only.
-- Scenes centre column does not stretch to use all of 1920 (drop zone aspect-capped).
-- Verified only in Chromium static mockups; no real Gradio/Colab test.
+# Open questions (max 4; recommendation first) and known gaps
+1. **AI proposes 3 looks**: no API is wired. Recommended: ship the Copy-AI-instructions + Paste path first (works with any chat AI), add a direct call later.
+2. **Demo script on first run**: create a real short video from a public-domain text (deletable). Recommended: yes.
+3. **Backup/export all projects as zip in Settings**: recommended yes, but confirm size limits on Drive in build session 18.
+4. **Look change after prompts were copied**: mark prompts stale (chips + bulk "Copy again"). Recommended: yes, never auto-regenerate.
+## Decided by the user (2026-12-03)
+Look is a step (placed between Voice and Scenes; reasons in `spec/00_shell.md`); no Docs/Activity tabs (Docs in inspectors, Activity = bell history); login shows no server status before sign-in.
+## Known gaps (see round-2 critiques `critique/r2_*.md` and fixes in README)
+Verified only in static Chromium mockups, never in Gradio/Colab. Mockups show different moments of one video, so counts differ between pages.

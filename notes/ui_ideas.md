@@ -56,3 +56,12 @@
 - Finding: Gradio custom CSS is emitted both plain and scoped under .gradio-container (higher specificity), so overrides of page rules need !important or a stronger selector.
 - Finding: a `<footer>` tag is hidden by the Gradio-footer rule; kit `.vs-seg` had min 72 px per option (now --vs-seg-min).
 - Idea: one shared "listen through" for the Visuals page captions; notifications history persisted server-side; a "since you were away" summary after a reconnect.
+
+## Added during IA v3.1 design pass (2026-12-03), not requested verbatim; justified, optional
+- "What is next" hint bar under the step row (dismissible per video).
+- First-run guide with time estimates and a demo script.
+- Ctrl K palette lists only valid actions with disabled reasons.
+- Scenes: licence-safe search candidates row; "Next beat that needs media" (J).
+- Look: test prompts on 3 beats, per-video single-field override, compare two looks.
+- Library: duplicate detection by hash; Settings: backup/export all projects as zip.
+- Inspector: per-field reset, export/import preset as JSON file.

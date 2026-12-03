@@ -19,6 +19,22 @@ P['frame'] = '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 
 P['scissors'] = '<circle cx="7" cy="7" r="2.5"/><circle cx="7" cy="17" r="2.5"/><path d="M9 8.5L20 17M9 15.5L20 7"/>'
 P['grid'] = '<path d="M4 9h16M4 15h16M9 4v16M15 4v16"/>'
 
+STEPS = ['Script', 'Voice', 'Look', 'Scenes', 'Subtitles', 'Review', 'Render', 'Package']
+lib.STEPS = STEPS
+
+HINTS = {'Script': 'Paste the script, check the title and voice, then press Start process.', 'Voice': 'Make every clip, then listen to the 3 that are not heard yet (optional). Next is Look.',
+         'Look': 'Pick a look or let AI propose three. Scenes uses it for every prompt.', 'Scenes': 'Give each beat a picture. Start with the 5 that have none: press J.',
+         'Subtitles': 'Choose a style, check the highlighted word on a real frame, then save it if you will reuse it.', 'Review': 'AI checks are done. Approve beats with A, flag problems with F, then watch the whole video once.',
+         'Render': 'Render a draft first. It is quick and free to repeat. Final comes after you are happy.', 'Package': 'Confirm the 5 AI-use items, then download the zip.'}
+
+def to8(states):
+    states = list(states)
+    if len(states) == 8:
+        return states
+    sc = states[2]
+    look = 'done' if sc in ('done', 'prog', 'attn') else ('todo' if states[1] == 'done' else 'lock')
+    return states[:2] + [look] + states[2:]
+
 def bar1(g, vid=None, vtitle='Aqueducts of Rome', saved='Saved 14:31', sw_open=False, plus_open=False):
     tabs = ''.join('<a href="#" data-k="%s"%s>%s%s</a>' % (k, ' aria-current="page"' if k == g else '', ic(i), t) for k, t, i in GLOBAL)
     sw = ('<button class="sw"%s%s aria-haspopup="listbox"><span class="t"><small>%s</small><b>%s</b></span>%s</button>' % (
@@ -37,6 +53,7 @@ def bar1(g, vid=None, vtitle='Aqueducts of Rome', saved='Saved 14:31', sw_open=F
 
 def bar2(vtitle, states, cur, extra_chip='', counts=None, adv=True):
     counts = counts or {}
+    states = to8(states)
     n_done = sum(1 for s in states if s == 'done')
     tabs = ''
     for nm, st in zip(STEPS, states):
@@ -47,7 +64,7 @@ def bar2(vtitle, states, cur, extra_chip='', counts=None, adv=True):
     return ('<div class="b2"><div class="pl" style="--p:%s"><i></i></div><div class="in">'
             '<div class="vt"><a href="#" class="back" aria-label="Back to Home">%s Home</a><h2 title="%s">%s</h2>%s</div>'
             '<nav class="steps" role="tablist" aria-label="Steps of this video">%s<i class="ind" data-pad="6"></i></nav><div class="sp"></div>'
-            '<div class="stat"><b>%d</b>/7</div>%s</div></div>') % ('%.3f' % (n_done / 7), ic('arrL', 14), vtitle, vtitle, extra_chip, tabs, n_done, advb)
+            '<div class="stat"><b>%d</b>/8</div>%s</div></div>') % ('%.3f' % (n_done / 8), ic('arrL', 14), vtitle, vtitle, extra_chip, tabs, n_done, advb)
 
 
 def footer(done, missing, state='ready', nxt='Scenes', why=None, label=None, back=True, combo=None):
@@ -71,6 +88,8 @@ def page(name, title, body, *, g=None, vid=True, states=None, cur=None, gfrom=No
          pops='', banner='', sw_open=False, plus_open=False, saved='Saved 14:31', chip_extra='', bar=True, body_attr='', counts=None, adv=True, css=''):
     b2 = bar2(vtitle, states, cur, chip_extra, counts, adv) if (vid and states) else ''
     top = bar1(g, vid, vtitle, saved, sw_open, plus_open) if bar else ''
+    if b2 and cur in HINTS and not banner:
+        b2 += '<div class="hintbar"><span style="color:var(--vs-info)">%s</span><span><b>What is next</b> &nbsp;%s</span><div class="sp"></div><button class="mini">Why this order?</button><button class="vs-ibtn vs-ibtn--sm" aria-label="Hide hints for this video">%s</button></div>' % (ic('info', 14), HINTS[cur], ic('close', 13))
     doc = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
            '<title>%s</title><link rel="stylesheet" href="%sui.css"><link rel="stylesheet" href="ia.css"><link rel="stylesheet" href="v3.css">%s</head>'
            '<body data-gfrom="%s" data-sfrom="%s" %s><div class="app">%s%s%s<main class="main">%s</main>%s%s</div>'

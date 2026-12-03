@@ -6,6 +6,7 @@ PARAS = [('Introduction', 'heard'), ('Why Rome needed water', 'heard'), ('The fi
  ('Pompeii and the lead pipe', 'tohear'), ('Water in the Middle Ages', 'tohear'), ('What still runs today', 'heard'), ('Closing', 'heard')]
 
 def strip(states, labels=STEPS):
+    states = to8(states)
     cls = {D: 'd', C: 'c', W: 'w'}
     return '<div class="tl3" role="img" aria-label="Steps: %s">%s</div>' % (', '.join('%s %s' % (n, {D: 'done', C: 'in progress', W: 'needs attention'}.get(s, 'not started')) for n, s in zip(labels, states)),
         ''.join('<i class="%s" title="%s"></i>' % (cls.get(s, ''), n) for n, s in zip(labels, states)))
@@ -25,7 +26,7 @@ def home():
  <div class="thumb" style="width:150px;height:84px;flex:none">%(arch)s</div><div class="flex1"><div class="vs-cap" style="color:var(--vs-clay2)">Continue where you left off</div>
  <h2 style="font:500 24px/1.2 var(--vs-serif);margin:4px 0 2px">Aqueducts of Rome</h2><div class="mute">Scenes: add media to 5 beats. About 10 minutes.</div><div style="margin-top:10px;max-width:420px">%(st)s</div></div>
  <div style="display:grid;gap:8px"><button class="vs-btn vs-btn--primary" style="height:38px;padding:0 18px">Continue: Scenes %(arr)s</button><button class="vs-btn vs-btn--ghost vs-btn--sm">Open video home</button></div></div>
-<div class="vs-cap" style="margin:6px 0 6px;display:block">All videos &middot; each strip shows the 7 steps: filled = done, clay = in progress, hatched = needs attention (tap a segment to open that step)</div>
+<div class="vs-cap" style="margin:6px 0 6px;display:block">All videos &middot; each strip shows the 8 steps: filled = done, clay = in progress, hatched = needs attention (tap a segment to open that step)</div>
 <div>%(rows)s</div>
 <div class="faint" style="font-size:12px;margin-top:10px">Row menu: Open at step &middot; Duplicate as blank script &middot; Archive &middot; Delete (asks to confirm, 8 s undo). <kbd>/</kbd> search &nbsp;<kbd>N</kbd> new &nbsp;<kbd>&uarr;&darr;</kbd> select &nbsp;<kbd>Enter</kbd> open</div>
 </div></div>
@@ -46,7 +47,7 @@ def home():
 
 def video_home():
     info = [('Script', D, '12 paragraphs, 548 words, pasted 2 Dec', 'Open'), ('Voice', D, '12 of 12 clips made with Narrator v2, 9 heard back', 'Open'),
-            ('Scenes', C, '9 of 14 beats have media; 1 needs an AI label', None), ('Subtitles', L, 'Pick a saved style or build one', 'Preview'),
+            ('Look', D, 'Engraved sepia, chosen 2 Dec; 3 picture tools ready', 'Open'), ('Scenes', C, '9 of 14 beats have media; 1 needs an AI label', None), ('Subtitles', L, 'Pick a saved style or build one', 'Preview'),
             ('Review', L, 'AI checks every beat, then you check all', 'Preview'), ('Render', L, 'Draft first, then final', 'Preview'), ('Package', L, 'Title, description, chapters, credits, AI-use list', 'Preview')]
     rows = ''
     for i, (n, s, d, a) in enumerate(info):
@@ -56,7 +57,7 @@ def video_home():
         if s == C:
             ex = '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="ch" data-on>5 need media <b>go</b></button><button class="ch">1 AI label <b>go</b></button><button class="ch">3 cards made</button></div>'
         if s == L:
-            ex = '<div class="faint" style="font-size:12px;margin-top:4px">Locked until the step before is done. Preview shows what you will do and what it needs.</div>' if i == 3 else ''
+            ex = '<div class="faint" style="font-size:12px;margin-top:4px">Locked until the step before is done. Preview shows what you will do and what it needs.</div>' if i == 4 else ''
         rows += '<div class="vr" style="align-items:flex-start;%s"><span class="mono faint" style="width:18px;padding-top:2px">%d</span><span style="padding-top:1px">%s</span><div class="t"><b>%s</b><small>%s</small>%s</div>%s</div>' % (
             'background:var(--vs-clay-soft);box-shadow:inset 2px 0 var(--vs-clay)' if s == C else '', i + 1, glyph(s), n, d, ex, act)
     body = '''<div class="stage c2r"><div class="col"><div class="read" style="max-width:900px;margin:0 auto">
@@ -65,7 +66,7 @@ def video_home():
 <div class="panel" style="border-color:rgba(208,138,92,.5)"><div class="row"><div class="flex1"><div class="vs-cap" style="color:var(--vs-clay2)">Next best action</div><div style="font:500 20px/1.3 var(--vs-serif);margin-top:4px">Add media to 5 beats, then fix 1 AI label</div>
 <div class="mute" style="margin-top:2px">About 10 minutes. 3 of the 5 can be done in one click (search again for all).</div></div>
 <div style="display:grid;gap:6px"><button class="vs-btn vs-btn--primary" style="height:38px;padding:0 18px">Continue: Scenes %(arr)s</button><button class="vs-btn vs-btn--secondary vs-btn--sm">%(sp)s Search all missing</button></div></div>
-<div class="pbar live" style="margin-top:14px;--p:.43"><i></i></div><div class="mono faint" style="font-size:11.5px;margin-top:5px">2 of 7 steps &middot; 43%% of the work</div></div>
+<div class="pbar live" style="margin-top:14px;--p:.43"><i></i></div><div class="mono faint" style="font-size:11.5px;margin-top:5px">3 of 8 steps &middot; 40%% of the work</div></div>
 %(c4)s<div>%(rows)s</div></div></div>
 <div class="col side"><div class="vs-cap">This video</div>
 <dl class="kv" style="margin-top:10px"><dt>Narrator</dt><dd>Narrator v2 %(i1)s</dd><dt>Look</dt><dd>Engraved sepia</dd><dt>Subtitles</dt><dd class="faint">not chosen</dd><dt>Length</dt><dd class="mono">1:24 est.</dd><dt>Output</dt><dd>16:9 draft</dd></dl>
@@ -74,7 +75,7 @@ def video_home():
 <div class="hint"><span style="color:var(--vs-info)">%(info)s</span><div><b style="font-weight:500">3 clips not heard back</b><div class="faint" style="font-size:12px">Optional now. Review asks again. <a href="#" style="color:var(--vs-clay2)">Listen through</a></div></div></div>
 %(c6)s<ol class="tl mono"><li><b>14:20</b>Beat 4 media added</li><li><b>14:02</b>Voice 9 re-made</li><li><b>Yesterday</b>All 12 clips made</li></ol>
 <div style="margin-top:18px"><button class="mini adv2">%(sl)s Video settings (all)</button></div></div></div>''' % dict(
-        c1=chip('neutral', '16:9'), c2=chip('clay', 'In progress', 'stale'), c3=chip('neutral', 'Narrator v2'), arr=ic('arrR'), sp=ic('sparkle', 13), c4=cap('The 7 steps', 22, 6), rows=rows,
+        c1=chip('neutral', '16:9'), c2=chip('clay', 'In progress', 'stale'), c3=chip('neutral', 'Narrator v2'), arr=ic('arrR'), sp=ic('sparkle', 13), c4=cap('The 8 steps', 22, 6), rows=rows,
         i1=tip('Voice used for every clip of this video'), c5=cap('Hints for this video', 22, 4), warn=ic('warn', 16), info=ic('info', 16), c6=cap('Activity', 22, 4), sl=ic('sliders', 14))
     page('V3_02_video_home', 'Video home', body, states=SH, gfrom='home', counts={'Voice': '12/12', 'Scenes': '9/14'})
 
@@ -87,7 +88,7 @@ def script_step():
     hints = ['38 words &middot; ~14 s', '312 BC &rarr; "three twelve B C"', '36 words &middot; ~13 s', '41 words &middot; ~15 s', '2 numbers read aloud']
     ed = ''.join('<div class="pg2"%s><span class="pn">%d</span><p>%s</p><span class="hint2">%s</span></div>' % (' data-warn' if i == 1 else '', i + 1, t, hints[i]) for i, t in enumerate(paras))
     body = '''<div class="stage c2r" style="--h:100%%"><div class="col" style="display:flex;flex-direction:column"><div class="read" style="max-width:900px;margin:0;width:100%%;flex:1;display:flex;flex-direction:column;min-height:0">
-<div class="row" style="align-items:flex-end"><div><div class="vs-cap">Step 1 of 7 &middot; new video</div><h1 class="h1">Script</h1></div><div class="sp"></div>
+<div class="row" style="align-items:flex-end"><div><div class="vs-cap">Step 1 of 8 &middot; new video</div><h1 class="h1">Script</h1></div><div class="sp"></div>
  <button class="mini">%(cl)s Paste from clipboard</button><button class="mini">%(up)s Open .txt / .md</button><button class="mini adv2">%(br)s Paste JSON</button></div>
 <p class="lead">Paste or write the whole script. A blank line starts a new paragraph; each paragraph gets one voice clip. Text can still be edited later.</p>
 <div class="ed2"><div class="pgs">%(ed)s<div class="pg2" style="opacity:.55"><span class="pn"></span><p class="faint" style="font-size:16px">Keep typing, or paste more. A blank line makes a new paragraph.</p></div></div>
@@ -96,12 +97,12 @@ def script_step():
 <div class="col side"><div class="vs-cap">About this video</div><div class="stack" style="margin-top:12px;gap:16px">%(t)s
  <div>%(c1)s%(fmt)s</div>%(v)s
  <div class="row" style="align-items:flex-end;gap:8px"><div class="flex1">%(look)s</div></div></div>
- <p class="faint" style="font-size:12px;margin:8px 0 0">Look is added to every AI image prompt. <a href="#" style="color:var(--vs-clay2)">Propose 3 looks for this topic</a>. Change both later; clips and prompts go stale with a warning.</p>
+ <p class="faint" style="font-size:12px;margin:8px 0 0">The Look step comes after Voice and defines the picture style used in every AI prompt. Change both later; clips and prompts go stale with a warning.</p>
  <div class="line"></div>%(c2)s<ol class="nx"><li>The video is created and saved to Drive.</li><li>You land on Voice with the paragraphs ready.</li><li>Make clips one by one or all at once, then continue.</li></ol>
  <div style="margin-top:14px"><button class="mini adv2">%(sl)s Script settings: splitting, pause rules, pronunciation</button></div></div></div>''' % dict(
         cl=ic('copy', 14), up=ic('upload', 14), br=ic('braces', 14), ed=ed, t=fld('ttl', 'Title (working name)', 'Aqueducts of Rome'), c1=cap('Format', 0, 6), fmt=seg(['16:9 video', '9:16 short'], 0, 'Format', 100, True),
         v=sel('svoice', 'Narrator voice', ['Narrator v2 &middot; default', 'Narrator v1', 'Soft documentary', 'Make a new voice&hellip;']),
-        look=sel('slook', 'Look', ['Engraved sepia', 'Marble daylight', 'Blueprint', 'New look&hellip;']), c2=cap('What happens when you press Start', 0, 4), sl=ic('sliders', 14))
+        look=sel('slook', 'Starting look (refined in the Look step)', ['Engraved sepia', 'Marble daylight', 'Blueprint', 'Decide later']), c2=cap('What happens when you press Start', 0, 4), sl=ic('sliders', 14))
     foot = footer('Script: 12 paragraphs, 548 words', 'Nothing yet is created. Start process makes the video and opens Voice.', 'ready', label='Start process', back=False)
     foot = foot.replace('<span style="color:var(--vs-ok);font-weight:500">Done</span> &nbsp;Script: 12 paragraphs, 548 words', '<span style="color:var(--vs-faint);font-weight:500">Ready</span> &nbsp;12 paragraphs, 548 words').replace('var(--vs-ok)">'+ic('check', 18), 'var(--vs-mute)">'+ic('arrR', 18)).replace('Missing</span> &nbsp;Nothing yet is created.', 'Next</span> &nbsp;Nothing is created yet.')
     page('V3_03_script', 'Script', body, states=[C, L, L, L, L, L, L], cur='Script', vtitle='New video', foot=foot, gfrom='home', chip_extra=chip('neutral', 'draft'), counts={'Script': '5 ¶'})
@@ -138,7 +139,7 @@ def voice_step(name='V3_04_voice', pops='', banner='', saved='Saved 14:31', off=
         c1=cap('Heard back', 20, 8), heard=seg(['Sounds right', 'Redo this one', 'Not heard yet'], 2, 'Heard back', 120), c2=cap('Takes of this paragraph', 22, 8), chk=ic('check', 15), chk0=ic('unreviewed', 15),
         vsel=sel('vsel', 'Voice', ['Narrator v2<small>Default, warm &middot; 62 min samples &middot; 4 videos</small>', 'Narrator v1', 'Soft documentary', 'Make a new voice&hellip;']), rec=ic('rec', 13), fo=ic('folder', 13),
         c3=cap('Progress', 22, 8), c4=cap('Queue', 22, 8), rt2=ic('retry', 14))
-    foot = footer('12 clips made, 9 heard back', 'Nothing blocks you. 3 clips not heard (optional).', 'ready', nxt='Scenes', combo='Make rest, then listen through')
+    foot = footer('12 clips made, 9 heard back', 'Nothing blocks you. 3 clips not heard (optional).', 'ready', nxt='Look', combo='Make rest, then listen through')
     if off:
         body = body.replace('Remaking with Narrator v2','Status unknown while offline').replace('1 remaking, about 20 s','1 clip: status unknown (offline)').replace('Para 7 &middot; remaking','Para 7 &middot; unknown').replace('Old take plays until the new one is ready','No countdown while the server cannot be reached')
     page(name, 'Voice', body, states=[D, C, 'todo', L, L, L, L], cur='Voice', sfrom='Script', gfrom='home', foot=foot, pops=pops, banner=banner, saved=saved, counts={'Voice': '11/12'})
@@ -151,10 +152,10 @@ def voice_drawer():
 %(c1)s<div class="panel"><div class="wave" style="height:50px">%(lv)s</div><div class="row" style="margin-top:10px"><button class="vs-btn vs-btn--danger" style="gap:8px">%(rec)s Pause</button><button class="vs-btn vs-btn--secondary">%(rt)s Redo sentence</button><span class="mono">0:41</span><div class="sp"></div><span class="faint" style="font-size:12px">Mic level good</span></div>
 <div class="pbar" style="margin-top:12px;--p:.45"><i></i></div><div class="row mono faint" style="font-size:11.5px;margin-top:4px"><span>0:41</span><div class="sp"></div><span>aim for 30 to 90 s</span></div>
 <p class="script" style="font-size:16px;margin-top:12px">&ldquo;The water came down out of the hills, <span style="color:var(--vs-clay2);border-bottom:1px solid var(--vs-clay)">a little at a time</span>, and the city learned to wait for it. Frontinus counted every pipe&hellip;&rdquo;</p><div class="faint" style="font-size:12px">Reading text scrolls with you. Or read anything you like.</div></div>
-%(c2)s<div class="rows"><div class="qrow"><span style="color:var(--vs-ok)">%(ok)s</span>Length 41 s <span class="faint">(30 s or more)</span></div><div class="qrow"><span style="color:var(--vs-ok)">%(ok)s</span>No clipping</div><div class="qrow"><span style="color:var(--vs-warn)">%(wr)s</span>Slight hiss <span class="faint">usable</span><div class="sp"></div><button class="mini">Play what I recorded</button></div></div>
+%(c2)s<div class="rows"><div class="qrow"><span style="color:var(--vs-clay)">%(rt)s</span>Length 0:41 <span class="faint">(30 s or more) so far, still recording</span></div><div class="qrow"><span class="faint">%(un)s</span>No clipping <span class="faint">checked when you stop</span></div><div class="qrow"><span class="faint">%(un)s</span>Background noise <span class="faint">checked when you stop</span><div class="sp"></div><button class="mini" disabled>Play what I recorded</button></div></div>
 %(c3)s%(nm)s<label class="vs-check" style="margin-top:12px"><input type="checkbox" checked><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span>This is my own voice, or I have permission to use it</label></div>
 <div class="df"><button class="vs-btn vs-btn--ghost">Cancel</button><div class="sp"></div><button class="vs-btn vs-btn--secondary">Save to library</button><button class="vs-btn vs-btn--primary">Save and use here</button></div></aside>''' % dict(
-        x=ic('close'), seg=seg(['Record', 'Import audio'], 0, 'Source', 130, True), c1=cap('1 &middot; Record', 18, 8), lv=lv, rec=ic('pause', 14), rt=ic('retry', 13), c2=cap('2 &middot; Checks', 18, 6), ok=ic('check', 15), wr=ic('warn', 15), c3=cap('3 &middot; Name and rights', 18, 8), nm=fld('vn', 'Voice name', 'Narrator v3 (study)'))
+        x=ic('close'), seg=seg(['Record', 'Import audio'], 0, 'Source', 130, True), c1=cap('1 &middot; Record', 18, 8), lv=lv, rec=ic('pause', 14), rt=ic('retry', 13), c2=cap('2 &middot; Checks', 18, 6), un=ic('unreviewed', 15), c3=cap('3 &middot; Name and rights', 18, 8), nm=fld('vn', 'Voice name', 'Narrator v3 (study)'))
     voice_step('V3_04b_new_voice_drawer', pops=pops)
 
 def switcher():

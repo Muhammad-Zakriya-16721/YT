@@ -5,7 +5,7 @@ Mockup: `html/V3_05_scenes.html` (+1100), `V3_16_prompt_builder.html`, `V3_19_in
 Give every beat media. Master/detail instead of a card grid: beat list on the left, one beat in focus in the centre, prompt tools on the right. Bulk actions on top.
 
 ## Entry / exit
-Unlocked after Voice. Next unlocks when every beat has media and none is blocked.
+Unlocked after Look. Next unlocks when every beat has media and none is blocked. A "What is next" hint bar sits under the step row.
 
 ## Controls (every control has the states: idle / hover (colour only) / pressed (scale .965, 90 ms) / loading (`aria-busy`, label stays, equaliser + verb) / disabled (real `disabled`, tooltip says why) / error (inline text + Retry, toast only as a copy))
 | Control | What it does | Notes |
@@ -33,7 +33,8 @@ No media: striped drop zone. Search failed: row shows reason and Retry; step kee
 - Attribution and licence auto-filled; shown in the Source/Licence rows.
 - COMBO footer: "Search media for the 5 missing".
 - Duplicate media warning; reuse from Library in one click.
-- Look select moved to the prompt builder; the rail only shows its name.
+- The look is chosen in the Look step; Scenes shows its name with a link.
+- Search candidates row shows licence-safe results for the focused beat; Use in one click.
 
 ## Advanced panel (Section Inspector, section id `scenes`)
 Section `beat` (media kind, crop/zoom focus, annotations, duration override, on-screen tag, AI label, caption) with the Ask-AI tab (V3_19); section `look` and `prompt_templates` in the builder.

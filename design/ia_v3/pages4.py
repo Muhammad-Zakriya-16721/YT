@@ -18,7 +18,7 @@ def inspector(title, sub, tab, body, *, full=False, err=0, scope=0, chg=3, valid
         seg(['This video', 'Default'], scope, 'Scope', 80), vstat, chg, '', 'style="padding:0"' if full else '', body, ic('retry', 13), ic('diff', 13), ic('undo', 13), foot_extra)
 
 def f(label, key, ctl, doc, chg=False, err=False, help_=''):
-    return '<div class="fld"%s%s><div class="fh"><b>%s</b>%s<code>%s</code></div>%s<p class="doc">%s</p></div>' % (' data-chg' if chg else '', ' data-err' if err else '', label, tip(help_) if help_ else '', key, ctl, doc)
+    return '<div class="fld"%s%s><div class="fh"><b>%s</b>%s%s<code>%s</code></div>%s<p class="doc">%s</p></div>' % (' data-chg' if chg else '', ' data-err' if err else '', label, tip(help_) if help_ else '', ('<button class="mini rst" data-vs-tip="Back to the default">%s Reset</button>' % ic('retry', 12)) if chg else '', key, ctl, doc)
 
 def num(v, mn, mx):
     return '<div class="vs-stepper" data-vs="stepper"><button class="vs-stepper__b" data-dir="-1" aria-label="Decrease"><span data-vs-icon="minus" data-size="14"></span></button><input type="number" value="%s" min="%s" max="%s"><button class="vs-stepper__b" data-dir="1" aria-label="Increase"><span data-vs-icon="plus" data-size="14"></span></button></div>' % (v, mn, mx)

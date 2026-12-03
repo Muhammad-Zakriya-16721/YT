@@ -23,7 +23,7 @@ Opens at login and from the Home tab. Leaves to a video (Continue, row click, st
 `Ctrl K` quick actions, `Alt .` open Advanced, `Alt Right` next step (if unlocked), `Alt Left` back, `?` shortcuts, `Esc` closes the top overlay, `/` focus search where a list exists. Page keys: `/` search, `N` new video, `Shift N` new short, Up/Down select row, `Enter` open, `Del` row menu delete.
 
 ## Empty / error / loading
-Empty: one large "New video" with a 3-line explanation of the 7 steps; no sample data. Error: list load failure shows retry, the rest of the shell stays usable. Loading: 5 skeleton rows.
+Empty: one large "New video" with a 3-line explanation of the 8 steps (first-run guide, `V3_24_first_run`); no sample data. Error: list load failure shows retry, the rest of the shell stays usable. Loading: 5 skeleton rows.
 
 ## QoL (little to big; combos marked COMBO)
 - Strip segments carry a label (`role=img`), hatched = needs attention (not colour only).

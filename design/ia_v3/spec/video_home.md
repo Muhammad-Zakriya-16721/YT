@@ -2,7 +2,7 @@
 Mockup: `html/V3_02_video_home.html`. Rules: `RULES.md` applies in full. Shell (rows, footer, inspector) is specified in `spec/00_shell.md` and `spec/section_inspector.md`.
 
 ## Purpose
-Dashboard of one video: next best action, the 7 steps with real counts and blockers, hints that belong to this video only, activity.
+Dashboard of one video: next best action, the 8 steps with real counts and blockers, hints that belong to this video only, activity.
 
 ## Entry / exit
 Reached via Back/Home-title, switcher fallback (target step locked), or Continue. Leaves to any unlocked step.

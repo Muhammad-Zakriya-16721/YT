@@ -5,7 +5,7 @@ Mockup: `html/V3_04_voice.html`, `V3_04b_new_voice_drawer.html`, `V3_10a/b` (off
 Make every paragraph clip, hear them back, fix stale ones. Covers voice library selector, new voice drawer, one-by-one or all, queue, heard-back flow, listen-through.
 
 ## Entry / exit
-Unlocked after Start process. Next unlocks when every paragraph has non-stale audio (hearing optional, warned).
+Unlocked after Start process. Next (Look) unlocks when every paragraph has non-stale audio (hearing optional, warned).
 
 ## Controls (every control has the states: idle / hover (colour only) / pressed (scale .965, 90 ms) / loading (`aria-busy`, label stays, equaliser + verb) / disabled (real `disabled`, tooltip says why) / error (inline text + Retry, toast only as a copy))
 | Control | What it does | Notes |

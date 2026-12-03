@@ -120,3 +120,11 @@ kbd{font:10.5px var(--vs-mono);padding:1px 5px;border:1px solid var(--vs-line2);
 @media(max-width:1250px){.kcmd{width:34px;padding:0;justify-content:center}.kcmd span,.kcmd kbd{display:none}.adv kbd{display:none}.b2 .stat{display:none}.vt{width:230px}.s{padding:0 9px}.s em{display:none}.b1 .saved span{display:none}.gt a{padding:0 8px}.sw{width:190px}.brand{font-size:0}.brand .mark{margin:0}}
 @media(max-width:1250px){.sc3{grid-template-columns:250px minmax(0,1fr) 300px!important}.sc3 .h1{font-size:21px}.sc3 .bl .tx{font-size:12px}.sc3 .dz2{aspect-ratio:16/6}}
 .vs-btn--primary:disabled,.vs-btn--primary[aria-disabled=true]{opacity:1;background:rgba(208,138,92,.22);color:#c9a98d;border-color:rgba(208,138,92,.35)}
+.chain{display:flex;gap:6px;align-items:stretch}.chain>div{flex:1;border:1px solid var(--vs-line);border-radius:8px;padding:8px 10px;font-size:12px;background:var(--vs-raise)}.chain>div.hid{background:repeating-linear-gradient(135deg,#1d1b18 0 6px,#211f1b 6px 12px);color:var(--vs-faint)}.chain b{display:block;font-weight:500;margin-bottom:2px;color:var(--vs-text)}
+.sw3{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px 0 5px;border:1px solid var(--vs-line2);border-radius:99px;font-size:12px}.sw3 i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,244,228,.25)}
+.rst{margin-left:6px;opacity:.0}.fld:hover .rst,.fld[data-hov] .rst{opacity:1}
+.pcheck{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--vs-line)}
+.cmd{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:640px;z-index:50;background:var(--vs-pop);border:1px solid var(--vs-line2);border-radius:12px;box-shadow:var(--vs-e2);overflow:hidden}
+.cmd .it{display:flex;align-items:center;gap:10px;padding:9px 14px}.cmd .it[data-hl]{background:rgba(255,244,228,.07)}.cmd .grp{padding:8px 14px 2px}
+.cl{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--vs-line)}
+.hintbar{flex:none;display:flex;align-items:center;gap:10px;height:34px;padding:0 20px;background:rgba(127,160,198,.06);border-bottom:1px solid var(--vs-line);font-size:12.5px;color:var(--vs-mute)}.hintbar b{color:var(--vs-text);font-weight:500}
