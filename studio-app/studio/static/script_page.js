@@ -137,7 +137,7 @@ function buildOpen() {
   $('#sp-railsel').addEventListener('vs:change', e => { const v = +$('#sp-rs').dataset.value; if (!isNaN(v)) choose(v, false); });
   $('#sp-prev').onclick = () => choose(sel - 1, false); $('#sp-next').onclick = () => choose(sel + 1, false);
   $('#sp-undo').onclick = async () => { clearTimeout(saveT); dirty = false; const r = await call({op: 'undo', i: sel}, $('#sp-undo')); if (r.ok) { area.set(r.text); fit(); } };
-  $('#sp-make').onclick = () => { clearTimeout(saveT); (async () => { if (dirty) await save(); call({op: 'make', i: sel, redo: false}, $('#sp-make')); })(); };
+  $('#sp-make').onclick = () => { clearTimeout(saveT); (async () => { if (dirty) await save(); call({op: 'make', i: sel, redo: false}); })(); };
   $('#sp-cp1').onclick = async () => { await copyText(S.paragraphs[sel].text, 'this paragraph'); flashCheck($('#sp-cp1')); };
   $('#sp-cpall').onclick = async () => { await copyText(S.paragraphs.map(p => p.text).join('\n\n'), 'the whole script'); flashCheck($('#sp-cpall')); };
   $('#sp-ai').onclick = async () => { const r = await server.act({op: 'ai'}); if (r.ok) copyText(r.text, 'AI instructions'); };
@@ -149,7 +149,7 @@ async function save() {
   Studio.save('saving');
   const r = await call({op: 'edit', i, text}, null, true);
   saving--;
-  if (r.ok === false) { dirty = true; Studio.save('error', () => { dirty = true; save(); }); const m = $('#sp-saved'); if (m) m.textContent = ''; if (r.error) toast('error', r.error, 'Not saved', i); }
+  if (r.ok === false) { dirty = true; Studio.save('error', () => { dirty = true; save(); }); const m = $('#sp-saved'); if (m) m.textContent = ''; if (r.error && r.error !== 'offline') toast('error', r.error, 'Not saved', i); }
   else { if (!saving) Studio.save('saved'); const m = $('#sp-saved'); if (m) m.textContent = ''; if (!dirty) draftClear(); }
 }
 const draftKey = () => 'vs-draft:' + S.video.channel + '/' + S.video.number;
@@ -328,7 +328,7 @@ async function load(force) { try { const r = await server.act({op: 'state'}); if
 let listening = false;
 function setSpeedUI(v) { audio.defaultPlaybackRate = audio.playbackRate = v; const g = $d('sp-speed'); if (!g) return; const bs = [...g.querySelectorAll('[role=radio]')]; bs.forEach(b => b.setAttribute('aria-checked', String(+b.dataset.value === v))); g.style.setProperty('--i', Math.max(0, bs.findIndex(b => +b.dataset.value === v))); }
 on(document, 'studio:prefs', e => { if (e.detail && e.detail.listen_speed) setSpeedUI(e.detail.listen_speed); });
-function listenLine() { const ll = $('#sp-ll'); if (!ll) return; if (!listening) { ll.hidden = true; return; } const r = audio.playbackRate || 1; let left = Math.max(0, (audio.duration || 0) - audio.currentTime); S.paragraphs.forEach((p, i) => { if (i > sel && p.audio) left += p.duration || 0; }); ll.hidden = false; ll.textContent = `Listening · paragraph ${sel + 1} of ${S.paragraphs.length} · ${fmt(left / r)} left`; }
+function listenLine() { const ll = $('#sp-ll'); if (!ll) return; if (!listening) { ll.hidden = true; return; } const r = audio.playbackRate || 1; let left = Math.max(0, (audio.duration || 0) - audio.currentTime); S.paragraphs.forEach((p, i) => { if (i > sel && p.audio) left += p.duration || 0; }); ll.hidden = false; ll.textContent = `Listening · ${sel + 1} of ${S.paragraphs.length} · ${fmt(left / r)} left`; }
 function listenStart() { const i = S.paragraphs.findIndex((p, k) => k >= sel && p.audio); if (i < 0) { toast('info', 'No paragraph from here on has audio yet.'); return; } listening = true; markListen(); $('#sp-lt-l').textContent = 'Stop listening'; if (i !== sel) choose(i, false); else { audio.currentTime = 0; } audio.play().catch(() => { toast('error', 'The browser could not play this audio.'); listenStop(); }); listenLine(); }
 function listenNext() { const i = S.paragraphs.findIndex((p, k) => k > sel && p.audio); if (i < 0) { listenStop('Finished listening.'); return; } choose(i, false); audio.play().catch(() => listenStop()); }
 function listenStop(msg) { const was = listening; listening = false; audio.pause(); markListen(); const l = $('#sp-lt-l'); if (l) l.textContent = 'Listen through'; listenLine(); if (was && msg) toast('info', msg); }

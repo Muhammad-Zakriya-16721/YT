@@ -49,3 +49,10 @@
 - "Make audio" for one paragraph switches the audio flag off for the others that have none until "Make audio for the rest" turns every flag back on.
 - Idea: waveform for stale audio would need the engine to keep the old wav; reorder/add/delete paragraphs (FLIP is built into the kit, backend freezes the count).
 - Idea: keyboard H/R need focus outside text boxes; a global shortcut layer for the whole app later.
+
+## QoL pass (2026-12-03)
+- Skipped/partial: timed Undo only for "clear Heard mark" (regenerate/discard would need delayed execution or keeping the old wav); per-project "panel state" not stored (selected paragraph + rail filter are); history merges duplicates only while the toast is on screen; finish-time hint is not asserted by a test (needs a calibrated GPU).
+- Finding: Gradio RE-MOUNTS gr.HTML components after a lost connection and re-runs js_on_load. shell.js/script_page.js now undo their own global listeners/timers on re-run; home.js and media_cards.js still register document listeners without cleanup. The editor draft is kept in localStorage and restored after a re-mount.
+- Finding: Gradio custom CSS is emitted both plain and scoped under .gradio-container (higher specificity), so overrides of page rules need !important or a stronger selector.
+- Finding: a `<footer>` tag is hidden by the Gradio-footer rule; kit `.vs-seg` had min 72 px per option (now --vs-seg-min).
+- Idea: one shared "listen through" for the Visuals page captions; notifications history persisted server-side; a "since you were away" summary after a reconnect.

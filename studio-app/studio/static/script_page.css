@@ -151,3 +151,5 @@
 .sp-scriptbox.is-over{border-color:var(--vs-clay);background:rgba(208,138,92,.06)}
 .sp-importrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}.sp-importrow .vs-check{margin-left:auto}
 .sp .vs-help[data-err]{color:var(--vs-bad)}
+.sp-listen{flex-direction:column;align-items:stretch}.sp-listen .vs-seg{width:100%}.sp-listen .vs-seg__opt{min-width:0;padding:0}.sp-listen .vs-btn{width:100%}
+.sp-listen .vs-seg,.st-row .vs-seg{--vs-seg-min:0px}
