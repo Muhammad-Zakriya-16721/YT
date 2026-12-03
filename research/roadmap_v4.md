@@ -42,3 +42,5 @@ Observed: Stage A (8 sub-parts) took the build session ~45 min wall time, ~$6.4 
 - M3 "full publishing loop" = E (preview/render in UI) + S (Shorts maker) + L (AI labels/claim tags).
 - M4 "polished, complete" = W (wizard, Heard-back), F (media upload), H (design polish to mockups), I (package sheet). Several days; order can change after video 1.
 Stage B depends on BUG-1 (images not displayed on Colab) being fixed first.
+
+## 2026-12-03 correction: S0 App shell comes first (user: build overall structure/design, then sections). Order now: layout fix -> S0 shell (whole app in final look, top bar, Home, tabs, Info card) -> M4 Words view -> M5 review -> then fill/upgrade screens (Script S3, Preview S5, Package S7, wizard S2, ...).
