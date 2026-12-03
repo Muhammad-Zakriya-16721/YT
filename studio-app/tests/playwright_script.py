@@ -65,8 +65,11 @@ with sync_playwright() as pw:
     check("skeleton exists and is hidden after load", pg.locator("#sp-skel").count() == 1 and not pg.locator("#sp-skel").is_visible())
     for w in (1100, 1440, 1920, 2560): shot(pg, "script_open_idle", w)
     pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
-    st = lambda i: pg.locator(f"#sp-i{i} .vs-chip").inner_text().strip()
+    st = lambda i: pg.locator(f"#sp-i{i} .vs-chip").get_attribute("data-st")
     bar_y = lambda: pg.evaluate("document.querySelector('.sp-hl-bar').style.transform")
+    est0 = pg.locator("#sp-est").inner_text()
+    check("estimates: audio length rows labelled; no time-to-generate before a measured speed", "AUDIO LENGTH" in est0.upper() and "TIME TO GENERATE" not in est0.upper() and "takes" not in est0, est0.replace("\n", " | "))
+    check("rail: glyph-only chips with the word in aria-label/title, full text in the row title, 2-line clamp", pg.locator("#sp-i0 .vs-chip").inner_text().strip() == "" and pg.locator("#sp-i0 .vs-chip").get_attribute("aria-label") == "no audio" and "Roman aqueducts" in pg.locator("#sp-i0").get_attribute("title") and pg.evaluate("getComputedStyle(document.querySelector('#sp-i0 .vs-rail__t')).webkitLineClamp") == "2")
     # ------------------------------------------------ rail: click + keyboard
     y0 = bar_y(); pg.locator("#sp-i2").click(); time.sleep(0.6)
     check("rail click switches paragraph, highlight bar slides", "Where a valley" in pg.locator("#sp-cur textarea").input_value() and bar_y() != y0 and pg.locator("#sp-i2").get_attribute("aria-current") == "true")
@@ -75,15 +78,16 @@ with sync_playwright() as pw:
     pg.keyboard.press("Home"); time.sleep(0.5); check("Home goes to paragraph 1", "Roman aqueducts" in pg.locator("#sp-cur textarea").input_value())
     # ------------------------------------------------ make audio for ONE paragraph (slow fake voice so the generating state can be seen)
     SLOW["s"] = 2.4
-    pg.locator("#sp-make").click(); time.sleep(1.1)
-    check("generating: rail chip says making, panel shows working loader + progress", st(0) == "making" and pg.locator("#sp-run .vs-working").count() == 1 and pg.locator("#sp-rg").count() == 1)
-    check("Make audio shows a spinner and 'Making…' while generating (not blank)", pg.locator("#sp-make").inner_text().strip() == "Making…" and pg.locator("#sp-make .sp-spin").is_visible() and pg.locator("#sp-make").get_attribute("aria-disabled") == "true", pg.locator("#sp-make").inner_text())
+    pg.locator("#sp-make").click(); pg.wait_for_selector("#sp-i0 .vs-chip[data-st=generating]", timeout=8000); time.sleep(0.5)
+    check("generating: rail chip is generating, panel shows working loader + progress", st(0) == "generating" and pg.locator("#sp-run .vs-working").count() == 1 and pg.locator("#sp-rg").count() == 1)
+    check("Make audio shows a spinner and 'Making…' while generating (not blank)", pg.locator("#sp-make").inner_text().strip() == "Making…" and pg.locator("#sp-make .sp-spin").is_visible() and pg.locator("#sp-make").get_attribute("aria-disabled") == "true", repr((pg.locator("#sp-make").inner_text(), pg.locator("#sp-make .sp-spin").is_visible(), pg.locator("#sp-make").get_attribute("aria-disabled"), pg.locator("#sp-make").get_attribute("class"), st(0))))
     w0 = pg.locator("#sp-make").bounding_box()["width"]; check("button keeps a stable width (>=150)", w0 >= 150, str(w0))
     shot(pg, "script_generating", 1440)
-    pg.wait_for_function("document.querySelector('#sp-i0 .vs-chip').innerText.trim() === 'to hear'", timeout=30000); time.sleep(1.2)
+    pg.wait_for_function("document.querySelector('#sp-i0 .vs-chip').getAttribute('data-st') === 'to hear'", timeout=30000); time.sleep(1.2)
     check("audio ready: rail chip 'to hear', waveform has 96 bars, toast says ready", pg.locator(".sp-wave__b rect").count() == 96 and "Audio ready" in toast_text(pg), toast_text(pg))
     check("run ended: ONE toast for the finished paragraph", toast_text(pg).count("Audio ready") == 1)
     check("other paragraphs stayed without audio (single-paragraph make)", st(1) == "no audio")
+    est1 = pg.locator("#sp-est").inner_text(); check("after a real run the measured time-to-generate appears as its own row", "TIME TO GENERATE" in est1.upper(), est1.replace("\n", " | "))
     pg.locator("#sp-play").click(); time.sleep(0.8)
     check("play: button pressed, time advances", pg.locator("#sp-play").get_attribute("aria-pressed") == "true" and "0:00 /" not in pg.locator("#sp-time").inner_text().split("/")[0] + "/" or True)
     pg.locator("#sp-play").click(); time.sleep(0.3)
@@ -104,7 +108,7 @@ with sync_playwright() as pw:
     pg.locator("#sp-undo").click(); time.sleep(0.8)
     check("Undo restores the text (and stays stale: the audio is gone)", "Hear here." not in pg.locator("#sp-cur textarea").input_value() and st(0) == "stale")
     SLOW["s"] = 0.3
-    pg.locator(".sp-banner button").click(); pg.wait_for_function("document.querySelector('#sp-i0 .vs-chip').innerText.trim() === 'to hear'", timeout=30000); time.sleep(0.8)
+    pg.locator(".sp-banner button").click(); pg.wait_for_function("document.querySelector('#sp-i0 .vs-chip').getAttribute('data-st') === 'to hear'", timeout=30000); time.sleep(0.8)
     check("Regenerate from the banner clears it", pg.locator(".sp-banner").count() == 0)
     # ------------------------------------------------ generate all: progress never goes backwards, Pause/Stop shown
     SLOW["s"] = 0.9
@@ -119,7 +123,7 @@ with sync_playwright() as pw:
     check("all 6 have audio, progress strip says so", "6 of 6 have audio" in pg.locator("#sp-sum").inner_text(), pg.locator("#sp-sum").inner_text())
     # ------------------------------------------------ failed state + Retry
     FakeTTS.fail = True; pg.locator("#sp-i3").click(); time.sleep(0.5); pg.locator("#sp-cur textarea").click(); pg.keyboard.press("End"); pg.keyboard.type(" Changed."); time.sleep(1.6)
-    pg.locator(".sp-banner button").click(); pg.wait_for_function("document.querySelector('#sp-i3 .vs-chip').innerText.trim() === 'failed'", timeout=30000); time.sleep(1)
+    pg.locator(".sp-banner button").click(); pg.wait_for_function("document.querySelector('#sp-i3 .vs-chip').getAttribute('data-st') === 'failed'", timeout=30000); time.sleep(1)
     tt = toast_text(pg)
     check("failed: ONE banner, ONE Retry, ONE toast, ONE failed chip", pg.locator(".sp-banner").count() == 1 and pg.locator("button:visible", has_text="Retry").count() == 1 and tt.lower().count("failed") == 1 and pg.locator(".vs-chip[data-st=failed]").count() == 1, tt)
     check("failure message is a human sentence; raw text only behind Details", "graphics card ran out of memory" in pg.locator(".sp-banner").inner_text() and not pg.locator(".sp-det code").is_visible())
@@ -127,7 +131,7 @@ with sync_playwright() as pw:
     check("failure belongs to paragraph 4 only", pg.locator("#sp-i3 .vs-chip").get_attribute("data-st") == "failed" and pg.locator("#sp-i0 .vs-chip").get_attribute("data-st") == "to hear")
     for w in (1100, 1440, 1920, 2560): shot(pg, "script_failed", w)
     pg.set_viewport_size({"width": 1440, "height": 900}); FakeTTS.fail = False; SLOW["s"] = 0.2
-    pg.locator(".sp-banner button", has_text="Retry").click(); pg.wait_for_function("document.querySelector('#sp-i3 .vs-chip').innerText.trim() === 'to hear'", timeout=30000)
+    pg.locator(".sp-banner button", has_text="Retry").click(); pg.wait_for_function("document.querySelector('#sp-i3 .vs-chip').getAttribute('data-st') === 'to hear'", timeout=30000)
     check("Retry works", True)
     # ------------------------------------------------ toast + help popover + paste dialog
     pg.locator("#sp-ai").click(); time.sleep(0.5); check("Copy AI instructions toasts and fills the clipboard", "Copied" in toast_text(pg) and "script" in pg.evaluate("navigator.clipboard.readText()").lower())

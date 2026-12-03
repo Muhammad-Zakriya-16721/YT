@@ -9,12 +9,12 @@ const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + '
 const rough = s => s < 90 ? '~' + (Math.round(s * 10) / 10) + ' s' : s < 3600 ? '~' + fmt(s) : '~' + Math.round(s / 60) + ' min';
 const reduced = () => VS && VS.reduced();
 const PAUSE = /\[\s*pause[^\]]*\]/gi;
-const GLYPH = {'no audio': ['neutral', null], queued: ['neutral', 'unreviewed'], generating: ['info', 'working'], 'to hear': ['clay', 'needs'], heard: ['ok', 'reviewed'], redo: ['warn', 'flagged'], stale: ['warn', 'stale'], failed: ['bad', 'blocked']};
+const GLYPH = {'no audio': ['neutral', 'unreviewed'], queued: ['neutral', 'minus'], generating: ['info', 'working'], 'to hear': ['clay', 'needs'], heard: ['ok', 'reviewed'], redo: ['warn', 'flagged'], stale: ['warn', 'stale'], failed: ['bad', 'blocked']};
 const WORD = {'no audio': 'no audio', queued: 'queued', generating: 'making', 'to hear': 'to hear', heard: 'heard', redo: 'redo', stale: 'stale', failed: 'failed'};
 let createBuilt = false, S = null, sel = 0, built = null, dirty = false, saveT = 0, saving = 0, runMax = 0, prevStatus = {}, playing = false, createState = {channel: null, text: '', busy: false};
 const audio = new Audio(); audio.preload = 'auto';
 
-function chip(st) { const [tone, g] = GLYPH[st] || ['neutral', null]; const ic = g === 'working' ? '<span class="vs-working__eq sp-eq" aria-hidden="true"><i></i><i></i><i></i></span>' : g ? VS.icon(g, 13) : ''; return `<span class="vs-chip${g ? '' : ' vs-chip--text'}" data-tone="${tone}" data-st="${st}">${ic}${WORD[st] || st}</span>`; }
+function chip(st, glyphOnly) { const [tone, g] = GLYPH[st] || ['neutral', null]; const ic = g === 'working' ? '<span class="vs-working__eq sp-eq" aria-hidden="true"><i></i><i></i><i></i></span>' : g ? VS.icon(g, 13) : ''; const w = WORD[st] || st; return glyphOnly ? `<span class="vs-chip sp-chip-g" data-tone="${tone}" data-st="${st}" role="img" aria-label="${w}" title="${w}">${ic}</span>` : `<span class="vs-chip" data-tone="${tone}" data-st="${st}">${ic}${w}</span>`; }
 function anim(el, kf, o) { if (!el || reduced() || !el.animate) return null; return el.animate(kf, Object.assign({duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards'}, o || {})); }
 const liveToasts = [], seen = {};
 function toast(kind, text, title) {
@@ -99,7 +99,7 @@ function buildOpen() {
       <section class="sp-p1"><div class="vs-cap" id="sp-acap"></div><div class="sp-audio" id="sp-audio"></div><div class="sp-run" id="sp-run"></div></section>
       <section class="sp-p2"><div class="vs-cap sp-sec">Heard back</div><p class="sp-note">Automatic checks can miss a robotic word. Only your ear marks this.</p>
       <div class="sp-heard" id="sp-heard" role="radiogroup" aria-label="Heard back"></div><p class="sp-note" id="sp-heard-n">Changing the text clears this mark.</p></section>
-      <section class="sp-p3"><div class="vs-cap sp-sec">Estimates</div><dl class="sp-est" id="sp-est"></dl><p class="sp-note">Rough guide, not a promise.</p></section></aside></div>
+      <section class="sp-p3"><div class="vs-cap sp-sec">Estimates</div><dl class="sp-est" id="sp-est"></dl><p class="sp-note" id="sp-estnote">Rough guide, not a promise. The time to generate appears after the app has measured this GPU on a real paragraph.</p></section></aside></div>
     <div class="vs-pop vs-pop--panel" id="sp-keys" role="dialog" aria-label="Keyboard shortcuts" hidden><div class="vs-cap" style="margin-bottom:8px">Keyboard</div><dl class="sp-keys">
       <dt>↑ ↓</dt><dd>previous / next paragraph (rail focused)</dd><dt>H</dt><dd>mark “Sounds right”</dd><dt>R</dt><dd>mark “Redo this one”</dd><dt>Space</dt><dd>play / pause the audio (audio card focused)</dd><dt>← →</dt><dd>scrub ±2 s (waveform focused)</dd><dt>Ctrl+Enter</dt><dd>make audio for this paragraph</dd><dt>Undo button</dt><dd>restore the text before your last saved change</dd><dt>Esc</dt><dd>close a menu, dialog or this list</dd></dl><p class="sp-note" style="margin:8px 0 0">Single keys work when focus is not in a text box.</p></div>
     <div class="vs-modal" id="sp-dlg" hidden><div class="vs-scrim"></div><div class="vs-dialog" aria-labelledby="sp-dlg-t" aria-describedby="sp-dlg-d"><h2 id="sp-dlg-t">Paste script JSON</h2><p id="sp-dlg-d">The paragraph count must stay the same. Changed paragraphs lose their audio.</p>
@@ -207,8 +207,10 @@ function renderPanel() {
   $$('.sp-opt', h).forEach(b => b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') { toast('info', 'Make the audio first, then mark it.'); return; } call({op: 'heard', i: sel, mark: b.dataset.v || null}); });
   $('#sp-heard-n').textContent = p.audio ? 'Changing the text clears this mark.' : 'Heard back unlocks once this paragraph has audio.';
   const E = S.estimates, rem = E.remaining_n;
-  $('#sp-est').innerHTML = `<div><dt>This paragraph</dt><dd class="vs-num" id="e1"></dd></div><div><dt>Whole script</dt><dd class="vs-num" id="e2"></dd></div><div><dt>${rem ? `Audio for ${rem} more paragraph${rem === 1 ? '' : 's'}` : 'Every paragraph has audio'}</dt><dd class="vs-num" id="e3"></dd></div>`;
-  tween($('#e1'), p.duration || p.est_s, v => (p.duration ? fmt(v) : rough(v))); tween($('#e2'), E.script_s, v => rough(v)); if (rem) tween($('#e3'), E.eta_s || E.remaining_audio_s, v => (E.eta_s ? 'takes ' : '') + rough(v)); else $('#e3').textContent = 'done';
+  $('#sp-est').innerHTML = `<div class="sp-est__g"><dt class="vs-cap">Audio length (est.)</dt></div><div><dt>This paragraph</dt><dd class="vs-num" id="e1"></dd></div><div><dt>Whole script</dt><dd class="vs-num" id="e2"></dd></div><div><dt>${rem ? `Still without audio (${rem} paragraph${rem === 1 ? '' : 's'})` : 'Paragraphs without audio'}</dt><dd class="vs-num" id="e3"></dd></div>`
+    + (E.gen_eta_s != null && rem ? `<div class="sp-est__g"><dt class="vs-cap">Time to generate (est.)</dt></div><div><dt>The ${rem} remaining, at this GPU’s measured speed</dt><dd class="vs-num" id="e4"></dd></div>` : '');
+  tween($('#e1'), p.duration || p.est_s, v => (p.duration ? fmt(v) + ' (made)' : rough(v))); tween($('#e2'), E.script_s, v => rough(v)); tween($('#e3'), rem ? E.remaining_audio_s : 0, v => (rem ? rough(v) : 'none'));
+  if ($('#e4')) tween($('#e4'), E.gen_eta_s, v => rough(v));
   renderRun();
 }
 function renderRun() {
@@ -218,7 +220,7 @@ function renderRun() {
     if (prevHTML !== 'run') { box.innerHTML = `<div class="sp-runhead"><div class="vs-working" role="status"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="sp-runl">Making audio</span><span class="vs-working__t">0:00</span></div></div><div class="vs-progress" id="sp-rg" role="progressbar" aria-label="Audio progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="vs-progress__fill" style="--p:0"></i></div><div class="sp-rungo"><button class="vs-btn vs-btn--secondary" id="sp-pause" type="button">Pause</button><button class="vs-btn vs-btn--danger" id="sp-stop" type="button">Stop</button></div>`; VS.working($('.vs-working', box), true); runMax = 0;
       $('#sp-pause').onclick = () => call({op: 'pause'}, $('#sp-pause')); $('#sp-stop').onclick = () => call({op: 'stop'}, $('#sp-stop')); anim(box, [{opacity: 0, transform: 'translateY(6px)'}, {opacity: 1, transform: 'none'}], {duration: 300}); }
     runMax = Math.max(runMax, e.overall); VS.progress($('#sp-rg'), runMax);
-    $('#sp-runl').textContent = (e.state === 'pausing' ? 'Pausing after this step' : e.current != null ? `Paragraph ${e.current + 1} of ${n}` : 'Making audio') + (e.eta_s ? ` · about ${fmt(e.eta_s)} left` : '');
+    $('#sp-runl').textContent = (e.state === 'pausing' ? 'Pausing after this step' : e.current != null ? `Paragraph ${e.current + 1} of ${n}` : 'Making audio') + (S.estimates.gen_eta_s != null && e.eta_s ? ` · about ${fmt(e.eta_s)} left` : '');
   } else {
     if (prevHTML !== key) {
       box.innerHTML = `<button class="vs-btn vs-btn--secondary sp-wide" id="sp-all" type="button"><span>Make audio for the rest</span></button>`;
@@ -248,8 +250,8 @@ function syncFoot() {
 function syncRail() {
   const n = S.counts.n;
   $('#sp-vid').textContent = `${S.video.channel} · EP${String(S.video.number).padStart(2, '0')}`;
-  S.paragraphs.forEach(p => { const li = $('#sp-i' + p.i); if (!li) return; $('.vs-rail__t', li).textContent = p.text.replace(PAUSE, '').trim().split(/\s+/).slice(0, 7).join(' ');
-    const w = $('.sp-chipw', li); if (w.dataset.st !== p.status) { w.dataset.st = p.status; w.innerHTML = chip(p.status); if (prevStatus[p.i] != null) anim(w, [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 200}); } });
+  S.paragraphs.forEach(p => { const li = $('#sp-i' + p.i); if (!li) return; $('.vs-rail__t', li).textContent = p.text.replace(PAUSE, '').trim().split(/\s+/).slice(0, 16).join(' '); li.title = `${p.i + 1}. ${p.text.replace(PAUSE, '').trim()}`; li.setAttribute('aria-label', `Paragraph ${p.i + 1}: ${WORD[p.status]}. ${li.title}`);
+    const w = $('.sp-chipw', li); if (w.dataset.st !== p.status) { w.dataset.st = p.status; w.innerHTML = chip(p.status, true); if (prevStatus[p.i] != null) anim(w, [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 200}); } });
   VS.progress($('#sp-rp'), S.counts.audio / n); $('#sp-sum').textContent = `${S.counts.audio} of ${n} have audio · ${S.counts.heard} heard`;
   const rs = $('#sp-railsel'); const key = n + '|' + S.paragraphs.map(p => p.status).join(',') + '|' + sel;
   if (rs.dataset.k !== key) { rs.dataset.k = key; rs.innerHTML = selectHTML('sp-rs', 'Paragraph', S.paragraphs.map(p => ({v: String(p.i), label: `${p.i + 1}. ${p.text.replace(PAUSE, '').split(/\s+/).slice(0, 6).join(' ')}`, html: `${p.i + 1}. ${esc(p.text.replace(PAUSE, '').split(/\s+/).slice(0, 6).join(' '))}<small>${WORD[p.status]}</small>`})), String(sel)); VS.init(rs); }
