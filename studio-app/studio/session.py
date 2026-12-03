@@ -76,9 +76,18 @@ class Session:
         d = store.video_dir(self.root, channel, number, title)
         return self._attach(d, store.load_project(os.path.join(d, "project.json")))
 
+    def close_video(self):
+        """No video open (a blank 'new video' page). Refused while a job runs, like switching. Nothing on disk changes."""
+        self._check_idle("starting a new video")
+        with self.lock:
+            self.dir, self.project, self.engine = None, None, None
+            self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}
+            self.sections, self.dropped, self._invalid = {}, [], {}
+
     def _attach(self, d, proj):
         with self.lock:
             self.dir, self.project = d, proj
+            self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}     # a render belongs to the video it ran for
             self.engine = self.make_engine(proj, d)
             sp = os.path.join(d, "sections.json")
             self.sections, self.dropped, self._invalid = {}, [], {}

@@ -157,6 +157,7 @@ const draftPut = (i, text) => { try { localStorage.setItem(draftKey(), JSON.stri
 const draftGet = i => { try { const d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); return d && d.i === i ? d : null; } catch (e) { return null; } };
 const draftClear = () => { try { localStorage.removeItem(draftKey()); } catch (e) { } };
 function onKey(e) {
+  if (document.body.dataset.spMode === 'script') return;           // on the Script step the audio controls are hidden: their keys do nothing
   const t = e.target, typing = t.matches && t.matches('input,textarea,select,[contenteditable]');
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $('#sp-make') && $('#sp-make').click(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -359,16 +360,14 @@ function registerCommands() {
 root.innerHTML = `<div class="sp" id="sp"><div class="sp-skel" id="sp-skel" aria-hidden="true"><div class="vs-skel" style="width:30%;height:22px"></div><div class="vs-skel" style="width:90%"></div><div class="vs-skel" style="width:75%"></div><div class="vs-skel" style="width:82%"></div></div><div id="sp-create" hidden></div><div id="sp-open" hidden></div></div>`;
 on(window, 'resize', () => moveBar());
 on(document, 'keydown', e => { if (!S || !S.open || root.offsetParent === null || document.querySelector('.vs-modal:not([hidden]), .vs-pop[data-open]')) return; onKey(e); });          // once; single keys act only when focus is not in a text field and no dialog is open
-let pollWait = 1000, pollBusy = false;
-async function pollLoop() {
-  if (!__alive) return;                       // one request in flight; slower when the server is slow or away, back to 1 s when it answers quickly
-  if (!pollBusy && !document.hidden && root.offsetParent !== null) {
-    pollBusy = true; const t0 = performance.now();
-    try { const r = await server.act({op: 'poll'}); if (!r || typeof r !== 'object') throw new Error('no answer'); if (r && r.state && (!S || r.state.sig !== S.sig)) apply(r.state); const took = performance.now() - t0; pollWait = took > 800 ? Math.min(8000, pollWait * 2) : 1000; Studio.ok('script'); }
-    catch (e) { pollWait = Math.min(8000, pollWait * 2); Studio.fail('script'); }
-    finally { pollBusy = false; }
-  }
-  setTimeout(pollLoop, pollWait);
-}
-setTimeout(pollLoop, 1000);
+let pollBusy = false;
+// polling belongs to the connection manager (Studio.conn): it runs only while connected, one request at a time, and stops completely when the server is stopped
+const pollOnce = async () => {
+  if (!__alive || pollBusy || document.hidden || root.offsetParent === null) return;
+  pollBusy = true;
+  try { const r = await server.act({op: 'poll'}); if (!r || typeof r !== 'object') throw new Error('no answer'); if (r && r.state && (!S || r.state.sig !== S.sig)) apply(r.state); Studio.ok('script'); }
+  catch (e) { Studio.fail('script'); }
+  finally { pollBusy = false; }
+};
+if (Studio.conn) Studio.conn.every('script', pollOnce, 1000, 1000);
 load();

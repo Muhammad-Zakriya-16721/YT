@@ -17,11 +17,7 @@ S, demo = A.launch(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, aligne
 DEMO = json.load(open(os.path.join(HERE, "..", "demo", "demo_script.json")))["data"]["paragraphs"]
 from playwright.sync_api import sync_playwright
 import time
-def to_tabs(pg):
-    """The first screen is Home while no video is open: press "+ New video" to reach the tabs (the same thing a user does)."""
-    pg.wait_for_selector("#topbar"); time.sleep(1)
-    if not pg.locator("#main-tabs").is_visible():
-        pg.locator("[data-new]").first.click(); pg.wait_for_selector("#main-tabs", state="visible")
+from shell_compat import to_tabs, go_tab           # v3-01-shell: the frame replaced the old header (see shell_compat.py)
 
 checks, errors = [], []
 def check(name, ok, extra=""):
@@ -32,7 +28,7 @@ def fills(pg, vw):
     return r, r >= vw - 48 or vw > 1800
 def gutters(pg):
     """left gap of the leftmost content edge vs right gap of the rightmost, over visible Gradio blocks and our cards."""
-    return pg.evaluate("""() => { const els = [...document.querySelectorAll('.gradio-container button, .gradio-container input, .gradio-container .block, #topbar')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
+    return pg.evaluate("""() => { const els = [...document.querySelectorAll('.gradio-container button, .gradio-container input, .gradio-container .block, #topbar .in > *, #vs-foot .in > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
       const l = Math.min(...els.map(e => e.getBoundingClientRect().left)), r = Math.max(...els.map(e => e.getBoundingClientRect().right)); const vw = document.documentElement.clientWidth; return [l, vw - r, vw]; }""")
 def overflow(pg): return pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
 def msg_has(pg, text, t=40000): pg.wait_for_function("t => document.querySelector('#mc-msg') && document.querySelector('#mc-msg').innerText.includes(t)", arg=text, timeout=t)
@@ -40,7 +36,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7893"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click()
+    pg.goto("http://127.0.0.1:7893"); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals")
     pg.wait_for_selector("#mc-root .studio"); time.sleep(1)
     check("no video open: a plain message", "Open or create a video first" in pg.locator("#mc-cards").inner_text())
     S.new_video("History", 1, "Media", DEMO, "narrator", settings={"steps": 10, "cfg": 2.0, "pause": 0.6, "sub_format": "srt"}); I = [x.id for x in S.beats()]
@@ -95,7 +91,7 @@ with sync_playwright() as pw:
     pg.locator(".card[data-beat='2']").screenshot(path=os.path.join(OUT, "card_clip_1100.png"))
     pg.set_viewport_size({"width": 1920, "height": 1000}); time.sleep(1); pg.evaluate("window.scrollTo(0,0)")
     check("1920 no overflow", not overflow(pg)); pg.screenshot(path=os.path.join(OUT, "cards_filled_1920.png"))
-    pg.get_by_role("tab", name="Script").click(); time.sleep(0.5); pg.screenshot(path=os.path.join(OUT, "tab_script_1920.png")); pg.get_by_role("tab", name="Visuals").click()
+    go_tab(pg, "Script"); time.sleep(0.5); pg.screenshot(path=os.path.join(OUT, "tab_script_1920.png")); go_tab(pg, "Visuals")
     pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(0.5)
     for w in (1100, 1440, 1920, 2560):
         pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.8); pg.evaluate("window.scrollTo(0,0)"); l, r, vw = gutters(pg)
@@ -103,7 +99,7 @@ with sync_playwright() as pw:
         pg.screenshot(path=os.path.join(OUT, f"layout_{w}.png"))
     pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(0.5)
     # reload keeps everything (state is server-side)
-    pg.reload(); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector(".card[data-beat='1']", timeout=20000); time.sleep(1)
+    pg.reload(); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals"); pg.wait_for_selector(".card[data-beat='1']", timeout=20000); time.sleep(1)
     check("reload shows the same cards", "2 of" in pg.locator("#mc-strip").inner_text() and pg.locator(".card[data-beat='2'] video").count() == 1, pg.locator("#mc-strip").inner_text())
     # refused upload -> a message, nothing changes
     bad = os.path.join(src, "bad.png"); open(bad, "w").write("not a picture"); pg.locator(".card[data-beat='5'] input[type=file]").set_input_files(bad); msg_has(pg, "not a readable", 20000)
@@ -114,7 +110,7 @@ with sync_playwright() as pw:
     # clipboard denied: the text is selected in a fallback box
     ctx = b.new_context(viewport={"width": 1440, "height": 900}); pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.add_init_script("Object.defineProperty(navigator, 'clipboard', {get: () => ({writeText: () => Promise.reject(new Error('denied'))})})")
-    pg.goto("http://127.0.0.1:7893"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector(".card[data-beat='1']", timeout=20000)
+    pg.goto("http://127.0.0.1:7893"); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals"); pg.wait_for_selector(".card[data-beat='1']", timeout=20000)
     pg.locator("#mc-copyall").click(); pg.wait_for_selector("#mc-fallback", timeout=10000)
     sel = pg.evaluate("(() => { const t = document.querySelector('#mc-fallback'); return t.value.substring(t.selectionStart, t.selectionEnd).length })()")
     check("clipboard denied: fallback box with the text selected", sel > 100, f"selected {sel}")

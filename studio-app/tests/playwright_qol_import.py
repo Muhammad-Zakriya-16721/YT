@@ -13,7 +13,7 @@ def check(name, ok, extra=""):
 def w(name, data, mode="w"):
     p = os.path.join(src, name); open(p, mode + ("b" if isinstance(data, bytes) else "")).write(data); return p
 def fresh(ctx):
-    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e))); pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("#topbar"); time.sleep(1); pg.locator("[data-new]").first.click(); pg.wait_for_selector("#sp-create .sp-cr", timeout=15000); time.sleep(0.6); return pg
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e))); pg.goto("http://127.0.0.1:7898"); from shell_compat import new_video; new_video(pg); pg.wait_for_selector("#sp-create .sp-cr", timeout=15000); time.sleep(0.6); return pg
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     # clipboard permission denied -> a calm message and focus in the box, nothing breaks

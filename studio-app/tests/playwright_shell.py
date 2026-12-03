@@ -30,7 +30,8 @@ def verdict(pg, name, w, centred=True):
     check(f"{name} @{w}: equal gutters (L {m['l']:.0f} / R {m['r']:.0f}), no overflow", abs(m["l"] - m["r"]) <= 2 and not m["over"])
     check(f"{name} @{w}: top bar on one row", m["tops"][0] < m["tops"][1], str(m["tops"]))
     pg.screenshot(path=os.path.join(OUT, f"{name}_{w}.png"))
-def tab(pg, n): pg.get_by_role("tab", name=n, exact=True).click(); time.sleep(0.5)
+from shell_compat import go_tab            # v3-01-shell: the frame replaced the old tab bar (frame tests: playwright_shell3.py)
+def tab(pg, n): go_tab(pg, n, 0.5)
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": 1440, "height": 900}); pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -44,19 +45,17 @@ with sync_playwright() as pw:
     for w in (1100, 1440, 1920): pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6); verdict(pg, "home", w)
     pg.set_viewport_size({"width": 1440, "height": 900})
     pg.locator(".prow", has_text="The Pantheon dome").click(); pg.wait_for_selector("#main-tabs", state="visible", timeout=10000); time.sleep(1.5)
-    check("opening a project switches to the tabs and opens it on the server", S.project["title"] == "The Pantheon dome" and pg.get_by_role("tab", name="Script", exact=True).get_attribute("aria-selected") == "true")
+    check("opening a project opens its step page and the project on the server", S.project["title"] == "The Pantheon dome" and pg.evaluate("Studio.view().page") == "video" and pg.locator("#main-tabs").is_visible())
     S.open_video("History", 1, "Aqueducts of Rome")
     for nm in ("Script", "Voices", "Subtitles", "Visuals", "Preview", "Package"):
         for w in (1100, 1440, 1920):
             pg.set_viewport_size({"width": w, "height": 900}); tab(pg, nm); time.sleep(0.4); verdict(pg, "tab_" + nm.lower(), w)
     # Visuals with the archive accordion open
     tab(pg, "Visuals"); pg.set_viewport_size({"width": 1440, "height": 900}); pg.get_by_text("Search archives (optional)").click(); time.sleep(1); verdict(pg, "visuals_archive", 1440)
-    # Info card + Paste JSON
-    pg.locator("#btn-info").click(); pg.wait_for_selector("#info-pop", state="visible"); time.sleep(0.6); verdict(pg, "info_card", 1440)
-    check("Info card closes on Escape", (pg.keyboard.press("Escape"), time.sleep(0.5), not pg.locator("#info-pop").is_visible())[2])
+    # connection chip popover (replaces the old Info card) + Paste JSON
+    pg.locator("#chip").click(); pg.wait_for_selector("#cp", state="visible"); time.sleep(0.6); verdict(pg, "chip_popover", 1440)
+    check("chip popover closes on Escape", (pg.keyboard.press("Escape"), time.sleep(0.5), not pg.locator("#cp").is_visible())[2])
     pg.locator("#btn-paste").click(); time.sleep(1); verdict(pg, "paste_json", 1440); pg.keyboard.press("Escape"); time.sleep(0.5)
-    # a status message appears in the one-line strip and then the strip takes space
-    pg.locator("#btn-refresh").click(); time.sleep(0.5)
     for w in (2560, 3440): pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6); m = metrics(pg); check(f"{w}: equal gutters (L {m['l']:.0f} / R {m['r']:.0f})", abs(m["l"] - m["r"]) <= 2 and not m["over"])
     # no default Gradio button colours left: every visible <button class=primary> uses the clay fill, secondary the pop fill
     cols = pg.evaluate("[...document.querySelectorAll('.gradio-container button.primary')].filter(e => e.offsetParent).map(e => getComputedStyle(e).backgroundColor)")

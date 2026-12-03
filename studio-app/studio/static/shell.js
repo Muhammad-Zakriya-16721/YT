@@ -1,35 +1,157 @@
-// App header (custom, VS kit): brand, project dropdown, Open, refresh, Saved, Paste JSON, Info popover, tab bar. The Gradio controls it replaces stay as hidden plumbing:
+// IA v3 app frame (session 1): row 1 (brand, switcher, + menu, pages, Ctrl K, connection chip, bell, gear, Paste JSON, help), row 2 (8 steps), hint bar, footer, connection manager, palette. The Gradio controls it replaces stay as hidden plumbing:
 // tabs are switched by clicking Gradio's own (hidden) tab buttons, sections are reloaded through the hidden #btn-reload, Gradio's status textbox is shown as a toast.
 // Gradio re-runs this script when it re-mounts the component (e.g. after a lost connection): undo the previous run's global listeners and timers first.
 (window.__off = window.__off || {})['shell'] && window.__off['shell'].forEach(f => f());
 const __mine = window.__off['shell'] = [];
 const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); __mine.push(() => t.removeEventListener(ev, fn, o)); };
-const every = (fn, ms) => { const id = setInterval(fn, ms); __mine.push(() => clearInterval(id)); return id; };
 let __alive = true; __mine.push(() => { __alive = false; });
-const root = element.querySelector('#sh-root') || element;
 const VS = window.VS;
 const $ = (s, e = root) => e.querySelector(s), $d = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const TABS = ['Script', 'Voices', 'Subtitles', 'Visuals', 'Preview', 'Package'];
-let S = null, pending = null, sig = '';
 const Studio = window.Studio = window.Studio || {};
 const toast = (tone, title, body) => Studio.toast({kind: tone === 'bad' ? 'error' : tone, title, text: body || ''});
-const act = async a => { const r = await server.act(a); if (!r || typeof r !== 'object') throw new Error('no answer'); return r; };
-root.innerHTML = `<div class="sh" id="topbar" role="banner">
-  <button class="sh-brand brand" type="button" aria-label="Voice Studio: all videos">Voice Studio</button>
-  <div class="sh-proj" id="sh-projw"></div>
-  <button class="vs-btn vs-btn--secondary vs-btn--sm" id="sh-open" type="button">Open</button>
-  <button class="vs-ibtn vs-ibtn--outline" id="btn-refresh" type="button" aria-label="Refresh the video list" data-vs-tip="Refresh the video list"><span data-vs-icon="retry" data-size="16"></span></button>
-  <span class="sh-spacer"></span>
-  <span class="sh-saved" id="sh-saved" aria-live="polite"></span>
+let S = null;                                   // last full state (video list, sections) merged with the last poll
+// ================================================================ Studio.conn: THE connection manager (one heartbeat, one poller registry; nothing else may poll)
+// states: connected | reconnecting (after 2 fails: banner, backoff 2/4/8/15 s) | stopped (after ~90 s or 8 fails: dialog, ZERO timers) | offline (the browser has no network)
+const TM = Object.assign({hb: 5000, backoff: [2000, 4000, 8000, 15000], stopMs: 90000, stopFails: 8, probeMs: 4000, callMs: 20000}, window.__vsTiming || {});
+const conn = Studio.conn = (() => {
+  const c = window.__vsConn = window.__vsConn || {state: 'connected', fails: 0, firstFail: 0, checks: 0, lastOk: Date.now(), t: 0, busy: false, wasDown: false, cf: 0};
+  (c.pollers || new Map()).forEach(p => clearTimeout(p.t)); clearTimeout(c.t); c.t = 0;
+  c.pollers = new Map(); c.subs = []; c.tm = TM; c.nextIn = 0;
+  c.on = fn => { c.subs.push(fn); };
+  const emit = (ev) => c.subs.forEach(f => { try { f(ev, c); } catch (e) { /* a view that is gone */ } });
+  c.set = st => { if (c.state === st) return; c.state = st; document.body.dataset.conn = st; if (st !== 'connected') c.pollers.forEach(p => { clearTimeout(p.t); p.t = 0; }); else c.pollers.forEach(p => sched(p, 0)); emit('state'); };
+  async function probe() {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), TM.probeMs);
+    try { const r = await fetch('/healthz', {cache: 'no-store', signal: ac.signal}); const d = r.ok ? await r.json() : null; return !!(d && d.ok === true); }   // an HTML error page from a dead tunnel is not JSON: not delivered
+    catch (e) { return false; } finally { clearTimeout(t); }
+  }
+  function later(ms) { clearTimeout(c.t); c.nextIn = ms; c.t = setTimeout(() => { c.t = 0; c.check(); }, ms); }
+  c.check = async () => {
+    if (c.busy) return; c.busy = true; clearTimeout(c.t); c.t = 0;
+    try {
+      let ok = await probe(); c.checks++;
+      if (ok && c.cf >= 3 && c.callProbe) { try { await c.callProbe(); c.cf = 0; } catch (e) { ok = false; } }          // /healthz answers but the app's own calls keep failing: only a working call ends 'reconnecting'
+      ok ? good() : bad();
+    } finally { c.busy = false; }
+  };
+  function good() {
+    c.fails = 0; c.firstFail = 0; c.lastOk = Date.now();          // cf (failed calls in a row) is reset only by a call that works (callOk), never by a good /healthz
+    const was = c.state;
+    if (was !== 'connected') { c.set('connected'); toast('ok', 'Back online.'); emit('online'); }
+    later(TM.hb);
+  }
+  function bad() {
+    const now = Date.now(); c.fails++; if (!c.firstFail) c.firstFail = now;
+    if (navigator.onLine === false) { c.set('offline'); return; }                     // no timer: the browser's 'online' event restarts it
+    if (c.fails >= TM.stopFails || now - c.firstFail >= TM.stopMs) { c.set('stopped'); clearTimeout(c.t); c.t = 0; emit('stopped'); return; }   // polling stops: zero timers
+    if (c.fails >= 2) c.set('reconnecting');
+    later(TM.backoff[Math.min(Math.max(c.fails - 1, 0), TM.backoff.length - 1)]); emit('tick');
+  }
+  c.callFail = () => { c.cf++; if (c.cf >= 3 && c.state === 'connected') { if (!c.firstFail) c.firstFail = Date.now(); c.set('reconnecting'); later(TM.backoff[0]); emit('tick'); } };
+  c.callOk = () => { c.cf = 0; };
+  c.now = () => { if (c.state === 'stopped') { c.fails = 0; c.firstFail = 0; c.set('reconnecting'); } clearTimeout(c.t); c.t = 0; c.check(); };
+  let softAt = 0;
+  c.soft = () => { const n = Date.now(); if (c.state === 'connected' && !c.busy && n - softAt > 1000) { softAt = n; c.check(); } };      // a page call failed: ask /healthz right away
+  function sched(p, first) { clearTimeout(p.t); if (c.state !== 'connected') return; p.t = setTimeout(async () => { p.t = 0; if (!document.hidden && c.state === 'connected') { try { await p.fn(); } catch (e) { /* the call helper reports */ } } sched(p); }, first == null ? p.ms : first); }
+  c.every = (name, fn, ms, first) => { const old = c.pollers.get(name); if (old) clearTimeout(old.t); const p = {fn, ms, t: 0}; c.pollers.set(name, p); sched(p, first == null ? ms : first); return p; };
+  c.stop = name => { const p = c.pollers.get(name); if (p) { clearTimeout(p.t); c.pollers.delete(name); } };
+  c.timers = () => (c.t ? 1 : 0) + [...c.pollers.values()].filter(p => p.t).length;
+  window.addEventListener('offline', () => { clearTimeout(c.t); c.t = 0; c.set('offline'); });
+  window.addEventListener('online', () => { if (c.state === 'offline') c.now(); });
+  if (navigator.onLine === false) c.state = 'offline';
+  document.body.dataset.conn = c.state; later(TM.hb);
+  return c;
+})();
+__mine.push(() => { conn.subs = []; conn.pollers.forEach(p => clearTimeout(p.t)); conn.pollers.clear(); clearTimeout(conn.t); conn.t = 0; });
+const every = (fn, ms) => conn.every('shell-' + (every.n = (every.n || 0) + 1), fn, ms);
+conn.callProbe = async () => { const r = await Promise.race([server.act({op: 'poll'}), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), TM.callMs))]); if (!r || typeof r !== 'object') throw new Error('not delivered'); };
+// a call to the server: never a toast storm. Anything that is not a JSON object (undefined, a 502 HTML page) counts as "not delivered".
+const act = async a => {
+  let r; const to = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), TM.callMs));
+  try { r = await Promise.race([server.act(a), to]); } catch (e) { r = undefined; }
+  if (!r || typeof r !== 'object') { conn.callFail(); conn.soft(); authCheck(); throw new Error('not delivered'); }
+  conn.callOk(); return r;
+};
+// health is fine but the session is gone (401): go back to the login page instead of showing a dead app
+let authAt = 0;
+async function authCheck() {
+  const n = Date.now(); if (n - authAt < 3000) return; authAt = n;
+  try { const r = await fetch('/config', {credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}}); if (r.status === 401) location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); } catch (e) { /* the manager handles an unreachable server */ }
+}
+const ICON = {
+  home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 10v9h12v-9"/>', mic: '<rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V20"/>',
+  palette: '<path d="M12 4a8 8 0 1 0 0 16c1.2 0 1.7-.8 1.4-1.7-.3-.9.2-1.8 1.2-1.8H16a4 4 0 0 0 4-4C20 6.6 16.4 4 12 4z"/><circle cx="8.5" cy="11" r=".9" fill="currentColor"/><circle cx="12" cy="8" r=".9" fill="currentColor"/><circle cx="15.5" cy="10.5" r=".9" fill="currentColor"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  sliders: '<path d="M5 8h9M18 8h1M5 16h1M10 16h9"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>', search: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>',
+  braces: '<path d="M9 4.5c-2 0-2.5 1-2.5 2.5v2c0 1.2-.7 2-2 3 1.3 1 2 1.8 2 3v2c0 1.5.5 2.5 2.5 2.5M15 4.5c2 0 2.5 1 2.5 2.5v2c0 1.2.7 2 2 3-1.3 1-2 1.8-2 3v2c0 1.5-.5 2.5-2.5 2.5"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', next: '<path d="M5 12h14M13 6l6 6-6 6"/>', lock: '<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  video: '<rect x="3.5" y="6.5" width="12" height="11" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3"/>', phone: '<rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M11 17.5h2"/>',
+  plug: '<path d="M9 4v5M15 4v5M7 9h10v3a5 5 0 0 1-10 0zM12 17v3"/>', cloud: '<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4.5 4.5 0 0 1 17.5 18z"/>',
+  wifi: '<path d="M4 9.5a12 12 0 0 1 16 0M7 13a7.5 7.5 0 0 1 10 0M10 16.5a3 3 0 0 1 4 0"/><circle cx="12" cy="19" r=".7" fill="currentColor"/>', warn: '<path d="M12 4.5l8.5 14.5h-17z"/><path d="M12 10v3.6"/><circle cx="12" cy="16.2" r=".4" fill="currentColor"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
+  dot: '<circle cx="12" cy="12" r="8.5"/>', dash: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="2.2 3.4"/><path d="M9 12h6"/>', done: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".16"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/>',
+  prog: '<circle cx="12" cy="12" r="8.5" opacity=".3"/><path class="ring" d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/>'
+};
+const xi = (n, s) => `<svg class="vs-i" viewBox="0 0 24 24" aria-hidden="true" style="width:${s || 16}px;height:${s || 16}px">${ICON[n] || ''}</svg>`;
+const G = {done: 'done', progress: 'prog', attn: 'warn', todo: 'dot', locked: 'lock', notbuilt: 'dash'};         // step state -> glyph (shape carries the meaning, R9)
+const GC = {done: 'done', progress: 'prog', attn: 'attn', todo: 'todo', locked: 'lock', notbuilt: 'notbuilt'};
+const GW = {done: 'done', progress: 'in progress', attn: 'needs attention', todo: 'not started', locked: 'locked', notbuilt: 'not built yet'};
+const sg = st => `<svg class="g g-${GC[st] || 'todo'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[G[st] || 'dot']}</svg>`;
+const STEPKEYS = ['script', 'voice', 'look', 'scenes', 'subtitles', 'review', 'render', 'package'];
+const LAB = {script: 'Script', voice: 'Voice', look: 'Look', scenes: 'Scenes', subtitles: 'Subtitles', review: 'Review', render: 'Render', package: 'Package'};
+const TAB_OF = {script: 'Script', voice: 'Script', scenes: 'Visuals', subtitles: 'Subtitles', render: 'Preview', package: 'Package'};       // step -> the (hidden) Gradio tab that holds its page
+const PAGES = [['home', 'Home', 'home'], ['voices', 'Voices', 'mic'], ['styles', 'Styles', 'palette'], ['library', 'Library', 'grid'], ['settings', 'Settings', 'sliders']];
+const PAGE_NOTE = {styles: 'Caption, card and look styles will be managed here.', library: 'Your media library will be here.', settings: 'App settings, backup and export will be here.'};
+document.querySelectorAll('#vs-shell,#vs-foot').forEach(e => e.remove());
+const shell = document.createElement('div'); shell.id = 'vs-shell'; shell.className = 'vsh';
+shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
+  <button class="brand" type="button" id="brand" aria-label="Voice Studio: Home"><i class="mark"></i><span class="bn">Voice Studio</span></button>
+  <button class="sw" id="sw-btn" type="button" data-vs-popover="sw-pop" aria-haspopup="dialog" aria-expanded="false" aria-controls="sw-pop"><span class="tt"><small>Video</small><b id="sw-t">No video</b></span>${xi('chev', 16)}</button>
+  <button class="vs-ibtn vs-ibtn--outline" id="plus-btn" type="button" data-vs-popover="plus-pop" aria-haspopup="menu" aria-expanded="false" aria-controls="plus-pop" aria-label="New video or short (N)" data-vs-tip="New video or short">${xi('plus', 16)}</button>
+  <nav class="gt" id="gt" aria-label="Main"><div role="tablist" aria-label="Pages" style="display:flex">${PAGES.map(([k, l, i]) => `<button type="button" role="tab" data-page="${k}" id="gt-${k}" aria-selected="false" tabindex="-1">${xi(i, 16)}<span>${l}</span></button>`).join('')}</div><i class="ind" id="gt-ind"></i></nav>
+  <div class="fx"></div>
+  <button class="kcmd" id="kcmd" type="button" aria-label="Quick actions (Ctrl K)">${xi('search', 14)}<span>Quick actions</span><kbd>Ctrl K</kbd></button>
+  <button class="saved" id="chip" type="button" data-vs-popover="cp" aria-haspopup="dialog" aria-expanded="false" aria-controls="cp" aria-label="Save and connection details" data-s="connected"><i></i><span id="chip-t">Connected</span><svg class="vs-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <button class="vs-ibtn vs-ibtn--outline st-bell" id="st-bell" type="button" data-vs-popover="st-hist" aria-expanded="false" aria-haspopup="dialog" aria-controls="st-hist" aria-label="Notifications" data-vs-tip="Notifications"><span data-vs-icon="bell" data-size="16"></span><i class="st-dot" id="st-dot" hidden></i></button>
-  <button class="vs-ibtn vs-ibtn--outline" id="btn-settings" type="button" data-vs-popover="st-set" aria-expanded="false" aria-haspopup="dialog" aria-controls="st-set" aria-label="Settings" data-vs-tip="Settings"><span data-vs-icon="gear" data-size="16"></span></button>
-  <button class="vs-btn vs-btn--secondary vs-btn--sm" id="btn-paste" type="button">{} Paste JSON</button>
-  <button class="vs-ibtn vs-ibtn--outline" id="btn-info" type="button" data-vs-popover="info-pop" aria-expanded="false" aria-haspopup="dialog" aria-controls="info-pop" aria-label="Session info" data-vs-tip="Session info">i</button>
-</div>
-<nav class="sh-tabs" aria-label="Pages"><div class="vs-tabs__list" role="tablist" id="sh-tabs">${TABS.map((t, i) => `<button class="vs-tabs__tab" role="tab" id="sh-t${i}" data-tab="${t}" aria-selected="false" tabindex="-1" type="button">${t}</button>`).join('')}<i class="vs-tabs__ind" id="sh-ind"></i></div></nav>
-<div class="vs-pop vs-pop--panel sh-info" id="info-pop" role="dialog" aria-label="Session info" data-align="end" data-max-h="640" hidden><div class="sh-info__h"><div class="sh-info__t">Session info</div><button class="vs-ibtn vs-ibtn--sm" type="button" id="sh-info-x" aria-label="Close">${VS.icon('close', 14)}</button></div>
-  <p class="sh-info__n">Shown only when you ask. Nothing here is needed to make a video.</p><dl class="sh-rows" id="sh-rows"></dl><div class="sh-info__f"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sh-info-copy" type="button"><span data-vs-icon="copy" data-size="14"></span>Copy as JSON</button></div></div>
+  <button class="vs-ibtn vs-ibtn--outline" id="btn-settings" type="button" data-vs-popover="st-set" aria-expanded="false" aria-haspopup="dialog" aria-controls="st-set" aria-label="Quick settings" data-vs-tip="Quick settings"><span data-vs-icon="gear" data-size="16"></span></button>
+  <button class="vs-btn vs-btn--secondary vs-btn--sm pj" id="btn-paste" type="button" aria-label="Paste JSON">${xi('braces', 16)}<span>Paste JSON</span></button>
+  <button class="vs-ibtn vs-ibtn--outline" id="btn-help" type="button" aria-label="Help and shortcuts (?)" data-vs-tip="Help and shortcuts (?)"><span data-vs-icon="info" data-size="16"></span></button>
+</div></header>
+<div class="recon" id="recon" role="status" hidden><div class="in"><span id="recon-i"></span><span id="recon-t"></span><div class="fx"></div><button class="vs-btn vs-btn--secondary vs-btn--sm" id="recon-now" type="button">Try now</button></div></div>
+<div class="b2" id="row2" hidden><div class="pl" id="pl" style="--p:0"><i></i></div><div class="in">
+  <div class="vt"><button class="back" id="back-home" type="button" aria-label="Back to Home">${xi('back', 14)}<span>Home</span></button><h2 id="vt-t" tabindex="0" role="link" title="Open this video at its current step">New video</h2><span class="draft" id="vt-draft" hidden>draft</span></div>
+  <nav class="steps" id="steps" role="tablist" aria-label="Steps of this video">${STEPKEYS.map(k => `<button type="button" class="s" role="tab" data-step="${k}" id="s-${k}" aria-selected="false" data-state="locked"></button>`).join('')}<i class="ind" id="st-ind"></i></nav>
+  <div class="fx"></div><div class="stat" id="stat"><b>0</b> of 8 done</div>
+  <button class="vs-btn vs-btn--secondary vs-btn--sm adv" id="adv" type="button" disabled data-vs-tip="Inspector arrives in build session 2" aria-describedby="adv-why" aria-label="Advanced settings for this step (Alt+.)">${xi('sliders', 14)}<span>Advanced</span><kbd>Alt .</kbd></button><span class="sr-only" id="adv-why">Inspector arrives in build session 2</span>
+</div></div>
+<div class="hintbar" id="hintbar" hidden><div class="in" style="gap:10px">${xi('info', 14)}<span><b>What is next</b> &nbsp;<span id="hint-t"></span></span><div class="fx"></div><button class="mini" id="why-btn" type="button" data-vs-popover="why-pop" aria-haspopup="dialog" aria-expanded="false" aria-controls="why-pop">Why this order?</button><button class="vs-ibtn" id="hint-x" type="button" aria-label="Hide hints for this video"><span data-vs-icon="close" data-size="14"></span></button></div></div>
+<div class="vs-pop vs-pop--panel" id="why-pop" role="dialog" aria-label="Why this order" data-align="end" hidden><p style="margin:0;max-width:320px">Each step uses the result of the one before: the voice sets the timing, the timing sets the scenes, the scenes set what the captions sit on. You can always go back to a finished step. Look and Review are built in later sessions and never block you.</p></div>
+<div class="vs-pop vs-pop--panel swp" id="sw-pop" role="dialog" aria-label="Switch video" data-max-h="560" hidden><div class="vs-field"><input class="vs-field__ctl" id="sw-q" placeholder=" " autocomplete="off" role="combobox" aria-expanded="true" aria-controls="sw-list" aria-autocomplete="list" data-autofocus><label class="vs-field__label" for="sw-q">Find a video</label><i class="vs-field__line"></i></div><ul class="swl" id="sw-list" role="listbox" aria-label="Videos"></ul></div>
+<div class="vs-pop vs-pop--panel menu3" id="plus-pop" role="menu" aria-label="New" data-align="start" hidden>
+  <button class="mi" role="menuitem" id="mi-video" type="button">${xi('video', 16)}<span><b>New video</b><small>Blank script, 16:9</small></span><kbd>N</kbd></button>
+  <button class="mi" role="menuitem" id="mi-short" type="button">${xi('phone', 16)}<span><b>New short</b><small>Blank script, 9:16</small></span><kbd>Shift N</kbd></button>
+  <button class="mi" role="menuitem" id="mi-import" type="button">${xi('braces', 16)}<span><b>Import project JSON</b><small id="mi-import-s">Applies to the open video</small></span></button></div>
+<div class="vs-pop vs-pop--panel cp" id="cp" role="dialog" aria-label="Save and connection details" data-align="end" hidden><div class="sh-info__t">Connection</div><dl id="cp-rows"></dl><div class="sh-info__f"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="cp-retry" type="button"><span data-vs-icon="retry" data-size="14"></span>Retry now</button></div></div>
+<div class="vs-modal" id="stopped" data-static hidden><div class="vs-scrim"></div><div class="vs-dialog stopd" aria-labelledby="stopped-t"><h2 id="stopped-t">${xi('plug', 20)}The server has stopped</h2><p style="margin:0;color:var(--vs-mute)">Colab probably timed out or was closed. Your work is saved on Drive. You can read everything here, but nothing can run until the server is back.</p>
+  <ol><li>Open the Colab notebook.</li><li>Run the last cell and wait for the new link.</li><li>Open the new link. This page will not reconnect by itself.</li></ol>
+  <div class="act"><a class="vs-btn vs-btn--primary" id="st-colab" href="https://colab.research.google.com/" target="_blank" rel="noopener">${xi('cloud', 16)}<span>Open Colab</span></a><button class="vs-btn vs-btn--secondary" id="st-copy" type="button"><span data-vs-icon="copy" data-size="14"></span><span id="st-copy-l">Copy steps</span></button><button class="vs-btn vs-btn--ghost" id="st-again" type="button">Check again</button></div>
+  <div class="meta"><span id="st-m1">last contact -</span><span id="st-m2">checked 0 times</span><span>stopped polling</span></div></div></div>
+<div class="vs-modal" id="help-dlg" hidden><div class="vs-scrim"></div><div class="vs-dialog" aria-labelledby="help-t" style="width:min(560px,94vw)"><h2 id="help-t">Help and shortcuts</h2>
+  <dl class="sh-rows"><div><dt>Ctrl K</dt><dd>Quick actions</dd></div><div><dt>N / Shift N</dt><dd>New video / new short</dd></div><div><dt>Alt Right / Alt Left</dt><dd>Next / previous step</dd></div><div><dt>Alt .</dt><dd>Advanced (arrives in build session 2)</dd></div><div><dt>Esc</dt><dd>Close the top overlay</dd></div><div><dt>?</dt><dd>This list</dd></div></dl>
+  <div class="vs-dialog__foot"><button class="vs-btn vs-btn--secondary" id="help-fr" type="button">Show the first-run guide</button><span class="sh-spacer"></span><button class="vs-btn vs-btn--ghost" data-vs-close type="button">Close</button></div></div></div>
+<div class="vs-layer-page" id="vs-layer" hidden></div>
+`;
+const foot = document.createElement('footer'); foot.id = 'vs-foot'; foot.className = 'ft'; foot.hidden = true;
+foot.innerHTML = `<div class="in"><div class="st"><span id="ft-g"></span><div class="tt"><div class="row1" id="ft-1"></div><small class="miss" id="ft-2"></small></div></div><div class="fx"></div>
+  <span class="why" id="ft-why" hidden>${xi('lock', 15)}<span id="ft-why-t"></span></span>
+  <button class="vs-btn vs-btn--secondary" id="ft-back" type="button" data-vs-offline-ok>${xi('back', 14)}<span>Back</span></button>
+  <button class="vs-btn vs-btn--primary next" id="ft-next" type="button" data-vs-offline-ok><span id="ft-next-l">Next</span>${xi('next', 14)}<kbd>Alt →</kbd></button></div>`;
+document.body.prepend(shell); document.body.appendChild(foot);          // the frame comes first in the DOM so the Tab order follows the screen
+__mine.push(() => { shell.remove(); foot.remove(); });
+const root = shell;
+// the old status/Info/Paste/Notifications/Settings popovers (markup unchanged from the previous header, kept for every page that uses them)
+root.insertAdjacentHTML('beforeend', `
 <div class="vs-pop vs-pop--panel st-hist" id="st-hist" role="dialog" aria-label="Notifications" data-align="end" data-max-h="560" hidden><div class="sh-info__h"><div class="sh-info__t">Notifications</div><button class="vs-btn vs-btn--ghost vs-btn--sm" id="st-hist-clear" type="button">Clear</button></div><ol class="st-list" id="st-list" aria-label="Last 30 notifications"></ol>
   <label class="vs-switch st-quietrow"><input type="checkbox" role="switch" id="st-quiet-h"><span class="vs-switch__track"><i></i></span>Quiet mode: only errors pop up</label></div>
 <div class="vs-pop vs-pop--panel st-set" id="st-set" role="dialog" aria-label="Settings" data-align="end" data-max-h="620" hidden><div class="sh-info__h"><div class="sh-info__t">Settings</div></div>
@@ -40,64 +162,20 @@ root.innerHTML = `<div class="sh" id="topbar" role="banner">
   <label class="vs-switch st-quietrow"><input type="checkbox" role="switch" id="st-quiet"><span class="vs-switch__track"><i></i></span>Quiet mode: only errors pop up</label>
   <label class="vs-switch st-quietrow"><input type="checkbox" role="switch" id="st-chime"><span class="vs-switch__track"><i></i></span>Soft chime when audio finishes</label></div>
 <div class="vs-modal" id="st-pal" hidden><div class="vs-scrim"></div><div class="vs-dialog st-pal" aria-label="Quick actions"><div class="vs-field"><input class="vs-field__ctl" id="st-pal-in" placeholder=" " autocomplete="off" data-autofocus role="combobox" aria-expanded="true" aria-controls="st-pal-list" aria-autocomplete="list"><label class="vs-field__label" for="st-pal-in">Type a command or a paragraph number</label><i class="vs-field__line"></i></div><ul class="st-pal__list" id="st-pal-list" role="listbox" aria-label="Quick actions"></ul><div class="st-pal__f">↑↓ choose · Enter run · Esc close</div></div></div>
-<div class="st-recon" id="st-recon" role="status" hidden><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="st-recon-t">Reconnecting… your text is kept in the editor.</span></div>
 <div class="vs-modal" id="sh-dlg" hidden><div class="vs-scrim"></div><div class="vs-dialog sh-dlg" aria-labelledby="sh-dlg-t" aria-describedby="sh-dlg-d"><h2 id="sh-dlg-t">Paste JSON</h2><p id="sh-dlg-d">One section <code>{"section":…,"name":…,"data":{…}}</code> or a list of them. Nothing is applied unless every part is valid.</p>
   <div class="vs-field" style="margin-top:14px"><textarea class="vs-field__ctl sh-json" id="sh-json" placeholder=" " data-autofocus spellcheck="false"></textarea><label class="vs-field__label" for="sh-json">JSON</label><i class="vs-field__line"></i></div><div class="vs-help" id="sh-json-h" hidden></div>
   <div class="vs-dialog__foot sh-dlg__foot"><div class="vs-select sh-ai" data-vs="select" id="sh-ai-sel" data-placeholder="AI instructions for…"><span class="vs-select__label">AI instructions for</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list" id="sh-ai-list"></div></div>
-  <button class="vs-btn vs-btn--secondary" id="sh-ai-go" type="button"><span data-vs-icon="copy" data-size="14"></span>Copy AI instructions</button><span class="sh-spacer"></span><button class="vs-btn vs-btn--ghost" data-vs-close type="button">Cancel</button><button class="vs-btn vs-btn--primary" id="sh-json-go" type="button">Apply</button></div></div></div>`;
+  <button class="vs-btn vs-btn--secondary" id="sh-ai-go" type="button"><span data-vs-icon="copy" data-size="14"></span>Copy AI instructions</button><span class="sh-spacer"></span><button class="vs-btn vs-btn--ghost" data-vs-close type="button">Cancel</button><button class="vs-btn vs-btn--primary" id="sh-json-go" type="button">Apply</button></div></div></div>`);
 VS.init(root);
-// ---------------------------------------------------------------- tabs: custom bar over Gradio's hidden tab buttons
-const gradioTab = n => [...document.querySelectorAll('#main-tabs button[role=tab]')].find(b => b.textContent.trim() === n);
-const tabBtns = () => [...root.querySelectorAll('#sh-tabs [role=tab]')];
-function moveInd(instant) { const sel = tabBtns().find(b => b.getAttribute('aria-selected') === 'true'), ind = $('#sh-ind'); if (!sel) { ind.style.opacity = 0; return; } ind.style.opacity = 1; if (instant || VS.reduced()) ind.setAttribute('data-instant', ''); else ind.removeAttribute('data-instant'); ind.style.transform = `translateX(${sel.offsetLeft}px) scaleX(${sel.offsetWidth / 100})`; if (instant) requestAnimationFrame(() => ind.removeAttribute('data-instant')); }
-let syncing = false;
-function syncTabs() { if (syncing) return; syncing = true; try { const g = [...document.querySelectorAll('#main-tabs button[role=tab]')].find(b => b.getAttribute('aria-selected') === 'true'); const name = g ? g.textContent.trim() : null; tabBtns().forEach(b => { const on = b.dataset.tab === name; if (b.getAttribute('aria-selected') !== String(on)) b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); moveInd(false); } finally { syncing = false; } }
-function pickTab(n, focus) { const g = gradioTab(n); if (g) g.click(); tabBtns().forEach(b => { const on = b.dataset.tab === n; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }); moveInd(false); document.dispatchEvent(new CustomEvent('studio:tab', {detail: n})); }
-$('#sh-tabs').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) pickTab(b.dataset.tab, false); });
-$('#sh-tabs').addEventListener('keydown', e => { const bs = tabBtns(), i = bs.indexOf(document.activeElement); if (i < 0) return; const k = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bs.length - 1}[e.key]; if (k == null) return; e.preventDefault(); pickTab(bs[(k + bs.length) % bs.length].dataset.tab, true); });
-on(document, 'studio:goto', e => pickTab(e.detail, false));
-function watchTabs() { const t = document.getElementById('main-tabs'); if (!t) { setTimeout(watchTabs, 300); return; } new MutationObserver(syncTabs).observe(t, {attributes: true, attributeFilter: ['aria-selected'], subtree: true}); syncTabs(); }
-watchTabs(); on(window, 'resize', () => moveInd(true));
-// ---------------------------------------------------------------- projects: custom dropdown from the server list, Open applies it
-function drawProjects() {
-  const w = $('#sh-projw'); if (w.querySelector('[aria-expanded=true]')) return;
-  const opts = S.projects.map(p => `<div role="option" data-value="${esc(p.id)}"${(pending || S.current) === p.id ? ' data-selected' : ''} data-label="${esc(p.title)}">${esc(p.title)}<small>${esc(p.channel)} · ${p.paras} paragraphs</small></div>`).join('') || '<div role="option" aria-disabled="true" data-value="">No videos yet</div>';
-  const key = JSON.stringify([S.projects.map(p => p.id + p.title), S.current, pending]); if (w.dataset.k === key) return; w.dataset.k = key;
-  w.innerHTML = `<div class="vs-select" data-vs="select" id="video-pick" data-placeholder="Open a video…"><span class="vs-select__label sr-only">Video</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${opts}</div></div>`;
-  VS.init(w); $('#video-pick').addEventListener('vs:change', () => { const v = $('#video-pick').dataset.value; pending = v && v !== S.current ? v : null; });
-}
-async function openPending() {
-  const id = pending || ($('#video-pick') && $('#video-pick').dataset.value); if (!id) { toast('info', 'Choose a video first.'); return; } if (id === S.current) { toast('info', 'That video is already open.'); document.dispatchEvent(new CustomEvent('studio:opened')); return; }
-  VS.busy($('#sh-open'), true);
-  try { const r = await act({op: 'open', id}); if (r.ok === false) { toast('bad', r.error || 'Could not open the video.'); return; } pending = null; if (r.state) { S = r.state; sig = ''; } const b = document.querySelector('#btn-reload'); if (b) b.click(); document.dispatchEvent(new CustomEvent('studio:opened')); toast('ok', 'Opened ' + (r.state ? r.state.title : 'video')); render(); }
-  finally { VS.busy($('#sh-open'), false); }
-}
-$('#sh-open').onclick = openPending;
-$('#btn-refresh').onclick = async () => { await refresh(); const b = $('#btn-refresh'); if (!VS.reduced() && b.animate) $('svg', b).animate([{transform: 'rotate(0)'}, {transform: 'rotate(360deg)'}], {duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)'}); };
-// ---------------------------------------------------------------- info popover
-let infoRaw = null;
-async function fillInfo() { const r = await act({op: 'info'}); const d = $d('sh-rows'); infoRaw = r.raw || null; d.innerHTML = r.rows && r.rows.length ? r.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="vs-num">${esc(v)}</dd></div>`).join('') : `<p class="sh-info__n">${esc(r.note || 'No information yet.')}</p>`; $d('sh-info-copy').disabled = !infoRaw; }
-$('#btn-info').addEventListener('click', fillInfo); $d('sh-info-x').onclick = () => { $('#btn-info').click(); };
-every(() => { const p = $d('info-pop'); if (p && !p.hidden && p.getBoundingClientRect().width > 0) fillInfo(); }, 3000);
-$d('sh-info-copy').onclick = async () => { if (!infoRaw) return; await copyText(JSON.stringify(infoRaw, null, 2), 'session info as JSON'); };
+
 // ---------------------------------------------------------------- copy helper, paste dialog
 async function copyText(t, what) { try { await navigator.clipboard.writeText(t); toast('ok', `Copied ${what}.`); } catch (e) { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;left:0;top:0;opacity:.01'; document.body.appendChild(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { } x.remove(); toast(ok ? 'ok' : 'bad', ok ? `Copied ${what}.` : 'Copy was blocked by the browser. Select the text and copy it by hand.'); } }
 let aiSec = 'all';
 function drawAi() { const old = $d('sh-ai-sel'); if (!old || old.dataset.built) return; const opts = ['all'].concat(S.sections).map(x => `<div role="option" data-value="${esc(x)}"${x === 'all' ? ' data-selected' : ''} data-label="${x === 'all' ? 'All sections' : esc(x)}">${x === 'all' ? 'All sections' : esc(x)}</div>`).join(''); const par = old.parentNode; const h = document.createElement('div'); h.innerHTML = `<div class="vs-select sh-ai" data-vs="select" id="sh-ai-sel" data-built="1"><span class="vs-select__label">AI instructions for</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${opts}</div></div>`; const n = h.firstChild; par.replaceChild(n, old); VS.init(par); n.addEventListener('vs:change', () => { aiSec = n.dataset.value || 'all'; }); }
-window.studioPaste = () => { if (S) drawAi(); $d('sh-json-h').hidden = true; $d('sh-json').parentNode.removeAttribute('data-invalid'); VS.open('sh-dlg', $('#btn-paste')); };
+window.studioPaste = () => { if (S && S.sections) drawAi(); $d('sh-json-h').hidden = true; $d('sh-json').parentNode.removeAttribute('data-invalid'); VS.open('sh-dlg', $('#btn-paste')); };
 $('#btn-paste').onclick = () => window.studioPaste();
 $d('sh-json-go').onclick = async () => { const b = $d('sh-json-go'); VS.busy(b, true); const h = $d('sh-json-h'); try { const r = await act({op: 'paste', text: $d('sh-json').value}); if (r.ok) { VS.close($d('sh-dlg')); toast('ok', (r.lines || ['Applied.']).join(' · ').slice(0, 240)); const rb = document.querySelector('#btn-reload'); if (rb) rb.click(); document.dispatchEvent(new CustomEvent('studio:changed')); } else { h.textContent = r.error || 'Could not apply.'; h.hidden = false; $d('sh-json').parentNode.setAttribute('data-invalid', ''); } } finally { VS.busy(b, false); } };
 $d('sh-ai-go').onclick = async () => { const r = await act({op: 'ai', section: aiSec}); if (r.ok) copyText(r.text, 'AI instructions'); else toast('bad', r.error); };
-// ---------------------------------------------------------------- Gradio's status textbox (other tabs still write there): show each new message as a toast
-let lastStatus = '';
-every(() => { const i = document.querySelector('#status-strip input, #status-strip textarea'); if (!i) return; const v = (i.value || '').trim(); if (v && v !== lastStatus) { lastStatus = v; toast(/^error/i.test(v) ? 'bad' : 'info', v.replace(/^ERROR:\s*/, '').slice(0, 280)); } if (!v) lastStatus = ''; }, 500);
-// ---------------------------------------------------------------- state
-let saveSt = 'saved', saveRetry = null;
-function render() { if (!S) return; drawProjects(); if (saveSt === 'saved') $('#sh-saved').textContent = S.saved || ''; document.body.classList.toggle('sh-ready', true); }
-async function refresh() { try { const r = await act({op: 'state'}); if (r && r.state) { S = r.state; render(); const p = $d('info-pop'); if (p && p.hidden) fillInfo(); } } catch (e) { /* retry on the next tick */ } }       // the Info rows are filled while it is closed, so it opens at its full size
-refresh(); setTimeout(syncTabs, 800); every(() => { if (!document.hidden) refresh(); }, 2500);
-on(document, 'click', e => { if (e.target.closest('#topbar .brand')) refresh(); });
-
 // ================================================================ Studio: shared notifications, prefs, commands, connection, title, save state (used by every page)
 Studio.prefs = Object.assign(Studio.prefs || {}, {motion: 'system', text_size: 'M', density: 'comfortable', quiet: false, listen_speed: 1, chime: false}, Studio.prefs || {});
 const hist = [], liveT = new Map(); let unread = 0;
@@ -145,43 +223,328 @@ act({op: 'prefs_get'}).then(r => { if (r && r.prefs) { Object.assign(Studio.pref
 [['st-motion', 'motion'], ['st-size', 'text_size'], ['st-density', 'density'], ['st-speed', 'listen_speed']].forEach(([id, k]) => $d(id).addEventListener('vs:change', e => { const v = e.detail.value; Studio.setPref(k, k === 'listen_speed' ? +v : v); }));
 $d('st-quiet').addEventListener('change', e => Studio.setPref('quiet', e.target.checked)); $d('st-quiet-h').addEventListener('change', e => Studio.setPref('quiet', e.target.checked)); $d('st-chime').addEventListener('change', e => { Studio.setPref('chime', e.target.checked); if (e.target.checked) Studio.chime(true); });
 Studio.chime = function (force) { if (!Studio.prefs.chime && !force) return; try { const A = window.AudioContext || window.webkitAudioContext, c = new A(), t = c.currentTime; [660, 880].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t + i * 0.16); g.gain.exponentialRampToValueAtTime(0.08, t + i * 0.16 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.35); o.connect(g); g.connect(c.destination); o.start(t + i * 0.16); o.stop(t + i * 0.16 + 0.4); }); setTimeout(() => c.close(), 900); } catch (e) { /* no WebAudio */ } };
-// ---- connection banner, tab title, save state, leave-page warning
-const fails = (window.__studioFails = window.__studioFails || new Set());        // global: survives a re-mount of this component
-setTimeout(() => showRecon(), 0); every(() => showRecon(), 500);
-const okT = {};
-Studio.fail = src => { clearTimeout(okT[src]); fails.add(src); showRecon(); };
-Studio.ok = src => { if (!fails.has(src)) return; clearTimeout(okT[src]); okT[src] = setTimeout(() => { fails.delete(src); showRecon(); }, 1500); };      // hysteresis: the banner does not flicker on one lucky answer
-function showRecon() { const b = $d('st-recon'); const on = fails.size > 0; if (b.hidden === !on) return; b.hidden = !on; if (on) { VS.reduced() || !b.animate || b.animate([{opacity: 0, transform: 'translate(-50%,-8px)'}, {opacity: 1, transform: 'translate(-50%,0)'}], {duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)'}); } else toast('ok', 'Back online.'); }
+// ---- tab title, save state, leave-page warning
 Studio.title = t => { document.title = t ? `${t} · Voice Studio` : 'Voice Studio'; };
-Studio.save = (st, retry) => { saveSt = st; saveRetry = retry || null; const e = $('#sh-saved'); if (!e) return; if (st === 'saving') e.textContent = 'Saving…'; else if (st === 'error') { e.innerHTML = '<button class="sh-retry" type="button">Not saved · Retry</button>'; e.firstChild.onclick = () => saveRetry && saveRetry(); } else { const d = new Date(); e.textContent = `Saved ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
+let saveSt = 'saved', saveRetry = null;
+Studio.save = (st, retry) => { saveSt = st; saveRetry = retry || null; const e = $d('chip-t'); if (!e) return; if (st === 'saving') e.textContent = 'Saving…'; else if (st === 'error') { e.innerHTML = '<span class="sh-retry" role="button" tabindex="0">Not saved · Retry</span>'; e.firstChild.onclick = () => saveRetry && saveRetry(); } else { const d = new Date(); e.textContent = `Saved ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
 Studio.busyLocal = false;
-on(window, 'beforeunload', e => { if (Studio.busyLocal || (S && S.busy)) { e.preventDefault(); e.returnValue = ''; } });
-// ---- command palette (Ctrl+K): base commands here, pages add theirs with Studio.addCommands(id, () => [...])
+Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
+Studio.ok = () => { conn.callOk(); };
+on(window, 'beforeunload', e => { if (Studio.busyLocal || (P && P.busy)) { e.preventDefault(); e.returnValue = ''; } });
+// ================================================================ the frame: state, navigation, rows, footer
+let P = null, Q = null, view = {page: 'home', step: null}, blankStart = false, switching = false, pendingShort = false, lastSig = '', lastVid = '__none__';
+const stepOf = k => P && P.steps ? P.steps.steps.find(s => s.key === k) : null;
+const unlocked = k => { const s = stepOf(k); return !!(s && s.unlocked); };
+const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } }};
+function moveInd(indId, host, btn, instant) {
+  const ind = $d(indId); if (!ind) return; if (!btn || !btn.offsetWidth) { ind.style.opacity = 0; return; }
+  ind.style.opacity = 1; if (instant || VS.reduced()) ind.setAttribute('data-instant', ''); else ind.removeAttribute('data-instant');
+  ind.style.width = btn.offsetWidth + 'px'; ind.style.transform = `translateX(${btn.offsetLeft}px)`;
+}
+const gradioTab = n => [...document.querySelectorAll('#main-tabs button[role=tab]')].find(b => b.textContent.trim() === n);
+function showTab(name) { const g = gradioTab(name); if (g) { if (g.getAttribute('aria-selected') !== 'true') g.click(); } else setTimeout(() => gradioTab(name) && showTab(name), 300); }
+function go(page, step, o) {
+  o = o || {};
+  if (page === 'video') {
+    step = step || (P && P.steps ? P.steps.current : 'script');
+    if (P && P.open && !o.force && !unlocked(step)) { const s = stepOf(step); toast('info', `${LAB[step]} is locked`, s ? s.reason : ''); return false; }
+    if (P && !P.open && step !== 'script' && !o.force) step = 'script';
+  }
+  const was = view; view = {page, step: page === 'video' ? step : null};
+  document.body.dataset.page = page; document.body.dataset.step = view.step || ''; document.body.dataset.spMode = step === 'voice' ? 'voice' : 'script';
+  document.body.classList.toggle('studio-home', page === 'home');
+  const layer = layerFor();
+  if (layer) { $d('vs-layer').innerHTML = layer; $d('vs-layer').hidden = false; document.body.classList.add('vs-layer-on'); wireLayer(); }
+  else { $d('vs-layer').hidden = true; $d('vs-layer').innerHTML = ''; document.body.classList.remove('vs-layer-on'); if (page === 'voices') showTab('Voices'); else if (page === 'video') showTab(TAB_OF[step]); }
+  draw();
+  document.dispatchEvent(new CustomEvent('studio:view', {detail: view}));
+  if (!o.noFocus && was.page !== page) { const m = document.querySelector('.gradio-container'); if (m) m.scrollTop = 0; }
+  return true;
+}
+const goVideo = step => go('video', step);
+function layerFor() {
+  if (view.page === 'video' && (view.step === 'look' || view.step === 'review')) {
+    const k = view.step, n = STEPKEYS.indexOf(k) + 1, nx = STEPKEYS[n];
+    return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
+  }
+  if (PAGE_NOTE[view.page]) return `<div class="ph"><div class="vs-cap">Coming later</div><h1>${LAB_PAGE(view.page)}</h1><p>${PAGE_NOTE[view.page]}</p></div>`;
+  if (view.page === 'home' && showFirstRun()) return firstRunHtml();
+  return '';
+}
+const LAB_PAGE = k => (PAGES.find(p => p[0] === k) || [0, k])[1];
+function wireLayer() { $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
+// ---- first run (spec palette_firstrun): shown on Home while there are no videos
+const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
+let ready = {voices: null};
+function firstRunHtml() {
+  const rows = [['Script', 'Paste the text; each paragraph gets a voice clip', '2 min'], ['Voice', 'Make and hear the clips', '10 min'], ['Look', 'Pick the picture style', '3 min'], ['Scenes', 'Add a picture, clip or card to every beat', '30 min'], ['Subtitles', 'Choose a style and check the words', '5 min'], ['Review', 'AI checks, then you check', '10 min'], ['Render', 'Draft, then final', '15 min'], ['Package', 'Title, description, credits', '5 min']];
+  const v = ready.voices;
+  const items = [['ok', 'Server connected', conn.state === 'connected' ? 'The studio server is answering' : 'Not reachable right now'], [v === null ? 'off' : v > 0 ? 'ok' : 'warn', v > 0 ? `${v} voice${v === 1 ? '' : 's'} saved` : 'No voice yet', v > 0 ? 'Ready for the Voice step' : 'Add one in Voices (a clean clip of 10 to 30 s)'], ['off', 'Picture search', 'On hold: your own pictures, clips and cards come first']];
+  const gl = {ok: xi('done', 16), warn: xi('warn', 16), off: xi('dot', 16)};
+  return `<div class="pg fr"><div class="main1"><div class="vs-cap">Welcome</div><h1>Make your first video</h1><p class="lead">Eight steps, one after another. The app tells you what is next at every step, and you can go back any time.</p>
+    <ol>${rows.map((r, i) => `<li><span class="n">${i + 1}</span><span><b>${r[0]}</b><small>${r[1]}</small></span><span class="m">${r[2]}</span></li>`).join('')}</ol>
+    <div class="go"><button class="vs-btn vs-btn--primary" id="fr-new" type="button">${xi('plus', 14)}<span>New video</span></button>
+      <button class="vs-btn vs-btn--secondary" id="fr-demo" type="button" disabled aria-describedby="fr-demo-why">Try the demo script</button><span class="sh-info__n" id="fr-demo-why" style="margin:0">Available after the Script step is built.</span>
+      <button class="vs-btn vs-btn--ghost" id="fr-x" type="button" style="margin-left:auto">Dismiss this guide</button></div>
+    <p class="fnote">The demo will be a short public-domain text. It creates a normal video you can delete.</p></div>
+    <aside class="frs"><div class="vs-cap">Before you start</div><div class="rd">${items.map(([t, a, b]) => `<div class="${t}">${gl[t]}<span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div></aside></div>`;
+}
+// ---- row 1
+function drawRow1() {
+  const pg = view.page === 'video' ? null : view.page, btns = [...root.querySelectorAll('#gt [role=tab]')];
+  btns.forEach(b => { const on = b.dataset.page === pg; b.setAttribute('aria-selected', on); b.tabIndex = on || (!pg && b.dataset.page === 'home') ? 0 : -1; });
+  const sel = btns.find(b => b.getAttribute('aria-selected') === 'true'); moveInd('gt-ind', 'gt', sel);
+  const t = P && P.open ? P.title : 'No video'; $d('sw-t').textContent = t; $d('sw-btn').toggleAttribute('data-cur', !!(P && P.open));
+  $d('mi-import').disabled = !(P && P.open); $d('mi-import').setAttribute('aria-describedby', 'mi-import-s'); $d('mi-import-s').textContent = P && P.open ? 'Applies to the open video' : 'Open or create a video first: pasted JSON is applied to the open video';
+  $d('btn-paste').disabled = !(P && P.open) || conn.state !== 'connected'; $d('btn-paste').setAttribute('data-vs-tip', P && P.open ? 'Paste JSON' : 'Open or create a video first');
+  const chip = $d('chip'), st = conn.state; chip.dataset.s = st;
+  if (st === 'connected') { if (saveSt === 'saved') $d('chip-t').textContent = P && P.saved ? P.saved : 'Connected'; } else if (saveSt !== 'error') $d('chip-t').textContent = {reconnecting: 'Reconnecting', stopped: 'Server stopped', offline: 'No internet'}[st];
+}
+function drawCp() {
+  const d = P || {}, fmt = t => t ? new Date(t).toTimeString().slice(0, 8) : '-', rows = [['Connection', {connected: 'Connected', reconnecting: 'Reconnecting', stopped: 'Stopped', offline: 'No internet'}[conn.state]], ['Last save', (d.saved || '-').replace('Saved ', '')], ['Last contact', fmt(conn.lastOk)], ['Drive copy', d.drive ? d.drive : '-'], ['GPU', 'not reported by this build']];
+  $d('cp-rows').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd class="vs-num">${esc(v)}</dd></div>`).join('');
+}
+$d('cp-retry').onclick = () => { conn.now(); };
+$d('chip').addEventListener('click', drawCp);
+// ---- reconnect banner, stopped dialog, offline
+function drawRecon() {
+  const st = conn.state, b = $d('recon'); const on = st === 'reconnecting' || st === 'offline'; b.hidden = !on;
+  if (on) {
+    $d('recon-i').innerHTML = st === 'offline' ? xi('wifi', 16) : '<span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i></span>';
+    $d('recon-t').innerHTML = st === 'offline' ? '<b>No internet.</b> This browser is offline; the server may be fine. It reconnects when the network returns.' : `<b>Reconnecting…</b> The server did not answer ${conn.fails} times. Trying again in ${Math.round((conn.nextIn || 2000) / 1000)} s. Your text is safe in this window.`;
+    $d('recon-now').hidden = st === 'offline';
+  }
+  const m = $d('stopped'); if (st === 'stopped' && m.hidden) { $d('st-m1').textContent = 'last contact ' + new Date(conn.lastOk).toTimeString().slice(0, 5); $d('st-m2').textContent = `checked ${conn.checks} times`; VS.open('stopped', document.activeElement); } else if (st !== 'stopped' && !m.hidden) VS.close(m);
+  applyOffline(st !== 'connected');
+}
+$d('recon-now').onclick = () => conn.now();
+$d('st-again').onclick = () => { const b = $d('st-again'); VS.busy(b, true); conn.now(); setTimeout(() => VS.busy(b, false), 1500); };
+$d('st-copy').onclick = async () => { await copyText('1. Open the Colab notebook.\n2. Run the last cell and wait for the new link.\n3. Open the new link.', 'the steps'); $d('st-copy-l').textContent = 'Steps copied'; setTimeout(() => { $d('st-copy-l').textContent = 'Copy steps'; }, 2500); };
+// R11: when the server is not reachable, server-bound controls are really disabled (not just styled); text boxes stay editable (drafts are kept)
+let offObs = null;
+const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider], input[type=checkbox], input[type=radio], input[type=range], input[type=file]';
+function offlineApply(scope) {
+  scope.querySelectorAll(OFFSEL).forEach(el => { if (el.closest('#vs-shell,#stopped,.vs-layer,.vs-toasts')) return; if (!el.disabled) { el.disabled = true; el.dataset.vsOff = '1'; if (!el.getAttribute('data-vs-tip')) { el.dataset.vsOffTip = '1'; el.setAttribute('data-vs-tip', 'The server is not reachable'); } } });
+}
+function applyOffline(off) {
+  document.body.classList.toggle('vs-offline', off);
+  ['ft-next', 'ft-back'].forEach(i => { const b = $d(i); if (b && i === 'ft-next') b.dataset.off = off ? '1' : ''; });
+  const scopes = [document.querySelector('.gradio-container'), $d('vs-layer'), foot].filter(Boolean);
+  if (off) { scopes.forEach(offlineApply); if (!offObs) { offObs = new MutationObserver(() => { if (document.body.classList.contains('vs-offline')) scopes.forEach(offlineApply); }); scopes.forEach(s => offObs.observe(s, {childList: true, subtree: true})); } }
+  else { if (offObs) { offObs.disconnect(); offObs = null; } document.querySelectorAll('[data-vs-off]').forEach(el => { el.disabled = false; delete el.dataset.vsOff; if (el.dataset.vsOffTip) { el.removeAttribute('data-vs-tip'); delete el.dataset.vsOffTip; } }); }
+  drawRow1(); drawFoot();
+}
+conn.on(ev => { if (ev === 'online') { refresh(true); } drawRecon(); drawRow1(); drawHint(); if (ev === 'state') { document.dispatchEvent(new CustomEvent('studio:conn', {detail: conn.state})); } });
+// ---- row 2
+function drawRow2() {
+  const on = view.page === 'video'; $d('row2').hidden = !on; if (!on || !P) return;
+  const d = P.steps, open = P.open; $d('vt-t').textContent = open ? P.title : 'New video'; $d('vt-draft').hidden = open;
+  d.steps.forEach(s => {
+    const b = $d('s-' + s.key), sel = view.step === s.key, lock = !s.unlocked;
+    const label = `${LAB[s.key]}${s.count ? ', ' + s.count : ''}, ${GW[s.state]}`;
+    const html = `${sg(s.state)}<span>${LAB[s.key]}</span>${s.count ? `<em class="mono">${esc(s.count)}</em>` : ''}`;
+    if (b.dataset.k !== html) { b.innerHTML = html; b.dataset.k = html; }
+    b.dataset.state = s.state; b.setAttribute('aria-selected', sel); b.setAttribute('aria-label', label); b.tabIndex = sel ? 0 : -1;
+    if (lock) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-vs-tip', s.reason || 'Locked'); } else { b.removeAttribute('aria-disabled'); if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', 'Built in a later session. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
+  });
+  $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b> of ${d.total} done`;
+  moveInd('st-ind', 'steps', $d('s-' + view.step));
+}
+// ---- hint bar (belongs to the video being shown; absent on offline pages)
+const hintKey = () => 'vs-hint-off:' + ((P && P.current) || 'new');
+function drawHint() {
+  const on = view.page === 'video' && P && P.steps && conn.state === 'connected' && store.get(hintKey()) !== '1'; $d('hintbar').hidden = !on;
+  if (on) $d('hint-t').textContent = P.steps.hints[view.step] || '';
+}
+$d('hint-x').onclick = () => { store.set(hintKey(), '1'); drawHint(); fitTop(); };
+// ---- footer: Done / Missing / Next from the SAME derived state as row 2
+function drawFoot() {
+  const on = view.page === 'video' && P && P.steps; foot.hidden = !on; fitTop(); if (!on) return;
+  const s = stepOf(view.step); if (!s) return; const f = s.footer, nx = f.next || s.next;
+  const gl = {ok: sg('done'), warn: sg('attn'), info: VS.icon('info', 16)}[f.tone]; $d('ft-g').innerHTML = gl;
+  $d('ft-1').innerHTML = `<b class="tone-${f.tone}">${esc(f.lead)}</b> ${esc(f.text)}`;
+  const miss = f.missing.map(m => `<button type="button" data-go-step="${m.step}">${esc(m.text)}</button>`).join('. ');
+  $d('ft-2').innerHTML = miss ? `<b>Missing</b> ${miss}` : f.note ? `<b>Note</b> ${esc(f.note)}` : (s.next.enabled ? `<b>Next</b> Continue to ${esc(s.next.label)}` : (s.next.reason ? `<b>Next</b> ${esc(s.next.reason)}` : ''));
+  $d('ft-2').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => go('video', b.dataset.goStep));
+  const blank = !P.open && view.step === 'script', next = $d('ft-next'), back = $d('ft-back'), off = conn.state !== 'connected';
+  let label = nx.key ? `Next: ${nx.label}` : 'Last step', en = nx.enabled, why = nx.enabled ? '' : (nx.reason || '');
+  if (blank) { label = 'Start process'; en = !off; why = off ? 'The server is not reachable' : ''; }
+  else if (en && off && view.step === 'script') { /* navigation is local: still allowed */ }
+  $d('ft-next-l').textContent = label; next.disabled = !en; next.dataset.target = blank ? '__create' : (nx.key || '');
+  if (!en) { next.setAttribute('data-vs-tip', why); next.setAttribute('aria-describedby', 'ft-why-t'); } else { next.removeAttribute('data-vs-tip'); next.removeAttribute('aria-describedby'); }
+  const i = STEPKEYS.indexOf(view.step), prev = i > 0 ? STEPKEYS[i - 1] : null, bk = prev && unlocked(prev);
+  back.disabled = !bk; back.dataset.target = bk ? prev : ''; back.setAttribute('data-vs-tip', bk ? `Back to ${LAB[prev]}` : 'This is the first step'); if (!bk) back.setAttribute('aria-describedby', 'ft-why-t'); else back.removeAttribute('aria-describedby');
+  $d('ft-why').hidden = en && bk; $d('ft-why-t').textContent = !en ? why : !bk ? 'This is the first step' : '';
+  next.querySelector('kbd').hidden = !en;
+}
+$d('ft-next').onclick = () => { const t = $d('ft-next').dataset.target; if (t === '__create') { const b = document.getElementById('sp-create-go'); if (b) b.click(); else toast('info', 'Paste the script on this page first.'); } else if (t) go('video', t); };
+$d('ft-back').onclick = () => { const t = $d('ft-back').dataset.target; if (t) go('video', t); };
+// ---- layout: the Gradio content region sits between the rows and the footer
+function fitTop() { const h = shell.getBoundingClientRect().height; document.documentElement.style.setProperty('--vs-top', Math.round(h) + 'px'); document.documentElement.style.setProperty('--vs-bot', (!foot.hidden ? foot.getBoundingClientRect().height : 0) + 'px'); }
+new ResizeObserver(fitTop).observe(shell); __mine.push(() => { });
+function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
+on(window, 'resize', () => { moveInd('gt-ind', 'gt', root.querySelector('#gt [aria-selected=true]'), true); moveInd('st-ind', 'steps', $d('s-' + view.step), true); fitTop(); });
+// ---- global tabs and step tabs (roving focus; locked tabs stay readable by keyboard)
+$d('brand').onclick = () => go('home');
+root.querySelector('#gt').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) go(b.dataset.page); });
+function rove(list, e, activate) { const bs = [...list.querySelectorAll('[role=tab]')], i = bs.indexOf(document.activeElement); if (i < 0) return; const k = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bs.length - 1}[e.key]; if (k == null) return; e.preventDefault(); const n = bs[(k + bs.length) % bs.length]; n.focus(); if (activate) activate(n); }
+root.querySelector('#gt').addEventListener('keydown', e => rove(root.querySelector('#gt'), e, b => go(b.dataset.page)));
+$d('steps').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (!b) return; if (b.getAttribute('aria-disabled') === 'true') return; go('video', b.dataset.step); });
+$d('steps').addEventListener('keydown', e => { rove($d('steps'), e, null); if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.matches && document.activeElement.matches('#steps [role=tab]')) { e.preventDefault(); const b = document.activeElement; if (b.getAttribute('aria-disabled') !== 'true') go('video', b.dataset.step); } });
+$d('back-home').onclick = () => go('home');
+const titleGo = () => { if (P && P.open) go('video', P.steps.current); };
+$d('vt-t').onclick = titleGo; $d('vt-t').onkeydown = e => { if (e.key === 'Enter') titleGo(); };
+// ---- switcher + new menu
+async function loadProjects() { try { const r = await act({op: 'projects'}); if (r.ok) { Q = r.projects; drawSw(); if (view.page === 'home') { const want = showFirstRun(); const has = !$d('vs-layer').hidden; if (want !== has) go('home', null, {noFocus: true}); } } } catch (e) { /* the banner says it */ } }
+let swSel = 0, swItems = [];
+function drawSw() {
+  const list = $d('sw-list'); if (!list) return;
+  if (Q === null) { list.innerHTML = '<li aria-hidden="true" style="display:block"><div class="skel-rows"><div class="vs-skel" style="height:34px"></div><div class="vs-skel" style="height:34px;width:85%"></div><div class="vs-skel" style="height:34px;width:92%"></div></div></li>'; return; }
+  const q = ($d('sw-q').value || '').toLowerCase().trim();
+  swItems = Q.filter(p => !q || (p.title + ' ' + p.channel).toLowerCase().includes(q));
+  swSel = Math.min(swSel, Math.max(0, swItems.length - 1));
+  if (!swItems.length) { list.innerHTML = `<li class="swn" style="display:block;cursor:default">${Q.length ? 'Nothing found. Try a title.' : 'No videos yet. Use the + button to start one.'}</li>`; return; }
+  list.innerHTML = swItems.map((p, i) => `<li role="option" id="swo${i}" data-i="${i}" aria-selected="${i === swSel}"${p.current ? ' data-cur' : ''}><span class="gl">${sg(p.issues ? 'attn' : p.state)}</span><span class="tx"><b>${esc(p.title)}</b><small>${p.current ? 'Current · ' : ''}${esc(p.label)}${p.issues ? ` · ${p.issues} need attention` : ''}${p.approx ? '' : ''}</small></span>${p.running ? '<span class="eq vs-working__eq" aria-label="A job is running"><i></i><i></i><i></i></span>' : ''}<span class="sub"><button type="button" data-step-go="${p.step}">${LAB[p.step]}</button></span></li>`).join('');
+}
+$d('sw-btn').addEventListener('click', () => { swSel = 0; $d('sw-q').value = ''; drawSw(); loadProjects(); setTimeout(() => $d('sw-q').focus(), 0); });
+$d('sw-q').addEventListener('input', () => { swSel = 0; drawSw(); });
+$d('sw-q').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); swSel = (swSel + (e.key === 'ArrowDown' ? 1 : -1) + swItems.length) % Math.max(1, swItems.length); drawSw(); const o = $d('swo' + swSel); o && o.scrollIntoView({block: 'nearest'}); $d('sw-q').setAttribute('aria-activedescendant', 'swo' + swSel); } else if (e.key === 'Enter' && swItems[swSel]) { e.preventDefault(); switchTo(swItems[swSel].id); } });
+$d('sw-list').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (!li) return; const sub = e.target.closest('[data-step-go]'); switchTo(swItems[+li.dataset.i].id, sub ? sub.dataset.stepGo : null); });
+function closePops() { const o = document.querySelector('.vs-pop[data-open]'); if (o) { const t = document.querySelector(`[data-vs-popover="${o.id}"]`); t && t.click(); } }
+async function switchTo(id, want) {
+  closePops();
+  if (P && P.current === id) { go('video', want && unlocked(want) ? want : (view.page === 'video' && unlocked(view.step) ? view.step : P.steps.current)); return; }
+  switching = true;
+  try {
+    const keep = view.page === 'video' ? view.step : null, r = await act({op: 'open', id});
+    if (r.ok === false) { toast('bad', r.error || 'Could not open the video.'); return; }
+    applyState(r.state); reloadPages();
+    const target = want && unlocked(want) ? want : (keep && unlocked(keep) ? keep : P.steps.current);           // same step type if unlocked, else the video's current step (Video home arrives in session 3)
+    go('video', target); document.dispatchEvent(new CustomEvent('studio:opened')); toast('ok', `Opened ${P.title}.`);
+  } catch (e) { toast('bad', 'The server did not answer. The video was not opened.'); } finally { switching = false; }
+}
+Studio.openVideo = (id, step) => switchTo(id, step);
+function reloadPages() { const b = document.querySelector('#btn-reload'); if (b) b.click(); visTick(); }
+async function newVideo(kind) {
+  closePops();
+  try { const r = await act({op: 'new'}); if (r.ok === false) { toast('bad', r.error || 'Could not start a new video.'); return; }
+    pendingShort = kind === 'short'; blankStart = true; applyState(r.state); reloadPages(); go('video', 'script'); document.dispatchEvent(new CustomEvent('studio:opened'));
+    if (kind === 'short') toast('info', 'New short: the format is set to 9:16 when the video is created.');
+  } catch (e) { toast('bad', 'The server did not answer. Nothing was started.'); }
+}
+Studio.newVideo = newVideo; Studio.go = (p, st, o) => go(p, st, o); Studio.view = () => Object.assign({}, view); Studio.state = () => P;
+$d('mi-video').onclick = () => newVideo(); $d('mi-short').onclick = () => newVideo('short'); $d('mi-import').onclick = () => { closePops(); window.studioPaste(); };
+// ---- poll: ONE cheap answer drives rows, footer, switcher and every job (render, search, voice). No gr.Timer anywhere.
+function applyState(st) {
+  const prev = P; P = st; S = Object.assign(S || {}, st);
+  if (prev && !prev.open && P.open && blankStart && !switching && view.page === 'video' && view.step === 'script') { blankStart = false; if (pendingShort) { pendingShort = false; act({op: 'format', aspect: '9:16'}).catch(() => { }); } go('video', 'voice'); }
+  if (P.open) { blankStart = false; }
+  if (prev && prev.current !== P.current) { if (P.current !== lastVid) { lastVid = P.current; Studio.title(P.title); } visTick(); loadProjects(); }
+  const ch = !prev || prev.sig !== P.sig; lastSig = P.sig;
+  jobTicks(prev); drawRnp();
+  if (ch) { draw(); if (swOpen()) loadProjects(); }
+}
+const swOpen = () => { const p = $d('sw-pop'); return p && !p.hidden; };
+let lastRender = '', lastSearch = '';
+function clickHidden(id) { const b = document.getElementById(id); if (b) b.click(); }
+function visTick() { clickHidden('btn-vis-tick'); }
+function jobTicks() {
+  const r = P.render, rk = `${r.state}|${r.progress}|${r.out || ''}|${r.error || ''}`; if (rk !== lastRender) { const first = lastRender === ''; lastRender = rk; if (!first || r.state !== 'idle') clickHidden('btn-render-tick'); }
+  const s = P.search, sk = `${P.current}|${s.state}|${s.done}`; if (sk !== lastSearch) { lastSearch = sk; visTick(); } else if (s.state === 'running') visTick();
+}
+// animated render progress panel (R4): the "generating" motion design (equaliser + verb + elapsed time + a fill that is scaleX of the measured fraction with a soft sheen)
+let rnStart = 0;
+function drawRnp() {
+  const box = document.getElementById('rn-prog'); if (!box || !P) return; const r = P.render, run = r.state === 'running';
+  if (!run && r.state === 'idle') { box.innerHTML = ''; box.className = ''; return; }
+  if (run && !rnStart) rnStart = Date.now(); if (!run) rnStart = 0;
+  const verb = run ? `Rendering the ${r.kind || ''} video` : r.state === 'done' ? 'Render finished' : r.state === 'cancelled' ? 'Render cancelled' : 'Render failed';
+  box.className = 'rnp'; box.innerHTML = Studio.motion.genHtml({verb, running: run, fraction: r.progress, seconds: run ? Math.floor((Date.now() - rnStart) / 1000) : (r.seconds || 0), state: r.state, error: r.error});
+}
+Studio.motion = {
+  // design 1: generating (clip, search, render): equaliser + verb + elapsed + sheened fill; on success the equaliser becomes a check that draws in
+  genHtml(o) { const pct = Math.round((o.fraction || 0) * 100), t = Math.floor(o.seconds / 60) + ':' + String(Math.floor(o.seconds % 60)).padStart(2, '0');
+    const lead = o.running ? '<span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : o.state === 'done' ? `<svg class="vs-i vs-gen__ok" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:var(--vs-ok)"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : VS.icon('blocked', 16);
+    return `<div class="vs-gen" role="status"${o.running ? ' data-running' : ''}><div class="vs-gen__row">${lead}<span>${esc(o.verb)}</span><span class="vs-gen__t">${t}${o.running ? ' · ' + pct + '%' : ''}</span></div>
+      <div class="vs-progress" role="progressbar" aria-label="${esc(o.verb)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i class="vs-progress__fill" style="--p:${o.fraction || 0}"></i></div>${o.error ? `<p class="sh-info__n">${esc(o.error)}</p>` : ''}</div>`; },
+  // design 2: playing (head and glow): bars left of the head are clay, right dim, bars within 2 of the head lift by 8 %
+  wave(el, peaks) { el.classList.add('vs-wave'); el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Audio waveform'); el.innerHTML = peaks.map(h => `<i style="--h:${Math.max(8, Math.round(h * 100))}%"></i>`).join('');
+    const bars = [...el.children]; return {set(f) { const k = Math.floor(f * bars.length); bars.forEach((b, i) => { b.toggleAttribute('data-played', i < k); b.toggleAttribute('data-near', Math.abs(i - k) <= 2 && f > 0 && f < 1); }); }}; },
+  // design 3: filling ticks ("n of N have media"): one tick per item, a done tick fills from the bottom, the current one pulses, the numeral counts up (480 ms)
+  ticks(el, n, done) { const first = !el.firstChild; if (first) { el.className = 'vs-ticks'; el.innerHTML = `<div class="vs-ticks__row" role="img"></div><span class="vs-ticks__n vs-num"></span>`; el.querySelector('.vs-ticks__row').innerHTML = '<i></i>'.repeat(n); }
+    const row = el.querySelector('.vs-ticks__row'), ticks = [...row.children]; row.setAttribute('aria-label', `${done} of ${n} done`); ticks.forEach((t, i) => { t.toggleAttribute('data-done', i < done); t.toggleAttribute('data-cur', i === done && done < n); });
+    const num = el.querySelector('.vs-ticks__n'), from = +num.dataset.v || 0; num.dataset.v = done; if (VS.reduced() || from === done) { num.textContent = done; return; }
+    const t0 = performance.now(); (function step(t) { const k = Math.min(1, (t - t0) / 480); num.textContent = Math.round(from + (done - from) * k); if (k < 1) requestAnimationFrame(step); })(t0); }
+};
+async function refresh(full) {
+  try { const r = await act({op: full ? 'state' : 'poll'}); if (r && r.state) { if (full) S = Object.assign(S || {}, r.state); applyState(r.state); if (!firstDone) { firstDone = true; start(); } } } catch (e) { /* the manager shows it */ }
+}
+let firstDone = false;
+function start() {
+  if (P.open) go('video', P.steps.current, {force: true}); else go('home');
+  act({op: 'voices'}).then(r => { ready.voices = r.n; }).catch(() => { }); loadProjects();
+}
+// ---- the Gradio status textbox (other tabs still write there): each new message becomes a toast
+let lastStatus = '';
+every(() => { const i = document.querySelector('#status-strip input, #status-strip textarea'); if (!i) return; const v = (i.value || '').trim(); if (v && v !== lastStatus) { lastStatus = v; toast(/^error/i.test(v) ? 'bad' : 'info', v.replace(/^ERROR:\s*/, '').slice(0, 280)); } if (!v) lastStatus = ''; }, 1000);
+conn.every('poll', refresh, 1500, 0);
+// Gradio binds its hidden buttons and runs demo.load a moment after the page appears: three early visuals ticks (the old 1 s timer did this) make sure the first state is shown
+let warmN = 0; conn.every('vis-warm', () => { visTick(); if (++warmN >= 3) conn.stop('vis-warm'); }, 1500, 1800);
+// ---- quick actions (Ctrl K): default list = valid actions only; an unavailable action appears (disabled, with its reason) only when searched by name
 const cmdSources = {};
 Studio.addCommands = (id, fn) => { cmdSources[id] = fn; };
-const pageCmd = (label, run, hint) => ({label, run, hint});
+const cmd = (g, label, run, o) => Object.assign({g, label, run, ok: true}, o || {});
 function allCommands() {
-  const c = TABS.map(t => pageCmd('Go to ' + t, () => pickTab(t, false), 'page'));
-  c.push(pageCmd('Paste JSON', () => window.studioPaste(), 'dialog'), pageCmd('Session info', () => $('#btn-info').click(), 'popover'), pageCmd('Notifications', () => $('#st-bell').click(), 'popover'), pageCmd('Settings', () => $('#btn-settings').click(), 'popover'),
-    pageCmd(Studio.prefs.quiet ? 'Turn quiet mode off' : 'Turn quiet mode on', () => Studio.setPref('quiet', !Studio.prefs.quiet), 'notifications'));
-  Object.values(cmdSources).forEach(f => { try { c.push(...f()); } catch (e) { /* a page without state yet */ } });
+  const c = [], open = !!(P && P.open), off = conn.state !== 'connected';
+  c.push(cmd('Do', 'New video', () => newVideo(), {hint: 'Blank, 16:9', kbd: 'N'}), cmd('Do', 'New short', () => newVideo('short'), {hint: 'Blank, 9:16', kbd: 'Shift N'}));
+  c.push(cmd('Do', 'Paste JSON', () => window.studioPaste(), {hint: 'Dialog', ok: open && !off, why: off ? 'The server is not reachable' : 'Open or create a video first'}));
+  c.push(cmd('Do', 'Search missing media', () => { }, {hint: 'Scenes', ok: false, why: 'Archive search is coming later'}));
+  c.push(cmd('Do', Studio.prefs.quiet ? 'Turn quiet mode off' : 'Turn quiet mode on', () => Studio.setPref('quiet', !Studio.prefs.quiet), {hint: 'Notifications'}));
+  if (P && P.steps) STEPKEYS.forEach(k => { const s = stepOf(k), here = view.page === 'video' && view.step === k; c.push(cmd('Jump to', 'Go to ' + LAB[k], () => go('video', k), {hint: 'Step', ok: !!s && s.unlocked && !here && (open || k === 'script'), why: !s ? '' : here ? 'You are already here' : !s.unlocked ? s.reason : 'Open or create a video first'})); });
+  PAGES.forEach(([k, l]) => c.push(cmd('Open', 'Open ' + l, () => go(k), {hint: 'Page', ok: !(view.page === k)})));
+  c.push(cmd('Open', 'Session info', () => $d('chip').click(), {hint: 'Popover'}), cmd('Open', 'Notifications', () => $d('st-bell').click(), {hint: 'Popover'}), cmd('Open', 'Quick settings', () => $d('btn-settings').click(), {hint: 'Popover'}), cmd('Open', 'Help and shortcuts', () => VS.open('help-dlg', null), {hint: 'Dialog', kbd: '?'}));
+  (Q || []).filter(p => !p.current).forEach(p => c.push(cmd('Switch', 'Switch to ' + p.title, () => switchTo(p.id), {hint: p.label})));
+  Object.values(cmdSources).forEach(f => { try { f().forEach(x => c.push(Object.assign({g: 'Do', ok: true}, x))); } catch (e) { /* a page without state yet */ } });
   return c;
 }
 let palItems = [], palSel = 0;
 function drawPal() {
   const q = ($d('st-pal-in').value || '').trim().toLowerCase(), list = $d('st-pal-list'); let items = allCommands();
-  if (/^\d+$/.test(q)) items.unshift(pageCmd('Go to paragraph ' + q, () => document.dispatchEvent(new CustomEvent('studio:jump', {detail: {para: +q - 1, tab: true}})), 'paragraph'));
-  const toks = q.split(/\s+/).filter(Boolean); palItems = items.filter(c => toks.every(t => c.label.toLowerCase().includes(t))).slice(0, 12); palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
-  list.innerHTML = palItems.length ? palItems.map((c, i) => `<li role="option" id="st-po${i}" class="st-po" aria-selected="${i === palSel}"><span>${esc(c.label)}</span><small>${esc(c.hint || '')}</small></li>`).join('') : '<li class="sh-info__n" style="padding:10px 12px">Nothing matches.</li>';
+  if (/^\d+$/.test(q)) items.unshift(cmd('Jump to', 'Go to paragraph ' + q, () => document.dispatchEvent(new CustomEvent('studio:jump', {detail: {para: +q - 1, tab: true}})), {hint: 'Paragraph', ok: !!(P && P.open), why: 'Open or create a video first'}));
+  const toks = q.split(/\s+/).filter(Boolean), recent = (store.get('vs-recent') || '').split('|');
+  items = items.filter(c => toks.every(t => c.label.toLowerCase().includes(t)) && (toks.length || c.ok));
+  if (!toks.length) items.sort((a, b) => (recent.indexOf(b.label) + 1 || 0) - (recent.indexOf(a.label) + 1 || 0));
+  palItems = items.slice(0, 12); palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
+  let g = '';
+  list.innerHTML = palItems.length ? palItems.map((c, i) => { const h = c.g !== g ? `<li class="st-pg vs-cap" role="presentation">${c.g}</li>` : ''; g = c.g; return `${h}<li role="option" id="st-po${i}" class="st-po" aria-selected="${i === palSel}"${c.ok ? '' : ' aria-disabled="true"'}><span>${esc(c.label)}${c.ok ? '' : ` <small>· ${esc(c.why || 'Not available now')}</small>`}</span><small>${esc(c.hint || '')}${c.kbd ? ` <kbd>${esc(c.kbd)}</kbd>` : ''}</small></li>`; }).join('') : '<li class="sh-info__n" style="padding:10px 12px">Nothing found. Try a step name.</li>';
   $d('st-pal-in').setAttribute('aria-activedescendant', palItems.length ? 'st-po' + palSel : '');
 }
-function runPal(i) { const c = palItems[i]; if (!c) return; VS.close($d('st-pal')); setTimeout(() => c.run(), 60); }
+function runPal(i) { const c = palItems[i]; if (!c) return; if (!c.ok) { toast('info', c.label, c.why || 'Not available now'); return; } store.set('vs-recent', [c.label].concat((store.get('vs-recent') || '').split('|').filter(x => x && x !== c.label)).slice(0, 8).join('|')); VS.close($d('st-pal')); setTimeout(() => c.run(), 60); }
 Studio.openPalette = () => { $d('st-pal-in').value = ''; palSel = 0; drawPal(); VS.open('st-pal', document.activeElement); };
+$d('kcmd').onclick = () => Studio.openPalette();
 $d('st-pal-in').addEventListener('input', () => { palSel = 0; drawPal(); });
 $d('st-pal-in').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); palSel = (palSel + (e.key === 'ArrowDown' ? 1 : -1) + palItems.length) % Math.max(1, palItems.length); drawPal(); const o = $d('st-po' + palSel); o && o.scrollIntoView({block: 'nearest'}); } else if (e.key === 'Enter') { e.preventDefault(); runPal(palSel); } });
 $d('st-pal-list').addEventListener('click', e => { const li = e.target.closest('.st-po'); if (li) runPal(+li.id.replace('st-po', '')); });
-on(document, 'keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if ($d('st-pal').hidden) Studio.openPalette(); } });
-// poll failures feed the banner
-const _refresh = refresh; refresh = async function () { try { const r = await act({op: 'state'}); if (r && r.state) { S = r.state; render(); Studio.ok('shell'); const p = $d('info-pop'); if (p && p.hidden) fillInfo(); } } catch (e) { Studio.fail('shell'); } };
-Studio.addCommands('shell-jump', () => []);
-on(document, 'studio:jump', e => { if (e.detail && e.detail.tab) pickTab('Script', false); });
+// ---- keyboard: Ctrl K, N / Shift N, ?, Alt Right / Alt Left (single keys never fire while typing or while an overlay is open)
+const typing = t => t && t.matches && t.matches('input,textarea,select,[contenteditable],[role=combobox]');
+on(document, 'keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if ($d('st-pal').hidden) Studio.openPalette(); return; }
+  if (anyOverlay()) return;
+  if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && view.page === 'video') { const b = $d(e.key === 'ArrowRight' ? 'ft-next' : 'ft-back'); if (b && !b.disabled && b.dataset.target && b.dataset.target !== '__create') { e.preventDefault(); b.click(); } return; }
+  if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '?') { e.preventDefault(); VS.open('help-dlg', null); } else if (e.key.toLowerCase() === 'n' && !(view.page === 'video' && view.step === 'voice') && !e.target.closest('button,a,[role=tab],[role=option]')) {           // on the Voice page N / Shift N belong to the page (next paragraph needing attention); user decision 2026-12-03
+    e.preventDefault(); newVideo(e.shiftKey ? 'short' : undefined); }
+});
+$d('help-fr').onclick = () => { VS.close($d('help-dlg')); store.set('vs-firstrun-off', ''); go('home'); };
+// ---- kit extensions: empty state, skeleton, custom select with (i) help, generating motion
+Studio.empty = (el, text, action) => { el.innerHTML = `<div class="empty"><p>${esc(text)}</p>${action ? `<button class="vs-btn vs-btn--secondary" type="button">${esc(action.label)}</button>` : ''}</div>`; if (action) el.querySelector('button').onclick = action.fn; };
+Studio.skeleton = (el, n) => { el.innerHTML = `<div class="skel-rows" aria-hidden="true">${Array.from({length: n || 3}, (_, i) => `<div class="vs-skel" style="height:30px;width:${92 - i * 7}%"></div>`).join('')}</div>`; };
+Studio.helpSelect = (o) => `<div class="vs-select-wrap"><div class="vs-select" data-vs="select" id="${o.id}" data-placeholder="${esc(o.placeholder || 'Choose')}"><span class="vs-select__label">${esc(o.label)}</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${o.options.map(x => `<div role="option" data-value="${esc(x.v)}"${x.v === o.value ? ' data-selected' : ''} data-label="${esc(x.label)}">${esc(x.label)}</div>`).join('')}</div></div><button class="ihelp" type="button" id="${o.id}-i" data-vs-popover="${o.id}-p" aria-haspopup="dialog" aria-expanded="false" aria-label="What is ${esc(o.label)}?">${xi('info', 14)}</button></div><div class="vs-pop vs-pop--panel" id="${o.id}-p" role="dialog" data-align="start" hidden><p style="margin:0;max-width:300px">${esc(o.help)}</p></div>`;
+document.addEventListener('click', e => { const t = e.target.closest('.ihelp'); if (t) VS.init(document.body); }, true);
+// R18: a disabled control says why. Archive search is switched off (coming later); Gradio draws those buttons, so the reason is attached here.
+const WHY = {'vs-search': 'Archive search is coming later', 'vs-search-cancel': 'Archive search is coming later', 'vs-search-again': 'Archive search is coming later', 'vs-manual-search': 'Archive search is coming later'};
+let whyQ = false;
+function applyWhy() { whyQ = false; Object.keys(WHY).forEach(id => { const b = document.getElementById(id); if (b && b.disabled && b.getAttribute('data-vs-tip') !== WHY[id]) { b.setAttribute('data-vs-tip', WHY[id]); b.setAttribute('aria-label', (b.textContent || '').trim() + ': ' + WHY[id]); } }); }
+const whyObs = new MutationObserver(() => { if (!whyQ) { whyQ = true; requestAnimationFrame(applyWhy); } }); whyObs.observe(document.body, {childList: true, subtree: true}); __mine.push(() => whyObs.disconnect());
+// ---- boot
+document.body.dataset.page = 'home'; draw();
