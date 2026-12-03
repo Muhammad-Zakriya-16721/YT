@@ -77,7 +77,8 @@ with sync_playwright() as pw:
     SLOW["s"] = 2.4
     pg.locator("#sp-make").click(); time.sleep(1.1)
     check("generating: rail chip says making, panel shows working loader + progress", st(0) == "making" and pg.locator("#sp-run .vs-working").count() == 1 and pg.locator("#sp-rg").count() == 1)
-    check("Make audio is disabled while running", pg.locator("#sp-make").is_disabled())
+    check("Make audio shows a spinner and 'Making…' while generating (not blank)", pg.locator("#sp-make").inner_text().strip() == "Making…" and pg.locator("#sp-make .sp-spin").is_visible() and pg.locator("#sp-make").get_attribute("aria-disabled") == "true", pg.locator("#sp-make").inner_text())
+    w0 = pg.locator("#sp-make").bounding_box()["width"]; check("button keeps a stable width (>=150)", w0 >= 150, str(w0))
     shot(pg, "script_generating", 1440)
     pg.wait_for_function("document.querySelector('#sp-i0 .vs-chip').innerText.trim() === 'to hear'", timeout=30000); time.sleep(1.2)
     check("audio ready: rail chip 'to hear', waveform has 96 bars, toast says ready", pg.locator(".sp-wave__b rect").count() == 96 and "Audio ready" in toast_text(pg), toast_text(pg))

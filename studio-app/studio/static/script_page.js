@@ -89,7 +89,7 @@ function buildOpen() {
       <div class="sp-tools"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sp-paste" type="button"><span data-vs-icon="plus" data-size="14" style="display:none"></span>{} Paste JSON</button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sp-ai" type="button"><span data-vs-icon="copy" data-size="14"></span>Copy AI instructions</button><button class="vs-ibtn vs-ibtn--outline" id="sp-help" data-vs-popover="sp-keys" aria-expanded="false" aria-haspopup="dialog" aria-controls="sp-keys" aria-label="Keyboard shortcuts" data-vs-tip="Keyboard shortcuts">?</button></div></header>
       <div id="sp-bslot"></div>
       <section class="sp-ed" id="sp-ed" aria-label="Paragraph text"><button class="sp-nb sp-nb--prev" id="sp-prev" type="button" aria-label="Previous paragraph"></button><div class="sp-cur" id="sp-cur"></div><button class="sp-nb sp-nb--next" id="sp-next" type="button" aria-label="Next paragraph"></button></section>
-      <div class="sp-foot"><div class="sp-meta vs-num" id="sp-meta" aria-live="off"></div><div class="sp-foot__btns"><span class="sp-saved" id="sp-saved" aria-live="polite"></span><button class="vs-btn vs-btn--secondary" id="sp-undo" type="button">Undo</button><button class="vs-btn vs-btn--primary" id="sp-make" type="button"><span data-vs-icon="play" data-size="14"></span><span id="sp-make-l">Make audio</span></button></div></div></main>
+      <div class="sp-foot"><div class="sp-meta vs-num" id="sp-meta" aria-live="off"></div><div class="sp-foot__btns"><span class="sp-saved" id="sp-saved" aria-live="polite"></span><button class="vs-btn vs-btn--secondary" id="sp-undo" type="button">Undo</button><button class="vs-btn vs-btn--primary sp-make" id="sp-make" type="button"><span data-vs-icon="play" data-size="14"></span><span class="vs-spinner sp-spin" aria-hidden="true"></span><span id="sp-make-l">Make audio</span></button></div></div></main>
     <aside class="sp-panel" aria-label="Audio, heard back and estimates">
       <section class="sp-p1"><div class="vs-cap" id="sp-acap"></div><div class="sp-audio" id="sp-audio"></div><div class="sp-run" id="sp-run"></div></section>
       <section class="sp-p2"><div class="vs-cap sp-sec">Heard back</div><p class="sp-note">Automatic checks can miss a robotic word. Only your ear marks this.</p>
@@ -222,7 +222,7 @@ function renderRun() {
     if (!running) { runMax = 0; }
   }
   box.dataset.k = key;
-  const mk = $('#sp-make'); VS.busy(mk, !!p && p.status === 'generating'); mk.disabled = running; mk.title = running ? 'Audio is being made. Wait or press Pause.' : '';
+  const mk = $('#sp-make'), making = !!p && p.status === 'generating'; mk.classList.toggle('is-making', making); mk.disabled = running && !making; mk.setAttribute('aria-disabled', running ? 'true' : 'false'); mk.title = running ? 'Audio is being made. Wait or press Pause.' : ''; const ml = $('#sp-make-l'); if (making) ml.textContent = 'Making…';
 }
 function renderBanner() {
   const p = S.paragraphs[sel], slot = $('#sp-bslot'), want = p.status === 'stale' ? 'stale' : p.status === 'failed' ? 'failed' : '';
@@ -238,7 +238,7 @@ function renderBanner() {
 }
 function syncFoot() {
   const p = S.paragraphs[sel]; $('#sp-meta').innerHTML = `${p.words} words<span class="dot"></span>${p.chars} chars<span class="dot"></span>est. ${rough(p.est_s).replace('~', '')}${p.audio ? `<span class="dot"></span>audio ${fmt(p.duration)}` : p.status === 'stale' && p.stale && p.stale.dur ? `<span class="dot"></span>audio ${fmt(p.stale.dur)} (old text)` : ''}`;
-  $('#sp-undo').disabled = !p.can_undo; const mk = $('#sp-make-l'); if (mk) mk.textContent = p.audio ? 'Make audio again' : 'Make audio';
+  $('#sp-undo').disabled = !p.can_undo; const mk = $('#sp-make-l'); if (mk && p.status !== 'generating') mk.textContent = p.audio ? 'Make audio again' : 'Make audio';
 }
 function syncRail() {
   const n = S.counts.n;

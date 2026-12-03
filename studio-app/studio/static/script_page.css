@@ -111,3 +111,8 @@
 .sp-run:empty{display:none}.sp-run{margin-top:12px}
 #sp-keys.vs-pop{width:min(400px,92vw)!important;max-height:none!important;overflow:visible!important}
 .sp .vs-help[data-err]{color:var(--vs-bad)}
+.sp-make{min-width:152px}
+.sp-make .sp-spin{display:none!important;width:14px;height:14px;border:2px solid rgba(28,18,11,.3)!important;border-top-color:var(--vs-clay-ink)!important}
+.sp-make.is-making .sp-spin{display:inline-block!important}.sp-make.is-making .vs-i{display:none}
+.sp-make[aria-disabled="true"]{cursor:not-allowed}.sp-make.is-making{opacity:1;cursor:progress}
+@media (prefers-reduced-motion:reduce){.sp-make .sp-spin{animation:vs-pulse 1.4s ease-in-out infinite;border-right-color:var(--vs-clay-ink)}}
