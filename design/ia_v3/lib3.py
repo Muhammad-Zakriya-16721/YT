@@ -64,7 +64,7 @@ def bar2(vtitle, states, cur, extra_chip='', counts=None, adv=True):
     return ('<div class="b2"><div class="pl" style="--p:%s"><i></i></div><div class="in">'
             '<div class="vt"><a href="#" class="back" aria-label="Back to Home">%s Home</a><h2 title="%s">%s</h2>%s</div>'
             '<nav class="steps" role="tablist" aria-label="Steps of this video">%s<i class="ind" data-pad="6"></i></nav><div class="sp"></div>'
-            '<div class="stat"><b>%d</b>/8</div>%s</div></div>') % ('%.3f' % (n_done / 8), ic('arrL', 14), vtitle, vtitle, extra_chip, tabs, n_done, advb)
+            '<div class="stat"><b>%d</b> of 8 done</div>%s</div></div>') % ('%.3f' % (n_done / 8), ic('arrL', 14), vtitle, vtitle, extra_chip, tabs, n_done, advb)
 
 
 def footer(done, missing, state='ready', nxt='Scenes', why=None, label=None, back=True, combo=None):
@@ -88,7 +88,7 @@ def page(name, title, body, *, g=None, vid=True, states=None, cur=None, gfrom=No
          pops='', banner='', sw_open=False, plus_open=False, saved='Saved 14:31', chip_extra='', bar=True, body_attr='', counts=None, adv=True, css=''):
     b2 = bar2(vtitle, states, cur, chip_extra, counts, adv) if (vid and states) else ''
     top = bar1(g, vid, vtitle, saved, sw_open, plus_open) if bar else ''
-    if b2 and cur in HINTS and not banner:
+    if b2 and cur in HINTS and not banner and 'stopped' not in saved and 'Reconnecting' not in saved:
         b2 += '<div class="hintbar"><span style="color:var(--vs-info)">%s</span><span><b>What is next</b> &nbsp;%s</span><div class="sp"></div><button class="mini">Why this order?</button><button class="vs-ibtn vs-ibtn--sm" aria-label="Hide hints for this video">%s</button></div>' % (ic('info', 14), HINTS[cur], ic('close', 13))
     doc = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
            '<title>%s</title><link rel="stylesheet" href="%sui.css"><link rel="stylesheet" href="ia.css"><link rel="stylesheet" href="v3.css">%s</head>'
@@ -114,8 +114,8 @@ def sel(id_, label, opts, cur=0, opened=False):
             '<span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">%s</div></div>') % (id_, ' data-autoopen' if opened else '', label, o)
 
 def sw_(label, on=True, sub=''):
-    return ('<label class="vs-switch trow"><input type="checkbox" role="switch"%s><span class="vs-switch__track"></span><span><b style="font-weight:400">%s</b>%s</span></label>' % (
-        ' checked' if on else '', label, ('<small class="faint" style="display:block;font-size:11.5px">%s</small>' % sub) if sub else ''))
+    return ('<label class="vs-switch trow"><input type="checkbox" role="switch"%s><span class="vs-switch__track"></span><span><b style="font-weight:400">%s</b> <span class="mono faint" style="font-size:11px">%s</span>%s</span></label>' % (
+        ' checked' if on else '', label, 'On' if on else 'Off', ('<small class="faint" style="display:block;font-size:11.5px">%s</small>' % sub) if sub else ''))
 
 def tip(t):
     return '<button class="ihelp" aria-label="What is this?" data-vs-tip="%s">%s</button>' % (t, ic('info', 13))

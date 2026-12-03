@@ -62,8 +62,7 @@ def scene_inspector():
 <div class="opt"><div class="flex1"><b>Hidden preamble: strict JSON</b><small>not shown in the app; stops the AI adding commentary</small></div></div>
 <div class="opt"><div class="flex1"><b>Hidden preamble: image AI</b><small>aspect, no text, look block; used for picture prompts</small></div></div></div>
 <div class="row" style="margin:12px 0"><button class="vs-btn vs-btn--primary">%s Copy instructions</button><button class="vs-btn vs-btn--secondary">%s Copy blank JSON template</button></div>
-<div class="vs-cap" style="margin:18px 0 8px">Preview of what is copied</div><div class="code x" style="min-height:220px"><span class="c">// hidden preamble (not shown in the app, copied)</span>
-Reply with one JSON object and nothing else.
+<div class="vs-cap" style="margin:18px 0 8px">Preview of what is copied</div><div class="code x" style="min-height:220px"><span class="c">// [hidden preamble: 2 lines, added when you copy]</span>
 
 <span class="c">// task</span>
 Fill the settings for beat 3: &ldquo;A chorobates&rdquo;.
@@ -76,9 +75,9 @@ Fill the settings for beat 3: &ldquo;A chorobates&rdquo;.
     scenes('V3_19_inspector_scene', pops=pops)
 
 def render_inspector():
-    rows = [('quality.resolution', '1080p', '1080p', False), ('quality.crf', '20', '18', True), ('audio.loudness_lufs', '-16', '-14', True), ('subtitles.burn_in', 'true', 'true', False), ('fade.in_out', 'false', 'true', True)]
+    rows = [('quality.crf', '20', '18', True), ('audio.loudness_lufs', '-16', '-14', True), ('fade.in_out', 'false', 'true', True)]
     tr = ''.join('<tr><td class="mono">%s</td><td class="mono mute">%s</td><td class="mono" style="color:%s">%s</td></tr>' % (k, a, 'var(--vs-clay2)' if c else 'var(--vs-mute)', b) for k, a, b, c in rows)
-    body = '''<div class="vs-cap">Changes vs saved &middot; 3</div><table class="tbl" style="margin-top:8px"><tr><th>Setting</th><th>Saved</th><th>Now</th></tr>%s</table>
+    body = '''<div class="vs-cap">Changes vs saved &middot; 3</div><table class="tbl" style="margin-top:8px"><tr><th>Setting</th><th>Saved</th><th>Now</th></tr>%s</table><div class="faint" style="font-size:12px;margin-top:6px">2 unchanged settings hidden. <a href="#" style="color:var(--vs-clay2)">Show all</a></div>
 <div class="vs-cap" style="margin:20px 0 8px">Versions</div><div class="rows"><div class="qrow"><span style="color:var(--vs-clay)">%s</span><span class="flex1">Now (unsaved)</span><span class="faint mono">14:40</span></div><div class="qrow"><span class="faint">%s</span><span class="flex1">Draft 1 settings</span><span class="faint mono">14:31</span><button class="mini">Restore</button></div><div class="qrow"><span class="faint">%s</span><span class="flex1">Preset &ldquo;YouTube 1080p&rdquo;</span><span class="faint mono">2 Dec</span><button class="mini">Load</button></div></div>
 <div class="faint" style="font-size:12px;margin-top:10px">History keeps the last 20 versions of this section for this video. Presets are shared between videos.</div>''' % (tr, ic('edit', 14), ic('history', 14), ic('star', 14))
     pops = inspector('Render settings', 'Render &middot; 3 changes', 'History', body, chg=3, width=480)

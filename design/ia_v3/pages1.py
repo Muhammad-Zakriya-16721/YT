@@ -31,7 +31,7 @@ def home():
 <div class="faint" style="font-size:12px;margin-top:10px">Row menu: Open at step &middot; Duplicate as blank script &middot; Archive &middot; Delete (asks to confirm, 8 s undo). <kbd>/</kbd> search &nbsp;<kbd>N</kbd> new &nbsp;<kbd>&uarr;&darr;</kbd> select &nbsp;<kbd>Enter</kbd> open</div>
 </div></div>
 <div class="col side"><div class="vs-cap">Start something</div>
- <div class="stack" style="margin-top:10px"><button class="vs-btn vs-btn--primary" style="height:40px;justify-content:flex-start">%(vid)s New video</button><button class="vs-btn vs-btn--secondary" style="height:40px;justify-content:flex-start">%(short)s New short (9:16)</button></div>
+ <div class="stack" style="margin-top:10px"><button class="vs-btn vs-btn--secondary" style="height:40px;justify-content:flex-start">%(vid)s New video</button><button class="vs-btn vs-btn--secondary" style="height:40px;justify-content:flex-start">%(short)s New short (9:16)</button></div>
  <p class="faint" style="font-size:12px;margin:8px 0 0">Both open a blank Script step. Nothing is reused.</p>
  %(c1)s<div class="rows" style="margin-top:8px">
   <a href="#" class="sl"><span class="sli">%(voice)s</span><span class="t"><b>Voices</b><small>3 voices &middot; default Narrator v2</small></span></a>
@@ -51,7 +51,7 @@ def video_home():
             ('Review', L, 'AI checks every beat, then you check all', 'Preview'), ('Render', L, 'Draft first, then final', 'Preview'), ('Package', L, 'Title, description, chapters, credits, AI-use list', 'Preview')]
     rows = ''
     for i, (n, s, d, a) in enumerate(info):
-        act = ('<button class="vs-btn vs-btn--primary vs-btn--sm">Continue %s</button>' % ic('arrR', 13)) if a is None else \
+        act = ('<button class="vs-btn vs-btn--secondary vs-btn--sm">Continue %s</button>' % ic('arrR', 13)) if a is None else \
               ('<button class="vs-btn vs-btn--ghost vs-btn--sm">%s</button>' % a) + ('' if s != L else '')
         ex = ''
         if s == C:
@@ -66,10 +66,10 @@ def video_home():
 <div class="panel" style="border-color:rgba(208,138,92,.5)"><div class="row"><div class="flex1"><div class="vs-cap" style="color:var(--vs-clay2)">Next best action</div><div style="font:500 20px/1.3 var(--vs-serif);margin-top:4px">Add media to 5 beats, then fix 1 AI label</div>
 <div class="mute" style="margin-top:2px">About 10 minutes. 3 of the 5 can be done in one click (search again for all).</div></div>
 <div style="display:grid;gap:6px"><button class="vs-btn vs-btn--primary" style="height:38px;padding:0 18px">Continue: Scenes %(arr)s</button><button class="vs-btn vs-btn--secondary vs-btn--sm">%(sp)s Search all missing</button></div></div>
-<div class="pbar live" style="margin-top:14px;--p:.43"><i></i></div><div class="mono faint" style="font-size:11.5px;margin-top:5px">3 of 8 steps &middot; 40%% of the work</div></div>
+<div class="pbar live" style="margin-top:14px;--p:.43"><i></i></div><div class="mono faint" style="font-size:11.5px;margin-top:5px">3 of 8 steps done</div></div>
 %(c4)s<div>%(rows)s</div></div></div>
 <div class="col side"><div class="vs-cap">This video</div>
-<dl class="kv" style="margin-top:10px"><dt>Narrator</dt><dd>Narrator v2 %(i1)s</dd><dt>Look</dt><dd>Engraved sepia</dd><dt>Subtitles</dt><dd class="faint">not chosen</dd><dt>Length</dt><dd class="mono">1:24 est.</dd><dt>Output</dt><dd>16:9 draft</dd></dl>
+<dl class="kv" style="margin-top:10px"><dt>Narrator</dt><dd>Narrator v2 %(i1)s</dd><dt>Look</dt><dd>Engraved sepia</dd><dt>Subtitles</dt><dd class="faint">not chosen</dd><dt>Length</dt><dd class="mono">~3:40 est.</dd><dt>Output</dt><dd>16:9 draft</dd></dl>
 <div class="mute" style="font-size:12px;margin-top:6px">Click a value to change it. Changing the voice marks clips stale.</div>
 %(c5)s<div class="hint"><span style="color:var(--vs-warn)">%(warn)s</span><div><b style="font-weight:500">Beat 7 has no AI label</b><div class="faint" style="font-size:12px">Needed before Review. <a href="#" style="color:var(--vs-clay2)">Fix in Scenes</a></div></div></div>
 <div class="hint"><span style="color:var(--vs-info)">%(info)s</span><div><b style="font-weight:500">3 clips not heard back</b><div class="faint" style="font-size:12px">Optional now. Review asks again. <a href="#" style="color:var(--vs-clay2)">Listen through</a></div></div></div>
@@ -92,7 +92,7 @@ def script_step():
  <button class="mini">%(cl)s Paste from clipboard</button><button class="mini">%(up)s Open .txt / .md</button><button class="mini adv2">%(br)s Paste JSON</button></div>
 <p class="lead">Paste or write the whole script. A blank line starts a new paragraph; each paragraph gets one voice clip. Text can still be edited later.</p>
 <div class="ed2"><div class="pgs">%(ed)s<div class="pg2" style="opacity:.55"><span class="pn"></span><p class="faint" style="font-size:16px">Keep typing, or paste more. A blank line makes a new paragraph.</p></div></div>
- <div class="bar"><span>548 words</span><span>12 paragraphs (5 shown)</span><span>~3:40 spoken</span><div class="sp"></div><span style="color:var(--vs-warn)">1 hint</span><button class="vs-btn vs-btn--ghost vs-btn--sm">Clean quotes &amp; spaces</button><button class="vs-btn vs-btn--ghost vs-btn--sm">Split long paragraphs&hellip;</button></div></div>
+ <div class="bar" style="white-space:nowrap;overflow:hidden"><span>548 words</span><span>12 paragraphs (5 shown)</span><span>~3:40</span><div class="sp"></div><span style="color:var(--vs-warn)">%(wr)s 1 hint</span><button class="vs-btn vs-btn--secondary vs-btn--sm">Clean quotes &amp; spaces</button><button class="vs-btn vs-btn--secondary vs-btn--sm">Split long paragraphs&hellip;</button></div></div>
 </div></div>
 <div class="col side"><div class="vs-cap">About this video</div><div class="stack" style="margin-top:12px;gap:16px">%(t)s
  <div>%(c1)s%(fmt)s</div>%(v)s
@@ -100,7 +100,7 @@ def script_step():
  <p class="faint" style="font-size:12px;margin:8px 0 0">The Look step comes after Voice and defines the picture style used in every AI prompt. Change both later; clips and prompts go stale with a warning.</p>
  <div class="line"></div>%(c2)s<ol class="nx"><li>The video is created and saved to Drive.</li><li>You land on Voice with the paragraphs ready.</li><li>Make clips one by one or all at once, then continue.</li></ol>
  <div style="margin-top:14px"><button class="mini adv2">%(sl)s Script settings: splitting, pause rules, pronunciation</button></div></div></div>''' % dict(
-        cl=ic('copy', 14), up=ic('upload', 14), br=ic('braces', 14), ed=ed, t=fld('ttl', 'Title (working name)', 'Aqueducts of Rome'), c1=cap('Format', 0, 6), fmt=seg(['16:9 video', '9:16 short'], 0, 'Format', 100, True),
+        cl=ic('copy', 14), up=ic('upload', 14), br=ic('braces', 14), ed=ed, wr=ic('warn', 13), t=fld('ttl', 'Title (working name)', 'Aqueducts of Rome'), c1=cap('Format', 0, 6), fmt=seg(['16:9 video', '9:16 short'], 0, 'Format', 100, True),
         v=sel('svoice', 'Narrator voice', ['Narrator v2 &middot; default', 'Narrator v1', 'Soft documentary', 'Make a new voice&hellip;']),
         look=sel('slook', 'Starting look (refined in the Look step)', ['Engraved sepia', 'Marble daylight', 'Blueprint', 'Decide later']), c2=cap('What happens when you press Start', 0, 4), sl=ic('sliders', 14))
     foot = footer('Script: 12 paragraphs, 548 words', 'Nothing yet is created. Start process makes the video and opens Voice.', 'ready', label='Start process', back=False)
@@ -132,14 +132,14 @@ def voice_step(name='V3_04_voice', pops='', banner='', saved='Saved 14:31', off=
 <div class="row" style="margin-top:8px"><button class="mini">%(rec)s New voice&hellip;</button><button class="mini">%(fo)s Open voice library</button></div><p class="faint" style="font-size:12px;margin:6px 0 0">Changing the voice marks all clips stale; you choose when to remake.</p>
 %(c3)s<div class="panel" style="padding:14px"><div class="row" style="gap:12px"><svg viewBox="0 0 36 36" style="width:40px;height:40px"><circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255,244,228,.1)" stroke-width="3"/><circle cx="18" cy="18" r="14" fill="none" stroke="var(--vs-ok)" stroke-width="3" stroke-linecap="round" stroke-dasharray="80.7 88" transform="rotate(-90 18 18)"/></svg>
 <div><b style="font-weight:500">11 of 12 clips ready</b><div class="faint" style="font-size:12px">1 remaking, about 20 s</div></div></div><div class="pbar live" style="margin-top:12px;--p:.92"><i></i></div></div>
-%(c4)s<div class="panel" style="padding:4px 12px"><div class="qrow"><span style="color:var(--vs-clay)">%(rt2)s</span><span class="flex1">Para 7 &middot; remaking</span><span class="mono faint">0:07</span></div><div class="qrow"><span class="faint">%(chk0)s</span><span class="flex1">Para 12 &middot; done</span><span class="mono faint">0:11</span></div></div>
+%(c4)s<div class="panel" style="padding:4px 12px"><div class="qrow"><span style="color:var(--vs-clay)">%(rt2)s</span><span class="flex1">Para 7 &middot; remaking</span><span class="mono faint">0:07</span></div><div class="qrow"><span style="color:var(--vs-ok)">%(chk)s</span><span class="flex1">Para 12 &middot; done</span><span class="mono faint">0:11</span></div></div>
 <dl class="kv" style="margin-top:16px"><dt>This clip</dt><dd class="mono">~14.6 s</dd><dt>Whole script</dt><dd class="mono">~3:40</dd><dt>Heard back</dt><dd class="mono">9 of 12</dd></dl>
 <div style="margin-top:14px"><button class="mini adv2">%(sl)s Voice advanced (all options)</button></div></div></div>''' % dict(
         items=items, ed=ic('edit', 14), sl=ic('sliders', 14), play=ic('play', 18), wf=wf, spd='<span class="chip-x">1x</span>', d=dis, pl=ic('play', 13), rt=ic('retry', 13), ls=ic('wave', 13),
         c1=cap('Heard back', 20, 8), heard=seg(['Sounds right', 'Redo this one', 'Not heard yet'], 2, 'Heard back', 120), c2=cap('Takes of this paragraph', 22, 8), chk=ic('check', 15), chk0=ic('unreviewed', 15),
         vsel=sel('vsel', 'Voice', ['Narrator v2<small>Default, warm &middot; 62 min samples &middot; 4 videos</small>', 'Narrator v1', 'Soft documentary', 'Make a new voice&hellip;']), rec=ic('rec', 13), fo=ic('folder', 13),
         c3=cap('Progress', 22, 8), c4=cap('Queue', 22, 8), rt2=ic('retry', 14))
-    foot = footer('12 clips made, 9 heard back', 'Nothing blocks you. 3 clips not heard (optional).', 'ready', nxt='Look', combo='Make rest, then listen through')
+    foot = footer('11 of 12 clips ready, 9 heard back', '1 clip is remaking. 3 not heard yet (optional).', 'blocked', nxt='Look', why='Next unlocks when no clip is remaking', combo='Make rest, then listen through')
     if off:
         body = body.replace('Remaking with Narrator v2','Status unknown while offline').replace('1 remaking, about 20 s','1 clip: status unknown (offline)').replace('Para 7 &middot; remaking','Para 7 &middot; unknown').replace('Old take plays until the new one is ready','No countdown while the server cannot be reached')
     page(name, 'Voice', body, states=[D, C, 'todo', L, L, L, L], cur='Voice', sfrom='Script', gfrom='home', foot=foot, pops=pops, banner=banner, saved=saved, counts={'Voice': '11/12'})
@@ -162,7 +162,7 @@ def switcher():
     pops = '''<div class="menu3" style="left:150px;top:46px;width:420px"><div class="vs-field" style="margin:4px 4px 6px"><input class="vs-field__ctl" placeholder=" " id="sq" style="height:36px;padding:9px 12px 0"><label class="vs-field__label" for="sq" style="top:8px">Find a video</label><i class="vs-field__line"></i></div>
 %s</div>
 <div class="menu3" style="left:588px;top:46px;width:270px;animation-delay:80ms;display:none"></div>''' % ''.join(
-        '<div class="mi"%s><span style="color:var(--vs-%s)">%s</span><div class="flex1"><b>%s</b><small>%s</small></div><span class="sub"><a>Home</a><a>%s</a></span></div>' % (' data-hl' if i == 0 else '', c, glyph(g).replace('class="g ', 'style="width:18px;height:18px" class="g '), t, s, l)
+        '<div class="mi"%s><span style="color:var(--vs-%s)">%s</span><div class="flex1"><b>%s</b><small>%s</small></div><span class="sub"><a>Video home</a><a>%s</a></span></div>' % (' data-hl' if i == 0 else '', c, glyph(g).replace('class="g ', 'style="width:18px;height:18px" class="g '), t, s, l)
         for i, (t, s, c, g, l) in enumerate([('Aqueducts of Rome', 'Current &middot; Scenes', 'clay', 'prog', 'Scenes'), ('How the Pantheon dome stays up', 'Voice &middot; 3 to hear &middot; opens at Voice', 'clay', 'prog', 'Voice'),
         ('Byzantine fire: what we know', 'Scenes &middot; needs attention', 'warn', 'attn', 'Scenes'), ('Short: Concrete that heals', 'Package &middot; 3 of 5 checks', 'clay', 'prog', 'Package'), ('Roman roads: the 400,000 km myth', 'Published', 'ok', 'done', 'Home')]))
     pops += '''<div class="menu3" style="left:588px;top:46px;width:300px;display:none"></div>'''
