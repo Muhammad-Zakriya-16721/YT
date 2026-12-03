@@ -4,7 +4,7 @@
 --text:#ebe6dd;--mute:#aea89b;--faint:#948e82;--clay:#d08a5c;--clay2:#e6b48f;--clay-soft:rgba(208,138,92,.14);--ok:#93b57a;--warn:#d6a24a;--bad:#d4695a;--info:#8fb0c9;
 --ui:"Inter","SF Pro Text","Segoe UI",system-ui,sans-serif;--serif:"Iowan Old Style","Charter","Source Serif 4",Georgia,"DejaVu Serif",serif;--mono:"JetBrains Mono","SF Mono",ui-monospace,"DejaVu Sans Mono",monospace;
 --e-out:cubic-bezier(.2,.8,.2,1);--r1:6px;--r2:8px;--r3:12px;
-color:var(--text);font:13px/1.45 var(--ui);padding:8px 2px 40px;max-width:1500px;margin:0 auto}
+color:var(--text);font:13px/1.45 var(--ui);padding:8px 2px 40px;width:100%;box-sizing:border-box}
 .studio *{box-sizing:border-box}
 .studio :focus-visible{outline:2px solid var(--clay2);outline-offset:2px;border-radius:var(--r1)}
 .studio .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -51,7 +51,7 @@ color:var(--text);font:13px/1.45 var(--ui);padding:8px 2px 40px;max-width:1500px
 .studio .cards{display:flex;flex-direction:column;gap:12px}
 .studio .card{background:var(--raise);border:1px solid var(--line);border-radius:var(--r3);padding:16px;position:relative;transition:border-color .2s}
 .studio .card.sel{border-color:var(--clay)}
-.studio .card .row{display:grid;grid-template-columns:minmax(0,1fr) 270px minmax(190px,240px);gap:16px;align-items:start}
+.studio .card .row{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,26vw,460px) clamp(190px,16vw,300px);gap:16px;align-items:start}
 .studio .card h2{font:600 14px var(--mono);margin:0 0 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .studio .card h2 .t{font-weight:400;color:var(--faint)}
 .studio .quote{font:17px/1.4 var(--serif);margin:2px 0 10px;color:var(--text)}

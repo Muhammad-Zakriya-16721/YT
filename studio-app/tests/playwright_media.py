@@ -19,6 +19,10 @@ from playwright.sync_api import sync_playwright
 checks, errors = [], []
 def check(name, ok, extra=""):
     checks.append((name, ok)); print(("PASS " if ok else "FAIL ") + name, extra)
+def fills(pg, vw):
+    """Rightmost content edge (cards, header buttons, tabs, inputs) must reach vw-48; reports the number."""
+    r = pg.evaluate("Math.max(...[...document.querySelectorAll('.studio .card, .studio .tools, .gradio-container button, .gradio-container input, .gradio-container .tab-wrapper, .gradio-container [role=tablist]')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().right))")
+    return r, r >= vw - 48 or vw > 1800
 def overflow(pg): return pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
 def msg_has(pg, text, t=40000): pg.wait_for_function("t => document.querySelector('#mc-msg') && document.querySelector('#mc-msg').innerText.includes(t)", arg=text, timeout=t)
 with sync_playwright() as pw:
@@ -33,7 +37,7 @@ with sync_playwright() as pw:
     check("a card per beat", pg.locator(".card").count() == len(I), str(pg.locator(".card").count()))
     check("strip + progress", f"0 of {len(I)} beats have your media" in pg.locator("#mc-strip").inner_text() and pg.locator("#mc-prog").get_attribute("aria-valuemax") == str(len(I)))
     check("empty cards: dashed drop zone + chip with icon and word", pg.locator(".card[data-beat='1'] .drop").inner_text().startswith("↑ Drop or choose") and "needs media" in pg.locator(".card[data-beat='1'] .chip").first.inner_text())
-    pg.screenshot(path=os.path.join(OUT, "cards_empty_1440.png")); check("1440 no overflow (empty)", not overflow(pg))
+    pg.screenshot(path=os.path.join(OUT, "cards_empty_1440.png")); check("1440 no overflow (empty)", not overflow(pg)); check("1440 fills width", fills(pg, 1440)[1], str(fills(pg, 1440)[0]))
     # upload by the file chooser
     c1 = pg.locator(".card[data-beat='1']")
     c1.locator("input[type=file]").set_input_files(F.png(src, "a.png", "1920x1080")); msg_has(pg, "image added"); time.sleep(0.8)
@@ -60,7 +64,7 @@ with sync_playwright() as pw:
     c3 = pg.locator(".card[data-beat='3']"); c3.locator("summary", has_text="title card or a diagram").click(); c3.locator("input[data-f=c_title]").fill("Pont du Gard"); c3.get_by_role("button", name="Use this title card").click()
     msg_has(pg, "title card set", 15000); time.sleep(1)
     check("title card shows a rendered preview", c3.locator(".hatch img").count() == 1 and S.sections["visual_plan"].beats[2].show == "card")
-    pg.screenshot(path=os.path.join(OUT, "cards_filled_1440.png"))
+    pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=os.path.join(OUT, "cards_filled_1440.png"))
     # look + tool change every prompt
     pg.locator("#mc-look").fill("painterly film still"); pg.locator("#mc-look").press("Tab"); time.sleep(1.5)
     check("Look is in every prompt", "painterly film still" in pg.locator(".card[data-beat='4'] .promptbox").inner_text() and S.media_prefs()["look"] == "painterly film still")
@@ -75,9 +79,13 @@ with sync_playwright() as pw:
     check("1440 no overflow (filled)", not overflow(pg))
     # 1100 px (the Colab iframe is about this wide)
     pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(1); pg.evaluate("window.scrollTo(0,0)")
-    check("1100 no overflow", not overflow(pg)); pg.screenshot(path=os.path.join(OUT, "cards_filled_1100.png"))
+    check("1100 no overflow", not overflow(pg)); check("1100 fills width", fills(pg, 1100)[1], str(fills(pg, 1100)[0])); pg.screenshot(path=os.path.join(OUT, "cards_filled_1100.png"))
     time.sleep(2); pg.locator(".card[data-beat=\"1\"]").screenshot(path=os.path.join(OUT, "card_1100.png"), timeout=60000)
     pg.locator(".card[data-beat='2']").screenshot(path=os.path.join(OUT, "card_clip_1100.png"))
+    pg.set_viewport_size({"width": 1920, "height": 1000}); time.sleep(1); pg.evaluate("window.scrollTo(0,0)")
+    check("1920 no overflow", not overflow(pg)); pg.screenshot(path=os.path.join(OUT, "cards_filled_1920.png"))
+    pg.get_by_role("tab", name="Script").click(); time.sleep(0.5); pg.screenshot(path=os.path.join(OUT, "tab_script_1920.png")); pg.get_by_role("tab", name="Visuals").click()
+    pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(0.5)
     # reload keeps everything (state is server-side)
     pg.reload(); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector(".card[data-beat='1']", timeout=20000); time.sleep(1)
     check("reload shows the same cards", "2 of" in pg.locator("#mc-strip").inner_text() and pg.locator(".card[data-beat='2'] video").count() == 1, pg.locator("#mc-strip").inner_text())

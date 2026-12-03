@@ -11,7 +11,9 @@ from .session import Session, split_paragraphs, whole_number
 
 CSS = """
 :root{--bg:#171614;--panel:#201f1c;--text:#ebe6dd;--muted:#a39d92;--accent:#d08a5c}
-.gradio-container{background:var(--bg)!important;color:var(--text);max-width:1280px!important}
+.gradio-container{background:var(--bg)!important;color:var(--text);max-width:none!important;width:100%!important;margin:0!important}
+@media (min-width:1800px){.gradio-container{max-width:1700px!important;margin:0 auto!important}}
+html,body,gradio-app,main{width:100%;max-width:none}
 h1,h2,h3{font-family:Charter,'Iowan Old Style',Georgia,serif;font-weight:500}
 .err{color:#e07a6a}.ok{color:#8fbf8f}
 """ + visuals_ui.CSS + media_ui.CSS
@@ -49,7 +51,7 @@ def build(root, S: Session, models=None):
         return [[i + 1, q["text"][:70] + ("…" if len(q["text"]) > 70 else ""), p["audio"], p["check"], p["subs"],
                  f"{p['duration']:.1f}s" if p["duration"] else ""] for i, (q, p) in enumerate(zip(S.project["paragraphs"], snap["paragraphs"]))]
 
-    with gr.Blocks(title="Voice Studio") as demo:
+    with gr.Blocks(title="Voice Studio", fill_width=True) as demo:
         gr.Markdown("# Voice Studio")
         with gr.Row():
             video_pick = gr.Dropdown(list_videos(root), label="Open video", scale=3, allow_custom_value=False)
