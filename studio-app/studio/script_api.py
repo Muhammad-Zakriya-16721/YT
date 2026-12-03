@@ -71,8 +71,22 @@ def count(text):
 
 
 def _channels(root):
+    """[{name, next}]: next = the lowest unused episode number for that channel (a starting value, the person can change it)."""
     base = os.path.join(root, "channels")
-    return sorted(n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n))) if os.path.isdir(base) else []
+    out = []
+    for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        d = os.path.join(base, n)
+        if not os.path.isdir(d):
+            continue
+        used = set()
+        for v in os.listdir(d):
+            if v.startswith("EP") and v[2:4].isdigit():
+                used.add(int(v[2:4]))
+        k = 1
+        while k in used:
+            k += 1
+        out.append({"name": n, "next": k})
+    return out
 
 
 def _voices(S):
@@ -274,7 +288,7 @@ def make(S, a):
         eng.redo(i, "audio")
     _clear_after_redo(S, i)
     eng.start()
-    return {"ok": True, "toast": {"kind": "info", "text": f"Making audio for paragraph {i + 1}."}}
+    return {"ok": True}
 
 
 def make_all(S, a):
@@ -286,7 +300,31 @@ def make_all(S, a):
         if not q.get("audio_file"):
             _clear_after_redo(S, i)
     eng.start()
-    return {"ok": True, "toast": {"kind": "info", "text": "Making audio for every paragraph that has none."}}
+    return {"ok": True}
+
+
+def script_json(S, a):
+    return {"ok": True, "text": S.get_json("script")}
+
+
+def paste(S, a):
+    """Apply pasted JSON for the script section. Same rules as before (the paragraph COUNT is fixed); changed paragraphs lose their audio, so remember they were stale."""
+    before = [(q.get("audio_file"), q.get("duration"), q["text"]) for q in S.project["paragraphs"]]
+    lines = S.apply_paste(a.get("text") or "", default_section="script", strict_section=True)
+    ui = _ui(S)
+    for i, (had, dur, old) in enumerate(before):
+        q = S.project["paragraphs"][i]
+        if q["text"] != old:
+            ui["undo"][str(i)] = old
+            ui["heard"].pop(str(i), None)
+            if had and not q.get("audio_file"):
+                ui["stale"][str(i)] = {"dur": round(dur, 1) if dur else None, "at": time.strftime("%H:%M")}
+    _save_ui(S, ui)
+    return {"ok": True, "toast": {"kind": "ok", "text": "; ".join(lines) or "Applied."}}
+
+
+def ai_docs(S, a):
+    return {"ok": True, "text": S.docs("script")}
 
 
 def pause(S, a):
@@ -315,7 +353,7 @@ def act(S, root, a):
         if not S.dir:
             raise Bad("Open or create a video first.")
         fn = {"edit": lambda: edit(S, a), "undo": lambda: undo(S, a), "heard": lambda: heard(S, a), "select": lambda: select(S, a), "make": lambda: make(S, a),
-              "make_all": lambda: make_all(S, a), "pause": lambda: pause(S, a), "stop": lambda: stop(S, a)}.get(op)
+              "make_all": lambda: make_all(S, a), "paste": lambda: paste(S, a), "script_json": lambda: script_json(S, a), "ai": lambda: ai_docs(S, a), "pause": lambda: pause(S, a), "stop": lambda: stop(S, a)}.get(op)
         if fn is None:
             raise Bad(f"unknown action {op!r}")
         r = fn()

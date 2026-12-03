@@ -7,12 +7,14 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
-from . import theme as theme_mod, home_ui
+from . import theme as theme_mod, home_ui, script_ui
 from .session import Session, split_paragraphs, whole_number
 
+KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
+KIT_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.js"), encoding="utf-8").read()
 CSS = theme_mod.css() + """
 .err{color:#e07a6a}.ok{color:#8fbf8f}.hide{display:none!important}
-""" + visuals_ui.CSS + media_ui.CSS
+""" + visuals_ui.CSS + media_ui.CSS + KIT_CSS + script_ui.CSS
 
 
 SHELL_JS = """() => { window.studioPaste = () => { const a = document.querySelector('#paste-panel'); if (!a) return; const show = !a.classList.contains('shown') || !a.querySelector('.label-wrap.open'); a.classList.toggle('shown', show); const h = a.querySelector('.label-wrap'); if (h) { const open = h.classList.contains('open'); if (show !== open) h.click(); } if (show) a.scrollIntoView({behavior: 'smooth', block: 'center'}); };
@@ -45,13 +47,6 @@ def build(root, S: Session, models=None):
         if not S.dir:
             raise ValueError("open or create a video first (top of the page)")
 
-    def table_rows():
-        if not S.dir:
-            return []
-        snap = S.engine.snapshot()
-        return [[i + 1, q["text"][:70] + ("…" if len(q["text"]) > 70 else ""), p["audio"], p["check"], p["subs"],
-                 f"{p['duration']:.1f}s" if p["duration"] else ""] for i, (q, p) in enumerate(zip(S.project["paragraphs"], snap["paragraphs"]))]
-
     with gr.Blocks(title="Voice Studio", fill_width=True) as demo:
         with gr.Row(elem_id="topbar"):
             gr.HTML('<span class="brand" role="button" tabindex="0" title="Home: all videos">Voice Studio</span>', elem_id="brand-html")
@@ -81,25 +76,7 @@ def build(root, S: Session, models=None):
         with gr.Tabs(elem_id="main-tabs"):
             # ------------------------------------------------ video + script
             with gr.Tab("Script"):
-                chk = visuals_ui.checklist_card()
-                with gr.Row():
-                    ch = gr.Textbox("History", label="Channel")
-                    num = gr.Number(1, precision=0, label="Number")
-                    ttl = gr.Textbox(label="Title")
-                    voice_dd = gr.Dropdown([v["id"] for v in voices.list_voices(S.shared)], label="Voice")
-                script_txt = gr.Textbox(lines=10, label="Script (blank line between paragraphs; [pause 1.5] allowed)")
-                new_btn = gr.Button("Create video", variant="primary")
-                with gr.Row():
-                    go_btn = gr.Button("Generate voice", variant="primary")
-                    pause_btn = gr.Button("Pause")
-                    stop_btn = gr.Button("Stop")
-                prog = gr.Textbox(label="Voice progress", interactive=False)
-                table = gr.Dataframe(headers=["#", "Text", "Voice", "Heard back", "Subtitles", "Length"], interactive=False)
-                with gr.Row():
-                    pn = gr.Number(1, precision=0, label="Paragraph")
-                    redo_btn = gr.Button("Redo voice")
-                    pinfo_btn = gr.Button("Paragraph info")
-                pinfo = gr.JSON(label="Paragraph info", visible=False)
+                script_ui.layout(S, root)
 
 
             # ------------------------------------------------ voices
@@ -135,6 +112,7 @@ def build(root, S: Session, models=None):
             # ------------------------------------------------ visuals
             with gr.Tab("Visuals"):
                 mui = media_ui.layout(S)
+                chk = visuals_ui.checklist_card()
                 with gr.Accordion("Search archives (optional)", open=False):
                     gr.Markdown("The archive search (museums and Wikimedia Commons) is on hold: it works as before, but your own pictures, GIFs and clips above are the main source.")
                     vis = visuals_ui.layout()
@@ -202,19 +180,6 @@ def build(root, S: Session, models=None):
                     gr.update(choices=list_videos(root), value=cur)]
         reload_btn.click(reload_sections, None, [sub_json, plan_json, render_json, pk_json, video_pick])
 
-        def do_new(c, n, t, txt, v):
-            paras = split_paragraphs(txt)
-            if not paras:
-                raise ValueError("script is empty")
-            n = whole_number(n, "Number")
-            if not (c or "").strip() or not (t or "").strip():
-                raise ValueError("channel and title are needed")
-            voice = voices.load_voice(S.shared, v) if v else None
-            S.new_video(c, n, t, paras, v, voice_sig=voices.signature(voice) if voice else None)
-            return f"Created EP{int(n):02d}: {len(paras)} paragraphs"
-        new_btn.click(_safe(do_new), [ch, num, ttl, script_txt, voice_dd], status).then(
-            lambda: gr.update(choices=list_videos(root)), None, video_pick)
-
         def do_info():
             try:
                 need_video()
@@ -224,32 +189,12 @@ def build(root, S: Session, models=None):
         info_btn.click(do_info, None, [info_pop, info_card])
         info_close.click(lambda: gr.update(visible=False), None, info_pop)
         top_paste.click(None, None, None, js="() => { window.studioPaste && window.studioPaste(); }")
-        pinfo_btn.click(_safe(lambda n: gr.update(value=(need_video(), S.info(whole_number(n, "Paragraph", 1, len(S.project["paragraphs"])) - 1))[1], visible=True)), pn, pinfo)
-
         def do_paste(t):
             return "\n".join(S.apply_paste(t))
         paste_btn.click(_safe(do_paste), paste, status)
         ai_btn.click(lambda s: S.docs(None if s == "all sections" else s), ai_sec, ai_box)
         for btn, box, sec in ((sub_ai, sub_ai_box, "subtitle_style"), (vis_ai, vis_ai_box, "scene_plan"), (pk_ai, pk_ai_box, "package")):
             btn.click(lambda s=sec: S.docs(s), None, box)
-
-        go_btn.click(_safe(lambda: (need_video(), S.engine.start(), "Started")[2]), None, status)
-        pause_btn.click(_safe(lambda: (need_video(), S.engine.request_pause(), "Pausing after this step")[2]), None, status)
-        stop_btn.click(_safe(lambda: (need_video(), S.engine.request_stop("after"), "Stopping after this paragraph")[2]), None, status)
-        def do_redo(n):
-            need_video()
-            i = whole_number(n, "Paragraph", 1, len(S.project["paragraphs"]))
-            S.engine.redo(i - 1, "audio")
-            return f"Paragraph {i} will be redone; press Generate voice"
-        redo_btn.click(_safe(do_redo), pn, status)
-
-        def tick():
-            if not S.dir:
-                return [], ""
-            s = S.engine.snapshot()
-            msg = f"{s['state']}  {int(100 * s['overall'])}%" + (f"  ({s['error']})" if s["error"] else "")
-            return table_rows(), msg
-        timer.tick(tick, None, [table, prog])
 
         def v_rows():
             return [[v["id"], "yes" if not v["needs_transcript"] else "NO", "; ".join(map(str, v.get("clip_issues") or [])) or "none"] for v in voices.list_voices(S.shared)]
@@ -263,8 +208,7 @@ def build(root, S: Session, models=None):
             v = voices.save_voice(S.shared, n, f, prompt_text=t, consent_note=c)
             voices.set_transcript(S.shared, v["id"], t, True)
             return f"Saved voice '{v['id']}'"
-        v_save.click(_safe(do_vsave), [v_file, v_name, v_consent, v_text, v_played], status).then(v_rows, None, v_list).then(
-            lambda: gr.update(choices=[v["id"] for v in voices.list_voices(S.shared)]), None, voice_dd)
+        v_save.click(_safe(do_vsave), [v_file, v_name, v_consent, v_text, v_played], status).then(v_rows, None, v_list)
 
         def do_suggest(f):
             if not (models and models.ready):
@@ -350,5 +294,5 @@ def launch(root, make_engine, models=None, shared=None, **kw):
     # those, so contact sheets and final.mp4 never showed. Allow the project folder only; anything else on disk stays refused.
     allowed = [os.path.abspath(root)] + [p for p in (kw.pop("allowed_paths", None) or [])]
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
-    demo.launch(theme=theme_mod.theme(), css=CSS, allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

@@ -23,7 +23,7 @@ assert A.act(S, root, {"op": "create", "channel": "../x", "number": 1, "title": 
 assert A.act(S, root, {"op": "create", "channel": "H", "number": 1, "title": "t", "text": "a" * 5000})["errors"]["text"]
 assert A.act(S, root, {"op": "edit", "i": 0, "text": "x"}) == {"ok": False, "error": "Open or create a video first."}
 r = A.act(S, root, {"op": "create", "channel": "History", "number": 1, "title": "Aqueducts", "text": "First paragraph here.\n\nSecond one follows.\n\nThird."})
-assert r["ok"] and r["state"]["open"] and len(r["state"]["paragraphs"]) == 3 and r["state"]["channels"] == ["History"]
+assert r["ok"] and r["state"]["open"] and len(r["state"]["paragraphs"]) == 3 and r["state"]["channels"] == [{"name": "History", "next": 2}]
 assert [p["status"] for p in r["state"]["paragraphs"]] == ["no audio"] * 3
 assert not A.act(S, root, {"op": "create", "channel": "History", "number": 1, "title": "Aqueducts", "text": "x"})["ok"]          # same video again
 # make audio for ONE paragraph only
@@ -55,6 +55,11 @@ assert A.act(S, root, {"op": "make", "i": 1})["ok"]; S.engine.join(60)
 assert A.act(S, root, {"op": "make_all"})["ok"]; S.engine.join(60)
 st = A.act(S, root, {"op": "poll"})["state"]
 assert [p["status"] for p in st["paragraphs"]] == ["to hear", "to hear", "to hear"] and st["counts"]["audio"] == 3 and st["engine"]["state"] == "done", (st["engine"], [p["status"] for p in st["paragraphs"]])
+# paste the script section: count must match; changed paragraphs become stale with Undo
+j = json.loads(A.act(S, root, {"op": "script_json"})["text"]); j["data"]["paragraphs"][2] = "Third, rewritten."
+r = A.act(S, root, {"op": "paste", "text": json.dumps(j)}); assert r["ok"] and r["state"]["paragraphs"][2]["status"] == "stale" and r["state"]["paragraphs"][2]["can_undo"], r
+j["data"]["paragraphs"].append("extra"); assert not A.act(S, root, {"op": "paste", "text": json.dumps(j)})["ok"]
+assert "script" in A.act(S, root, {"op": "ai"})["text"].lower()
 # a failing engine shows a message, per-paragraph failed state and Retry works
 class Boom:
     def __call__(self, *a, **k): raise RuntimeError("model out of memory")
