@@ -86,20 +86,20 @@ function buildCreate() {
 // ---------------------------------------------------------------- open view
 function buildOpen() {
   $('#sp-open').innerHTML = `<div class="sp-os">
-    <aside class="sp-rail" aria-label="Paragraphs"><div class="sp-rail__head"><span class="vs-cap">Paragraphs</span><span class="sp-rail__vid vs-num" id="sp-vid"></span></div>
+    <aside class="sp-rail" aria-label="Paragraphs"><div class="sp-sticky"><div class="sp-rail__head"><span class="vs-cap">Paragraphs</span><span class="sp-rail__vid vs-num" id="sp-vid"></span></div>
       <div class="sp-railsel" id="sp-railsel"></div>
       <ul class="vs-rail sp-rail__list" id="sp-list" role="listbox" aria-label="Paragraphs"><i class="sp-hl-bar" aria-hidden="true"></i></ul>
-      <div class="sp-rail__foot"><div class="vs-progress" id="sp-rp" role="progressbar" aria-label="Paragraphs with audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="vs-progress__fill" style="--p:0"></i></div><div class="sp-rail__sum vs-num" id="sp-sum" aria-live="polite"></div></div></aside>
+      <div class="sp-rail__foot"><div class="vs-progress" id="sp-rp" role="progressbar" aria-label="Paragraphs with audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="vs-progress__fill" style="--p:0"></i></div><div class="sp-rail__sum vs-num" id="sp-sum" aria-live="polite"></div></div></div></aside>
     <main class="sp-main"><header class="sp-head"><div><div class="vs-cap" id="sp-eyebrow"></div><h1 class="sp-h1" id="sp-title"></h1></div>
       <div class="sp-tools"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sp-paste" type="button"><span data-vs-icon="plus" data-size="14" style="display:none"></span>{} Paste JSON</button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sp-ai" type="button"><span data-vs-icon="copy" data-size="14"></span>Copy AI instructions</button><button class="vs-ibtn vs-ibtn--outline" id="sp-help" data-vs-popover="sp-keys" aria-expanded="false" aria-haspopup="dialog" aria-controls="sp-keys" aria-label="Keyboard shortcuts" data-vs-tip="Keyboard shortcuts">?</button></div></header>
       <div id="sp-bslot"></div>
       <section class="sp-ed" id="sp-ed" aria-label="Paragraph text"><button class="sp-nb sp-nb--prev" id="sp-prev" type="button" aria-label="Previous paragraph"></button><div class="sp-cur" id="sp-cur"></div><button class="sp-nb sp-nb--next" id="sp-next" type="button" aria-label="Next paragraph"></button></section>
       <div class="sp-foot"><div class="sp-meta vs-num" id="sp-meta" aria-live="off"></div><div class="sp-foot__btns"><span class="sp-saved" id="sp-saved" aria-live="polite"></span><button class="vs-btn vs-btn--secondary" id="sp-undo" type="button">Undo</button><button class="vs-btn vs-btn--primary sp-make" id="sp-make" type="button"><span data-vs-icon="play" data-size="14"></span><span class="vs-spinner sp-spin" aria-hidden="true"></span><span id="sp-make-l">Make audio</span></button></div></div></main>
-    <aside class="sp-panel" aria-label="Audio, heard back and estimates">
+    <aside class="sp-panel" aria-label="Audio, heard back and estimates"><div class="sp-sticky">
       <section class="sp-p1"><div class="vs-cap" id="sp-acap"></div><div class="sp-audio" id="sp-audio"></div><div class="sp-run" id="sp-run"></div></section>
       <section class="sp-p2"><div class="vs-cap sp-sec">Heard back</div><p class="sp-note">Automatic checks can miss a robotic word. Only your ear marks this.</p>
       <div class="sp-heard" id="sp-heard" role="radiogroup" aria-label="Heard back"></div><p class="sp-note" id="sp-heard-n">Changing the text clears this mark.</p></section>
-      <section class="sp-p3"><div class="vs-cap sp-sec">Estimates</div><dl class="sp-est" id="sp-est"></dl><p class="sp-note" id="sp-estnote">Rough guide, not a promise. The time to generate appears after the app has measured this GPU on a real paragraph.</p></section></aside></div>
+      <section class="sp-p3"><div class="vs-cap sp-sec">Estimates</div><dl class="sp-est" id="sp-est"></dl><p class="sp-note" id="sp-estnote">Rough guide, not a promise. The time to generate appears after the app has measured this GPU on a real paragraph.</p></section></div></aside></div>
     <div class="vs-pop vs-pop--panel" id="sp-keys" role="dialog" aria-label="Keyboard shortcuts" hidden><div class="vs-cap" style="margin-bottom:8px">Keyboard</div><dl class="sp-keys">
       <dt>↑ ↓</dt><dd>previous / next paragraph (rail focused)</dd><dt>H</dt><dd>mark “Sounds right”</dd><dt>R</dt><dd>mark “Redo this one”</dd><dt>Space</dt><dd>play / pause the audio (audio card focused)</dd><dt>← →</dt><dd>scrub ±2 s (waveform focused)</dd><dt>Ctrl+Enter</dt><dd>make audio for this paragraph</dd><dt>Undo button</dt><dd>restore the text before your last saved change</dd><dt>Esc</dt><dd>close a menu, dialog or this list</dd></dl><p class="sp-note" style="margin:8px 0 0">Single keys work when focus is not in a text box.</p></div>
     <div class="vs-modal" id="sp-dlg" hidden><div class="vs-scrim"></div><div class="vs-dialog" aria-labelledby="sp-dlg-t" aria-describedby="sp-dlg-d"><h2 id="sp-dlg-t">Paste script JSON</h2><p id="sp-dlg-d">The paragraph count must stay the same. Changed paragraphs lose their audio.</p>
@@ -124,7 +124,6 @@ function buildOpen() {
   $('#sp-ai').onclick = async () => { const r = await server.act({op: 'ai'}); if (r.ok) copyText(r.text, 'AI instructions'); };
   $('#sp-paste').onclick = async () => { const r = await server.act({op: 'script_json'}); if (r.ok) $d('sp-json').value = r.text; $d('sp-json-h').hidden = true; $d('sp-json').parentNode.removeAttribute('data-invalid'); VS.open('sp-dlg', $('#sp-paste')); };
   $d('sp-json-go').onclick = async () => { const go = $d('sp-json-go'); const r = await call({op: 'paste', text: $d('sp-json').value}, go, true); const h = $d('sp-json-h'); if (r.ok) { VS.close($d('sp-dlg')); load(true); } else { h.textContent = r.error || 'Could not apply.'; h.hidden = false; $d('sp-json').parentNode.setAttribute('data-invalid', ''); } };
-  root.addEventListener('keydown', onKey);
   buildAudio();
 }
 async function copyText(t, what) { try { await navigator.clipboard.writeText(t); toast('ok', `Copied ${what}.`); } catch (e) { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;left:0;top:0;opacity:.01'; document.body.appendChild(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { } x.remove(); toast(ok ? 'ok' : 'error', ok ? `Copied ${what}.` : 'Copy was blocked by the browser. Select the text and copy it by hand.'); } }
@@ -141,7 +140,13 @@ function onKey(e) {
   const k = e.key.toLowerCase();
   if (k === 'h' || k === 'r') { e.preventDefault(); heardSet(k === 'h' ? 'ok' : 'redo'); }
 }
-async function heardSet(mark) { const p = S.paragraphs[sel]; if (!p || !p.audio) { toast('info', 'Make the audio first, then mark it.'); return; } await call({op: 'heard', i: sel, mark: p.heard === mark ? null : mark}); }
+async function heardSet(mark) {
+  const p = S.paragraphs[sel]; if (!p || !p.audio) { toast('info', 'Make the audio first, then mark it.'); return; }
+  const next = p.heard === mark ? null : mark, prev = p.heard, was = p.status, i = sel;
+  p.heard = next; if (p.status === 'to hear' || p.status === 'heard' || p.status === 'redo') p.status = next === 'ok' ? 'heard' : next === 'redo' ? 'redo' : 'to hear';
+  S.counts.heard = S.paragraphs.filter(x => x.heard === 'ok').length; syncRail(); renderPanel();            // shown at once; the server answer confirms or reverts
+  const r = await call({op: 'heard', i, mark: next}); if (r.ok === false) { p.heard = prev; p.status = was; syncRail(); if (sel === i) renderPanel(); }
+}
 // ---------------------------------------------------------------- audio card: play/pause morph, waveform from stored peaks, scrub
 function buildAudio() {
   $('#sp-audio').innerHTML = `<div class="sp-card" id="sp-card"><div class="sp-card__row"><button class="vs-ibtn vs-ibtn--solid" id="sp-play" aria-label="Play" aria-pressed="false" type="button"><span class="vs-swap"><span data-vs-icon="play" data-size="18"></span><span data-vs-icon="pause" data-size="18"></span></span></button>
@@ -151,13 +156,14 @@ function buildAudio() {
   const play = $('#sp-play');
   play.onclick = () => { if (!audio.src) return; if (audio.paused) audio.play().catch(() => toast('error', 'The browser could not play this audio.')); else audio.pause(); };
   audio.onplay = () => setPlaying(true); audio.onpause = () => setPlaying(false); audio.onended = () => { setPlaying(false); prog(0); };
-  audio.ontimeupdate = () => prog(audio.currentTime / (audio.duration || 1));
   const w = $('#sp-wave'); let drag = false;
   const seek = e => { const r = w.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); if (audio.duration) { audio.currentTime = f * audio.duration; prog(f); } };
   w.addEventListener('pointerdown', e => { if (!audio.duration) return; drag = true; w.setPointerCapture(e.pointerId); seek(e); }); w.addEventListener('pointermove', e => { if (drag) seek(e); }); w.addEventListener('pointerup', () => drag = false);
   w.addEventListener('keydown', e => { if (!audio.duration) return; const d = {ArrowRight: 2, ArrowLeft: -2}[e.key]; if (d) { e.preventDefault(); audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + d)); prog(audio.currentTime / audio.duration); } if (e.key === ' ') { e.preventDefault(); play.click(); } });
 }
-function setPlaying(on) { playing = on; const b = $('#sp-play'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); } }
+let raf = 0;
+function tickPlay() { if (!playing) return; if (audio.duration) prog(audio.currentTime / audio.duration); raf = requestAnimationFrame(tickPlay); }
+function setPlaying(on) { playing = on; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(tickPlay); const b = $('#sp-play'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Pause' : 'Play'); } }
 function prog(f) { const w = $('#sp-wave'); if (!w) return; $('.sp-wave__f', w).style.clipPath = `inset(0 ${(1 - f) * 100}% 0 0)`; const d = audio.duration || 0; $('#sp-time').textContent = fmt(f * d) + ' / ' + fmt(d); w.setAttribute('aria-valuenow', Math.round(f * d)); w.setAttribute('aria-valuetext', fmt(f * d)); }
 function drawWave(p) {
   const w = $('#sp-wave'), peaks = p.peaks; const empty = !p.audio || !peaks;
@@ -169,15 +175,18 @@ function drawWave(p) {
 }
 // ---------------------------------------------------------------- choose a paragraph, cross-fade the editor
 let lastRendered = -1;
+let fade = null;
 function choose(i, fromRail) {
   if (!S || i < 0 || i >= S.paragraphs.length || (i === sel && lastRendered === i)) return;
-  clearTimeout(saveT); const pending = dirty ? save() : null;
-  const ed = $('#sp-ed'); const old = sel; sel = i;
-  server.act({op: 'select', i});
-  const go = () => { showPara(true); };
-  if (reduced() || !ed.animate || lastRendered < 0) go();
-  else { const a = ed.animate([{opacity: 1}, {opacity: 0}], {duration: 130, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards'}); a.onfinish = () => { go(); const b = ed.animate([{opacity: 0, transform: `translateY(${i > old ? 6 : -6}px)`}, {opacity: 1, transform: 'none'}], {duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)'}); b.onfinish = () => a.cancel(); a.cancel(); }; }
+  clearTimeout(saveT); if (dirty) save();
+  const ed = $('#sp-ed'), old = sel; sel = i;
+  const prevSel = old; server.act({op: 'select', i}).then(r => { if (r && r.ok === false) { toast('error', r.error || 'Could not switch paragraph.'); } }).catch(() => { });
+  if (fade) { fade.cancel(); fade = null; }                           // rapid arrow keys: finish the swap at once instead of queueing animations
   audio.pause(); moveBar(); markCurrent(); if (fromRail) { const li = $('#sp-i' + i); li && li.focus({preventScroll: true}); }
+  if (reduced() || !ed.animate || lastRendered < 0) { showPara(true); return; }
+  showPara(true);
+  fade = ed.animate([{opacity: .0, transform: `translateY(${i > prevSel ? 5 : -5}px)`}, {opacity: 1, transform: 'none'}], {duration: 150, easing: 'cubic-bezier(.2,.8,.2,1)'});
+  fade.onfinish = () => { fade = null; }; fade.oncancel = () => { fade = null; };
 }
 function markCurrent() { $$('.sp-item').forEach(li => { const on = +li.dataset.i === sel; li.setAttribute('aria-current', on ? 'true' : 'false'); li.setAttribute('aria-selected', on ? 'true' : 'false'); li.tabIndex = on ? 0 : -1; }); const rs = $('#sp-rs'); if (rs) { const o = $(`[data-value="${sel}"]`, rs.querySelector('.vs-list') || rs); } }
 function moveBar() { const li = $('#sp-i' + sel), bar = $('.sp-hl-bar'); if (!li || !bar) return; bar.style.transform = `translateY(${li.offsetTop}px)`; bar.style.height = li.offsetHeight + 'px'; }
@@ -204,7 +213,7 @@ function renderPanel() {
   if (p.status === 'generating') { const wk = $('.vs-working', note); VS.working(wk, true); }
   const h = $('#sp-heard'), opts = [['ok', 'Sounds right', 'H'], ['redo', 'Redo this one', 'R'], [null, 'Not heard yet', '']];
   h.innerHTML = opts.map(([v, l, k]) => { const on = !!p.audio && (p.heard || null) === v; return `<button class="sp-opt" role="radio" aria-checked="${on}" data-v="${v || ''}" type="button"${p.audio || v === null ? '' : ' aria-disabled="true"'}><span class="sp-opt__box" aria-hidden="true">${VS.icon('check', 13)}</span><span>${l}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`; }).join('');
-  $$('.sp-opt', h).forEach(b => b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') { toast('info', 'Make the audio first, then mark it.'); return; } call({op: 'heard', i: sel, mark: b.dataset.v || null}); });
+  $$('.sp-opt', h).forEach(b => b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') { toast('info', 'Make the audio first, then mark it.'); return; } { const cur = S.paragraphs[sel].heard; if (b.dataset.v) heardSet(b.dataset.v); else if (cur) heardSet(cur); } });
   $('#sp-heard-n').textContent = p.audio ? 'Changing the text clears this mark.' : 'Heard back unlocks once this paragraph has audio.';
   const E = S.estimates, rem = E.remaining_n;
   $('#sp-est').innerHTML = `<div class="sp-est__g"><dt class="vs-cap">Audio length (est.)</dt></div><div><dt>This paragraph</dt><dd class="vs-num" id="e1"></dd></div><div><dt>Whole script</dt><dd class="vs-num" id="e2"></dd></div><div><dt>${rem ? `Still without audio (${rem} paragraph${rem === 1 ? '' : 's'})` : 'Paragraphs without audio'}</dt><dd class="vs-num" id="e3"></dd></div>`
@@ -281,5 +290,16 @@ async function load(force) { try { const r = await server.act({op: 'state'}); if
 // ---------------------------------------------------------------- start
 root.innerHTML = `<div class="sp" id="sp"><div class="sp-skel" id="sp-skel" aria-hidden="true"><div class="vs-skel" style="width:30%;height:22px"></div><div class="vs-skel" style="width:90%"></div><div class="vs-skel" style="width:75%"></div><div class="vs-skel" style="width:82%"></div></div><div id="sp-create" hidden></div><div id="sp-open" hidden></div></div>`;
 window.addEventListener('resize', () => moveBar());
-setInterval(async () => { if (document.hidden || root.offsetParent === null) return; try { const r = await server.act({op: 'poll'}); if (r && r.state && (!S || r.state.sig !== S.sig)) apply(r.state); } catch (e) { /* the server restarted: next tick */ } }, 1000);
+root.addEventListener('keydown', onKey);          // once: the page root never changes, only its contents are rebuilt
+let pollWait = 1000, pollBusy = false;
+async function pollLoop() {                       // one request in flight; slower when the server is slow or away, back to 1 s when it answers quickly
+  if (!pollBusy && !document.hidden && root.offsetParent !== null) {
+    pollBusy = true; const t0 = performance.now();
+    try { const r = await server.act({op: 'poll'}); if (r && r.state && (!S || r.state.sig !== S.sig)) apply(r.state); const took = performance.now() - t0; pollWait = took > 800 ? Math.min(8000, pollWait * 2) : 1000; }
+    catch (e) { pollWait = Math.min(8000, pollWait * 2); }
+    finally { pollBusy = false; }
+  }
+  setTimeout(pollLoop, pollWait);
+}
+setTimeout(pollLoop, 1000);
 load();

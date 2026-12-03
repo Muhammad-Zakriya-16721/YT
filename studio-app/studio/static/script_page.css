@@ -23,8 +23,9 @@
 .sp-hl__ta::placeholder{color:var(--vs-faint)}
 .sp-hl__ta::selection{background:rgba(208,138,92,.35);color:transparent}
 /* ---- open: rail | editor | panel ---- */
-.sp-os{display:grid;grid-template-columns:280px minmax(0,1fr) 320px;min-height:calc(100vh - 170px);margin:0 -4px}
-.sp-rail{border-right:1px solid var(--vs-line);background:var(--vs-rail);padding:18px 12px 18px;display:flex;flex-direction:column;gap:12px;position:sticky;top:56px;align-self:start;max-height:calc(100vh - 64px);overflow:auto}
+.sp-os{display:grid;grid-template-columns:280px minmax(0,1fr) 320px;min-height:calc(100vh - 140px);margin:0 -4px;align-items:stretch}
+.sp-rail{border-right:1px solid var(--vs-line);background:var(--vs-rail);padding:0 12px}
+.sp-sticky{position:sticky;top:0;max-height:100vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px 0}
 .sp-rail__head{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px}
 .sp-rail__vid{font-size:11px;color:var(--vs-faint)}
 .sp-rail__list{position:relative;display:flex;flex-direction:column;gap:2px;outline:none}
@@ -57,7 +58,8 @@
 .sp-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:6px;color:var(--vs-faint);font-size:12px}
 .sp-foot__btns{display:flex;align-items:center;gap:10px}
 .sp-saved{color:var(--vs-faint);font-size:12px;min-width:70px;text-align:right}
-.sp-panel{border-left:1px solid var(--vs-line);padding:22px 20px 32px;display:flex;flex-direction:column;gap:4px;position:sticky;top:56px;align-self:start;max-height:calc(100vh - 64px);overflow:auto}
+.sp-panel{border-left:1px solid var(--vs-line);background:var(--vs-rail);padding:0 20px}
+.sp-panel>.sp-sticky{gap:4px;padding:22px 0 32px}
 .sp-sec{margin-top:18px}
 .sp-card{border:1px solid var(--vs-line2);border-radius:var(--vs-r4);padding:12px;background:var(--vs-raise);margin-top:8px}
 .sp-card__row{display:flex;align-items:center;gap:12px}
@@ -96,9 +98,12 @@
 /* ---- collapsed layout: rail becomes a dropdown, panel stacks below ---- */
 @media (max-width:1100px){
   .sp-os{grid-template-columns:minmax(0,1fr);min-height:0}
-  .sp-rail{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--vs-line);flex-direction:row;flex-wrap:wrap;align-items:flex-end;padding:12px 4px;overflow:visible;gap:12px 24px}
+  .sp-rail{border-right:0;border-bottom:1px solid var(--vs-line);padding:0 4px;background:transparent}
+  .sp-sticky{position:static;max-height:none;overflow:visible}
+  .sp-rail>.sp-sticky{flex-direction:row;flex-wrap:wrap;align-items:flex-end;padding:12px 0;gap:12px 24px}
   .sp-rail__list,.sp-rail__head{display:none}.sp-railsel{display:block;flex:1 1 280px}.sp-rail__foot{flex:1 1 220px;border-top:0;padding:0;margin:0}
-  .sp-panel{position:static;max-height:none;border-left:0;border-top:1px solid var(--vs-line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 32px;align-items:start;padding:20px 4px}
+  .sp-panel{border-left:0;border-top:1px solid var(--vs-line);padding:0 4px;background:transparent}
+  .sp-panel>.sp-sticky{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 32px;align-items:start;padding:20px 0}
   .sp-p3{grid-column:1/-1}.sp-p3 .sp-sec{margin-top:8px}
   .sp-main{padding:20px 4px}
   .sp-cr{grid-template-columns:1fr;gap:28px}
