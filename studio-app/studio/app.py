@@ -7,7 +7,7 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
-from . import theme as theme_mod, home_ui, script_ui
+from . import theme as theme_mod, home_ui, script_ui, shell_ui
 from .session import Session, split_paragraphs, whole_number
 
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
@@ -15,11 +15,6 @@ KIT_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static",
 CSS = theme_mod.css() + """
 .err{color:#e07a6a}.ok{color:#8fbf8f}.hide{display:none!important}
 """ + visuals_ui.CSS + media_ui.CSS + KIT_CSS + script_ui.CSS
-
-
-SHELL_JS = """() => { window.studioPaste = () => { const a = document.querySelector('#paste-panel'); if (!a) return; const show = !a.classList.contains('shown') || !a.querySelector('.label-wrap.open'); a.classList.toggle('shown', show); const h = a.querySelector('.label-wrap'); if (h) { const open = h.classList.contains('open'); if (show !== open) h.click(); } if (show) a.scrollIntoView({behavior: 'smooth', block: 'center'}); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const c = document.querySelector('#info-pop'); if (c && c.getBoundingClientRect().width > 0) { const b = [...c.querySelectorAll('button')].find(x => /Close/.test(x.textContent)); if (b) b.click(); } } });
-  document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('#topbar .brand'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } }); }"""
 
 
 def _safe(fn):
@@ -48,30 +43,14 @@ def build(root, S: Session, models=None):
             raise ValueError("open or create a video first (top of the page)")
 
     with gr.Blocks(title="Voice Studio", fill_width=True) as demo:
-        with gr.Row(elem_id="topbar"):
-            gr.HTML('<span class="brand" role="button" tabindex="0" title="Home: all videos">Voice Studio</span>', elem_id="brand-html")
-            video_pick = gr.Dropdown(list_videos(root), label="Open video", show_label=False, container=False, scale=0, elem_id="video-pick", allow_custom_value=False)
-            open_btn = gr.Button("Open", size="sm")
-            refresh_btn = gr.Button("↻", size="sm", elem_id="btn-refresh")
-            gr.HTML('<span class="spacer"></span>', elem_id="spacer-html")
-            top_paste = gr.Button("{} Paste JSON", size="sm", elem_id="btn-paste")
-            info_btn = gr.Button("i", size="sm", elem_id="btn-info")
+        shell_ui.layout(S, root)                                   # the visible header + tab bar (custom); everything below in this row is hidden plumbing
+        with gr.Row(elem_id="plumb"):
+            video_pick = gr.Dropdown(list_videos(root), label="Open video", show_label=False, container=False, scale=0, elem_id="video-pick-plumb", allow_custom_value=False)
+            open_btn = gr.Button("Open", size="sm", elem_id="btn-open-plumb")
+            refresh_btn = gr.Button("↻", size="sm", elem_id="btn-refresh-plumb")
         status = gr.Textbox(show_label=False, container=False, interactive=False, lines=1, max_lines=1, placeholder="status", elem_id="status-strip")
         home = home_ui.layout(S, root)
         reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
-        with gr.Column(visible=False, elem_id="info-pop") as info_pop:
-            gr.Markdown("### Session info\nShown only when you ask. Nothing here is needed to make a video.")
-            info_card = gr.JSON(label="Info")
-            info_close = gr.Button("Close ×", size="sm")
-
-        with gr.Accordion("Paste JSON (any section)", open=False, elem_id="paste-panel"):
-            gr.Markdown("Paste one section `{\"section\":…,\"name\":…,\"data\":{…}}` or a list of them. Nothing is applied unless all are valid. "
-                        "Sections: " + ", ".join(spec.SECTIONS))
-            paste = gr.Code(language="json", lines=10, label="JSON")
-            paste_btn = gr.Button("Apply", variant="primary")
-            ai_sec = gr.Dropdown(["all sections"] + list(spec.SECTIONS), value="all sections", label="AI instructions for")
-            ai_btn = gr.Button("Show AI instructions")
-            ai_box = gr.Textbox(label="Copy this into any AI chat before asking for JSON", lines=12, buttons=["copy"])
 
         with gr.Tabs(elem_id="main-tabs"):
             # ------------------------------------------------ video + script
@@ -161,7 +140,7 @@ def build(root, S: Session, models=None):
                 pk_ai_box = gr.Textbox(lines=8, buttons=["copy"], label="AI instructions: package")
 
         timer = gr.Timer(1.0)
-        demo.load(None, None, None, js="() => {(" + visuals_ui.KEYS_JS + ")(); (" + SHELL_JS + ")();}")
+        demo.load(None, None, None, js=visuals_ui.KEYS_JS)
 
         # ---------------------------------------------------------------- wiring
         def do_open(v):
@@ -180,19 +159,6 @@ def build(root, S: Session, models=None):
                     gr.update(choices=list_videos(root), value=cur)]
         reload_btn.click(reload_sections, None, [sub_json, plan_json, render_json, pk_json, video_pick])
 
-        def do_info():
-            try:
-                need_video()
-                return gr.update(visible=True), S.info()
-            except Exception as e:
-                return gr.update(visible=True), {"note": str(e)}
-        info_btn.click(do_info, None, [info_pop, info_card])
-        info_close.click(lambda: gr.update(visible=False), None, info_pop)
-        top_paste.click(None, None, None, js="() => { window.studioPaste && window.studioPaste(); }")
-        def do_paste(t):
-            return "\n".join(S.apply_paste(t))
-        paste_btn.click(_safe(do_paste), paste, status)
-        ai_btn.click(lambda s: S.docs(None if s == "all sections" else s), ai_sec, ai_box)
         for btn, box, sec in ((sub_ai, sub_ai_box, "subtitle_style"), (vis_ai, vis_ai_box, "scene_plan"), (pk_ai, pk_ai_box, "package")):
             btn.click(lambda s=sec: S.docs(s), None, box)
 

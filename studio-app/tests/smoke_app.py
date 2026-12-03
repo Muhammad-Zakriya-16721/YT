@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 import time
 errors = []
 with sync_playwright() as pw:
-    b = pw.chromium.launch(executable_path='/opt/pw-browsers/chromium', args=['--no-sandbox']); pg = b.new_page(viewport={"width": 1400, "height": 1000})
+    b = pw.chromium.launch(executable_path='/opt/pw-browsers/chromium', args=['--no-sandbox']); pg = b.new_context(viewport={"width": 1400, "height": 1000}, permissions=["clipboard-read", "clipboard-write"]).new_page()
     pg.on("pageerror", lambda e: errors.append(str(e))); pg.goto("http://127.0.0.1:7899"); pg.wait_for_selector("text=Voice Studio")
     st = lambda: pg.locator("#status-strip input").first.input_value()
     pg.get_by_role("button", name="+ New video").first.click()                       # the first screen is Home
@@ -28,20 +28,18 @@ with sync_playwright() as pw:
     print("1 created:", S.project["title"])
     # a wrong paste shows an error in the page
     pg.locator("#btn-paste").click(); time.sleep(0.8)
-    pg.locator("div.cm-content").first.click(); pg.keyboard.type('{"section":"render","data":{"crf":99}}')
-    pg.get_by_role("button", name="Apply", exact=True).first.click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('ERROR'))", timeout=10000)
-    print("2 bad paste ->", st()[:120])
+    pg.locator("#sh-json").fill('{"section":"render","data":{"crf":99}}'); pg.locator("#sh-json-go").click(); pg.wait_for_selector("#sh-json-h", state="visible", timeout=10000)
+    print("2 bad paste ->", pg.locator("#sh-json-h").inner_text()[:120]); pg.keyboard.press("Escape")
     # generate voice and wait until done
     pg.locator("#sp-all").click(); time.sleep(0.5)
     deadline = time.time() + 120
     while S.engine.snapshot()["state"] != "done" and time.time() < deadline: time.sleep(0.5)
     print("3 generated:", S.engine.snapshot()["state"])
     # AI instructions
-    pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('RULES FOR THE AI'))", timeout=10000)
-    print("4 ai docs shown")
-    pg.get_by_label("AI instructions for").click(); pg.get_by_role("option", name="visual_plan").click()
-    pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('Section: visual_plan'))", timeout=10000)
-    print("4b visual_plan docs shown")
+    pg.locator("#btn-paste").click(); time.sleep(0.6); pg.locator("#sh-ai-go").click(); time.sleep(0.6)
+    assert "RULES FOR THE AI" in pg.evaluate("navigator.clipboard.readText()"); print("4 ai docs copied")
+    pg.locator("#sh-ai-sel .vs-select__btn").click(); time.sleep(0.3); pg.locator(".vs-layer [role=option]", has_text="visual_plan").click(); pg.locator("#sh-ai-go").click(); time.sleep(0.6)
+    assert "Section: visual_plan" in pg.evaluate("navigator.clipboard.readText()"); print("4b visual_plan docs copied"); pg.keyboard.press("Escape")
     pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=os.path.join(root, "shot.png"))
     b.close()
 print("page errors:", errors)

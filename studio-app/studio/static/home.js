@@ -38,6 +38,6 @@ root.addEventListener('click', e => {
 });
 root.addEventListener('keydown', e => { const r = e.target.closest && e.target.closest('.prow'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r.dataset.open, 'Script'); } });
 document.addEventListener('click', e => { if (e.target.closest('#topbar .brand')) { load().then(() => setView('home')); } });
-document.addEventListener('click', e => { const b = e.target.closest('#topbar button'); if (b && b.textContent.trim() === 'Open' && view === 'home') setTimeout(() => setView('tabs'), 300); });
+document.addEventListener('studio:opened', () => { if (view === 'home') setView('tabs'); });
 root.innerHTML = '<div id="home-main"></div>'; root.appendChild(live);
 load(); setInterval(() => { if (!document.hidden && view === 'home') load(); }, 1500);

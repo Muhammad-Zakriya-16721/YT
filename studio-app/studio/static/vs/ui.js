@@ -361,11 +361,11 @@
     var p = doc.getElementById(trigger.getAttribute('data-vs-popover'));
     if (openPop && openPop.p === p) { closePop(true); return; }
     if (openPop) closePop();
-    p.classList.add('vs-pop'); getLayer().appendChild(p); p.hidden = false; place(trigger, p, { gap: 8, align: 'start' });
+    p.classList.add('vs-pop'); getLayer().appendChild(p); p.hidden = false; place(trigger, p, { gap: 8, align: p.getAttribute('data-align') || 'start', maxH: +p.getAttribute('data-max-h') || 0 });
     trigger.setAttribute('aria-expanded', 'true'); openPop = { p: p, t: trigger };
     showEl(p); var f = focusables(p)[0]; if (f) f.focus();
     function out(e) { if (!p.contains(e.target) && !trigger.contains(e.target)) closePop(); }
-    function re() { place(trigger, p, { gap: 8, align: 'start' }); }
+    function re() { place(trigger, p, { gap: 8, align: p.getAttribute('data-align') || 'start', maxH: +p.getAttribute('data-max-h') || 0 }); }
     openPop.off = function () { doc.removeEventListener('pointerdown', out, true); removeEventListener('resize', re); removeEventListener('scroll', re, true); };
     doc.addEventListener('pointerdown', out, true); addEventListener('resize', re); addEventListener('scroll', re, true);
   }

@@ -23,7 +23,7 @@ def check(name, ok, extra=""):
 def metrics(pg):
     return pg.evaluate("""() => { const vw = document.documentElement.clientWidth; const els = [...document.querySelectorAll('.gradio-container button, .gradio-container input, .gradio-container .block, .studio .card, .studio table, #topbar')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
       const l = Math.min(...els.map(e => e.getBoundingClientRect().left)), r = Math.max(...els.map(e => e.getBoundingClientRect().right));
-      const tb = [...document.querySelectorAll('#topbar > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect());
+      const tb = [...document.querySelectorAll('#topbar > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0).map(e => e.getBoundingClientRect());
       return {vw, l, r: vw - r, over: document.documentElement.scrollWidth > vw, tops: [Math.max(...tb.map(r => r.top)), Math.min(...tb.map(r => r.bottom))]}; }""")
 def verdict(pg, name, w, centred=True):
     m = metrics(pg)
@@ -54,7 +54,7 @@ with sync_playwright() as pw:
     # Info card + Paste JSON
     pg.locator("#btn-info").click(); pg.wait_for_selector("#info-pop", state="visible"); time.sleep(0.6); verdict(pg, "info_card", 1440)
     check("Info card closes on Escape", (pg.keyboard.press("Escape"), time.sleep(0.5), not pg.locator("#info-pop").is_visible())[2])
-    pg.locator("#btn-paste").click(); time.sleep(1); verdict(pg, "paste_json", 1440)
+    pg.locator("#btn-paste").click(); time.sleep(1); verdict(pg, "paste_json", 1440); pg.keyboard.press("Escape"); time.sleep(0.5)
     # a status message appears in the one-line strip and then the strip takes space
     pg.locator("#btn-refresh").click(); time.sleep(0.5)
     for w in (2560, 3440): pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6); m = metrics(pg); check(f"{w}: equal gutters (L {m['l']:.0f} / R {m['r']:.0f})", abs(m["l"] - m["r"]) <= 2 and not m["over"])

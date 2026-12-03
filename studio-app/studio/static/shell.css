@@ -58,26 +58,8 @@ h1,h2,h3,.prose h1,.prose h2,.prose h3{font-family:var(--s-serif)!important;font
 /* banners / errors / toasts */
 .gradio-container .toast-body,.toast-wrap .toast-body{background:var(--s-pop)!important;border:1px solid var(--s-line2)!important;border-radius:10px!important;color:var(--s-text)!important}
 .gradio-container .error,.gradio-container .toast-body.error{border-color:rgba(212,105,90,.5)!important}
-/* top bar: ONE compact row (brand, project switcher, Open, refresh, Paste JSON, Info) */
-#topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;padding:8px 0!important;border-bottom:1px solid var(--s-line);margin-bottom:8px;position:sticky;top:0;z-index:20;background:var(--s-bg)}
-#topbar>*{min-width:0!important;flex:0 0 auto!important}
-#topbar>.block{width:auto!important;flex-grow:0!important}
-#topbar #spacer-html{flex:1 1 0!important}
-#topbar #brand-html{flex:0 0 auto!important}
 #brand-html .prose,#spacer-html .prose,#brand-html .html-container{padding:0!important;min-height:0!important}
 #status-strip ::placeholder{color:transparent}
-#topbar .brand{font:600 14px var(--s-ui);color:var(--s-text);white-space:nowrap;padding-right:6px}
-#topbar .brand span{color:var(--s-mute);font-weight:400}
-#topbar .spacer{flex:1 1 auto!important}
-#topbar .block{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
-#topbar #video-pick{flex:0 1 340px!important;min-width:200px!important}
-#topbar #video-pick input{height:32px;padding:0 10px}
-#topbar #video-pick .wrap,#topbar #video-pick .wrap-inner,#topbar #video-pick .secondary-wrap{min-height:0!important;height:34px;padding:0!important}
-#topbar #video-pick label{margin:0}
-#topbar #video-pick .wrap{min-height:0}
-#topbar button{white-space:nowrap}
-#topbar #btn-info{width:32px;min-width:32px!important;padding:0!important;border-radius:50%!important;font:italic 600 14px var(--s-serif)!important}
-#topbar .quiet{font-size:12px;color:var(--s-faint)}
 /* status: a one-line strip that exists only while it has text */
 #status-strip{padding:0!important;margin:0 0 6px!important;border:0!important;background:transparent!important;min-height:0!important}
 #status-strip:has(:is(input,textarea):placeholder-shown){display:none!important}
@@ -98,3 +80,34 @@ body.studio-home #main-tabs{display:none!important}
 #home-html,#home-html .html-container{padding:0!important;border:0!important;background:transparent!important}
 .gradio-container .form{background:transparent!important;border:0!important;box-shadow:none!important;gap:12px!important}
 .gradio-container .row{gap:12px!important}
+
+/* ---- custom app header (shell.js): everything Gradio drew here is hidden plumbing now ---- */
+#plumb,#status-strip,#brand-html,#spacer-html{display:none!important}
+#main-tabs .tab-wrapper,#main-tabs>div>.tab-wrapper,#main-tabs .tab-container{display:none!important}
+#main-tabs .tabitem{padding-top:8px!important}
+#sh-html,#sh-html .html-container{padding:0!important;border:0!important;background:transparent!important;min-height:0!important}
+.sh{display:flex;align-items:center;gap:8px;padding:10px 0 8px;position:sticky;top:0;z-index:30;background:var(--vs-bg)}
+.sh-brand{font:600 14px var(--vs-ui);color:var(--vs-text);background:none;border:0;cursor:pointer;padding:6px 8px 6px 0;white-space:nowrap;transition:color var(--vs-d-1)}.sh-brand:hover{color:var(--vs-clay2)}
+.sh-brand:focus-visible{outline:var(--vs-focus);outline-offset:2px;border-radius:var(--vs-r2)}
+.sh-proj{flex:0 1 340px;min-width:190px}.sh-proj .vs-select__btn{height:32px}
+.sh-spacer{flex:1 1 0}
+.sh-saved{font-size:12px;color:var(--vs-faint);white-space:nowrap;min-width:64px;text-align:right}
+#btn-info{font:italic 600 15px var(--vs-serif);border-radius:50%}
+.sh-tabs{border-bottom:1px solid var(--vs-line);margin-bottom:4px;position:sticky;top:53px;z-index:29;background:var(--vs-bg)}
+.sh-tabs .vs-tabs__list{border-bottom:0;gap:22px}
+.sh-tabs .vs-tabs__tab{height:40px;font-weight:500;padding:0 4px}
+.sh-info{width:min(420px,calc(100vw - 32px))}
+.sh-info__h{display:flex;justify-content:space-between;align-items:center}.sh-info__t{font:500 18px var(--vs-serif)}
+.sh-info__n{margin:4px 0 10px;color:var(--vs-faint);font-size:12px}
+.sh-rows{margin:0;display:grid}.sh-rows>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--vs-line)}.sh-rows dt{color:var(--vs-mute)}.sh-rows dd{margin:0;text-align:right;word-break:break-word}
+.sh-info__f{margin-top:12px;display:flex;justify-content:flex-end}
+.sh-dlg{width:min(640px,94vw)}.sh-json{min-height:240px;font:12px/1.5 var(--vs-mono)}
+.sh-dlg__foot{align-items:flex-end;flex-wrap:wrap;gap:8px}.sh-ai{min-width:180px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body.studio-home .sh-tabs{visibility:hidden}
+@media (max-width:900px){.sh{flex-wrap:wrap}.sh-proj{flex:1 1 200px}.sh-saved{display:none}}
+
+.sh-info{max-height:min(72vh,540px);overflow:auto}
+.sh .sh-spacer{flex:1 1 0;min-width:8px}
+.sh-json,.sh-dlg .vs-field__ctl.sh-json{min-height:240px!important;height:240px}
+.sh-info{max-width:min(420px,calc(100vw - 16px))}
