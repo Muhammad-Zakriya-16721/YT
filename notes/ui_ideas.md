@@ -42,3 +42,10 @@
 - Idea: Home "Import project JSON" and channel/voices library sidebar of ms_S1 not built (no backing features).
 - Idea: Voices/Subtitles/Preview/Package are still the old Gradio layouts (restyled only); real redesign per screen later.
 - Idea: Escape closes Info; `window.studioPaste()` toggles the Paste JSON panel (top bar + Visuals header share it).
+
+## Script page (2026-12-03)
+- Paragraph titles do not exist in the data: the editor header shows the video title and "paragraph n of N"; a title per paragraph would need a spec field.
+- "Ready" status merged into "to hear" (audio present, not yet marked). Stale keeps only the old DURATION: the engine deletes the audio reference on edit, so the old take cannot be replayed.
+- "Make audio" for one paragraph switches the audio flag off for the others that have none until "Make audio for the rest" turns every flag back on.
+- Idea: waveform for stale audio would need the engine to keep the old wav; reorder/add/delete paragraphs (FLIP is built into the kit, backend freezes the count).
+- Idea: keyboard H/R need focus outside text boxes; a global shortcut layer for the whole app later.

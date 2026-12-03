@@ -20,19 +20,21 @@ with sync_playwright() as pw:
     pg.on("pageerror", lambda e: errors.append(str(e))); pg.goto("http://127.0.0.1:7899"); pg.wait_for_selector("text=Voice Studio")
     st = lambda: pg.locator("#status-strip input").first.input_value()
     pg.get_by_role("button", name="+ New video").first.click()                       # the first screen is Home
-    # create a video from the Script tab
-    pg.get_by_label("Title").fill("Smoke Test")
-    pg.get_by_label("Script (blank line").fill("Engineers had two choices: go around the valley, or build across it.\n\nThe Romans chose to build.")
-    pg.get_by_role("button", name="Create video").click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.startsWith('Created'))", timeout=15000)
-    print("1 created:", [t for t in [st()]][0])
+    # create a video from the Script tab (custom form: new channel, title, script)
+    pg.wait_for_selector("#sp-create .sp-cr"); pg.locator("#sp-ch .vs-select__btn").click(); pg.locator(".vs-layer [role=option]", has_text="New channel").click(); pg.locator("#sp-chnew-in").fill("History")
+    pg.locator("#sp-ti").fill("Smoke Test")
+    pg.locator("#sp-script textarea").fill("Engineers had two choices: go around the valley, or build across it.\n\nThe Romans chose to build.")
+    pg.locator("#sp-create-go").click(); pg.wait_for_selector("#sp-open .sp-os", timeout=15000)
+    print("1 created:", S.project["title"])
     # a wrong paste shows an error in the page
     pg.locator("#btn-paste").click(); time.sleep(0.8)
     pg.locator("div.cm-content").first.click(); pg.keyboard.type('{"section":"render","data":{"crf":99}}')
     pg.get_by_role("button", name="Apply", exact=True).first.click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('ERROR'))", timeout=10000)
     print("2 bad paste ->", st()[:120])
     # generate voice and wait until done
-    pg.get_by_role("button", name="Generate voice").click()
-    pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.startsWith('done'))", timeout=60000)
+    pg.locator("#sp-all").click(); time.sleep(0.5)
+    deadline = time.time() + 120
+    while S.engine.snapshot()["state"] != "done" and time.time() < deadline: time.sleep(0.5)
     print("3 generated:", S.engine.snapshot()["state"])
     # AI instructions
     pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('RULES FOR THE AI'))", timeout=10000)

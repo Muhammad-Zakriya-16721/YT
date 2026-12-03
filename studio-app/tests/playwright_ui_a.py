@@ -112,8 +112,8 @@ with sync_playwright() as pw:
     pg.locator("#vs-info").click(); pg.wait_for_selector("#vs-info-card", state="visible"); pg.screenshot(path=os.path.join(OUT, "info_card.png"))
     check("info card has the video facts", "Wikimedia contact" in pg.locator("#vs-info-card").inner_text())
     pg.keyboard.press("Escape"); time.sleep(0.5); check("Esc closes the info card", not pg.locator("#vs-info-card").is_visible())
-    # checklist card in the Script tab
-    pg.get_by_role("tab", name="Script").click(); pg.locator("#vs-check-btn").click(); pg.wait_for_selector("#vs-check-card", state="visible"); time.sleep(0.5)
+    # checklist card (now in the Visuals tab, under the media cards)
+    pg.get_by_role("tab", name="Visuals").click(); pg.locator("#vs-check-btn").click(); pg.wait_for_selector("#vs-check-card", state="visible"); time.sleep(0.5)
     pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=os.path.join(OUT, "checklist.png"))
     check("checklist shows 9 ticks", pg.locator("#vs-check-card tbody tr").count() == 9, str(pg.locator("#vs-check-card tbody tr").count()))
     pg.keyboard.press("Escape"); time.sleep(0.3); check("Esc closes the checklist", not pg.locator("#vs-check-card").is_visible())

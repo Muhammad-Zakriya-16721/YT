@@ -109,3 +109,5 @@
 .sp-foot__btns{margin-left:auto}
 .sp-est dd{white-space:nowrap}.sp-est dt{min-width:0}
 .sp-run:empty{display:none}.sp-run{margin-top:12px}
+#sp-keys.vs-pop{width:min(400px,92vw)!important;max-height:none!important;overflow:visible!important}
+.sp .vs-help[data-err]{color:var(--vs-bad)}

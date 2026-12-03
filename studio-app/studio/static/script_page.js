@@ -17,9 +17,9 @@ const audio = new Audio(); audio.preload = 'auto';
 function chip(st) { const [tone, g] = GLYPH[st] || ['neutral', null]; const ic = g === 'working' ? '<span class="vs-working__eq sp-eq" aria-hidden="true"><i></i><i></i><i></i></span>' : g ? VS.icon(g, 13) : ''; return `<span class="vs-chip${g ? '' : ' vs-chip--text'}" data-tone="${tone}" data-st="${st}">${ic}${WORD[st] || st}</span>`; }
 function anim(el, kf, o) { if (!el || reduced() || !el.animate) return null; return el.animate(kf, Object.assign({duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards'}, o || {})); }
 function toast(kind, text, title) { VS.toast({tone: kind === 'error' ? 'bad' : kind, title: title || text, body: title ? text : '', timeout: kind === 'error' ? 8000 : 5000}); }
-async function call(a, btn) {
+async function call(a, btn, quiet) {
   if (btn) VS.busy(btn, true);
-  try { const r = await server.act(a); if (r && r.toast) toast(r.toast.kind, r.toast.text); if (r && r.ok === false && r.error) toast('error', r.error); if (r && r.state) apply(r.state); if (r && r.ok && a.op === 'create') { const b = document.querySelector('#btn-reload'); if (b) b.click(); } return r || {}; }
+  try { const r = await server.act(a); if (r && r.toast) toast(r.toast.kind, r.toast.text); if (r && r.ok === false && r.error && !quiet) toast('error', r.error); if (r && r.state) apply(r.state); if (r && r.ok && a.op === 'create') { const b = document.querySelector('#btn-reload'); if (b) b.click(); } return r || {}; }
   catch (e) { toast('error', 'The app did not answer. ' + e); return {ok: false}; }
   finally { if (btn) VS.busy(btn, false); }
 }
@@ -28,7 +28,7 @@ function hlArea(wrap, o) {
   wrap.classList.add('sp-hl');
   wrap.innerHTML = `<div class="sp-hl__mirror" aria-hidden="true"></div><textarea class="sp-hl__ta" spellcheck="true" ${o.label ? `aria-label="${esc(o.label)}"` : ''} placeholder="${esc(o.placeholder || '')}"></textarea>`;
   const ta = $('textarea', wrap), mi = $('.sp-hl__mirror', wrap);
-  const draw = () => { mi.innerHTML = esc(ta.value).replace(PAUSE, m => `<mark>${m}</mark>`) + '\n'; };
+  const draw = () => { mi.innerHTML = esc(ta.value).replace(PAUSE, m => `<mark>${m}</mark>`) + (ta.value.endsWith('\n') ? ' ' : ''); };
   ta.addEventListener('input', draw);
   return {ta, draw, set(v) { ta.value = v; draw(); }};
 }
@@ -72,7 +72,7 @@ function buildCreate() {
     const r = await call({op: 'create', channel, number: Number($('#sp-no').value), title: $('#sp-ti').value, voice: $('#sp-vo').dataset.value || '', text: ta.value}, btn);
     if (r.ok === false && r.errors) {
       let firstBad = null;
-      Object.entries(r.errors).forEach(([k, m]) => { const e = errs[k]; if (!e) return; const h = $(e[0]); h.textContent = m; h.hidden = false; anim(h, [{opacity: 0, transform: 'translateY(-3px)'}, {opacity: 1, transform: 'none'}], {duration: 200});
+      Object.entries(r.errors).forEach(([k, m]) => { const e = errs[k]; if (!e) return; const h = $(e[0]); h.textContent = m; h.hidden = false; h.setAttribute('data-err', ''); anim(h, [{opacity: 0, transform: 'translateY(-3px)'}, {opacity: 1, transform: 'none'}], {duration: 200});
         let f = e[1] && $(e[1]); if (k === 'channel' && v !== '__new') f = $('#sp-ch'); if (f) { f.setAttribute('data-invalid', ''); const i = $('input', f); if (i) i.setAttribute('aria-invalid', 'true'); } if (!firstBad) firstBad = k; });
       const t = {channel: v === '__new' ? '#sp-chnew-in' : '#sp-ch button', number: '#sp-no', title: '#sp-ti', text: '#sp-script textarea'}[firstBad]; if (t) $(t).focus();
     }
@@ -118,7 +118,7 @@ function buildOpen() {
   $('#sp-make').onclick = () => { clearTimeout(saveT); (async () => { if (dirty) await save(); call({op: 'make', i: sel, redo: false}, $('#sp-make')); })(); };
   $('#sp-ai').onclick = async () => { const r = await server.act({op: 'ai'}); if (r.ok) copyText(r.text, 'AI instructions'); };
   $('#sp-paste').onclick = async () => { const r = await server.act({op: 'script_json'}); if (r.ok) $d('sp-json').value = r.text; $d('sp-json-h').hidden = true; $d('sp-json').parentNode.removeAttribute('data-invalid'); VS.open('sp-dlg', $('#sp-paste')); };
-  $d('sp-json-go').onclick = async () => { const go = $d('sp-json-go'); const r = await call({op: 'paste', text: $d('sp-json').value}, go); const h = $d('sp-json-h'); if (r.ok) { VS.close($d('sp-dlg')); load(true); } else { h.textContent = r.error || 'Could not apply.'; h.hidden = false; $d('sp-json').parentNode.setAttribute('data-invalid', ''); } };
+  $d('sp-json-go').onclick = async () => { const go = $d('sp-json-go'); const r = await call({op: 'paste', text: $d('sp-json').value}, go, true); const h = $d('sp-json-h'); if (r.ok) { VS.close($d('sp-dlg')); load(true); } else { h.textContent = r.error || 'Could not apply.'; h.hidden = false; $d('sp-json').parentNode.setAttribute('data-invalid', ''); } };
   root.addEventListener('keydown', onKey);
   buildAudio();
 }
@@ -222,7 +222,7 @@ function renderRun() {
     if (!running) { runMax = 0; }
   }
   box.dataset.k = key;
-  const mk = $('#sp-make'); mk.disabled = running; mk.title = running ? 'Audio is being made. Wait or press Pause.' : '';
+  const mk = $('#sp-make'); VS.busy(mk, !!p && p.status === 'generating'); mk.disabled = running; mk.title = running ? 'Audio is being made. Wait or press Pause.' : '';
 }
 function renderBanner() {
   const p = S.paragraphs[sel], slot = $('#sp-bslot'), want = p.status === 'stale' ? 'stale' : p.status === 'failed' ? 'failed' : '';
