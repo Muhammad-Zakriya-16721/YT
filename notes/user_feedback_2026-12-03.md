@@ -31,3 +31,8 @@ Run: Demo 2 (Pantheon script, 12 paragraphs); voices generated fine and sound go
 - GIF: turn any clip/card/diagram/anything into a GIF via a live dashboard/window with JSON + tools/kits/options (editable), not just an export button.
 - Process: new session per major task; results saved in repo notes.
 - IA v2 mockups (design/ia_v2/IA1..IA13, README) APPROVED as the target structure. Step order: **strict forward, free return**. Hearing every voice before Next: **optional, shown as a warning**. User wants a NEW design sub-session to orchestrate/critique each mockup and improve/add QoL little-to-big; user then reviews; THEN each page is built one at a time, each in its own new sub-session.
+
+## Answers after IA v3 review (2026-12-03, later)
+- No extra Docs/Activity tabs (Docs in inspectors, Activity = bell history). Login: "Server reachable" only after sign-in.
+- NEW STEP "Look": chosen at start of Scenes; pick saved Look or define via JSON/form; own page with docs, prompts, AI instructions, inspector. Sent to design session (design-v3).
+- Not approved yet: user wants one more deep full pass (inspect all mockups, fix, more QoL/additions, new Look page) before build starts. Build session 1 waits.
