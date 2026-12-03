@@ -11,9 +11,9 @@ from .session import Session, split_paragraphs, whole_number
 
 CSS = """
 :root{--bg:#171614;--panel:#201f1c;--text:#ebe6dd;--muted:#a39d92;--accent:#d08a5c}
-.gradio-container{background:var(--bg)!important;color:var(--text);max-width:none!important;width:100%!important;margin:0!important}
-@media (min-width:1800px){.gradio-container{max-width:1700px!important;margin:0 auto!important}}
-html,body,gradio-app,main{width:100%;max-width:none}
+.gradio-container{background:var(--bg)!important;color:var(--text);max-width:1800px!important;width:100%!important;margin-left:auto!important;margin-right:auto!important;padding-left:20px!important;padding-right:20px!important;box-sizing:border-box}
+html,body,gradio-app{width:100%;max-width:none;background:#171614!important}
+.gradio-container .main.fillable,.gradio-container .main.app{max-width:none!important;width:100%!important;margin:0!important;padding-left:0!important;padding-right:0!important}
 h1,h2,h3{font-family:Charter,'Iowan Old Style',Georgia,serif;font-weight:500}
 .err{color:#e07a6a}.ok{color:#8fbf8f}
 """ + visuals_ui.CSS + media_ui.CSS

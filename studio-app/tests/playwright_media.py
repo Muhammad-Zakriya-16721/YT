@@ -23,6 +23,10 @@ def fills(pg, vw):
     """Rightmost content edge (cards, header buttons, tabs, inputs) must reach vw-48; reports the number."""
     r = pg.evaluate("Math.max(...[...document.querySelectorAll('.studio .card, .studio .tools, .gradio-container button, .gradio-container input, .gradio-container .tab-wrapper, .gradio-container [role=tablist]')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().right))")
     return r, r >= vw - 48 or vw > 1800
+def gutters(pg):
+    """left gap of the leftmost content edge vs right gap of the rightmost, over visible Gradio blocks and our cards."""
+    return pg.evaluate("""() => { const els = [...document.querySelectorAll('.gradio-container button, .gradio-container input, .gradio-container .block, .studio .card')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
+      const l = Math.min(...els.map(e => e.getBoundingClientRect().left)), r = Math.max(...els.map(e => e.getBoundingClientRect().right)); const vw = document.documentElement.clientWidth; return [l, vw - r, vw]; }""")
 def overflow(pg): return pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
 def msg_has(pg, text, t=40000): pg.wait_for_function("t => document.querySelector('#mc-msg') && document.querySelector('#mc-msg').innerText.includes(t)", arg=text, timeout=t)
 with sync_playwright() as pw:
@@ -85,6 +89,11 @@ with sync_playwright() as pw:
     pg.set_viewport_size({"width": 1920, "height": 1000}); time.sleep(1); pg.evaluate("window.scrollTo(0,0)")
     check("1920 no overflow", not overflow(pg)); pg.screenshot(path=os.path.join(OUT, "cards_filled_1920.png"))
     pg.get_by_role("tab", name="Script").click(); time.sleep(0.5); pg.screenshot(path=os.path.join(OUT, "tab_script_1920.png")); pg.get_by_role("tab", name="Visuals").click()
+    pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(0.5)
+    for w in (1100, 1440, 1920, 2560):
+        pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.8); pg.evaluate("window.scrollTo(0,0)"); l, r, vw = gutters(pg)
+        check(f"{w}: equal gutters (L {l:.0f} / R {r:.0f}), 16-24 px below max, no overflow", abs(l - r) <= 2 and not overflow(pg) and (vw > 1840 or 12 <= l <= 28), f"vw {vw}")
+        pg.screenshot(path=os.path.join(OUT, f"layout_{w}.png"))
     pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(0.5)
     # reload keeps everything (state is server-side)
     pg.reload(); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.wait_for_selector(".card[data-beat='1']", timeout=20000); time.sleep(1)
