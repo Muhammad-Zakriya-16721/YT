@@ -30,3 +30,4 @@ Run: Demo 2 (Pantheon script, 12 paragraphs); voices generated fine and sound go
 - Subtitles: full live review/editing (colours, style, pacing, words, everything), saveable as presets, paste JSON.
 - GIF: turn any clip/card/diagram/anything into a GIF via a live dashboard/window with JSON + tools/kits/options (editable), not just an export button.
 - Process: new session per major task; results saved in repo notes.
+- IA v2 mockups (design/ia_v2/IA1..IA13, README) APPROVED as the target structure. Step order: **strict forward, free return**. Hearing every voice before Next: **optional, shown as a warning**. User wants a NEW design sub-session to orchestrate/critique each mockup and improve/add QoL little-to-big; user then reviews; THEN each page is built one at a time, each in its own new sub-session.
