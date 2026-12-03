@@ -1,6 +1,6 @@
 """Script page backend (no Gradio): one state() and one act() for the custom page. State is server-side (Session + app-only script_ui.json), so a reload keeps it.
 Heard-back marks, the pre-edit text for Undo, "stale" memory and waveform peaks live in script_ui.json next to the project (never pasted, never part of the spec)."""
-import hashlib, json, os, time
+import hashlib, json, os, re, time
 import numpy as np
 from . import audio, estimate, store, textprep, voices
 from .session import split_paragraphs, whole_number
@@ -57,6 +57,34 @@ def _words(t):
 def textprep_clean(t):
     import re
     return re.sub(r"\[\s*pause[^\]]*\]", " ", t or "")
+
+
+RISKY = set("*_#<>|~^{}\\=@")
+
+
+def clean_text(t):
+    """Paste cleanup: smart quotes/dashes spacing, non-breaking and zero-width characters, tabs, runs of spaces. Paragraph breaks (blank lines) are kept."""
+    t = (t or "").replace("\r\n", "\n").replace("\r", "\n")
+    for a, b in (("\u2018", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"'), ("\u00a0", " "), ("\u2009", " "), ("\u202f", " "), ("\t", " ")):
+        t = t.replace(a, b)
+    t = re.sub("[\u200b\u200c\u200d\ufeff]", "", t)
+    return "\n".join(re.sub(" {2,}", " ", ln).rstrip() for ln in t.split("\n"))
+
+
+def reading(text, pron=None, chunk=store.DEFAULT_MAX_CHUNK_CHARS):
+    """(spoken form or None, hints[]): what the voice will actually say when it differs from the text, and gentle hints (never errors)."""
+    spoken = " ".join(pt.tts_text for pt in textprep.prepare_paragraph(text, pron or {}))
+    plain = re.sub(r"\s+", " ", textprep_clean(text)).strip()
+    same = re.sub(r"[^\w]+", "", plain).lower() == re.sub(r"[^\w]+", "", spoken).lower()
+    hints = []
+    risky = sorted({c for c in text if c in RISKY})
+    if risky:
+        hints.append("The voice may stumble on " + " ".join(risky) + ". Consider writing it out in words.")
+    if "  " in text:
+        hints.append("There are double spaces; they are ignored by the voice but look untidy.")
+    if len(text) > chunk:
+        hints.append(f"Long paragraph ({len(text)} characters): it is read in {-(-len(text) // chunk)} chunks, so the pacing may change mid-way.")
+    return (None if same else spoken), hints
 
 
 def count(text):
@@ -154,9 +182,10 @@ def state(S, root):
             ui["errors"].pop(str(i), None)
         pk = _peaks(S, i, q, ui) if st not in ("failed", "generating") else None
         au = _audio_url(S, q, root)
+        spoken, hints = reading(q["text"], eng._pron(), S.project["settings"].get("max_chunk_chars", store.DEFAULT_MAX_CHUNK_CHARS))
         paras.append({"i": i, "text": q["text"], "status": st, "words": _words(q["text"]), "chars": len(textprep_clean(q["text"])), "est_s": round(exp[i], 1),
                       "duration": round(q["duration"], 1) if q.get("duration") else None, "audio": au, "peaks": pk, "heard": ui["heard"].get(str(i)),
-                      "stale": ui["stale"].get(str(i)), "error": ui["errors"].get(str(i)) if st == "failed" else None, "can_undo": str(i) in ui["undo"], "gen": round(sp["gen"], 3)})
+                      "stale": ui["stale"].get(str(i)), "error": ui["errors"].get(str(i)) if st == "failed" else None, "can_undo": str(i) in ui["undo"], "gen": round(sp["gen"], 3), "spoken": spoken, "hints": hints})
     if json.dumps([ui["peaks"], ui["errors"]], sort_keys=True) != ui0:
         _save_ui(S, ui)
     sel = min(max(int(ui.get("selected") or 0), 0), len(paras) - 1)
@@ -165,7 +194,7 @@ def state(S, root):
     remaining = [p for p in paras if not p["audio"]]
     cur = snap["current"]
     out = {**base, "video": {"title": S.project["title"], "channel": S.project["channel"], "number": S.project["number"], "voice": S.project.get("voice_id")},
-           "paragraphs": paras, "selected": sel,
+           "paragraphs": paras, "selected": sel, "filter": ui.get("filter") or "all",
            "engine": {"state": snap["state"], "overall": round(snap["overall"], 3), "eta_s": round(snap["eta_s"] or 0), "current": cur["pi"] if cur else None,
                       "log": [x["msg"] for x in snap["log"][-3:]]},
            "counts": {"n": len(paras), "audio": audio_n, "heard": sum(1 for p in paras if p["heard"] == "ok")},
@@ -192,7 +221,7 @@ def create(S, root, a):
     errs = {}
     ch = (a.get("channel") or "").strip()
     title = (a.get("title") or "").strip()
-    paras = split_paragraphs(a.get("text") or "")
+    paras = split_paragraphs(clean_text(a.get("text")) if a.get("clean") else (a.get("text") or ""))
     if not ch:
         errs["channel"] = "Choose a channel or type a new one."
     elif any(c in ch for c in "/\\") or ch.startswith("."):
@@ -289,6 +318,17 @@ def select(S, a):
     return {"ok": True}
 
 
+FILTERS = ("all", "no audio", "stale", "failed", "to hear", "heard")
+
+
+def set_filter(S, a):
+    f = a.get("filter")
+    if f not in FILTERS:
+        raise Bad("unknown filter")
+    ui = _ui(S); ui["filter"] = f; _save_ui(S, ui)
+    return {"ok": True}
+
+
 def _clear_after_redo(S, i):
     ui = _ui(S)
     ui["heard"].pop(str(i), None)
@@ -375,7 +415,7 @@ def act(S, root, a):
             return r
         if not S.dir:
             raise Bad("Open or create a video first.")
-        fn = {"edit": lambda: edit(S, a), "undo": lambda: undo(S, a), "heard": lambda: heard(S, a), "select": lambda: select(S, a), "make": lambda: make(S, a),
+        fn = {"edit": lambda: edit(S, a), "undo": lambda: undo(S, a), "heard": lambda: heard(S, a), "select": lambda: select(S, a), "filter": lambda: set_filter(S, a), "make": lambda: make(S, a),
               "make_all": lambda: make_all(S, a), "paste": lambda: paste(S, a), "script_json": lambda: script_json(S, a), "ai": lambda: ai_docs(S, a), "pause": lambda: pause(S, a), "stop": lambda: stop(S, a)}.get(op)
         if fn is None:
             raise Bad(f"unknown action {op!r}")
