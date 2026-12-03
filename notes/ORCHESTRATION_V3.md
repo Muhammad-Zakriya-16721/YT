@@ -45,3 +45,6 @@ Open (asked to user, see below): session 1 lists the first-run demo script, whic
 - First run: session 1 builds the guide UI, demo-script button disabled until session 4 wires it.
 - Delegation: hard rule 0b wins over the old CLAUDE.md delegation line (CLAUDE.md updated).
 - Specs read (all 22) and 6 of 49 PNGs viewed (home, voice, scenes, look, card editor, GIF); no new defects beyond known OPEN.md gaps (GIF preview frame empty).
+
+## Answer 2026-12-03: search stays on hold
+Session 8 (Scenes) and any other page: search UI built but disabled ("coming later"); no backend search work; hints and "Next" gating must NOT require search results. Brief for 8 must say this verbatim.

@@ -40,3 +40,6 @@ Run: Demo 2 (Pantheon script, 12 paragraphs); voices generated fine and sound go
 ## Answers on v3.1 open items (2026-12-03, evening)
 - Look AI proposals: Copy-instructions + paste-answer path first (no API). First run: create deletable demo video from public-domain text: yes. Settings: backup/export all projects zip: yes (Drive limits checked later). Look change after prompts copied: mark stale + bulk "Copy again", never auto-regenerate: yes.
 - USER ORDER: PLANNING PHASE ONLY. Do NOT start building without explicit permission. Keep asking open questions via AskUserQuestion.
+
+## Answer: archive/auto search in v3 (2026-12-03)
+Archive/auto image search stays ON HOLD (do not edit its backend). Scenes (session 8) builds the search UI (buttons, candidate panels) but DISABLED with a "coming later" note; upload + paste + AI prompts are the live paths. Any other page that shows search (Look test, palette actions, hints, Review) follows the same rule.
