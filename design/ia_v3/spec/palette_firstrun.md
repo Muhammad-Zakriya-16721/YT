@@ -12,7 +12,7 @@ Palette: anywhere. First-run: when there are no videos.
 |---|---|---|
 | Palette input | Fuzzy filter over jump targets, actions, inspector sections, videos, shortcuts | Words after a verb narrow it |
 | First-run checklist | 8 steps with time estimates; server, voice, Wikimedia contact readiness | Dismissable, can reopen from Help |
-| Try the demo script | Creates a normal short video from a public-domain text | Deletable |
+| Try the demo script | Creates a normal short video from a public-domain text | Deletable. Disabled with reason ("available after the Script step is built") until build session 4 wires it |
 
 ## Keyboard
 `Ctrl K` quick actions, `Alt .` open Advanced, `Alt Right` next step (if unlocked), `Alt Left` back, `?` shortcuts, `Esc` closes the top overlay, `/` focus search where a list exists. Page keys: `Ctrl K`, arrows, `Enter`, `Esc`.
@@ -22,7 +22,7 @@ No match: "Nothing found. Try a step name."
 
 ## QoL (little to big; combos marked COMBO)
 - Recent actions first.
-- Palette lists only actions valid in the current state (no disabled clutter).
+- Palette lists only actions valid in the current state (no disabled clutter); unavailable ones appear, disabled with a reason, only when searched by name.
 
 ## Advanced panel (Section Inspector, section id `palette_firstrun`)
 None.
@@ -31,5 +31,5 @@ None.
 n/a
 
 ## Acceptance tests
-1. Every palette action has a disabled reason when unavailable.
+1. The default list shows only valid actions; typing the name of an unavailable action shows it disabled with its reason (R18).
 2. Palette opens in < 100 ms.

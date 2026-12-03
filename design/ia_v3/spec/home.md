@@ -2,7 +2,7 @@
 Mockup: `html/V3_01_home.html`. Rules: `RULES.md` applies in full. Shell (rows, footer, inspector) is specified in `spec/00_shell.md` and `spec/section_inspector.md`.
 
 ## Purpose
-Pick up work fast. Shows all videos with a labelled 7-step strip each, one Continue card, and the only two ways to start new work.
+Pick up work fast. Shows all videos with a labelled 8-step strip each, one Continue card, and the only two ways to start new work.
 
 ## Entry / exit
 Opens at login and from the Home tab. Leaves to a video (Continue, row click, strip segment) or to a blank new video/short.

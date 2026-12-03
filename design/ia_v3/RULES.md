@@ -15,7 +15,7 @@ Tests are Playwright (Chromium) at 1100, 1440, 1920 wide unless stated. "Gate" =
 | R10 | **One primary per view.** Exactly one `.vs-btn--primary` in the content area plus the footer Next. If the footer Next is blocked it is disabled and says why. | DOM count per page. |
 | R11 | **Honest state.** When the server is unreachable, server-bound controls are disabled (not just styled), running-job countdowns freeze to "unknown", no polling happens in `stopped`. | Test: kill the health endpoint; assert disabled attributes, no pending timers, one banner. |
 | R12 | **Targets >= 24 px (icons 32), visible 2 px focus ring, keyboard path for every pointer action, single-key shortcuts only when focus is not in a text field.** | Tab-order test + axe-style checks on focus ring presence. |
-| R13 | **Hidden AI instructions are never displayed unless the user opens Advanced**, but are always copied with a prompt. | Test: clipboard content of "Copy prompt" starts with the preamble; the visible box does not contain it. |
+| R13 | **Hidden AI instructions are readable only in the inspector Advanced view and in the Styles detail panel** (user decision 2026-12-03); elsewhere (Look, Scenes) they appear only as hatched locked blocks. They are always copied with a prompt. | Test: clipboard content of "Copy prompt" starts with the preamble; the visible box does not contain it. |
 | R14 | **Suggestions and next-step hints belong only to the opened video.** Home shows no per-video hints for other videos beyond the status line of each row. | Test: open video A, then B: hint list contains only B's items. |
 
 ## Three concrete motion designs (all transform/opacity only)
