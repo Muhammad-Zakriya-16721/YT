@@ -20,7 +20,7 @@ def subtitles(name='V3_06_subtitles', ab=False):
 <div style="max-width:860px;margin:14px auto 0"><div class="row"><span class="vs-cap">Words in this line</span><span class="faint" style="font-size:12px">Click a word to fix text or timing. <kbd>&larr;</kbd><kbd>&rarr;</kbd> move &nbsp;<kbd>Alt &larr;</kbd><kbd>Alt &rarr;</kbd> nudge 10 ms &nbsp;<kbd>Enter</kbd> edit</span></div>
 <div class="words" style="margin-top:8px">%(wc)s</div>
 <div class="track" style="margin-top:10px"><div class="seg-bar"><i></i><i></i><i></i><i></i><i></i><i class="on" style="flex:1.3"></i><i></i><i></i><i style="flex:1.1"></i></div></div>
-<div class="row mono faint" style="font-size:11.5px;margin-top:8px;gap:16px"><span>&ldquo;wear&rdquo; 0:34.18 &ndash; 0:34.52</span><span>Longest line 41 chars, fits 2 lines</span><span style="color:var(--vs-warn)">&ldquo;steep&rdquo; timing differs from audio by 0.18 s</span></div></div></div>
+<div class="row mono faint" style="font-size:11.5px;margin-top:8px;gap:16px;flex-wrap:wrap"><span>&ldquo;wear&rdquo; 0:34.18 &ndash; 0:34.52</span><span>Longest line 41 chars, fits 2 lines</span><span style="color:var(--vs-warn)">&ldquo;steep&rdquo; timing differs from audio by 0.18 s</span></div></div></div>
 <div class="col side" style="padding:14px 18px"><div class="rtabs"><a href="#" aria-selected="true">%(i1)s Style</a><a href="#">Pacing</a><a href="#">JSON</a><a href="#">Docs</a><a href="#">Ask AI</a></div>
 <div class="row" style="margin-bottom:6px"><span class="chip-x" style="color:var(--vs-warn);border-color:rgba(214,162,74,.5)">Edited, not saved</span><div class="sp"></div><button class="mini">%(ex)s Open full inspector</button></div>
 <div class="stack" style="gap:12px">%(f1)s<div class="grid2">%(sz)s%(wt)s</div><div><div class="vs-cap" style="margin-bottom:6px">Position <span class="faint">drag on the picture, or</span></div>%(pos)s</div>
@@ -58,7 +58,7 @@ def review(name='V3_07_review', flag=False):
 def render():
     body = '''<div class="stage c2r"><div class="col"><div class="read" style="max-width:900px;margin:0"><div class="vs-cap">Step 7 of 8</div><h1 class="h1">Render</h1>
 <div class="panel" style="margin-top:8px"><div class="row"><div class="flex1"><div class="vs-cap" style="color:var(--vs-clay2)">Draft render running</div><div style="font:500 20px var(--vs-serif);margin-top:3px">Beat 9 of 14 &middot; 540p draft</div></div><span class="mono" style="font-size:22px">64%%</span><button class="vs-btn vs-btn--secondary vs-btn--sm">Cancel</button></div>
-<div class="tl3" style="margin-top:14px;height:10px">%(t)s</div><div class="pbar live" style="margin-top:10px;--p:.64"><i></i></div>
+<div class="tl3" style="margin-top:14px;height:10px">%(t)s</div>
 <div class="row mono faint" style="font-size:12px;margin-top:8px"><span>elapsed 1:12</span><span>about 0:40 left (measured on 8 beats)</span><div class="sp"></div><span>Working: beat 9, adding subtitles</span></div></div>
 %(c1)s<div class="grid2" style="margin-bottom:10px"><div class="opt" data-on><div><b>Draft</b><small>540p, fast, for checking. Free to repeat.</small></div></div><div class="opt"><div><b>Final</b><small>1080p, slower. Locks the video for Package.</small></div></div></div>
 <div class="grid2"><div>%(fm)s</div><div>%(rg)s</div></div>
@@ -88,7 +88,7 @@ def package():
  <div><div class="vs-cap" style="margin-bottom:6px">Credits and licences</div><div class="rows"><div class="qrow">Wikimedia Commons &middot; 6 files<span class="faint" style="margin-left:auto">CC0 / PD</span></div><div class="qrow">Cleveland Museum &middot; 2 files<span class="faint" style="margin-left:auto">CC0</span></div><div class="qrow">Own and generated &middot; 6<span class="faint" style="margin-left:auto">&mdash;</span></div></div><div class="faint" style="font-size:12px;margin-top:6px">Built automatically from every asset. Added to the description.</div></div></div>
 </div></div></div>
 <div class="col side"><div class="vs-cap">AI-use checklist &middot; 3 of 5</div><div class="rows" style="margin-top:8px">%(ck)s</div><p class="faint" style="font-size:12px;margin:8px 0 0">Every item must be confirmed by you. The app only reminds.</p>
-<div class="line"></div><div class="vs-cap">Files</div><dl class="kv" style="margin-top:8px"><dt>Video</dt><dd class="mono">final_1080p.mp4</dd><dt>Subtitles</dt><dd class="mono">.srt</dd><dt>Package</dt><dd class="mono">.zip, ready</dd></dl>
+<div class="line"></div><div class="vs-cap">Files</div><dl class="kv" style="margin-top:8px"><dt>Video</dt><dd class="mono">draft_540p.mp4 (final after Render)</dd><dt>Subtitles</dt><dd class="mono">.srt</dd><dt>Package</dt><dd class="mono">.zip, ready</dd></dl>
 <div class="row" style="margin-top:12px"><button class="vs-btn vs-btn--primary flex1">%(dl)s Download zip</button><button class="vs-btn vs-btn--secondary">%(cp)s Copy text</button></div><div style="margin-top:14px"><button class="mini adv2">%(sl)s Package advanced</button></div></div></div>''' % dict(
         sp=ic('sparkle', 13), t=fld('pt', 'Title', 'How Rome Moved Water 50 km Without a Pump'), art=art('arch'),
         ck=''.join(ckrow(t, d) for t, d in [('Realistic AI images are labelled on screen', 1), ('Voice is a cloned voice I may use', 1), ('Imagined or disputed scenes are marked', 1), ('Altered-content setting chosen on upload', 0), ('Description credits every licence', 0)]),

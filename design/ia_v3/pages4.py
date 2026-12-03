@@ -12,10 +12,10 @@ def inspector(title, sub, tab, body, *, full=False, err=0, scope=0, chg=3, valid
 <div class="sel-wrap" style="width:190px">%s</div><button class="vs-ibtn" aria-label="%s">%s</button><button class="vs-ibtn" aria-label="Close (Esc)">%s</button></div><nav class="it">%s</nav></div>
 <div class="strip"><span style="white-space:nowrap">Applies to</span>%s<span class="faint">|</span>%s<span class="faint">|</span><span><b style="color:var(--vs-clay2);font-weight:500">%d changes</b> vs saved</span><div class="sp"></div>%s</div>
 <div class="ib" %s>%s</div>
-<div class="if"><button class="vs-btn vs-btn--ghost vs-btn--sm">%s Reset</button><button class="vs-btn vs-btn--ghost vs-btn--sm">%s Diff</button><button class="vs-btn vs-btn--ghost vs-btn--sm">%s Undo</button><div class="sp"></div>%s<button class="vs-btn vs-btn--secondary">Save as preset</button><button class="vs-btn vs-btn--primary" data-vs-tip="Ctrl Enter">Apply</button></div></aside>''' % (
+<div class="if"><button class="vs-btn vs-btn--ghost vs-btn--sm">%s Reset</button><button class="vs-btn vs-btn--ghost vs-btn--sm">%s Diff</button><button class="vs-btn vs-btn--ghost vs-btn--sm">%s Undo</button><button class="vs-btn vs-btn--ghost vs-btn--sm">Redo</button><div class="sp"></div>%s<button class="vs-btn vs-btn--secondary">Save as preset</button><button class="vs-btn vs-btn--primary" data-vs-tip="Ctrl Enter"%s>Apply</button></div></aside>''' % (
         ' full' if full else '', '' if full else 'width:%dpx' % width, title, sub, title,
         sel('pre', 'Preset', ['No preset (this video)', 'Calm narration', 'Fast and punchy', 'Save current as&hellip;']), 'Expand' if not full else 'Dock', ic('expand' if not full else 'shrink'), ic('close'), tb,
-        seg(['This video', 'Default'], scope, 'Scope', 80), vstat, chg, '', 'style="padding:0"' if full else '', body, ic('retry', 13), ic('diff', 13), ic('undo', 13), foot_extra)
+        seg(['This video', 'Default'], scope, 'Scope', 80), vstat, chg, '', 'style="padding:0"' if full else '', body, ic('retry', 13), ic('diff', 13), ic('undo', 13), foot_extra, ' disabled aria-disabled="true"' if (chg == 0 or not valid) else '')
 
 def f(label, key, ctl, doc, chg=False, err=False, help_=''):
     return '<div class="fld"%s%s><div class="fh"><b>%s</b>%s%s<code>%s</code></div>%s<p class="doc">%s</p></div>' % (' data-chg' if chg else '', ' data-err' if err else '', label, tip(help_) if help_ else '', ('<button class="mini rst" data-vs-tip="Back to the default">%s Reset</button>' % ic('retry', 12)) if chg else '', key, ctl, doc)
