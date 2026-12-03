@@ -16,7 +16,12 @@ const audio = new Audio(); audio.preload = 'auto';
 
 function chip(st) { const [tone, g] = GLYPH[st] || ['neutral', null]; const ic = g === 'working' ? '<span class="vs-working__eq sp-eq" aria-hidden="true"><i></i><i></i><i></i></span>' : g ? VS.icon(g, 13) : ''; return `<span class="vs-chip${g ? '' : ' vs-chip--text'}" data-tone="${tone}" data-st="${st}">${ic}${WORD[st] || st}</span>`; }
 function anim(el, kf, o) { if (!el || reduced() || !el.animate) return null; return el.animate(kf, Object.assign({duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards'}, o || {})); }
-function toast(kind, text, title) { VS.toast({tone: kind === 'error' ? 'bad' : kind, title: title || text, body: title ? text : '', timeout: kind === 'error' ? 8000 : 5000}); }
+const liveToasts = [], seen = {};
+function toast(kind, text, title) {
+  const key = kind + '|' + (title || '') + '|' + text, now = Date.now(); if (seen[key] && now - seen[key] < 4000) return; seen[key] = now;
+  const n = VS.toast({tone: kind === 'error' ? 'bad' : kind, title: title || text, body: title ? text : '', timeout: kind === 'error' ? 8000 : 5000});
+  liveToasts.push(n); while (liveToasts.length > 3) { const o = liveToasts.shift(); try { o.dismiss(); } catch (e) { } }
+}
 async function call(a, btn, quiet) {
   if (btn) VS.busy(btn, true);
   try { const r = await server.act(a); if (r && r.toast) toast(r.toast.kind, r.toast.text); if (r && r.ok === false && r.error && !quiet) toast('error', r.error); if (r && r.state) apply(r.state); if (r && r.ok && a.op === 'create') { const b = document.querySelector('#btn-reload'); if (b) b.click(); } return r || {}; }
@@ -208,7 +213,7 @@ function renderPanel() {
 }
 function renderRun() {
   const e = S.engine, box = $('#sp-run'), running = e.state === 'running' || e.state === 'pausing', n = S.counts.n, p = S.paragraphs[sel];
-  const prevHTML = box.dataset.k; const key = running ? 'run' : e.error ? 'err' : 'idle';
+  const prevHTML = box.dataset.k; const key = running ? 'run' : 'idle';
   if (key === 'run') {
     if (prevHTML !== 'run') { box.innerHTML = `<div class="sp-runhead"><div class="vs-working" role="status"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="sp-runl">Making audio</span><span class="vs-working__t">0:00</span></div></div><div class="vs-progress" id="sp-rg" role="progressbar" aria-label="Audio progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="vs-progress__fill" style="--p:0"></i></div><div class="sp-rungo"><button class="vs-btn vs-btn--secondary" id="sp-pause" type="button">Pause</button><button class="vs-btn vs-btn--danger" id="sp-stop" type="button">Stop</button></div>`; VS.working($('.vs-working', box), true); runMax = 0;
       $('#sp-pause').onclick = () => call({op: 'pause'}, $('#sp-pause')); $('#sp-stop').onclick = () => call({op: 'stop'}, $('#sp-stop')); anim(box, [{opacity: 0, transform: 'translateY(6px)'}, {opacity: 1, transform: 'none'}], {duration: 300}); }
@@ -216,9 +221,9 @@ function renderRun() {
     $('#sp-runl').textContent = (e.state === 'pausing' ? 'Pausing after this step' : e.current != null ? `Paragraph ${e.current + 1} of ${n}` : 'Making audio') + (e.eta_s ? ` · about ${fmt(e.eta_s)} left` : '');
   } else {
     if (prevHTML !== key) {
-      box.innerHTML = (key === 'err' ? `<div class="sp-failed" role="alert">${VS.icon('blocked', 16)}<div><strong>Audio failed</strong><p>${esc(String(e.error).slice(0, 300))}</p></div></div>` : '') + `<button class="vs-btn vs-btn--secondary sp-wide" id="sp-all" type="button"><span>${key === 'err' ? 'Retry' : 'Make audio for the rest'}</span></button>`;
-      $('#sp-all').onclick = () => call({op: key === 'err' && p && p.status === 'failed' ? 'make' : 'make_all', i: sel, redo: true}, $('#sp-all')); if (prevHTML) anim(box, [{opacity: 0}, {opacity: 1}], {duration: 200}); }
-    const all = $('#sp-all'); if (all) { const rest = S.estimates.remaining_n; all.disabled = key === 'idle' && !rest; $('span:last-child', all).textContent = key === 'err' ? 'Retry' : rest ? `Make audio for the rest (${rest})` : 'Every paragraph has audio'; }
+      box.innerHTML = `<button class="vs-btn vs-btn--secondary sp-wide" id="sp-all" type="button"><span>Make audio for the rest</span></button>`;
+      $('#sp-all').onclick = () => call({op: 'make_all'}, $('#sp-all')); if (prevHTML) anim(box, [{opacity: 0}, {opacity: 1}], {duration: 200}); }
+    const all = $('#sp-all'); if (all) { const rest = S.estimates.remaining_n; all.disabled = !rest; $('span:last-child', all).textContent = rest ? `Make audio for the rest (${rest})` : 'Every paragraph has audio'; }
     if (!running) { runMax = 0; }
   }
   box.dataset.k = key;
@@ -226,12 +231,12 @@ function renderRun() {
 }
 function renderBanner() {
   const p = S.paragraphs[sel], slot = $('#sp-bslot'), want = p.status === 'stale' ? 'stale' : p.status === 'failed' ? 'failed' : '';
-  const cur = slot.firstElementChild; if (cur && cur.dataset.k === want) return;
+  const cur = slot.firstElementChild; const ekey = want === 'failed' && p.error ? p.error.raw : ''; if (cur && cur.dataset.k === want && (cur.dataset.e || '') === ekey) return;
   const ed = $('#sp-ed'); const mutate = () => {
     if (cur) cur.remove();
-    if (want) { const b = document.createElement('div'); b.dataset.k = want; b.className = 'sp-banner'; b.setAttribute('role', want === 'failed' ? 'alert' : 'status');
+    if (want) { const b = document.createElement('div'); b.dataset.k = want; b.dataset.e = want === 'failed' && p.error ? p.error.raw : ''; b.className = 'sp-banner'; b.setAttribute('role', want === 'failed' ? 'alert' : 'status');
       b.innerHTML = want === 'stale' ? `${VS.icon('stale', 16)}<span>Audio is stale: the text changed after this audio was made. Regenerate before rendering.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button">Regenerate</button>`
-        : `${VS.icon('blocked', 16)}<span>Audio failed: ${esc(String(S.engine.error || 'unknown error').slice(0, 160))}</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button">Retry</button>`;
+        : `${VS.icon('blocked', 16)}<div class="sp-banner__t"><strong>Audio failed</strong> ${esc(p.error ? p.error.msg : 'The voice model stopped with an error.')}<details class="sp-det"><summary>Details</summary><code>${esc(p.error ? p.error.raw : '')}</code></details></div><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button">Retry</button>`;
       slot.appendChild(b); $('button', b).onclick = e => call({op: 'make', i: sel, redo: true}, e.currentTarget); anim(b, [{opacity: 0, transform: 'translateY(-8px)'}, {opacity: 1, transform: 'none'}], {duration: 300}); }
   };
   if (cur && !want && !reduced()) { cur.animate([{opacity: 1}, {opacity: 0}], {duration: 130, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards'}).onfinish = () => VS.flip($('.sp-os'), mutate); } else VS.flip($('.sp-os'), mutate);
@@ -266,7 +271,7 @@ let doneBuf = [];
 function transitions(st) {   // one toast when a run ends (or per failure); never one toast per paragraph of a long run
   const running = st.engine.state === 'running' || st.engine.state === 'pausing';
   st.paragraphs.forEach(p => { const was = prevStatus[p.i]; if (was && was !== p.status && p.status === 'to hear' && ['generating', 'queued', 'no audio', 'stale', 'failed'].includes(was)) doneBuf.push(p);
-    if (was && was !== 'failed' && p.status === 'failed') toast('error', String(st.engine.error || 'The model could not make this audio.').slice(0, 200), `Paragraph ${p.i + 1} failed`); });
+    if (was && was !== 'failed' && p.status === 'failed') toast('error', p.error ? p.error.msg : 'The voice model stopped with an error.', `Paragraph ${p.i + 1} failed`); });
   if (!running && doneBuf.length) { const d = doneBuf; doneBuf = []; toast('ok', d.length === 1 ? `Paragraph ${d[0].i + 1}: ${fmt(d[0].duration)} of audio is ready to hear.` : `${d.length} paragraphs now have audio. Listen and mark each one.`, 'Audio ready'); }
 }
 function finishSkel() { const s = $('#sp-skel'); if (s && !s.hidden) { s.hidden = true; } }

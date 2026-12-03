@@ -116,3 +116,5 @@
 .sp-make.is-making .sp-spin{display:inline-block!important}.sp-make.is-making .vs-i{display:none}
 .sp-make[aria-disabled="true"]{cursor:not-allowed}.sp-make.is-making{opacity:1;cursor:progress}
 @media (prefers-reduced-motion:reduce){.sp-make .sp-spin{animation:vs-pulse 1.4s ease-in-out infinite;border-right-color:var(--vs-clay-ink)}}
+.sp-banner__t{flex:1;color:var(--vs-text)}.sp-banner__t strong{color:var(--vs-bad);font-weight:600;margin-right:4px}
+.sp-det{margin-top:6px;color:var(--vs-mute);font-size:12px}.sp-det summary{cursor:pointer;width:max-content}.sp-det code{display:block;margin-top:6px;white-space:pre-wrap;word-break:break-word}

@@ -120,10 +120,14 @@ with sync_playwright() as pw:
     # ------------------------------------------------ failed state + Retry
     FakeTTS.fail = True; pg.locator("#sp-i3").click(); time.sleep(0.5); pg.locator("#sp-cur textarea").click(); pg.keyboard.press("End"); pg.keyboard.type(" Changed."); time.sleep(1.6)
     pg.locator(".sp-banner button").click(); pg.wait_for_function("document.querySelector('#sp-i3 .vs-chip').innerText.trim() === 'failed'", timeout=30000); time.sleep(1)
-    check("failed: chip, readable message in the page, Retry button", "model out of memory" in pg.locator("#sp-run").inner_text() and "Retry" in pg.locator("#sp-run").inner_text() and "failed" in toast_text(pg).lower(), toast_text(pg))
+    tt = toast_text(pg)
+    check("failed: ONE banner, ONE Retry, ONE toast, ONE failed chip", pg.locator(".sp-banner").count() == 1 and pg.locator("button:visible", has_text="Retry").count() == 1 and tt.lower().count("failed") == 1 and pg.locator(".vs-chip[data-st=failed]").count() == 1, tt)
+    check("failure message is a human sentence; raw text only behind Details", "graphics card ran out of memory" in pg.locator(".sp-banner").inner_text() and not pg.locator(".sp-det code").is_visible())
+    pg.locator(".sp-det summary").click(); time.sleep(0.3); check("Details toggle shows the raw engine text", "model out of memory (fake)" in pg.locator(".sp-det code").inner_text())
+    check("failure belongs to paragraph 4 only", pg.locator("#sp-i3 .vs-chip").get_attribute("data-st") == "failed" and pg.locator("#sp-i0 .vs-chip").get_attribute("data-st") == "to hear")
     for w in (1100, 1440, 1920, 2560): shot(pg, "script_failed", w)
     pg.set_viewport_size({"width": 1440, "height": 900}); FakeTTS.fail = False; SLOW["s"] = 0.2
-    pg.locator("#sp-run button", has_text="Retry").click(); pg.wait_for_function("document.querySelector('#sp-i3 .vs-chip').innerText.trim() === 'to hear'", timeout=30000)
+    pg.locator(".sp-banner button", has_text="Retry").click(); pg.wait_for_function("document.querySelector('#sp-i3 .vs-chip').innerText.trim() === 'to hear'", timeout=30000)
     check("Retry works", True)
     # ------------------------------------------------ toast + help popover + paste dialog
     pg.locator("#sp-ai").click(); time.sleep(0.5); check("Copy AI instructions toasts and fills the clipboard", "Copied" in toast_text(pg) and "script" in pg.evaluate("navigator.clipboard.readText()").lower())

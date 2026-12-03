@@ -97,6 +97,20 @@ def _voices(S):
     return out
 
 
+def human_error(raw):
+    """A sentence a person can act on for the raw engine error; the raw text stays available behind a details toggle."""
+    r = (raw or "").lower()
+    if "out of memory" in r or "cuda" in r and "memory" in r:
+        return "The graphics card ran out of memory. Close other notebooks or lower the quality steps, then retry."
+    if "timeout" in r or "timed out" in r:
+        return "The voice model took too long and was stopped. Retry; if it repeats, shorten the paragraph."
+    if any(k in r for k in ("no such file", "filenotfound", "clip", "voice")):
+        return "The voice clip could not be read. Check the voice in the Voices tab, then retry."
+    if any(k in r for k in ("connection", "network", "drive", "ssl")):
+        return "The connection was interrupted. Check the internet or Drive link, then retry."
+    return "The voice model stopped with an error. Retry; if it repeats, open the details and send them to whoever maintains the app."
+
+
 def _status(S, i, q, snap_p, ui, error):
     a = snap_p["audio"]
     if a == "failed":
@@ -124,19 +138,26 @@ def state(S, root):
     eng = S.engine
     snap = eng.snapshot()
     ui = _ui(S)
-    ui0 = json.dumps(ui["peaks"], sort_keys=True)
+    ui0 = json.dumps([ui["peaks"], ui.get("errors", {})], sort_keys=True)
+    ui.setdefault("errors", {})
     paras = []
     with eng.lock:
         qs = [dict(q) for q in eng.p["paragraphs"]]
         exp = [eng._expected_audio(q) for q in eng.p["paragraphs"]]
     for i, (q, sp) in enumerate(zip(qs, snap["paragraphs"])):
         st = _status(S, i, q, sp, ui, snap["error"])
+        if st == "failed":
+            if str(i) not in ui["errors"]:                                  # the engine error is global: attach it to the paragraph that failed
+                raw = snap["error"] or "unknown error"
+                ui["errors"][str(i)] = {"raw": raw, "msg": human_error(raw)}
+        else:
+            ui["errors"].pop(str(i), None)
         pk = _peaks(S, i, q, ui) if st not in ("failed", "generating") else None
         au = _audio_url(S, q, root)
         paras.append({"i": i, "text": q["text"], "status": st, "words": _words(q["text"]), "chars": len(textprep_clean(q["text"])), "est_s": round(exp[i], 1),
                       "duration": round(q["duration"], 1) if q.get("duration") else None, "audio": au, "peaks": pk, "heard": ui["heard"].get(str(i)),
-                      "stale": ui["stale"].get(str(i)), "can_undo": str(i) in ui["undo"], "gen": round(sp["gen"], 3)})
-    if json.dumps(ui["peaks"], sort_keys=True) != ui0:
+                      "stale": ui["stale"].get(str(i)), "error": ui["errors"].get(str(i)) if st == "failed" else None, "can_undo": str(i) in ui["undo"], "gen": round(sp["gen"], 3)})
+    if json.dumps([ui["peaks"], ui["errors"]], sort_keys=True) != ui0:
         _save_ui(S, ui)
     sel = min(max(int(ui.get("selected") or 0), 0), len(paras) - 1)
     audio_n = sum(1 for p in paras if p["audio"])
@@ -145,11 +166,12 @@ def state(S, root):
     cur = snap["current"]
     out = {**base, "video": {"title": S.project["title"], "channel": S.project["channel"], "number": S.project["number"], "voice": S.project.get("voice_id")},
            "paragraphs": paras, "selected": sel,
-           "engine": {"state": snap["state"], "error": snap["error"], "overall": round(snap["overall"], 3), "eta_s": round(snap["eta_s"] or 0), "current": cur["pi"] if cur else None,
+           "engine": {"state": snap["state"], "overall": round(snap["overall"], 3), "eta_s": round(snap["eta_s"] or 0), "current": cur["pi"] if cur else None,
                       "log": [x["msg"] for x in snap["log"][-3:]]},
            "counts": {"n": len(paras), "audio": audio_n, "heard": sum(1 for p in paras if p["heard"] == "ok")},
            "estimates": {"script_s": round(sum(p["duration"] or p["est_s"] for p in paras), 1), "done_s": round(done_s, 1), "remaining_n": len(remaining),
-                         "remaining_audio_s": round(sum(p["est_s"] for p in remaining), 1), "eta_s": round(snap["eta_s"] or 0)}}
+                         "remaining_audio_s": round(sum(p["est_s"] for p in remaining), 1),
+                         "gen_eta_s": round(snap["eta_s"]) if eng.calib.speed_factor else None}}
     out["sig"] = hashlib.sha1(json.dumps(out, sort_keys=True, default=str).encode()).hexdigest()[:12]
     return out
 
@@ -280,6 +302,7 @@ def make(S, a):
     eng = S.engine
     if eng.state in ("running", "pausing"):
         raise Bad("Audio is being made right now. Wait for it to finish or press Pause.")
+    ui = _ui(S); ui.setdefault("errors", {}).pop(str(i), None); _save_ui(S, ui)
     for k, q in enumerate(S.project["paragraphs"]):
         if k != i and not q.get("audio_file"):
             eng.set_flag(k, "audio", False)

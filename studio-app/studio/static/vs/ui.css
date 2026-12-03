@@ -220,7 +220,7 @@ textarea.vs-field__ctl{height:auto;min-height:96px;padding-top:24px;resize:verti
 .vs-tip[hidden]{display:none}
 
 /* ---------- Toast ---------- */
-.vs-toasts{position:fixed;right:20px;bottom:20px;width:340px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.vs-toasts{position:fixed;left:20px;bottom:20px;width:340px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .vs-toasts>*{pointer-events:auto}
 .vs-toast{position:relative;display:grid;grid-template-columns:18px 1fr auto;gap:10px;align-items:start;padding:12px 8px 12px 14px;border-radius:10px;background:var(--vs-pop);box-shadow:var(--vs-e1);overflow:hidden}
 .vs-toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--tone,var(--vs-faint))}

@@ -66,6 +66,9 @@ class Boom:
 S3 = Session(root, lambda proj, d: Engine(proj, d, Boom(), None, aligner)); S3.new_video("History", 2, "Broken", ["One paragraph only."], None)
 A.act(S3, root, {"op": "make_all"}); S3.engine.join(60)
 st = A.act(S3, root, {"op": "poll"})["state"]
-assert st["paragraphs"][0]["status"] == "failed" and "model out of memory" in (st["engine"]["error"] or ""), st["engine"]
+e = st["paragraphs"][0]["error"]
+assert st["paragraphs"][0]["status"] == "failed" and "model out of memory" in e["raw"] and e["msg"].startswith("The graphics card ran out of memory"), st["paragraphs"][0]
+assert st["estimates"]["gen_eta_s"] is None                                    # no measured speed yet: the time-to-generate estimate must not be shown
+assert A.human_error("weird").startswith("The voice model stopped") and "voice clip" in A.human_error("FileNotFoundError: clip.wav")
 assert A.act(S3, root, {"op": "nope"})["error"].startswith("unknown action")
 print("test_script_api OK")
