@@ -35,3 +35,10 @@
 - Bug found by the browser test: "Save settings" must read all fields before the first server reply (a redraw reset the other fields). Fixed; also unsaved field edits + open Adjust sections survive a poll redraw.
 - Idea: Gradio max-width 1280 leaves a band at 1440; widening the container (app.py) would use the space but affects all tabs.
 - Idea: "Out" point field and "Open Flow" link left out (no verified URL / no Out in spec).
+
+## S0 app shell (2026-12-03)
+- Top bar has "Saved just now" omitted (no real save-state data), no Settings button (nothing behind it).
+- Info card is still the raw JSON of Session.info (key/value rows like ms_S8 need GPU/Drive/timing data that is only partly available).
+- Idea: Home "Import project JSON" and channel/voices library sidebar of ms_S1 not built (no backing features).
+- Idea: Voices/Subtitles/Preview/Package are still the old Gradio layouts (restyled only); real redesign per screen later.
+- Idea: Escape closes Info; `window.studioPaste()` toggles the Paste JSON panel (top bar + Visuals header share it).

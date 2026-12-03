@@ -29,6 +29,13 @@ def fake_sheet(b, c, path, get=None, **k):
 finder.find, finder.contact_sheet = slow_find, fake_sheet
 assets.SEARCHERS = {"wikimedia": lambda q, n=12, get=None: [], "aic": lambda q, n=12, get=None: []}
 from playwright.sync_api import sync_playwright
+import time
+def to_tabs(pg):
+    """The first screen is Home while no video is open: press "+ New video" to reach the tabs (the same thing a user does)."""
+    pg.wait_for_selector("#topbar"); time.sleep(1)
+    if not pg.locator("#main-tabs").is_visible():
+        pg.locator("[data-new]").first.click(); pg.wait_for_selector("#main-tabs", state="visible")
+
 errors, checks = [], []
 def check(name, ok, extra=""):
     checks.append((name, ok)); print(("PASS " if ok else "FAIL ") + name, extra)
@@ -37,7 +44,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"], device_scale_factor=1)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("text=Voice Studio")
+    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg)
     pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     pg.wait_for_function("document.querySelectorAll('#vs-rail input').length >= 2"); time.sleep(1)
     pg.screenshot(path=os.path.join(OUT, "step1_beats.png"))
@@ -68,7 +75,7 @@ with sync_playwright() as pw:
     pg.locator("#vs-search").click(); pg.wait_for_function("document.querySelector('#vs-progress').innerText.includes('Searching')", timeout=10000)
     time.sleep(1.5); pg.screenshot(path=os.path.join(OUT, "step3_search_running.png"))
     check("progress shown while running", "Searching beat" in pg.locator("#vs-progress").inner_text(), pg.locator("#vs-progress").inner_text())
-    pg.reload(); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    pg.reload(); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     check("reload keeps the running job visible", S.search_state()["state"] == "running" and "Search" in pg.locator("#vs-rail").inner_text() and "searching" in pg.locator("#vs-rail").inner_text())
     pg.wait_for_function("window.__x = 1; true"); end = time.time() + 30
     while S.search_state()["state"] == "running" and time.time() < end: time.sleep(0.3)
@@ -120,7 +127,7 @@ with sync_playwright() as pw:
     # clipboard denied: the text is selected and the fallback line is shown
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=[]); pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.add_init_script("Object.defineProperty(navigator, 'clipboard', {get: () => ({writeText: () => Promise.reject(new Error('denied'))})})")
-    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     pg.get_by_role("button", name="Copy plan packet").click(); pg.wait_for_function("document.querySelector('#vs-copy1').innerText.includes('Could not copy')", timeout=10000)
     sel = pg.evaluate("(() => { const t = document.querySelector('#vs-plan-packet textarea'); return t.value.substring(t.selectionStart, t.selectionEnd).length })()")
     check("clipboard denied: fallback line and the text is selected", sel > 100, f"selected {sel} chars")

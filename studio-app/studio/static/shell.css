@@ -1,0 +1,100 @@
+/* Voice Studio app shell: global restyle of every Gradio component so all tabs share the final look (tokens from design/DESIGN_NOTES.md; the theme in theme.py sets the same values as
+   Gradio variables, this file does what variables cannot: sizes, fonts, tabs, tables, popovers). One place; screens add layout only. */
+:root{--s-bg:#171614;--s-rail:#141311;--s-raise:#1e1c19;--s-sunk:#12110f;--s-pop:#242220;--s-line:rgba(255,244,228,.08);--s-line2:rgba(255,244,228,.14);--s-text:#ebe6dd;--s-mute:#aea89b;--s-faint:#948e82;
+--s-clay:#d08a5c;--s-clay2:#e6b48f;--s-ok:#93b57a;--s-warn:#d6a24a;--s-bad:#d4695a;--s-ui:"Inter","SF Pro Text","Segoe UI",system-ui,sans-serif;--s-serif:"Iowan Old Style","Charter","Source Serif 4",Georgia,"DejaVu Serif",serif;
+--s-mono:"JetBrains Mono","SF Mono",ui-monospace,"DejaVu Sans Mono",monospace;--s-e:cubic-bezier(.2,.8,.2,1)}
+html,body,gradio-app{background:var(--s-bg)!important;width:100%;max-width:none}
+body{font-family:var(--s-ui);font-size:13px;color:var(--s-text)}
+/* fluid up to 1920 px, centred with equal margins above; 20 px gutters below */
+.gradio-container{background:var(--s-bg)!important;color:var(--s-text);max-width:1920px!important;width:100%!important;margin-left:auto!important;margin-right:auto!important;padding:0 20px!important;box-sizing:border-box;font-family:var(--s-ui)!important}
+.gradio-container .main.fillable,.gradio-container .main.app{max-width:none!important;width:100%!important;margin:0!important;padding:0!important}
+.gradio-container footer{display:none!important}
+.gradio-container .gap,.gradio-container .form{gap:12px}
+h1,h2,h3,.prose h1,.prose h2,.prose h3{font-family:var(--s-serif)!important;font-weight:500!important;color:var(--s-text)}
+.prose h3,.gradio-container h3{font-size:17px}
+.gradio-container .prose,.gradio-container .md{color:var(--s-mute);font-size:13px}
+.gradio-container .prose code{font-family:var(--s-mono);background:var(--s-sunk);padding:1px 5px;border-radius:4px;color:var(--s-clay2)}
+.gradio-container .prose hr{border-color:var(--s-line)}
+/* buttons: compact, 8 px radius, clay primary */
+.gradio-container button.lg,.gradio-container button.md,.gradio-container button.sm{min-height:32px;height:auto;padding:6px 14px;border-radius:8px;font:500 13px/1.2 var(--s-ui);transition:background .15s var(--s-e),border-color .15s var(--s-e),transform .1s var(--s-e)}
+.gradio-container button.lg{font-size:13px}
+.gradio-container button.primary{font-weight:600}
+.gradio-container button:active{transform:translateY(1px)}
+.gradio-container button:focus-visible,.gradio-container input:focus-visible,.gradio-container textarea:focus-visible,.gradio-container select:focus-visible{outline:2px solid var(--s-clay2)!important;outline-offset:2px}
+/* inputs */
+.gradio-container input[type=text],.gradio-container input[type=number],.gradio-container textarea,.gradio-container select,.gradio-container .wrap-inner{border-radius:8px;font-family:var(--s-ui);font-size:13px}
+.gradio-container textarea{line-height:1.5}
+.gradio-container label>span,.gradio-container .block-title,.gradio-container .block-label{font-size:12px;color:var(--s-mute);font-weight:500;letter-spacing:.01em}
+.gradio-container input[type=number]{font-family:var(--s-mono);font-variant-numeric:tabular-nums}
+.gradio-container input[type=checkbox]{border-radius:4px}
+.gradio-container .options{background:var(--s-pop)!important;border:1px solid var(--s-line2)!important;border-radius:8px!important;box-shadow:0 12px 36px rgba(0,0,0,.45)!important}
+.gradio-container .options .item:hover,.gradio-container .options .item.active{background:rgba(208,138,92,.14)!important}
+/* tabs: quiet text with a clay indicator */
+.gradio-container .tab-wrapper,.gradio-container .tab-container{border-bottom:1px solid var(--s-line)!important}
+.gradio-container button[role=tab]{font:500 13px var(--s-ui)!important;color:var(--s-mute)!important;padding:10px 14px!important;border:0!important;background:transparent!important;min-height:0;height:auto;border-radius:0!important;transition:color .15s var(--s-e)}
+.gradio-container button[role=tab]:hover{color:var(--s-text)!important}
+.gradio-container button[role=tab][aria-selected=true]{color:var(--s-clay2)!important}
+.gradio-container .tab-container::after,.gradio-container .tab-wrapper .tab-container button.selected::after{background:var(--s-clay)!important}
+.gradio-container .tabitem{padding:18px 4px 40px!important;background:transparent!important;border:0!important}
+/* accordions */
+.gradio-container .accordion,.gradio-container details{border-radius:12px}
+.gradio-container .label-wrap{font:500 13px var(--s-ui);color:var(--s-text);padding:10px 14px}
+.gradio-container .label-wrap:hover{background:rgba(255,244,228,.03)}
+/* tables / dataframes: header row, row height, hover, numerals in mono */
+.gradio-container table{font-size:13px}
+.gradio-container table thead th,.gradio-container .table-wrap thead th{background:var(--s-sunk)!important;color:var(--s-mute)!important;font:600 11px var(--s-ui)!important;text-transform:uppercase;letter-spacing:.08em;padding:8px 10px!important}
+.gradio-container table tbody td{padding:7px 10px!important;border-color:var(--s-line)!important}
+.gradio-container table tbody tr:hover td{background:rgba(208,138,92,.08)!important}
+.gradio-container .table-wrap{border-radius:10px;border:1px solid var(--s-line)!important}
+/* code / JSON / text boxes: fixed height, scroll */
+.gradio-container .cm-editor{max-height:340px;overflow:auto;background:var(--s-sunk)!important;border-radius:8px;font-family:var(--s-mono);font-size:12.5px}
+.gradio-container .cm-editor .cm-scroller{font-family:var(--s-mono)!important}
+.gradio-container .json-holder{max-height:320px;overflow:auto;font-family:var(--s-mono);font-size:12px}
+/* uploads, images, video */
+.gradio-container .upload-container,.gradio-container [data-testid=dropzone],.gradio-container .file-preview-holder{border:1.5px dashed var(--s-line2)!important;border-radius:12px;background:transparent!important}
+.gradio-container .upload-container:hover{border-color:var(--s-clay)!important}
+.gradio-container .progress-bar,.gradio-container .progress-level-inner{background:var(--s-clay)!important}
+.gradio-container .generating{border-color:var(--s-clay)!important}
+/* banners / errors / toasts */
+.gradio-container .toast-body,.toast-wrap .toast-body{background:var(--s-pop)!important;border:1px solid var(--s-line2)!important;border-radius:10px!important;color:var(--s-text)!important}
+.gradio-container .error,.gradio-container .toast-body.error{border-color:rgba(212,105,90,.5)!important}
+/* top bar: ONE compact row (brand, project switcher, Open, refresh, Paste JSON, Info) */
+#topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;padding:8px 0!important;border-bottom:1px solid var(--s-line);margin-bottom:8px;position:sticky;top:0;z-index:20;background:var(--s-bg)}
+#topbar>*{min-width:0!important;flex:0 0 auto!important}
+#topbar>.block{width:auto!important;flex-grow:0!important}
+#topbar #spacer-html{flex:1 1 0!important}
+#topbar #brand-html{flex:0 0 auto!important}
+#brand-html .prose,#spacer-html .prose,#brand-html .html-container{padding:0!important;min-height:0!important}
+#status-strip ::placeholder{color:transparent}
+#topbar .brand{font:600 14px var(--s-ui);color:var(--s-text);white-space:nowrap;padding-right:6px}
+#topbar .brand span{color:var(--s-mute);font-weight:400}
+#topbar .spacer{flex:1 1 auto!important}
+#topbar .block{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+#topbar #video-pick{flex:0 1 340px!important;min-width:200px!important}
+#topbar #video-pick input{height:32px;padding:0 10px}
+#topbar #video-pick .wrap,#topbar #video-pick .wrap-inner,#topbar #video-pick .secondary-wrap{min-height:0!important;height:34px;padding:0!important}
+#topbar #video-pick label{margin:0}
+#topbar #video-pick .wrap{min-height:0}
+#topbar button{white-space:nowrap}
+#topbar #btn-info{width:32px;min-width:32px!important;padding:0!important;border-radius:50%!important;font:italic 600 14px var(--s-serif)!important}
+#topbar .quiet{font-size:12px;color:var(--s-faint)}
+/* status: a one-line strip that exists only while it has text */
+#status-strip{padding:0!important;margin:0 0 6px!important;border:0!important;background:transparent!important;min-height:0!important}
+#status-strip:has(:is(input,textarea):placeholder-shown){display:none!important}
+#status-strip textarea,#status-strip input{min-height:0!important;height:34px!important;padding:7px 12px!important;border-radius:8px;background:var(--s-raise)!important;border:1px solid var(--s-line2)!important;border-left:3px solid var(--s-clay)!important;color:var(--s-text)!important;resize:none;overflow:hidden}
+/* Info card on demand (replaces the always-open Info table) */
+#info-pop{position:fixed!important;top:56px;right:max(16px,calc((100vw - 1920px)/2 + 16px));width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 80px);overflow:auto;z-index:60;background:var(--s-pop)!important;border:1px solid var(--s-line2)!important;border-radius:14px!important;padding:16px!important;box-shadow:0 18px 50px rgba(0,0,0,.55)!important;gap:10px!important}
+#info-pop h3{margin:0 0 2px!important}
+#info-pop .block{background:transparent!important;border:0!important;padding:0!important}
+#info-pop .json-holder{background:var(--s-sunk);border-radius:8px;padding:8px}
+/* Home replaces the tabs while no video is open */
+body.studio-home #main-tabs{display:none!important}
+/* paste JSON panel */
+#paste-panel{display:none!important;border-radius:12px!important;margin-bottom:8px}
+#paste-panel.shown{display:block!important}
+@media (max-width:900px){#topbar{flex-wrap:wrap!important}#topbar #video-pick{flex:1 1 200px!important}}
+@media (prefers-reduced-motion:reduce){.gradio-container *{transition:none!important;animation:none!important}}
+#home-html:has(#home-root[hidden]){display:none!important}
+#home-html,#home-html .html-container{padding:0!important;border:0!important;background:transparent!important}
+.gradio-container .form{background:transparent!important;border:0!important;box-shadow:none!important;gap:12px!important}
+.gradio-container .row{gap:12px!important}

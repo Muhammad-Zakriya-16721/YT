@@ -7,16 +7,17 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
+from . import theme as theme_mod, home_ui
 from .session import Session, split_paragraphs, whole_number
 
-CSS = """
-:root{--bg:#171614;--panel:#201f1c;--text:#ebe6dd;--muted:#a39d92;--accent:#d08a5c}
-.gradio-container{background:var(--bg)!important;color:var(--text);max-width:1800px!important;width:100%!important;margin-left:auto!important;margin-right:auto!important;padding-left:20px!important;padding-right:20px!important;box-sizing:border-box}
-html,body,gradio-app{width:100%;max-width:none;background:#171614!important}
-.gradio-container .main.fillable,.gradio-container .main.app{max-width:none!important;width:100%!important;margin:0!important;padding-left:0!important;padding-right:0!important}
-h1,h2,h3{font-family:Charter,'Iowan Old Style',Georgia,serif;font-weight:500}
-.err{color:#e07a6a}.ok{color:#8fbf8f}
+CSS = theme_mod.css() + """
+.err{color:#e07a6a}.ok{color:#8fbf8f}.hide{display:none!important}
 """ + visuals_ui.CSS + media_ui.CSS
+
+
+SHELL_JS = """() => { window.studioPaste = () => { const a = document.querySelector('#paste-panel'); if (!a) return; const show = !a.classList.contains('shown') || !a.querySelector('.label-wrap.open'); a.classList.toggle('shown', show); const h = a.querySelector('.label-wrap'); if (h) { const open = h.classList.contains('open'); if (show !== open) h.click(); } if (show) a.scrollIntoView({behavior: 'smooth', block: 'center'}); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const c = document.querySelector('#info-pop'); if (c && c.getBoundingClientRect().width > 0) { const b = [...c.querySelectorAll('button')].find(x => /Close/.test(x.textContent)); if (b) b.click(); } } });
+  document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('#topbar .brand'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } }); }"""
 
 
 def _safe(fn):
@@ -52,16 +53,23 @@ def build(root, S: Session, models=None):
                  f"{p['duration']:.1f}s" if p["duration"] else ""] for i, (q, p) in enumerate(zip(S.project["paragraphs"], snap["paragraphs"]))]
 
     with gr.Blocks(title="Voice Studio", fill_width=True) as demo:
-        gr.Markdown("# Voice Studio")
-        with gr.Row():
-            video_pick = gr.Dropdown(list_videos(root), label="Open video", scale=3, allow_custom_value=False)
-            open_btn = gr.Button("Open", scale=1)
-            refresh_btn = gr.Button("Refresh list", scale=1)
-            info_btn = gr.Button("Info", scale=1)
-        status = gr.Textbox(label="Status", interactive=False, lines=2)
-        info_card = gr.JSON(label="Info", visible=False)
+        with gr.Row(elem_id="topbar"):
+            gr.HTML('<span class="brand" role="button" tabindex="0" title="Home: all videos">Voice Studio</span>', elem_id="brand-html")
+            video_pick = gr.Dropdown(list_videos(root), label="Open video", show_label=False, container=False, scale=0, elem_id="video-pick", allow_custom_value=False)
+            open_btn = gr.Button("Open", size="sm")
+            refresh_btn = gr.Button("↻", size="sm", elem_id="btn-refresh")
+            gr.HTML('<span class="spacer"></span>', elem_id="spacer-html")
+            top_paste = gr.Button("{} Paste JSON", size="sm", elem_id="btn-paste")
+            info_btn = gr.Button("i", size="sm", elem_id="btn-info")
+        status = gr.Textbox(show_label=False, container=False, interactive=False, lines=1, max_lines=1, placeholder="status", elem_id="status-strip")
+        home = home_ui.layout(S, root)
+        reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
+        with gr.Column(visible=False, elem_id="info-pop") as info_pop:
+            gr.Markdown("### Session info\nShown only when you ask. Nothing here is needed to make a video.")
+            info_card = gr.JSON(label="Info")
+            info_close = gr.Button("Close ×", size="sm")
 
-        with gr.Accordion("Paste JSON (any section)", open=False):
+        with gr.Accordion("Paste JSON (any section)", open=False, elem_id="paste-panel"):
             gr.Markdown("Paste one section `{\"section\":…,\"name\":…,\"data\":{…}}` or a list of them. Nothing is applied unless all are valid. "
                         "Sections: " + ", ".join(spec.SECTIONS))
             paste = gr.Code(language="json", lines=10, label="JSON")
@@ -70,7 +78,7 @@ def build(root, S: Session, models=None):
             ai_btn = gr.Button("Show AI instructions")
             ai_box = gr.Textbox(label="Copy this into any AI chat before asking for JSON", lines=12, buttons=["copy"])
 
-        with gr.Tabs():
+        with gr.Tabs(elem_id="main-tabs"):
             # ------------------------------------------------ video + script
             with gr.Tab("Script"):
                 chk = visuals_ui.checklist_card()
@@ -175,7 +183,7 @@ def build(root, S: Session, models=None):
                 pk_ai_box = gr.Textbox(lines=8, buttons=["copy"], label="AI instructions: package")
 
         timer = gr.Timer(1.0)
-        demo.load(None, None, None, js=visuals_ui.KEYS_JS)
+        demo.load(None, None, None, js="() => {(" + visuals_ui.KEYS_JS + ")(); (" + SHELL_JS + ")();}")
 
         # ---------------------------------------------------------------- wiring
         def do_open(v):
@@ -187,6 +195,12 @@ def build(root, S: Session, models=None):
             return f"Opened {need}"
         open_btn.click(_safe(do_open), video_pick, status)
         refresh_btn.click(lambda: gr.update(choices=list_videos(root)), None, video_pick)
+
+        def reload_sections():
+            cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir else None
+            return [S.get_json("subtitle_style") if S.dir else "", S.get_json("scene_plan") if S.dir else "", S.get_json("render") if S.dir else "", S.get_json("package") if S.dir else "",
+                    gr.update(choices=list_videos(root), value=cur)]
+        reload_btn.click(reload_sections, None, [sub_json, plan_json, render_json, pk_json, video_pick])
 
         def do_new(c, n, t, txt, v):
             paras = split_paragraphs(txt)
@@ -202,9 +216,14 @@ def build(root, S: Session, models=None):
             lambda: gr.update(choices=list_videos(root)), None, video_pick)
 
         def do_info():
-            need_video()
-            return gr.update(value=S.info(), visible=True)
-        info_btn.click(_safe(do_info), None, info_card)
+            try:
+                need_video()
+                return gr.update(visible=True), S.info()
+            except Exception as e:
+                return gr.update(visible=True), {"note": str(e)}
+        info_btn.click(do_info, None, [info_pop, info_card])
+        info_close.click(lambda: gr.update(visible=False), None, info_pop)
+        top_paste.click(None, None, None, js="() => { window.studioPaste && window.studioPaste(); }")
         pinfo_btn.click(_safe(lambda n: gr.update(value=(need_video(), S.info(whole_number(n, "Paragraph", 1, len(S.project["paragraphs"])) - 1))[1], visible=True)), pn, pinfo)
 
         def do_paste(t):
@@ -331,5 +350,5 @@ def launch(root, make_engine, models=None, shared=None, **kw):
     # those, so contact sheets and final.mp4 never showed. Allow the project folder only; anything else on disk stays refused.
     allowed = [os.path.abspath(root)] + [p for p in (kw.pop("allowed_paths", None) or [])]
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
-    demo.launch(theme=gr.themes.Base(primary_hue="orange", neutral_hue="stone"), css=CSS, allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, allowed_paths=allowed, **kw)
     return S, demo

@@ -20,13 +20,20 @@ S.apply_paste(json.dumps({"section": "visual_plan", "data": {"beats": [{"beat": 
 def fake_sheet(b, c, path, get=None, **k): os.makedirs(os.path.dirname(path), exist_ok=True); Image.new("RGB", (900, 300), (80, 60, 40)).save(path)
 finder.contact_sheet = fake_sheet
 from playwright.sync_api import sync_playwright
+import time
+def to_tabs(pg):
+    """The first screen is Home while no video is open: press "+ New video" to reach the tabs (the same thing a user does)."""
+    pg.wait_for_selector("#topbar"); time.sleep(1)
+    if not pg.locator("#main-tabs").is_visible():
+        pg.locator("[data-new]").first.click(); pg.wait_for_selector("#main-tabs", state="visible")
+
 checks, errors = [], []
 def check(name, ok, extra=""):
     checks.append((name, ok)); print(("PASS " if ok else "FAIL ") + name, extra)
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"]); pg = b.new_page(viewport={"width": 1440, "height": 900})
     pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7891"); pg.wait_for_selector("text=Voice Studio"); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    pg.goto("http://127.0.0.1:7891"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     pg.locator("#vs-rail label").nth(3).click(); time.sleep(1.5)                     # step 4 Picks
     pg.get_by_text("Results (click a row to select its number)").scroll_into_view_if_needed(); time.sleep(1)
     cell = lambda k: pg.locator("#vs-main [role=gridcell]", has_text=f"Result {k}").first

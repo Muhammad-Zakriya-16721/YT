@@ -13,30 +13,32 @@ pic = os.path.join(root, "pic.jpg"); subprocess.run(["ffmpeg", "-y", "-loglevel"
 assets.fetch = lambda a, folder, **k: (os.makedirs(folder, exist_ok=True), shutil.copy(pic, os.path.join(folder, a["id"] + ".jpg")))[1]
 S, demo = A.launch(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner), prevent_thread_lock=True, server_port=7899, quiet=True)
 from playwright.sync_api import sync_playwright
+import time
 errors = []
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path='/opt/pw-browsers/chromium', args=['--no-sandbox']); pg = b.new_page(viewport={"width": 1400, "height": 1000})
     pg.on("pageerror", lambda e: errors.append(str(e))); pg.goto("http://127.0.0.1:7899"); pg.wait_for_selector("text=Voice Studio")
-    st = lambda: pg.locator("label:has-text('Status') textarea").first.input_value()
+    st = lambda: pg.locator("#status-strip input").first.input_value()
+    pg.get_by_role("button", name="+ New video").first.click()                       # the first screen is Home
     # create a video from the Script tab
     pg.get_by_label("Title").fill("Smoke Test")
     pg.get_by_label("Script (blank line").fill("Engineers had two choices: go around the valley, or build across it.\n\nThe Romans chose to build.")
-    pg.get_by_role("button", name="Create video").click(); pg.wait_for_function("document.querySelector('label textarea') && [...document.querySelectorAll('textarea')].some(t=>t.value.startsWith('Created'))", timeout=15000)
+    pg.get_by_role("button", name="Create video").click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.startsWith('Created'))", timeout=15000)
     print("1 created:", [t for t in [st()]][0])
     # a wrong paste shows an error in the page
-    pg.get_by_text("Paste JSON (any section)").click()
+    pg.locator("#btn-paste").click(); time.sleep(0.8)
     pg.locator("div.cm-content").first.click(); pg.keyboard.type('{"section":"render","data":{"crf":99}}')
-    pg.get_by_role("button", name="Apply", exact=True).first.click(); pg.wait_for_function("[...document.querySelectorAll('textarea')].some(t=>t.value.includes('ERROR'))", timeout=10000)
+    pg.get_by_role("button", name="Apply", exact=True).first.click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('ERROR'))", timeout=10000)
     print("2 bad paste ->", st()[:120])
     # generate voice and wait until done
     pg.get_by_role("button", name="Generate voice").click()
-    pg.wait_for_function("[...document.querySelectorAll('textarea')].some(t=>t.value.startsWith('done'))", timeout=60000)
+    pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.startsWith('done'))", timeout=60000)
     print("3 generated:", S.engine.snapshot()["state"])
     # AI instructions
-    pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('textarea')].some(t=>t.value.includes('RULES FOR THE AI'))", timeout=10000)
+    pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('RULES FOR THE AI'))", timeout=10000)
     print("4 ai docs shown")
     pg.get_by_label("AI instructions for").click(); pg.get_by_role("option", name="visual_plan").click()
-    pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('textarea')].some(t=>t.value.includes('Section: visual_plan'))", timeout=10000)
+    pg.get_by_role("button", name="Show AI instructions").click(); pg.wait_for_function("[...document.querySelectorAll('input,textarea')].some(t=>t.value.includes('Section: visual_plan'))", timeout=10000)
     print("4b visual_plan docs shown")
     pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=os.path.join(root, "shot.png"))
     b.close()

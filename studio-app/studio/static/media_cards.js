@@ -145,7 +145,7 @@ function build() {
       <label class="switch"><input type="checkbox" id="mc-gaps"><span class="tr"></span>Draft: allow gaps</label><button class="btn pri" id="vs-compile-main">Compile <span class="num" style="opacity:.7">Ctrl+Enter</span></button></div>
     <div id="mc-msg" role="status"></div><div id="mc-compile"></div><div class="cards" id="mc-cards"></div><div id="mc-live" class="sr" aria-live="polite" role="status"></div></div>`;
   $('#mc-empty').onchange = e => { only = e.target.checked; drawAll(); };
-  $('#mc-paste').onclick = () => { const t = [...document.querySelectorAll('.label-wrap, button')].find(e => /Paste JSON/.test(e.textContent || '')); if (t) { t.click(); t.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
+  $('#mc-paste').onclick = () => { if (window.studioPaste) window.studioPaste(); };
   $('#mc-ai').onclick = async () => { const r = await call({op: 'ai_instructions'}); if (r.text) copyText(r.text, 'the AI instructions'); else banner(r.msg); };
   $('#mc-copyall').onclick = async () => { const r = await call({op: 'prompts'}); if (r.text) copyText(r.text, 'all prompts'); else banner(r.msg); };
   $('#mc-tool').onclick = async e => { const b = e.target.closest('[data-tool]'); if (!b) return; const r = await call({op: 'prefs', tool: b.dataset.tool, look: $('#mc-look').value}); S = {...S, ...r}; drawAll(); banner(r.msg); };
