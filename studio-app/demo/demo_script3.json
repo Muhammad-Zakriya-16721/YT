@@ -1,0 +1,21 @@
+{
+ "section": "script",
+ "name": "demo3",
+ "data": {
+  "title": "The Pantheon Dome",
+  "paragraphs": [
+   "The Pantheon in Rome has stood for nearly nineteen centuries.",
+   "Its dome is forty-three metres wide, and it is still the largest dome of unreinforced concrete in the world. [pause 0.6]",
+   "There is no steel inside it.",
+   "So how does a bowl of stone-like concrete, that wide, hold itself up?",
+   "The builders solved it with weight. [pause 0.6] Near the base, the concrete holds heavy stone. Higher up, they switched to lighter volcanic rock.",
+   "The dome is also far thicker at the bottom than at the top, so the heaviest part rests on the strongest part.",
+   "Sunken panels, called coffers, cut away even more weight, and they make the ceiling beautiful at the same time.",
+   "At the very top, there is a round opening, about eight metres across. [pause 0.6] It is called the oculus, and it takes weight off the crown.",
+   "Rain falls straight through it, then drains away through small holes in the floor.",
+   "Roman concrete was a mix of lime, volcanic ash, and rock, and it kept getting harder over time.",
+   "Engineers have found cracks in the dome. And still, it stands.",
+   "Nineteen centuries of weather, and the weight is still held exactly where the builders put it."
+  ]
+ }
+}
