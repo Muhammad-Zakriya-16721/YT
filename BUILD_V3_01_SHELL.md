@@ -1,0 +1,39 @@
+# BUILD_V3_01_SHELL: build session 1 of 18 (IA v3.1). Self-contained brief. Branch `v3-01-shell` off current `main`.
+
+## 0. HARD RULE 0b (USER, 2026-12-03) - verbatim
+Never guess, assume, infer a preference, or silently pick when something is unclear, missing or contradictory (in docs, specs, code, user intent, tool behaviour). Verify from files/tests/sources, or ASK the user with AskUserQuestion (max 4 per call, recommendation first) and wait. Never stall silently either: if blocked, ask right away. Label every claim VERIFIED / UNVERIFIED. Sub-sessions ask via AskUserQuestion if they have it, else via `notes/questions/<page>.md` + stop; the folders `notes/questions/` and `notes/suggestions/` are explicitly allowed for you to create.
+
+## 1. Questions and suggestions (mechanism)
+- FIRST message of your turn: state in one line whether `AskUserQuestion` is in your tool list (yes/no). Use it for any real open decision (max 4 per call, recommended option first, each question self-explanatory: the user may see only the dialog).
+- If you do not have it or it errors: write `notes/questions/shell.md` (question, 2-4 options, recommendation, what it blocks), commit+push, end your turn with "BLOCKED: see notes/questions/shell.md". The MAIN session relays and answers by message.
+- ALL improvement/QoL/automation ideas go, in full (what, why, cost, risk, where), to `notes/suggestions/shell.md`. Build nothing extra unasked.
+- Do not edit `research/`. In `notes/` only create/append your own files: `notes/questions/shell.md`, `notes/suggestions/shell.md`, `notes/reports/v3-01-shell.md`.
+
+## 2. Read first, in order
+`CLAUDE.md`; `notes/user_feedback_2026-12-03.md`; `notes/HANDOFF_MAIN.md` (sections 4, 6, 7); `notes/ORCHESTRATION_V3.md`; `design/ia_v3/RULES.md` (R1-R19, anti-slop); `design/ia_v3/BUILD_PLAN.md` row 1; specs `design/ia_v3/spec/00_shell.md`, `connection_login.md`, `switcher_plus.md`, `palette_firstrun.md`; mockups `design/ia_v3/png/` + `html/`: V3_01..V3_08 (shell rows, footer, hint bar on each page), `V3_09a/b` (switcher, + menu), `V3_10a/b` (reconnecting, stopped), `V3_11` (+b error, +c lockout), `V3_24` (first run), `V3_25` (palette); kit `studio-app/studio/static/vs/ui.css, ui.js` (+ `design/ui_kit/`); login prototype `design/login_proto/` (gate.py, login.html, tests; reference only, verify before reuse); `research/login_colab_gif.md`, `research/colab_connectivity.md`. Existing code to understand before changing: `studio-app/studio/app.py`, `shell_ui.py`, `shell_api.py`, `home_ui.py`, `script_ui.py`, `media_ui.py`, `visuals_ui.py`, `static/vs/*`, `tests/playwright_shell.py`.
+
+## 3. Scope (BUILD_PLAN row 1)
+App frame + 8-step flow + connection manager + login gate:
+- Row 1 (global): brand, video switcher (rows with glyph + step + issue count, search, replaces dropdown+Open), + menu (New video N, New short Shift N, Import project JSON; ALWAYS blank; fixes the "opened Demo 2" bug), Home/Voices/Styles/Library/Settings tabs with sliding indicator, Quick actions Ctrl K button, Saved/connection chip + popover, bell (history, unread dot), quick settings gear, Paste JSON, Help. Below 1250 px labels collapse to icons.
+- Row 2 (inside a video): Back to Home + title, 8 step tabs (Script, Voice, Look, Scenes, Subtitles, Review, Render, Package) with glyph + count + sliding indicator, "n/8 done", Advanced button. Strict forward order, free return to finished steps, locked tabs `aria-disabled` with tooltip, read-only Preview on locked steps.
+- Hint bar (one sentence, dismissible per video, only for the opened video, absent on offline pages); sticky footer Done / Missing / Next from ONE derived-state function shared with row 2 (Video home is session 3 but must be able to reuse the function); toasts + bell history + quiet mode; Ctrl K palette (default list = valid actions only; unavailable ones appear disabled WITH a reason only when searched by name); first-run guide UI (demo-script button DISABLED with reason "available after the Script step is built"); empty-state + skeleton components; custom select with (i) help pattern; progress/loader motions (3 designs in RULES) as kit extension.
+- Connection: single manager `Studio.conn`, `/healthz`, backoff 2/4/8/15 s, reconnecting banner with "Try now", stopped dialog after ~90 s or 8 fails (polling stops, zero timers), jobs return at once (job id) and are polled by the manager; non-JSON/502 HTML = "not delivered", no toast storm (one banner). REMOVE the always-on `gr.Timer(1.0)` (root cause of repeated "Could not parse server response" toasts). Server-bound controls become really `disabled` offline (R11).
+- Login: own gate (`gate.py`, `login.html`), `share=True` is the only working Colab link, no server status text before sign-in (R19), error state, lockout with doubling countdown, one focal point, flat card (no blur), props off with reduced motion.
+- Section Inspector is session 2: the "Advanced" button exists but is disabled with reason "Inspector arrives in build session 2".
+
+## 4. USER DECISIONS that bind this session (2026-12-03)
+- Step pages: RE-MOUNT the existing pages inside the new frame so the app stays usable: Script, Voice, Scenes (existing Visuals page), Subtitles, Render (existing Preview), Package keep their current content; Look and Review show a plain "built in a later session" page. Existing pages: check what each current tab really contains (audio generation may live on the Script page) and map it; if a page cannot be split across steps cleanly, ASK, do not choose silently.
+- gr.Timer removal: Render progress and all job state come from the `Studio.conn` poll; the existing code that reuses the Timer (`app.py` rtick, `visuals_ui.wire(..., timer)`) must be reworked.
+- ARCHIVE SEARCH STAYS ON HOLD: the search UI stays built but DISABLED ("coming later"); no backend search work; no hint, footer or "Next" gating may require search results. Palette action "search missing" is shown disabled with that reason.
+- The Wikimedia contact email is NOT needed in this session: never ask for it, never read, print or commit it. Never put the user's own email in commits or outside services.
+- Merge target is `main`, but YOU do not merge: push `v3-01-shell` only. MAIN verifies and merges after the user approves.
+
+## 5. Rules and tests (gates; a session may not close without them)
+- Kit components only; no new design language. RULES R1-R19 apply; gate tests R1, R2, R3, R7, R9 (and for this page also R4, R5, R10, R11, R12, R18, R19, R15) as Playwright (Chromium) at 1100, 1440, 1920 wide. LOOK at every screenshot yourself (never dismiss a visible defect) and fill the 12-line anti-slop table (R8) in your report.
+- Spec acceptance tests in `connection_login.md` (fake 502 HTML = no toasts and one banner; stopped = zero pending timers; wrong password 5 times = 429 UI with countdown) and `00_shell.md`/`switcher_plus.md`/`palette_firstrun.md` (switching keeps step type; + closes switcher; new video from any page opens an empty Script step; palette opens < 100 ms).
+- Each new test must fail without its fix (mutation-check it; WORKING_RULES 11, 17). Run `python3 tests/run_all.py` in `studio-app/` (plain scripts, NOT pytest); all previously passing test files must still pass; existing Playwright tests that break because of the new frame are updated, not deleted (say which).
+- Screenshots (every page/state above at 1100/1440/1920) go to `studio-app/design_shots/v3-01/`.
+- Do NOT rebuild the zip/notebook (MAIN does that at Colab checkpoints). Do not touch `research/`.
+
+## 6. Report (<= 12 lines, final message + same text in `notes/reports/v3-01-shell.md`)
+Branch + head sha; what was built; test results (counts, run_all output); screenshot dir; anti-slop table; what is UNTESTED on real Colab (share link behaviour, login gate through the tunnel, reconnect, iframe focus, first-click stall) ; open questions asked/answered; pointer to `notes/suggestions/shell.md`.

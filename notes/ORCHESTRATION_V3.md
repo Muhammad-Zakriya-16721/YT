@@ -48,3 +48,6 @@ Open (asked to user, see below): session 1 lists the first-run demo script, whic
 
 ## Answer 2026-12-03: search stays on hold
 Session 8 (Scenes) and any other page: search UI built but disabled ("coming later"); no backend search work; hints and "Next" gating must NOT require search results. Brief for 8 must say this verbatim.
+
+## START BUILD 2026-12-03 (user): only session 1 now
+User allowed: spawn session 1 (`v3-01-shell`, brief `BUILD_V3_01_SHELL.md`), test child AskUserQuestion, then fresh verifier + own screenshots at 1440/1100/1920, report with images (SendUserFile, all) and questions. NO merge to main and NO session 2 until the user approves. Decisions for session 1 (AskUserQuestion): existing pages re-mounted inside the new frame (Look/Review placeholders); gr.Timer replaced by polled jobs via Studio.conn. Wikimedia email supplied by the user: stored only in the user's chat/gitignored settings, not in repo, not needed for session 1.
