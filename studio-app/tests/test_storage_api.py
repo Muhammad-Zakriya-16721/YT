@@ -167,7 +167,7 @@ check(vb not in [p["id"] for p in H.state(S, root)["projects"]], "deleted video 
 check(act(op="sto_undo_delete", id=vb)["ok"] and os.path.exists(os.path.join(root, "channels", vb)), "undo restores it")
 check(not act(op="sto_purge", id=vb, confirm=True)["ok"], "purge of a non-deleted video refused")
 if storage.state_of(os.path.join(root, "channels", va)) != "local":
-    check(not act(op="sto_duplicate", id=va)["ok"], "duplicate of an archived video explains itself")
+    check("Drive only" in act(op="sto_duplicate", id=va).get("error", ""), "duplicate of an archived video explains itself (message names Drive only)")
     act(op="open", id=va)
     for _ in range(100):
         if storage.state_of(os.path.join(root, "channels", va)) == "local": break

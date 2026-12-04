@@ -17,6 +17,13 @@ def raises(fn, *a, **k):
         return str(e)
     return None
 
+def raises_os(fn, *a):
+    try:
+        fn(*a)
+    except OSError:
+        return True
+    return False
+
 def make_video(root, ch="Hist", n=1, title="Rome", audio=True):
     d = store.video_dir(root, ch, n, title)
     os.makedirs(os.path.join(d, "audio")); os.makedirs(os.path.join(d, "media"))
@@ -68,6 +75,12 @@ calls = []
 q4 = store.SyncQueue(d, remote, on_idle=lambda dd: calls.append(dd)); q4.enqueue("project.json"); q4.run_once()
 check(calls == [d], "on_idle (manifest writer) called once when the queue drains")
 q4.enqueue("manifest.json"); q4.run_once(); check(calls == [d], "manifest.json itself does not re-trigger the writer")
+
+# ---- _copy_verified itself rejects a same-size different copy (not only the later read-back)
+open(os.path.join(T, "src.bin"), "wb").write(b"abcdef")
+def flip2(src, dst):
+    open(dst, "wb").write(b"abcdeX")
+check(raises_os(storage._copy_verified, os.path.join(T, "src.bin"), os.path.join(T, "dst.bin"), flip2) and not os.path.exists(os.path.join(T, "dst.bin")), "copy with the same size but other content is refused and leaves no file")
 
 # ---- archive refusals
 shutil.rmtree(remote, ignore_errors=True)
