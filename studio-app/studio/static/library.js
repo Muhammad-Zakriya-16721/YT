@@ -134,20 +134,22 @@ function addDialog(file, edit) {
   let up = null, dup = null, file0 = file || null;
   const fld = (k, label, ph) => `<div class="vs-field"><input class="vs-field__ctl" data-f="${k}" placeholder=" " value="${esc(F[k])}" autocomplete="off"><label class="vs-field__label">${label}</label><i class="vs-field__line"></i></div>`;
   const m = modal(`<h3>${edit ? 'Edit licence' : 'Add files'} ${VS.infoBtn('Source and licence are required. CC BY needs author, title and link. Other needs a licence note and stays marked unverified. CC BY-SA is never accepted.', 'library-licence')}</h3>
-    <div id="ad-top">${edit ? '' : dropHtml()}</div>
-    <div class="fld" id="ad-form" ${edit ? '' : 'hidden'}>${fld('name', 'Name')}${sel('ad-lic', 'Licence', [['', 'Choose a licence'], ...lics.map(x => [x, x])], F.licence)}${fld('source', 'Source (where it comes from)')}<div id="ad-cc" hidden>${fld('author', 'Author')}${fld('title', 'Title')}${fld('source_url', 'Source link (https://…)')}</div>
-      <div id="ad-ot" hidden>${fld('licence_note', 'Licence note (why you may use it)')}</div><div id="ad-ai" hidden>${sel('ad-tool', 'Made with', [['', 'Choose the tool'], ['ai_chatgpt', 'ChatGPT'], ['ai_flow', 'Flow']], F.ai_tool)}</div></div>
+    <div id="ad-top">${edit ? '' : dropHtml()}</div><p class="why fwhy" id="ad-w-top" hidden></p>
+    <div class="fld" id="ad-form" ${edit ? '' : 'hidden'}>${fld('name', 'Name')}${sel('ad-lic', 'Licence', [['', 'Choose a licence'], ...lics.map(x => [x, x])], F.licence)}<p class="why fwhy" id="ad-w-lic" hidden></p>${fld('source', 'Source (where it comes from)')}<p class="why fwhy" id="ad-w-source" hidden></p><div id="ad-cc" hidden>${fld('author', 'Author')}${fld('title', 'Title')}${fld('source_url', 'Source link (https://…)')}<p class="why fwhy" id="ad-w-cc" hidden></p></div>
+      <div id="ad-ot" hidden>${fld('licence_note', 'Licence note (why you may use it)')}<p class="why fwhy" id="ad-w-ot" hidden></p></div><div id="ad-ai" hidden>${sel('ad-tool', 'Made with', [['', 'Choose the tool'], ['ai_chatgpt', 'ChatGPT'], ['ai_flow', 'Flow']], F.ai_tool)}<p class="why fwhy" id="ad-w-ai" hidden></p></div></div>
     <div class="msg" id="ad-e" role="alert" hidden></div>
-    <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" id="ad-go" type="button" disabled aria-describedby="ad-why">${edit ? 'Save' : 'Add to Library'}</button></div><p class="why" id="ad-why"></p>`, edit ? 'Edit licence' : 'Add files');
+    <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" id="ad-go" type="button" disabled>${edit ? 'Save' : 'Add to Library'}</button></div>`, edit ? 'Edit licence' : 'Add files');
   openM(m, op); const q = s => m.querySelector(s); q('[data-x]').onclick = () => closeM(m);
-  const problem = () => {
-    if (!edit && !(up && up.path)) return up && up.busy ? 'Uploading the file…' : 'Choose a file first.';
-    if (!F.licence) return 'Choose a licence. A file with an unknown licence cannot be added.'; if (!F.source.trim()) return 'Say where the file comes from (Source).';
-    if (F.licence === 'CC BY') { const miss = [['author', 'author'], ['title', 'title'], ['source_url', 'source link']].filter(([k]) => !F[k].trim()).map(x => x[1]); if (miss.length) return 'CC BY needs ' + miss.join(', ') + '.'; if (!/^https?:\/\//i.test(F.source_url.trim())) return 'The source link must start with http:// or https://.'; }
-    if (F.licence === 'Other' && !F.licence_note.trim()) return 'Other needs a licence note: say why you may use this file.';
-    if (F.licence === 'AI-made' && !F.ai_tool) return 'Say which tool made it.'; return '';
+  const problem = () => {                                                  // -> [text, field it belongs to] ('' when the form is complete)
+    if (!edit && !(up && up.path)) return [up && up.busy ? 'Uploading the file…' : 'Choose a file first.', 'top'];
+    if (!F.licence) return ['Choose a licence. A file with an unknown licence cannot be added.', 'lic']; if (!F.source.trim()) return ['Say where the file comes from (Source).', 'source'];
+    if (F.licence === 'CC BY') { const miss = [['author', 'author'], ['title', 'title'], ['source_url', 'source link']].filter(([k]) => !F[k].trim()).map(x => x[1]); if (miss.length) return ['CC BY needs ' + miss.join(', ') + '.', 'cc']; if (!/^https?:\/\//i.test(F.source_url.trim())) return ['The source link must start with http:// or https://.', 'cc']; }
+    if (F.licence === 'Other' && !F.licence_note.trim()) return ['Other needs a licence note: say why you may use this file.', 'ot'];
+    if (F.licence === 'AI-made' && !F.ai_tool) return ['Say which tool made it.', 'ai']; return ['', ''];
   };
-  const sync = () => { q('#ad-cc').hidden = F.licence !== 'CC BY'; q('#ad-ot').hidden = F.licence !== 'Other'; q('#ad-ai').hidden = F.licence !== 'AI-made'; const p = problem(), b = q('#ad-go'); b.disabled = !!p; q('#ad-why').textContent = p; q('#ad-why').hidden = !p; };
+  const sync = () => { q('#ad-cc').hidden = F.licence !== 'CC BY'; q('#ad-ot').hidden = F.licence !== 'Other'; q('#ad-ai').hidden = F.licence !== 'AI-made'; const [p, where] = problem(), b = q('#ad-go'); b.disabled = !!p;
+    m.querySelectorAll('.fwhy').forEach(w => { const on = !!p && w.id === 'ad-w-' + where; w.hidden = !on; w.textContent = on ? p : ''; });          // the reason sits under the field it is about; the button points at it
+    if (p) b.setAttribute('aria-describedby', 'ad-w-' + where); else b.removeAttribute('aria-describedby'); };
   m.querySelectorAll('[data-f]').forEach(i => i.oninput = () => { F[i.dataset.f] = i.value; sync(); });
   q('#ad-lic').addEventListener('vs:change', e => { F.licence = e.detail.value; sync(); }); q('#ad-tool').addEventListener('vs:change', e => { F.ai_tool = e.detail.value; sync(); });
   const showErr = (t, retry) => { const e = q('#ad-e'); e.hidden = !t; e.innerHTML = t ? `${esc(t)} ${retry && !edit ? '<button class="vs-btn vs-btn--ghost vs-btn--sm" id="ad-retry" type="button">Try again</button>' : ''}` : ''; const r = q('#ad-retry'); if (r) r.onclick = () => { showErr(''); if (file0) start(file0); }; };
