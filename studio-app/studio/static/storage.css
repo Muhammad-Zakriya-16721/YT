@@ -67,3 +67,5 @@
 .sf-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 12px}
 .hp-row.del{grid-template-columns:minmax(0,1fr) auto auto}
 .stdlg .vs-progress[data-tone=bad] .vs-progress__fill{background:var(--vs-bad)}
+.saved .pd{font:600 10.5px var(--vs-mono);color:var(--vs-warn);border:1px solid color-mix(in srgb,var(--vs-warn) 45%,transparent);border-radius:9px;padding:0 5px;line-height:15px;flex:none}
+.saved .pd::before{content:'';display:inline-block;width:0;height:0}

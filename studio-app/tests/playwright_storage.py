@@ -195,7 +195,7 @@ with sync_playwright() as pw:
     check("no warning when everything is on Drive", pg.evaluate(BU) is False)
     SLOW["d"] = 2.0; d = store.load_project(os.path.join(S.dir, "project.json")); open(os.path.join(S.dir, "late.txt"), "w").write("x"); S.engine._enqueue("late.txt")
     time.sleep(3.0)
-    check("R20: the chip says how many files are not on Drive yet", "to Drive" in pg.evaluate("document.getElementById('chip-t').textContent"), pg.evaluate("document.getElementById('chip-t').textContent"))
+    check("R20: the chip shows how many files are not on Drive yet (badge with an accessible label)", pg.evaluate("(() => { const b = document.getElementById('chip-pd'); return !!b && !b.hidden && /not on Drive/.test(b.getAttribute('aria-label') || '') && +b.textContent > 0; })()"), pg.evaluate("document.getElementById('chip').innerText"))
     check("R20: the browser warns before leaving while files are not copied", pg.evaluate(BU) is True)
     hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0)
     check("R20: the warning stops when Drive has everything", pg.evaluate(BU) is False)
@@ -206,9 +206,9 @@ with sync_playwright() as pw:
     SLOW["d"] = 3.0; open(os.path.join(S.dir, "late2.txt"), "w").write("x"); S.engine._enqueue("late2.txt"); time.sleep(3.0)
     for w in (1100, 1280, 1440, 1920):
         pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6)
-        r = pg.evaluate("(() => { const q = id => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }; return {chip: document.getElementById('chip-t').textContent, paste: q('btn-paste'), help: q('btn-help') || q('btn-settings'), w: innerWidth, over: document.getElementById('vs-shell') ? document.getElementById('vs-shell').scrollWidth > innerWidth : false}; })()")
+        r = pg.evaluate("(() => { const q = id => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }; return {chip: document.getElementById('chip-t').textContent, paste: q('btn-paste'), help: q('btn-help') || q('btn-settings'), w: innerWidth, over: document.scrollingElement.scrollWidth > innerWidth + 1}; })()")
         right = pg.evaluate("[...document.querySelectorAll('#vs-shell header button, #vs-shell .row1 button')].map(b => Math.round(b.getBoundingClientRect().right)).reduce((a, b) => Math.max(a, b), 0)")
-        check(f"{w}: header with '{r['chip']}' keeps every action inside the window (rightmost {right} <= {w})", right <= w and not r["over"], str(r))
+        check(f"{w}: header with chip '{r['chip']}' + badge keeps every action inside the window (rightmost {right} <= {w})", right <= w and not r["over"], str(r))
     hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0); pg.set_viewport_size({"width": 1440, "height": 900})
     # ---------------------------------------------------------------- R1 / R6 at 3 widths + screenshots
     for w, h in ((1100, 800), (1440, 900), (1920, 1080)):
