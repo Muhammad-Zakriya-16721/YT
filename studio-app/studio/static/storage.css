@@ -86,3 +86,4 @@
 .saved #chip-t{display:inline-block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .saved #chip-t{max-width:84px}
 @media (min-width:1700px){.saved #chip-t{max-width:240px}}
+.trl:has(.pg){max-height:none;overflow:visible}
