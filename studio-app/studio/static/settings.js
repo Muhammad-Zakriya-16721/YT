@@ -19,7 +19,7 @@ const prow = (title, desc, ctl, info) => `<div class="row"><div class="tx"><b>${
 const jsonBtn = () => `<div class="acts"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="st-json" type="button">${xi('sliders', 13)}<span>All app preferences as JSON (inspector)</span></button></div>`;
 
 function html() {
-  return `<div class="sts" id="sts"><nav class="nv col" aria-label="Settings sections"><div class="vs-cap">Settings</div>${SECS.map(([k, t]) => `<button type="button" data-sec="${k}" aria-current="${T.sec === k}">${t}</button>`).join('')}</nav><main class="col body" id="st-body" tabindex="-1"></main></div>`;
+  return `<div class="sts" id="sts"><nav class="nv col" aria-label="Settings sections"><div class="vs-cap">Settings</div>${SECS.map(([k, t]) => `<button type="button" data-sec="${k}" aria-current="${T.sec === k}" data-vs-offline-ok>${t}</button>`).join('')}</nav><main class="col body" id="st-body" tabindex="-1"></main></div>`;
 }
 function wire(layer) {
   T.root = layer; $$('[data-sec]').forEach(b => b.onclick = () => go(b.dataset.sec)); paint();
@@ -54,11 +54,11 @@ function wireSec() {
 // ---- preferences: applied at once, sent to the server, kept and re-sent when the server is away
 function note(t, warn) { T.note = t; T.warn = !!warn; const n = $('#st-note'); if (n) { n.textContent = t; n.classList.toggle('warn', !!warn); } }
 async function save(k, v) {
-  Studio.prefs[k] = v; applyPrefs(); note('Saving…');
-  try { const r = await act({op: 'prefs_set', key: k, value: v}); if (r.ok === false) { note(r.error || 'The setting was not saved.', true); return; } delete T.pend[k]; note(Object.keys(T.pend).length ? 'Saved on Drive. Other changes are waiting for the server.' : 'Saved on Drive just now.', !!Object.keys(T.pend).length); }
-  catch (e) { T.pend[k] = v; note('Saved in this browser. It will be sent to Drive when the server is back.', true); }
+  Studio.prefs[k] = v; applyPrefs(); note('Saving…'); Studio.save && Studio.save('saving');
+  try { const r = await act({op: 'prefs_set', key: k, value: v}); if (r.ok === false) { note(r.error || 'The setting was not saved.', true); Studio.save && Studio.save('error', () => save(k, v), r.error || 'the server refused it'); return; } delete T.pend[k]; Studio.save && Studio.save(Object.keys(T.pend).length ? 'error' : 'ok', () => flush(), 'waiting for the server'); note(Object.keys(T.pend).length ? 'Saved on Drive. Other changes are waiting for the server.' : 'Saved on Drive just now.', !!Object.keys(T.pend).length); }
+  catch (e) { T.pend[k] = v; Studio.save && Studio.save('error', () => flush(), 'the server is not reachable'); note('Saved in this browser. It will be sent to Drive when the server is back.', true); }
 }
-async function flush() { for (const [k, v] of Object.entries(T.pend)) { try { const r = await act({op: 'prefs_set', key: k, value: v}); if (r.ok !== false) delete T.pend[k]; } catch (e) { return; } } if (T.root && document.body.contains(T.root)) note('Saved on Drive just now.'); }
+async function flush() { Studio.save && Studio.save('saving'); for (const [k, v] of Object.entries(T.pend)) { try { const r = await act({op: 'prefs_set', key: k, value: v}); if (r.ok !== false) delete T.pend[k]; } catch (e) { Studio.save && Studio.save('error', () => flush(), 'the server is not reachable'); return; } } Studio.save && Studio.save('ok'); if (T.root && document.body.contains(T.root)) note('Saved on Drive just now.'); }
 document.addEventListener('studio:conn', () => { if (conn.state === 'connected') { if (Object.keys(T.pend).length) flush(); if (T.root && document.body.contains(T.root)) { if (T.sec === 'connection') loadConn(); if (T.sec === 'backup') loadBackup(); } } else if (T.root && T.sec === 'connection') drawConn(); });
 document.addEventListener('studio:prefs', () => { if (T.root && document.body.contains(T.root) && ['appearance', 'notifications'].includes(T.sec) && !T.root.contains(document.activeElement)) { const n = T.note, w = T.warn; paint(); note(n, w); } });
 // ---- connection
@@ -104,4 +104,6 @@ async function pollBackup() {
 document.addEventListener('studio:applied', e => { const d = e.detail; if (d && d.section === 'app_prefs' && d.value) { ['motion', 'density', 'text_size', 'quiet', 'chime', 'leave_warn', 'listen_speed'].forEach(k => { if (k in d.value) Studio.prefs[k] = d.value[k]; }); applyPrefs(); } });
 Studio.pages = Studio.pages || {}; Studio.pages.settings = {html, wire};
 Studio.settingsState = T;
+// R20: the browser warns before closing while a preference has not reached the server, or the Drive copy of the open video is not finished
+Studio.unsaved = () => Object.keys(T.pend).length > 0 || !!(Studio.state() && Studio.state().drive && Studio.state().drive !== 'ok');
 })();

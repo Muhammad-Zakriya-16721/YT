@@ -25,6 +25,8 @@ def act(S, root, a):
             return {"ok": True, "item": library.update(S.shared, a.get("id"), a.get("fields") or {})}
         if op == "lib_delete":
             return {"ok": True, **library.delete(S.shared, root, a.get("id"), bool(a.get("confirm")))}
+        if op == "lib_undo":
+            return {"ok": True, "item": library.undo_delete(S.shared, a.get("id"))}
         if op == "lib_use":
             if not S.dir:
                 raise library.LibraryError("Open a video first: the file is copied into that video.")

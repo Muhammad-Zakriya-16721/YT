@@ -289,6 +289,19 @@ def _check_fields(f):
     return out
 
 
+CREDIT_KEYS = (("licence", 40), ("author", 120), ("title", 160), ("url", 400), ("source", 200))
+
+
+def clean_credit(c):
+    """The structured credit of a file that came from the Library: {licence, author, title, url, source} (strings, trimmed). None when empty. Package prints it (Session.credit_entries)."""
+    if not c:
+        return None
+    if not isinstance(c, dict) or set(c) - {k for k, _ in CREDIT_KEYS}:
+        raise MediaError("credit holds only: " + ", ".join(k for k, _ in CREDIT_KEYS))
+    out = {k: clean_name(c.get(k), n) for k, n in CREDIT_KEYS if c.get(k)}
+    return out or None
+
+
 def _need_licence(entry):
     if entry.get("origin") == "other" and not (entry.get("licence_note") or "").strip():
         raise MediaError("origin 'other' needs a licence note: say where the file comes from and why you may use it")
@@ -329,11 +342,12 @@ class Registry:
         return store.safe_join(self.dir, rel)
 
     # ---- import
-    def import_file(self, src, orig_name="", origin=None, tool_note="", prompt_text="", ai_class=None, label=None, licence_note="", max_gif_frames=MAX_GIF_FRAMES):
+    def import_file(self, src, orig_name="", origin=None, tool_note="", prompt_text="", ai_class=None, label=None, licence_note="", max_gif_frames=MAX_GIF_FRAMES, credit=None):
         """Copies the upload into <video>/media/ under a generated name, validates the COPY, makes the poster (and the preview for video / GIF), registers it. Returns the entry.
         Nothing is left behind when it is refused. origin / ai_class may still be empty (the card asks for them); origin 'other' needs licence_note."""
         fields = _check_fields({"origin": origin, "tool_note": tool_note, "prompt_text": prompt_text, "ai_class": ai_class, "label": label, "licence_note": licence_note})
         _need_licence(fields)
+        credit = clean_credit(credit)
         if not os.path.isfile(src):
             raise MediaError("the uploaded file is gone: upload it again")
         size = os.path.getsize(src)
@@ -378,7 +392,7 @@ class Registry:
                     make_preview(final, p, os.path.join(self.dir, preview_rel))
                     made.append(os.path.join(self.dir, preview_rel))
                 entry = {"id": mid, "kind": p["kind"], "file": rel, "poster": poster_rel, "preview": preview_rel, "probe": {k: v for k, v in p.items() if k != "ext"}, "sha8": sha8,
-                         "orig_name": clean_name(orig_name), "added": _today(), **fields}
+                         "orig_name": clean_name(orig_name), "added": _today(), **fields, **({"credit": credit} if credit else {})}
                 if entry["label"] is None:
                     entry["label"] = default_label(p["kind"], entry["ai_class"], entry["origin"])
                 d["items"].append(entry)

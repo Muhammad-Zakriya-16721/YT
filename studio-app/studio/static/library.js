@@ -89,13 +89,13 @@ function wireSettings() { const b = $('#lbd-set'); if (b) b.onclick = () => Stud
 // ---- keyboard: Up/Down move, Enter opens the detail, U use in a beat, / search
 function onKey(e) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target, typing = t.matches && t.matches('input,textarea,[contenteditable]');
-  if (e.key === '/' && !typing) { e.preventDefault(); $('#lb-q').focus(); return; }
   if (typing || document.querySelector('.vs-modal:not([hidden])')) return;
   const rows = $$('.lbr'); if (!rows.length) return; const i = rows.findIndex(r => r.dataset.id === L.sel);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; pick(n.dataset.id); n.focus(); n.scrollIntoView({block: 'nearest'}); }
   else if (e.key === 'Enter' && t.closest('.lbr')) { e.preventDefault(); const b = $('#lbd-use') || $('#lbd-set'); b.focus(); }
   else if (e.key.toLowerCase() === 'u' && L.sel && canUse()) { e.preventDefault(); useDialog(L.sel); }
 }
+document.addEventListener('keydown', e => { if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !L.root || !document.body.contains(L.root) || Studio.view().page !== 'library') return; const t = e.target; if (t.matches && t.matches('input,textarea,[contenteditable]')) return; if (document.querySelector('.vs-modal:not([hidden]), #insp[data-open]')) return; e.preventDefault(); const q = document.getElementById('lb-q'); if (q) q.focus(); });      // / focuses the search from anywhere on the page
 // ---- dialogs
 function modal(inner, label) {
   let m = document.getElementById('lb-modal'); if (m) m.remove();
@@ -123,7 +123,7 @@ function delDialog(it) {
   const m = modal(`<h3>Delete ${esc(it.name)}?</h3><p>${used ? `This file is used in ${esc(it.used_text)}. Deleting it from the Library does not remove it from those videos: they keep their own copy. The Library entry, its licence and credit are gone.` : 'The file and its licence record are removed from the Library. This cannot be undone.'}</p><div class="msg" id="dl-e" role="alert" hidden></div>
     <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x data-autofocus>Keep it</button><button class="vs-btn vs-btn--secondary" id="dl-go" type="button">${used ? 'Delete anyway' : 'Delete'}</button></div>`, 'Delete file');
   openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
-  m.querySelector('#dl-go').onclick = async () => { const b = m.querySelector('#dl-go'); VS.busy(b, true); try { const r = await act({op: 'lib_delete', id: it.id, confirm: true}); VS.busy(b, false); if (!r.ok) { const e = m.querySelector('#dl-e'); e.hidden = false; e.textContent = r.error; return; } closeM(m); L.sel = null; toast('ok', 'Deleted from the Library', it.name); load(); } catch (e) { VS.busy(b, false); const x = m.querySelector('#dl-e'); x.hidden = false; x.textContent = 'The app did not answer. Try again.'; } };
+  m.querySelector('#dl-go').onclick = async () => { const b = m.querySelector('#dl-go'); VS.busy(b, true); Studio.save && Studio.save('saving'); try { const r = await act({op: 'lib_delete', id: it.id, confirm: true}); VS.busy(b, false); if (!r.ok) { const e = m.querySelector('#dl-e'); e.hidden = false; e.textContent = r.error; Studio.save && Studio.save('error', null, r.error); return; } Studio.save && Studio.save('ok'); closeM(m); L.sel = null; Studio.toast({kind: 'ok', title: 'Deleted from the Library', text: it.name, action: {label: 'Undo', fn: async () => { try { const u = await act({op: 'lib_undo', id: it.id}); if (!u.ok) { toast('bad', 'Could not undo', u.error); return; } L.sel = it.id; toast('ok', 'Restored', it.name); load(); } catch (e) { toast('bad', 'Could not undo', 'The app did not answer.'); } }}}); load(); } catch (e) { VS.busy(b, false); const x = m.querySelector('#dl-e'); x.hidden = false; x.textContent = 'The app did not answer. Try again.'; } };
 }
 // Add files / Edit licence: one form. file given -> upload then check duplicates; edit -> fields of an existing item.
 function addDialog(file, edit) {
@@ -167,11 +167,11 @@ function addDialog(file, edit) {
     const dz = q('#ad-drop'); dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = e => { e.preventDefault(); e.stopPropagation(); dz.classList.remove('over'); if (e.dataTransfer.files[0]) start(e.dataTransfer.files[0]); };
     if (file0) start(file0); }
   q('#ad-go').onclick = async () => {
-    const b = q('#ad-go'); VS.busy(b, true); showErr('');
+    const b = q('#ad-go'); VS.busy(b, true); showErr(''); Studio.save && Studio.save('saving');
     try { const fields = {licence: F.licence, source: F.source, author: F.author, title: F.title, source_url: F.source_url, licence_note: F.licence_note, ai_tool: F.ai_tool, name: F.name};
       const r = edit ? await act({op: 'lib_update', id: edit.id, fields}) : await act({op: 'lib_add', path: up.path, name: up.name, fields}); VS.busy(b, false);
-      if (!r.ok) { showErr(r.error); return; } closeM(m); toast('ok', edit ? 'Licence saved' : 'Added to the Library', r.item.name); if (!edit) { L.kind = r.item.kind; L.sel = r.item.id; } load(); }
-    catch (e) { VS.busy(b, false); showErr('The app did not answer.'); }
+      if (!r.ok) { showErr(r.error); Studio.save && Studio.save('error', null, r.error); return; } Studio.save && Studio.save('ok'); closeM(m); toast('ok', edit ? 'Licence saved' : 'Added to the Library', r.item.name); if (!edit) { L.kind = r.item.kind; L.sel = r.item.id; } load(); }
+    catch (e) { VS.busy(b, false); showErr('The app did not answer.'); Studio.save && Studio.save('error', null, 'the server is not reachable'); }
   };
   sync();
 }

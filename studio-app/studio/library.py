@@ -109,14 +109,15 @@ def credit_line(it):
 
 
 def origin_fields(it):
-    """The media-registry fields a library item becomes when it is used in a beat (media.ORIGINS)."""
-    lic = it["licence"]
+    """The media-registry fields a library item becomes when it is used in a beat (media.ORIGINS). ai_class is always set (a render is blocked while it is empty); `credit` is the structured credit Package prints."""
+    lic, label = it["licence"], _clean(it["title"] or it["name"], 60)
+    credit = {"licence": lic, "source": it["source"], "author": it["author"], "title": it["title"] or it["name"], "url": it["source_url"]}
     if lic == "Own":
-        return {"origin": "own", "label": _clean(it["title"] or it["name"], 60)}
+        return {"origin": "own", "ai_class": "none", "label": label}
     if lic == "AI-made":
-        return {"origin": it["ai_tool"], "ai_class": "stylised", "label": _clean(it["title"] or it["name"], 60), "tool_note": "from the Library"}
+        return {"origin": it["ai_tool"], "ai_class": "stylised", "label": label, "tool_note": "from the Library"}
     note = {"CC0": f"CC0, {it['source']}", "Public domain": f"Public domain, {it['source']}", "CC BY": credit_line(it), "Other": f"{it['source']}: {it['licence_note']}"}[lic]
-    return {"origin": "other", "licence_note": _clean(note, 300), "label": _clean(it["title"] or it["name"], 60)}
+    return {"origin": "other", "ai_class": "none", "licence_note": _clean(note, 300), "label": label, "credit": credit}
 
 
 def _view(shared, it):
@@ -308,17 +309,42 @@ def delete(shared, root, lid, confirm=False):
     use = usage(root, it["sha256"][:8])
     if use and not confirm:
         raise LibraryError("This file is used in " + usage_text(use) + ". Deleting it from the Library does not remove it from those videos. Confirm to delete.")
+    trash = os.path.join(_dir(shared), ".trash", lid)                       # soft delete: the files wait here so Undo works; entries older than a day are purged on the next delete
     with LOCK:
         d = _load(shared)
         d["items"] = [i for i in d["items"] if i["id"] != lid]
+        os.makedirs(os.path.join(trash, "files"), exist_ok=True)
+        for rel in (it["file"], it.get("poster")):
+            if rel and os.path.exists(abs_path(shared, rel)):
+                shutil.move(abs_path(shared, rel), os.path.join(trash, rel))
+        store.atomic_write_json(os.path.join(trash, "item.json"), it)
         _save(shared, d)
-    for rel in (it["file"], it.get("poster")):
-        if rel:
-            try:
-                os.remove(abs_path(shared, rel))
-            except OSError:
-                pass
+        tdir = os.path.join(_dir(shared), ".trash")
+        for old in os.listdir(tdir):
+            if old != lid and time.time() - os.path.getmtime(os.path.join(tdir, old)) > 86400:
+                shutil.rmtree(os.path.join(tdir, old), ignore_errors=True)
     return {"removed": it["id"], "used": use}
+
+
+def undo_delete(shared, lid):
+    """Puts a deleted item back (same id, same files). Refused when the id is taken or nothing waits in the trash."""
+    trash = os.path.join(_dir(shared), ".trash", lid)
+    try:
+        with open(os.path.join(trash, "item.json"), encoding="utf-8") as f:
+            it = json.load(f)
+    except (OSError, ValueError):
+        raise LibraryError("There is nothing to undo for that file.")
+    with LOCK:
+        d = _load(shared)
+        if any(i["id"] == lid for i in d["items"]):
+            raise LibraryError("That file is already back.")
+        for rel in (it["file"], it.get("poster")):
+            if rel and os.path.exists(os.path.join(trash, rel)):
+                shutil.move(os.path.join(trash, rel), abs_path(shared, rel))
+        d["items"].append(it)
+        _save(shared, d)
+    shutil.rmtree(trash, ignore_errors=True)
+    return _view(shared, it)
 
 
 def use_in_beat(S, lid, beat):

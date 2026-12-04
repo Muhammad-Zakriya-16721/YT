@@ -35,4 +35,8 @@ c = act(op="set_connection"); assert c["drive"] == "retrying" and c["drive_pendi
 # the contact never appears in any answer of these ops
 for a_ in (dict(op="insp_get", section="app_prefs"), dict(op="set_connection"), dict(op="prefs_get"), dict(op="backup_estimate"), dict(op="lib_list"), dict(op="info"), dict(op="state")):
     assert SECRET not in json.dumps(act(**a_), default=str), a_
+# survives a server restart: a NEW Session on the same folder reads the same prefs, storage block and library settings
+S2 = Session(root, lambda proj, d: Engine(proj, d, None, None, None)); r2 = H.act(S2, root, {"op": "insp_get", "section": "app_prefs"})
+assert r2["value"]["motion"] == "reduce" and r2["value"]["quiet"] is True and r2["value"]["listen_speed"] == 1.5 and r2["value"]["density"] == "comfortable" and r2["value"]["leave_warn"] is True and r2["value"]["storage"]["auto_archive"] == "off", r2["value"]
+assert H.act(S2, root, {"op": "insp_get", "section": "library"})["value"]["allowed_licences"] == ["CC0", "Own"]
 print("test_settings_api OK")

@@ -52,10 +52,26 @@ s2 = build({"audio": True, "renders": True}); z2 = zipfile.ZipFile(s2["file"]); 
 assert v + "audio/p1.wav" in n2 and v + "final.mp4" in n2 and v + "draft.mp4" in n2 and m2["included"] == list(B.CATS) and {f["category"] for f in m2["files"]} == set(B.CATS), m2["included"]
 assert not os.path.exists(s["file"]) or s["file"] == s2["file"], "the older export is removed"
 s3 = build({"media": False}); assert not any("/media/" in n for n in zipfile.ZipFile(s3["file"]).namelist())
+
+# ---- a video with missing files still backs up (media.json names a file that is gone; no audio folder); round trip: unzip -> the project opens with the same script, settings and sections
+w("channels/History/EP02_Missing/project.json", '{"schema":1,"title":"Missing"}'); w("channels/History/EP02_Missing/media.json", json.dumps({"next": 2, "items": [{"id": "m1", "file": "media/gone.png"}]}))
+s5 = build(); assert s5["state"] == "done" and not any("gone.png" in n for n in zipfile.ZipFile(s5["file"]).namelist())
 # one at a time + errors are readable
 B.STATE["state"] = "running"
 try: B.start(root, shared); raise AssertionError("second build started")
 except ValueError as e: assert "already" in str(e)
 B.STATE["state"] = "idle"
 empty = tempfile.mkdtemp(); t = B.start(empty, empty); t.join(10); s = B.status(); assert s["state"] == "done"; zz = zipfile.ZipFile(s["file"]); assert zz.namelist() == ["manifest.json"] and json.loads(zz.read("manifest.json"))["files"] == []
+# ---- round trip with a REAL video: backup -> extract into an empty root -> Session opens it with identical project.json and sections
+from studio.session import Session
+from studio.jobs import Engine
+real = tempfile.mkdtemp(); S1 = Session(real, lambda p, d: Engine(p, d, None, None, None)); S1.new_video("History", 7, "Round trip", ["Rome built roads.", "They lasted."], None)
+for b in S1.beats(): S1.set_beat_card(b.id, "Card", "text")
+open(os.path.join(S1.dir, "media.json"), "w").write('{"next": 1, "items": []}')
+t = B.start(real, real, {}, now=time.time()); t.join(30); sr = B.status(); assert sr["state"] == "done", sr
+out = tempfile.mkdtemp(); zipfile.ZipFile(sr["file"]).extractall(out)
+S2 = Session(os.path.join(out, "x"), lambda p, d: Engine(p, d, None, None, None)); os.rename(os.path.join(out, "channels"), os.path.join(out, "x", "channels")) if os.path.isdir(os.path.join(out, "x")) else (os.makedirs(os.path.join(out, "x")), os.rename(os.path.join(out, "channels"), os.path.join(out, "x", "channels")))
+S2.open_video("History", 7, "Round trip")
+assert S2.project["paragraphs"][0]["text"] == "Rome built roads." and S2.project["title"] == "Round trip" and S2.project["settings"] == S1.project["settings"]
+assert {k: v.model_dump() for k, v in S2.sections.items()} == {k: v.model_dump() for k, v in S1.sections.items()}, "sections differ after restore"
 print("test_backup OK")

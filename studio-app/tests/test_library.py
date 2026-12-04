@@ -78,6 +78,40 @@ refused(lambda: L.get(S.shared, "L2"), "no library item")
 # the CC BY credit travels: used in a beat, origin 'other' + the credit line as the licence note
 c3 = L.use_in_beat(S, "L3", 2); assert "licence not verified" in c3["licence_note"] or "A book scan" in c3["licence_note"]
 
+
+# ---- credit travels to Package (acceptance 1) and the render is not blocked after Use in a beat
+from studio import package as PK
+S.open_video("History", 1, "Aqueducts")
+for b in S.beats():
+    if b.id == 2: S.clear_beat(2)
+cc = L.add(S.shared, F.png(src, "cc.png", s="330x330"), "cc.png", dict(licence="CC BY", source="Flickr", author="Ann Lee", title="Dusk arches", source_url="https://example.org/p/9"))
+em = L.use_in_beat(S, cc["id"], 2)
+assert em["credit"] == {"licence": "CC BY", "source": "Flickr", "author": "Ann Lee", "title": "Dusk arches", "url": "https://example.org/p/9"} and em["ai_class"] == "none", em
+S.compile_visuals(allow_gaps=True); mb = S.media_blockers(S.sections["scene_plan"]); assert not [x for x in mb if f"media {em['id']}" in x], mb        # origin AND ai_class are set: the render is not blocked
+txt_ = PK.credits_text(S.credit_entries()); assert '- Dusk arches (Ann Lee), Flickr, CC BY. https://example.org/p/9' in txt_, txt_
+S.clear_beat(2); S.drop_media_if_unused(em["id"]); assert "Dusk arches" not in PK.credits_text(S.credit_entries()), "an unused file is not credited"
+try: M_ = __import__("studio.media", fromlist=["x"]); M_.clean_credit({"evil": "x"}); raise AssertionError("bad credit key accepted")
+except M_.MediaError: pass
+
+# ---- delete is soft: Undo brings the item and its files back; trash is outside backups
+u = L.add(S.shared, F.png(src, "u.png", s="210x210"), "u.png", ok(title="Undo me")); L.delete(S.shared, root, u["id"])
+assert not os.path.exists(L.abs_path(S.shared, u["file"])) and os.path.exists(os.path.join(root, "library", ".trash", u["id"], u["file"]))
+back = L.undo_delete(S.shared, u["id"]); assert back["name"] == "Undo me" and os.path.exists(L.abs_path(S.shared, u["file"])) and not os.path.exists(os.path.join(root, "library", ".trash", u["id"]))
+refused(lambda: L.undo_delete(S.shared, u["id"]), "nothing to undo")
+
+# ---- edge files: wrong type, hostile image header, unicode + colliding names, zero files, 200 files
+bad = os.path.join(src, "notimg.png"); open(bad, "w").write("hello, this is not an image")
+n0 = len(L._load(S.shared)["items"]); refused(lambda: L.add(S.shared, bad, "notimg.png", ok()), ""); assert len(L._load(S.shared)["items"]) == n0
+refused(lambda: L.add(S.shared, F.huge_png_header(src), "huge.png", ok()), "")
+assert not [f for f in os.listdir(os.path.join(root, "library", "files")) if f.startswith(".upload_")], "a refused file left a temp file"
+uni = L.add(S.shared, F.png(src, "u1.png", s="111x111"), "日本語 🏛️.png", ok(title="日本語 🏛️ <b>x</b>")); assert uni["name"] == "日本語 🏛️ <b>x</b>" and os.path.exists(L.abs_path(S.shared, uni["file"])) and "日" not in uni["file"]
+same1 = L.add(S.shared, F.png(src, "s1.png", s="112x112"), "same.png", ok(title="Same name")); same2 = L.add(S.shared, F.png(src, "s2.png", s="113x113"), "same.png", ok(title="Same name"))
+assert same1["id"] != same2["id"] and same1["file"] != same2["file"]
+r0 = L.list_items(tempfile.mkdtemp(), root); assert r0["rows"] == [] and r0["counts"] == {"image": 0, "video": 0, "gif": 0}
+import time as _t; bulk = tempfile.mkdtemp(); base = F.png(src, "bulk.png", s="64x64"); d_ = L._load(bulk)
+d_["items"] = [{**a, "id": f"L{i}", "name": f"Item {i}", "sha256": f"{i:064x}", "file": a["file"], "poster": a["poster"]} for i in range(1, 201)]; d_["next"] = 201; os.makedirs(os.path.join(bulk, "library"), exist_ok=True); L._save(bulk, d_)
+t0 = _t.time(); r200 = L.list_items(bulk, root, "image"); dt = _t.time() - t0; assert r200["total"] == 200 and dt < 1.5, dt
+
 # ---- update re-validates
 u = L.update(S.shared, "L3", dict(licence="Own")); assert u["licence"] == "Own" and not u["unverified"]
 refused(lambda: L.update(S.shared, "L3", dict(licence="CC BY")), "CC BY needs")
