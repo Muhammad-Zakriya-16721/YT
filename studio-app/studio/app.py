@@ -7,10 +7,12 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
-from . import theme as theme_mod, home_ui, script_ui, shell_ui
+from . import gate, theme as theme_mod, home_ui, script_ui, shell_ui
 from .session import Session, split_paragraphs, whole_number
 
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
+# FRAME_CSS goes in <head>, not in css=: Gradio prefixes every selector inside @media with '.gradio-container .contain', which never matches the body-level frame (found in the browser test).
+FRAME_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "frame.css"), encoding="utf-8").read()
 KIT_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.js"), encoding="utf-8").read()
 CSS = theme_mod.css() + """
 .err{color:#e07a6a}.ok{color:#8fbf8f}.hide{display:none!important}
@@ -51,6 +53,10 @@ def build(root, S: Session, models=None):
         status = gr.Textbox(show_label=False, container=False, interactive=False, lines=1, max_lines=1, placeholder="status", elem_id="status-strip")
         home = home_ui.layout(S, root)
         reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
+        # Hidden triggers the shell's connection manager clicks when a job state changes. They replace the old always-on gr.Timer(1.0), which fired a Gradio event every
+        # second forever and produced the repeated "Could not parse server response" toasts when the tunnel answered with an HTML error page.
+        render_tick_btn = gr.Button("render tick", elem_id="btn-render-tick", elem_classes=["hide"])
+        vis_tick_btn = gr.Button("visuals tick", elem_id="btn-vis-tick", elem_classes=["hide"])
 
         with gr.Tabs(elem_id="main-tabs"):
             # ------------------------------------------------ video + script
@@ -93,7 +99,7 @@ def build(root, S: Session, models=None):
                 mui = media_ui.layout(S)
                 chk = visuals_ui.checklist_card()
                 with gr.Accordion("Search archives (optional)", open=False):
-                    gr.Markdown("The archive search (museums and Wikimedia Commons) is on hold: it works as before, but your own pictures, GIFs and clips above are the main source.")
+                    gr.Markdown("**Archive search is coming later.** The controls below are built but switched off: your own pictures, GIFs and clips above are the main source.")
                     vis = visuals_ui.layout()
                     gr.Markdown("---")
                     adv = gr.Accordion("Advanced: scene plan JSON and manual image search", open=False)
@@ -109,7 +115,7 @@ def build(root, S: Session, models=None):
                     with gr.Row():
                         q = gr.Textbox(label="Search", scale=3)
                         src = gr.CheckboxGroup(["cleveland", "aic"], value=["cleveland", "aic"], label="Sources", scale=2)
-                        q_btn = gr.Button("Search", variant="primary")
+                        q_btn = gr.Button("Search", variant="primary", elem_id="vs-manual-search", interactive=False)
                     gallery = gr.Gallery(label="Results (open licence only)", columns=4, height=420)
                     found = gr.State([])
                     pick_json = gr.Textbox(label="Selected image as asset JSON (paste into a scene)", lines=8, buttons=["copy"])
@@ -118,6 +124,7 @@ def build(root, S: Session, models=None):
 
             # ------------------------------------------------ preview
             with gr.Tab("Preview"):
+                gr.HTML("", elem_id="rn-prog", apply_default_css=False)         # animated render progress, drawn by the shell from the connection manager's poll
                 ready_box = gr.Textbox(label="Before you render", lines=5, interactive=False)
                 ready_btn = gr.Button("Check")
                 render_json = gr.Code(language="json", lines=8, label="Render settings (JSON)")
@@ -139,7 +146,6 @@ def build(root, S: Session, models=None):
                 pk_ai = gr.Button("Copy AI instructions")
                 pk_ai_box = gr.Textbox(lines=8, buttons=["copy"], label="AI instructions: package")
 
-        timer = gr.Timer(1.0)
         demo.load(None, None, None, js=visuals_ui.KEYS_JS)
 
         # ---------------------------------------------------------------- wiring
@@ -240,8 +246,8 @@ def build(root, S: Session, models=None):
                 return txt, gr.update()                                  # same video as last tick: do not send it again (Gradio re-hashes and copies a big file every second)
             shown["out"] = out
             return txt, out
-        timer.tick(rtick, None, [rstat, video])
-        visuals_ui.wire(vis, S, open_btn, demo, timer)
+        render_tick_btn.click(rtick, None, [rstat, video])
+        visuals_ui.wire(vis, S, open_btn, demo, vis_tick_btn)
         visuals_ui.wire_checklist(chk, S)
 
         def do_pk():
@@ -252,7 +258,8 @@ def build(root, S: Session, models=None):
     return demo
 
 
-def launch(root, make_engine, models=None, shared=None, **kw):
+def launch(root, make_engine, models=None, shared=None, login=None, **kw):
+    """login = (user, password) turns the own login gate on (gate.py); None = no gate (local runs, tests). /healthz answers either way. share=True is the only working Colab link."""
     S = Session(root, make_engine, shared)
     demo = build(root, S, models)
     demo.queue()
@@ -260,5 +267,7 @@ def launch(root, make_engine, models=None, shared=None, **kw):
     # those, so contact sheets and final.mp4 never showed. Allow the project folder only; anything else on disk stays refused.
     allowed = [os.path.abspath(root)] + [p for p in (kw.pop("allowed_paths", None) or [])]
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    kw.setdefault("ssr_mode", False)                                   # the Node SSR proxy sits in front of the gate otherwise
+    kw["app_kwargs"] = {**(kw.get("app_kwargs") or {}), **gate.app_kwargs(*(login or (None, None)))}
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

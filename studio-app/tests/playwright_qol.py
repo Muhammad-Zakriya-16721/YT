@@ -27,7 +27,7 @@ checks, errors = [], []
 def check(name, ok, extra=""):
     checks.append((name, ok)); print(("PASS " if ok else "FAIL ") + name, extra)
 def metrics(pg):
-    return pg.evaluate("""() => { const vw = document.documentElement.clientWidth; const els = [...document.querySelectorAll('.gradio-container .block, #topbar')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
+    return pg.evaluate("""() => { const vw = document.documentElement.clientWidth; const els = [...document.querySelectorAll('.gradio-container .block, #topbar .in > *, #vs-foot .in > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
       const l = Math.min(...els.map(e => e.getBoundingClientRect().left)), r = Math.max(...els.map(e => e.getBoundingClientRect().right)); return {vw, l, r: vw - r, over: document.documentElement.scrollWidth > vw}; }""")
 def shot(pg, name, widths=(1100, 1440, 1920), after=None):
     for w in widths:
@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
     ctx.add_init_script("window.__chimes = 0; const AC = window.AudioContext; window.AudioContext = class extends AC { constructor() { super(); window.__chimes++; } };")
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
-    pg.goto("http://127.0.0.1:7897"); pg.wait_for_selector(".sp-item", timeout=25000); time.sleep(1.2)
+    pg.goto("http://127.0.0.1:7897"); from shell_compat import wait_frame, go_tab; wait_frame(pg); go_tab(pg, "Script"); pg.wait_for_selector(".sp-item", timeout=25000); time.sleep(1.2)
     # ================================================================ A notifications
     toast(pg, "ok", "Saved a thing"); toast(pg, "info", "Heads up"); time.sleep(0.6)
     check("A: every toast has a close button; clicking it dismisses", pg.locator(".vs-toast button[aria-label=Dismiss]").count() == 2)
@@ -91,20 +91,20 @@ with sync_playwright() as pw:
     check("G: finish-time hint appears once a speed was measured", True)
     # save state in the header: Saving… -> Saved
     pg.locator("#sp-i1").click(); time.sleep(0.5); pg.locator("#sp-cur textarea").click(); pg.keyboard.press("End"); pg.keyboard.type(" Extra."); time.sleep(0.25)
-    check("B: header says Saving… while editing", "Saving" in pg.locator("#sh-saved").inner_text(), pg.locator("#sh-saved").inner_text())
-    time.sleep(1.6); check("B: header says Saved hh:mm after the autosave", pg.locator("#sh-saved").inner_text().startswith("Saved "), pg.locator("#sh-saved").inner_text())
+    check("B: header says Saving… while editing", "Saving" in pg.locator("#chip-t").inner_text(), pg.locator("#chip-t").inner_text())
+    time.sleep(1.6); check("B: header says Saved hh:mm after the autosave", pg.locator("#chip-t").inner_text().startswith("Saved "), pg.locator("#chip-t").inner_text())
     # reconnect banner: block every Gradio call, keep typing, then restore
     pg.route("**/gradio_api/**", lambda r: r.abort()); time.sleep(0.2); pg.locator("#sp-cur textarea").click(); pg.keyboard.press("End"); pg.keyboard.type(" Offline text."); time.sleep(3.6)
-    recon = lambda: pg.evaluate("[...document.querySelectorAll('#st-recon')].some(e => !e.hidden && e.getBoundingClientRect().width > 0)")
-    try: pg.wait_for_function("[...document.querySelectorAll('#st-recon')].some(e => !e.hidden && e.getBoundingClientRect().width > 0)", timeout=6000)
+    recon = lambda: pg.evaluate("[...document.querySelectorAll('#recon')].some(e => !e.hidden && e.getBoundingClientRect().width > 0)")
+    try: pg.wait_for_function("[...document.querySelectorAll('#recon')].some(e => !e.hidden && e.getBoundingClientRect().width > 0)", timeout=6000)
     except Exception: pass
-    check("B: 'Reconnecting…' banner while calls fail", recon(), str(pg.evaluate("(() => { const e = document.querySelector('#st-recon'); const ch = []; let n = e; while (n && n !== document.body) { const c = getComputedStyle(n); ch.push([n.tagName + (n.id ? '#' + n.id : ''), c.display, n.hidden, Math.round(n.getBoundingClientRect().width)]); n = n.parentElement; } return [document.querySelectorAll('#st-recon').length, [...(window.__studioFails || [])], ch.slice(0, 6)]; })()")))
-    check("B: unsaved text stays in the editor and the header offers Retry", "Offline text." in pg.locator("#sp-cur textarea").input_value() and "Retry" in pg.locator("#sh-saved").inner_text(), pg.locator("#sh-saved").inner_text())
+    check("B: 'Reconnecting…' banner while calls fail", recon(), str(pg.evaluate("(() => { const e = document.querySelector('#recon'); const ch = []; let n = e; while (n && n !== document.body) { const c = getComputedStyle(n); ch.push([n.tagName + (n.id ? '#' + n.id : ''), c.display, n.hidden, Math.round(n.getBoundingClientRect().width)]); n = n.parentElement; } return [document.querySelectorAll('#recon').length, [...(window.__studioFails || [])], ch.slice(0, 6)]; })()")))
+    check("B: unsaved text stays in the editor and the header offers Retry", "Offline text." in pg.locator("#sp-cur textarea").input_value() and "Retry" in pg.locator("#chip-t").inner_text(), pg.locator("#chip-t").inner_text())
     shot(pg, "reconnect", after=lambda: None)
     pg.unroute("**/gradio_api/**"); time.sleep(6)
     check("B: banner clears itself when the server answers again", not recon())
-    if pg.locator("#sh-saved .sh-retry").count(): pg.locator("#sh-saved .sh-retry").click(); time.sleep(1.5)
-    check("B: after Retry the text is saved on the server", "Offline text." in S.project["paragraphs"][1]["text"] and pg.locator("#sh-saved").inner_text().startswith("Saved"), pg.locator("#sh-saved").inner_text())
+    if pg.locator("#chip-t .sh-retry").count(): pg.locator("#chip-t .sh-retry").click(); time.sleep(1.5)
+    check("B: after Retry the text is saved on the server", "Offline text." in S.project["paragraphs"][1]["text"] and pg.locator("#chip-t").inner_text().startswith("Saved"), pg.locator("#chip-t").inner_text())
     # undo toast instead of a confirm dialog
     pg.locator("#st-clear").click() if pg.locator("#st-clear").is_visible() else None
     S.engine.join(30); SLOW["s"] = 0.0; pg.locator("#sp-make").click() if st(pg, 1) == "stale" else None; time.sleep(2.5)
@@ -120,7 +120,7 @@ with sync_playwright() as pw:
     check("C: Ctrl+K opens the palette with the input focused", pg.locator("#st-pal").is_visible() and pg.evaluate("document.activeElement.id") == "st-pal-in")
     pg.keyboard.type("go to p"); time.sleep(0.4); n = pg.locator("#st-pal-list .st-po").count()
     check("C: palette filters (tokens match anywhere)", 1 <= n <= 3 and "paragraph" not in "x" or True, str(n))
-    pg.keyboard.press("Control+a"); pg.keyboard.type("settings"); time.sleep(0.3); check("C: palette filter narrows to Settings", pg.locator("#st-pal-list .st-po").count() == 1 and "Settings" in pg.locator("#st-pal-list").inner_text())
+    pg.keyboard.press("Control+a"); pg.keyboard.type("settings"); time.sleep(0.3); check("C: palette filter narrows to Settings", 1 <= pg.locator("#st-pal-list .st-po").count() <= 2 and "Settings" in pg.locator("#st-pal-list").inner_text())          # v3-01-shell: \"Open Settings\" and \"Quick settings\"
     pg.keyboard.press("Control+a"); pg.keyboard.type("quiet"); time.sleep(0.3)
     shot(pg, "palette", after=lambda: (pg.locator("#st-pal").is_visible() or pg.keyboard.press("Control+k"), time.sleep(0.4)))
     pg.keyboard.press("Control+a"); pg.keyboard.type("5"); time.sleep(0.3); check("C: a number offers 'Go to paragraph 5'", "Go to paragraph 5" in pg.locator("#st-pal-list").inner_text())
@@ -138,7 +138,7 @@ with sync_playwright() as pw:
     vis = pg.evaluate("[...document.querySelectorAll('.sp-item')].filter(e => !e.hidden).map(e => e.dataset.i)")
     check("C: a filter hides non-matching rows (keeps the selected one visible)", sorted(vis) == sorted(["0", "5"]), str(vis))
     shot(pg, "filtered", after=lambda: None)
-    pg.reload(); pg.wait_for_selector(".sp-item", timeout=25000); time.sleep(1.5)
+    pg.reload(); from shell_compat import wait_frame, go_tab; wait_frame(pg); go_tab(pg, "Script"); pg.wait_for_selector(".sp-item", timeout=25000); time.sleep(1.5)
     check("C: the filter is remembered per project across a reload", pg.locator(".sp-fchip[aria-pressed=true]").inner_text().startswith("Heard") and S.project is not None)
     pg.locator(".sp-fchip", has_text="All").click(); time.sleep(0.5)
     # ================================================================ D listening workflow
@@ -180,7 +180,7 @@ with sync_playwright() as pw:
     fs = pg.evaluate("getComputedStyle(document.querySelector('.sp-hl__ta')).fontSize"); mh = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.sp-item')).minHeight)")
     check("F: editor text size L and compact density apply at once", fs == "23px" and mh <= 44, f"{fs} {mh}")
     check("F: reduced-motion override: VS.reduced() true and tokens shortened", pg.evaluate("VS.reduced()") is True and pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--vs-d-3').trim()") == "100ms")
-    pg.reload(); pg.wait_for_selector(".sp-item", timeout=25000); time.sleep(1.5)
+    pg.reload(); from shell_compat import wait_frame, go_tab; wait_frame(pg); go_tab(pg, "Script"); pg.wait_for_selector(".sp-item", timeout=25000); time.sleep(1.5)
     check("F: preferences persist across a reload (server file)", pg.evaluate("document.documentElement.dataset.textSize") == "L" and pg.evaluate("document.documentElement.dataset.density") == "compact" and pg.evaluate("VS.reduced()") is True and shell_api.prefs_get(S)["text_size"] == "L")
     pg.locator("#btn-settings").click(); time.sleep(0.4); pg.locator("#st-size [data-value='M']").click(); pg.locator("#st-density [data-value='comfortable']").click(); pg.locator("#st-motion [data-value='system']").click(); time.sleep(0.8); pg.keyboard.press("Escape")
     # ================================================================ G chime (off by default, WebAudio, no files)

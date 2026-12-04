@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="robots" content="noindex"><title>Voice Studio</title>
+<style>
+:root{--bg:#171614;--raise:#1e1c19;--sunk:#12110f;--line:rgba(255,244,228,.08);--line2:rgba(255,244,228,.16);--text:#ebe6dd;--mute:#aea89b;--faint:#948e82;--clay:#d08a5c;--clay2:#e6b48f;--bad:#d4695a;
+--serif:"Iowan Old Style","Charter","Source Serif 4",Georgia,"DejaVu Serif",serif;--ui:"Inter","SF Pro Text","Segoe UI",system-ui,sans-serif;--out:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--ui);display:grid;place-items:center;overflow:hidden;position:relative;min-height:100vh}
+/* props */
+.scene{position:fixed;inset:0;pointer-events:none}
+.sun{position:absolute;left:50%;top:50%;width:min(86vh,620px);aspect-ratio:1;margin:calc(min(86vh,620px)/-2) 0 0 calc(min(86vh,620px)/-2);border-radius:50%;background:radial-gradient(circle,rgba(208,138,92,.10),rgba(208,138,92,.02) 60%,transparent 70%);border:1px solid rgba(208,138,92,.22);animation:rise 3.2s var(--out) both,breathe 9s ease-in-out 3.2s infinite}
+.arch{position:absolute;left:0;right:0;bottom:0;width:100%;height:min(36vh,300px)}
+.arch path{fill:none;stroke:var(--clay);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.5;vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:0}
+.arch .t2{opacity:.32}.arch .ln{opacity:.42}
+.arch path{animation:draw 2.6s var(--out) both}.arch .t2{animation-delay:.5s}.arch .ln{animation-delay:1.1s}
+/* card */
+.card{position:relative;width:min(400px,calc(100vw - 32px));padding:34px 32px 28px;background:var(--raise);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.45);animation:card .9s .15s var(--out) both;}
+.card>*{animation:up .7s var(--out) both}.card>:nth-child(1){animation-delay:.45s}.card>:nth-child(2){animation-delay:.55s}.card>:nth-child(3){animation-delay:.65s}.card>:nth-child(4){animation-delay:.75s}.card>:nth-child(5){animation-delay:.85s}.card>:nth-child(6){animation-delay:.95s}
+.wave{display:flex;align-items:center;gap:3px;height:34px;margin-bottom:18px}
+.wave i{width:3px;height:100%;border-radius:2px;background:var(--clay);transform:scaleY(var(--a,.2));transform-origin:center;animation:wave 1.9s ease-in-out calc(var(--i)*-.11s) infinite;opacity:.9}
+body:has(input:focus) .wave i{animation-duration:.9s}body.busy .wave i{animation-duration:.55s}
+.eyebrow{font:600 11px/1 var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--clay2);margin:0 0 10px}
+h1{font:500 34px/1.1 var(--serif);margin:0 0 6px;letter-spacing:-.01em}.sub{margin:0 0 24px;color:var(--mute);font-size:14px}
+.f{position:relative;margin-bottom:16px}.f input{width:100%;background:var(--sunk);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:22px 12px 8px;font:16px var(--ui);outline:none;transition:border-color .2s,background .2s}
+.f label{position:absolute;left:13px;top:15px;font-size:15px;color:var(--faint);pointer-events:none;transform-origin:left top;transition:transform .2s var(--out),color .2s}
+.f input:focus+label,.f input:not(:placeholder-shown)+label{transform:translateY(-9px) scale(.74);color:var(--clay2)}
+.f input:focus{border-color:var(--clay)}.f .bar{position:absolute;left:8px;right:8px;bottom:0;height:2px;background:var(--clay);transform:scaleX(0);transform-origin:left;transition:transform .35s var(--out);border-radius:2px}.f input:focus~.bar{transform:scaleX(1)}
+button{width:100%;margin-top:6px;background:var(--clay);color:#1b140e;border:0;border-radius:8px;padding:13px;font:600 15px var(--ui);cursor:pointer;position:relative;overflow:hidden;transition:background .15s,transform .12s var(--out),box-shadow .2s}
+button:hover{background:var(--clay2)}button:active{transform:scale(.965);transition-duration:90ms}button:disabled{opacity:.6;cursor:default;transform:none;box-shadow:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--clay2);outline-offset:2px}
+.msg{min-height:20px;margin:12px 0 0;font-size:13.5px;color:var(--bad)}.msg:empty{min-height:0;margin:0}
+.msg.lock{padding:10px 12px;border:1px solid rgba(214,162,74,.45);background:rgba(214,162,74,.08);border-radius:8px;color:var(--text)}.msg.lock b{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--clay2)}
+.foot{margin:16px 0 0;font-size:12px;color:var(--faint)}
+.card.shake{animation:shake .45s}
+body.open .card{opacity:0;transform:translateY(-14px) scale(.98);transition:opacity .5s,transform .5s var(--out)}body.open .sun{opacity:0;transition:opacity .9s var(--out)}
+@keyframes draw{from{stroke-dashoffset:1}}@keyframes rise{from{transform:translateY(34%);opacity:0}}@keyframes breathe{50%{transform:translateY(-6px)}}
+@keyframes fade{from{opacity:0}}@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes mote{0%{opacity:0;transform:translate(0,0)}20%{opacity:.55}80%{opacity:.35}100%{opacity:0;transform:translate(28px,-90px)}}
+@keyframes card{from{opacity:0;transform:translateY(18px) scale(.985)}}@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@keyframes wave{0%,100%{--a:.18;transform:scaleY(.18)}50%{transform:scaleY(1)}}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){.scene{display:none}*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}.wave i{transform:scaleY(calc(.25 + (var(--i)*37 % 70)/100))}}
+@media (max-height:560px){.arch{display:none}body{overflow:auto}}
+</style></head><body>
+<div class="scene" aria-hidden="true">
+ <div class="sun"></div>
+ <svg class="arch" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice"><path pathLength="1" d="M15.0,400 V340 A60.0,60.0 0 0 1 135.0,340 V400 M165.0,400 V340 A60.0,60.0 0 0 1 285.0,340 V400 M315.0,400 V340 A60.0,60.0 0 0 1 435.0,340 V400 M465.0,400 V340 A60.0,60.0 0 0 1 585.0,340 V400 M615.0,400 V340 A60.0,60.0 0 0 1 735.0,340 V400 M765.0,400 V340 A60.0,60.0 0 0 1 885.0,340 V400 M915.0,400 V340 A60.0,60.0 0 0 1 1035.0,340 V400 M1065.0,400 V340 A60.0,60.0 0 0 1 1185.0,340 V400"/><path class="t2" pathLength="1" d="M9.0,300 V268 A28.5,28.5 0 0 1 66.0,268 V300 M84.0,300 V268 A28.5,28.5 0 0 1 141.0,268 V300 M159.0,300 V268 A28.5,28.5 0 0 1 216.0,268 V300 M234.0,300 V268 A28.5,28.5 0 0 1 291.0,268 V300 M309.0,300 V268 A28.5,28.5 0 0 1 366.0,268 V300 M384.0,300 V268 A28.5,28.5 0 0 1 441.0,268 V300 M459.0,300 V268 A28.5,28.5 0 0 1 516.0,268 V300 M534.0,300 V268 A28.5,28.5 0 0 1 591.0,268 V300 M609.0,300 V268 A28.5,28.5 0 0 1 666.0,268 V300 M684.0,300 V268 A28.5,28.5 0 0 1 741.0,268 V300 M759.0,300 V268 A28.5,28.5 0 0 1 816.0,268 V300 M834.0,300 V268 A28.5,28.5 0 0 1 891.0,268 V300 M909.0,300 V268 A28.5,28.5 0 0 1 966.0,268 V300 M984.0,300 V268 A28.5,28.5 0 0 1 1041.0,268 V300 M1059.0,300 V268 A28.5,28.5 0 0 1 1116.0,268 V300 M1134.0,300 V268 A28.5,28.5 0 0 1 1191.0,268 V300"/><path class="ln" pathLength="1" d="M0,400 H1200 M0,300 H1200 M0,230 H1200 M0,218 H1200"/></svg>
+   </div>
+<main class="card" id="card">
+ <div class="wave" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i><i style="--i:16"></i><i style="--i:17"></i><i style="--i:18"></i><i style="--i:19"></i><i style="--i:20"></i><i style="--i:21"></i><i style="--i:22"></i><i style="--i:23"></i><i style="--i:24"></i><i style="--i:25"></i></div>
+ <p class="eyebrow">Private workshop</p>
+ <h1>Voice Studio</h1>
+ <p class="sub">Sign in to open your videos.</p>
+ <form id="f" autocomplete="on" novalidate>
+  <div class="f"><input id="u" name="username" autocomplete="username" placeholder=" " required><label for="u">Username</label><span class="bar"></span></div>
+  <div class="f"><input id="p" name="password" type="password" autocomplete="current-password" placeholder=" " required><label for="p">Password</label><span class="bar"></span></div>
+  <button id="go" type="submit">Open the studio</button>
+  <p class="msg" id="msg" role="alert" aria-live="assertive"></p>
+ </form>
+ <p class="foot">The link and password are private. This page needs JavaScript.</p>
+</main>
+<script>
+(function(){
+const f=document.getElementById('f'),m=document.getElementById('msg'),go=document.getElementById('go'),card=document.getElementById('card'),u=document.getElementById('u'),p=document.getElementById('p');
+const next=new URLSearchParams(location.search).get('next')||'/';let lockT=0;
+const say=(t,lock)=>{m.className='msg'+(lock?' lock':'');m.textContent=t||''};
+const shake=()=>{card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake')};
+function lock(s){clearInterval(lockT);go.disabled=true;const end=Date.now()+s*1000;const tick=()=>{const r=Math.max(0,Math.ceil((end-Date.now())/1000));if(r<=0){clearInterval(lockT);go.disabled=false;say('');return}const t=Math.floor(r/60)+':'+String(r%60).padStart(2,'0');m.className='msg lock';m.innerHTML='Too many attempts. Try again in <b id="cd">'+t+'</b>. The wait doubles after each further failure. The limit is shared by everyone using this link.'};tick();lockT=setInterval(tick,500)}
+f.addEventListener('submit',async e=>{e.preventDefault();if(go.disabled)return;if(!u.value||!p.value){say('Enter the username and the password.');shake();return}
+ say('');go.disabled=true;document.body.classList.add('busy');go.textContent='Opening…';
+ try{const r=await fetch('/login?next='+encodeURIComponent(next),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u.value,password:p.value}),credentials:'same-origin'});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok&&d.ok){p.value='';document.body.classList.remove('busy');document.body.classList.add('open');setTimeout(()=>location.replace(d.next||'/'),matchMedia('(prefers-reduced-motion:reduce)').matches?0:650);return}
+  p.value='';p.focus();shake();
+  if(r.status===429){lock(d.retry_in||30)}else{say(r.status===401?'That username or password is not right.':'The request was refused (code '+r.status+'). Try again.');go.disabled=false}
+ }catch(x){say('No answer came back. Check your connection and try again.');shake();go.disabled=false}
+ document.body.classList.remove('busy');if(!document.body.classList.contains('open'))go.textContent='Open the studio'});
+u.focus();
+})();
+</script></body></html>

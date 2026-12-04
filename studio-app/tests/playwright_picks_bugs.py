@@ -21,11 +21,7 @@ def fake_sheet(b, c, path, get=None, **k): os.makedirs(os.path.dirname(path), ex
 finder.contact_sheet = fake_sheet
 from playwright.sync_api import sync_playwright
 import time
-def to_tabs(pg):
-    """The first screen is Home while no video is open: press "+ New video" to reach the tabs (the same thing a user does)."""
-    pg.wait_for_selector("#topbar"); time.sleep(1)
-    if not pg.locator("#main-tabs").is_visible():
-        pg.locator("[data-new]").first.click(); pg.wait_for_selector("#main-tabs", state="visible")
+from shell_compat import to_tabs, go_tab           # v3-01-shell: the frame replaced the old header (see shell_compat.py)
 
 checks, errors = [], []
 def check(name, ok, extra=""):
@@ -33,7 +29,7 @@ def check(name, ok, extra=""):
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"]); pg = b.new_page(viewport={"width": 1440, "height": 900})
     pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7891"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    pg.goto("http://127.0.0.1:7891"); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals"); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     pg.locator("#vs-rail label").nth(3).click(); time.sleep(1.5)                     # step 4 Picks
     pg.get_by_text("Results (click a row to select its number)").scroll_into_view_if_needed(); time.sleep(1)
     cell = lambda k: pg.locator("#vs-main [role=gridcell]", has_text=f"Result {k}").first

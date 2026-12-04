@@ -1,6 +1,6 @@
 """App header backend (no Gradio): project list/open, session info, paste any section, AI instructions, saved time. One act() with a single JSON argument."""
-import json, os, time
-from . import home_api, spec, store
+import hashlib, json, os, time
+from . import home_api, spec, steps as steps_mod, store, voices
 
 
 def _saved(S):
@@ -18,6 +18,50 @@ def state(S, root):
     cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir and S.project else None
     busy = bool(S.dir and (S.engine.state in ("running", "pausing") or (S.render_state or {}).get("state") == "running"))
     return {"open": bool(S.dir), "busy": busy, "current": cur, "title": (S.project or {}).get("title") if S.dir else None, "projects": projs, "saved": _saved(S), "sections": list(spec.SECTIONS)}
+
+
+def _render_snap(S):
+    r = dict(S.render_state or {})
+    return {"state": r.get("state", "idle"), "progress": round(float(r.get("progress") or 0), 3), "error": r.get("error"), "kind": r.get("kind"), "seconds": r.get("seconds"),
+            "out": r.get("out") if r.get("state") == "done" else None}
+
+
+def _search_snap(S):
+    if not S.dir:
+        return {"state": "idle", "done": 0, "total": 0}
+    j = S.search_state()
+    return {"state": j.get("state", "idle"), "done": j.get("done", 0), "total": j.get("total", 0)}
+
+
+def poll(S, root):
+    """The one cheap answer the connection manager polls: the open video's derived steps (steps.py), job states (render, search, voice engine), save time. Jobs themselves return at once;
+    this is how every page and the footer learn about them (there is no gr.Timer any more)."""
+    d = steps_mod.derive(steps_mod.facts_open(S)) if S.dir else steps_mod.derive({})
+    cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir and S.project else None
+    busy = bool(S.dir and (S.engine.state in ("running", "pausing") or (S.render_state or {}).get("state") == "running"))
+    out = {"open": bool(S.dir), "current": cur, "title": (S.project or {}).get("title") if S.dir else None, "busy": busy, "saved": _saved(S), "steps": d,
+           "render": _render_snap(S), "search": _search_snap(S), "engine": (S.engine.state if S.dir else "idle"),
+           "drive": (S.engine.snapshot()["sync"] if S.dir else None)}
+    out["sig"] = hashlib.sha1(json.dumps(out, sort_keys=True, default=str).encode()).hexdigest()[:12]
+    return out
+
+
+def projects(S, root):
+    """Switcher rows: every video with its current step, that step's state, issue count and a 'running' flag (the open video only: jobs live in memory)."""
+    cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir and S.project else None
+    rows = []
+    for p in home_api.list_projects(root):
+        if p.get("broken"):
+            rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "step": "script", "state": "attn", "issues": 1, "label": "Unreadable", "running": False, "current": False})
+            continue
+        d_ = os.path.join(root, "channels", p["id"])
+        f = steps_mod.facts_open(S) if p["id"] == cur else steps_mod.facts_disk(d_)
+        d = steps_mod.derive(f)
+        st = next(x for x in d["steps"] if x["key"] == d["current"])
+        busy = bool(p["id"] == cur and S.engine is not None and (S.engine.state in ("running", "pausing") or (S.render_state or {}).get("state") == "running"))
+        rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "step": d["current"], "state": st["state"], "issues": d["issues"], "done_n": d["done_n"],
+                     "label": st["label"] + (" " + st["count"] if st["count"] else ""), "running": busy, "current": p["id"] == cur, "approx": f.get("approx", False)})
+    return rows
 
 
 def _rows(S):
@@ -60,10 +104,28 @@ def prefs_set(S, key, value):
 def act(S, root, a):
     op = (a or {}).get("op")
     try:
-        if op in ("state", "poll"):
-            return {"ok": True, "state": state(S, root)}
+        if op == "poll":
+            return {"ok": True, "state": poll(S, root)}
+        if op == "state":
+            return {"ok": True, "state": {**state(S, root), **poll(S, root)}}
+        if op == "projects":
+            return {"ok": True, "projects": projects(S, root)}
+        if op == "new":
+            S.close_video()                              # ALWAYS blank: nothing of the previous video is kept (the old 'New video opened Demo 2' bug)
+            return {"ok": True, "state": {**state(S, root), **poll(S, root)}}
+        if op == "format":
+            if not S.dir:
+                return {"ok": False, "error": "no video is open"}
+            fmt = a.get("aspect")
+            if fmt not in ("16:9", "9:16"):
+                return {"ok": False, "error": "unknown format"}
+            rs = S.get("render")
+            S.set_section("render", rs.model_copy(update={"aspect": fmt}))
+            return {"ok": True}
+        if op == "voices":
+            return {"ok": True, "n": len(voices.list_voices(S.shared))}
         if op == "open":
-            return {**home_api.open_project(S, root, a.get("id")), "state": state(S, root)}
+            return {**home_api.open_project(S, root, a.get("id")), "state": {**state(S, root), **poll(S, root)}}
         if op == "info":
             if not S.dir:
                 return {"ok": True, "rows": [], "note": "Open or create a video to see its session info."}

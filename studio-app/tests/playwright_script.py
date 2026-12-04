@@ -26,7 +26,7 @@ checks, errors = [], []
 def check(name, ok, extra=""):
     checks.append((name, ok)); print(("PASS " if ok else "FAIL ") + name, extra)
 def metrics(pg):
-    return pg.evaluate("""() => { const vw = document.documentElement.clientWidth; const els = [...document.querySelectorAll('.gradio-container .block, #topbar')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
+    return pg.evaluate("""() => { const vw = document.documentElement.clientWidth; const els = [...document.querySelectorAll('.gradio-container .block, #topbar .in > *, #vs-foot .in > *')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 40);
       const l = Math.min(...els.map(e => e.getBoundingClientRect().left)), r = Math.max(...els.map(e => e.getBoundingClientRect().right)); return {vw, l, r: vw - r, over: document.documentElement.scrollWidth > vw}; }""")
 def shot(pg, name, w):
     pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.7); m = metrics(pg)
@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
-    pg.goto("http://127.0.0.1:7896"); pg.wait_for_selector("#topbar"); time.sleep(1); pg.locator("[data-new]").first.click(); pg.wait_for_selector("#sp-create .sp-cr", timeout=15000); time.sleep(0.8)
+    pg.goto("http://127.0.0.1:7896"); from shell_compat import new_video; new_video(pg); pg.wait_for_selector("#sp-create .sp-cr", timeout=15000)       # v3-01-shell: Home shows the first-run guide; New video goes through the frame; time.sleep(0.8)
     # ------------------------------------------------ create
     check("create view: no stock Gradio widget inside the Script tab", pg.locator("#sp-html textarea.sp-hl__ta, #sp-html input").count() >= 3 and pg.locator("#main-tabs .tabitem:visible .gradio-textbox, #main-tabs .tabitem:visible .gradio-dropdown").count() == 0)
     for w in (1100, 1440, 1920, 2560): shot(pg, "script_create", w)
@@ -149,35 +149,29 @@ with sync_playwright() as pw:
     dur = {q: td(q) for q in (".sp-hl-bar", ".vs-btn", ".sp-opt", ".sp-cur")}
     check("animations run: highlight bar >= 250 ms, buttons / options / editor frame have transitions", dur[".sp-hl-bar"] >= 250 and all(v > 0 for v in dur.values()), str(dur))
     ctx2 = b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce"); p2 = ctx2.new_page(); p2.on("pageerror", lambda e: errors.append(str(e)))
-    p2.goto("http://127.0.0.1:7896"); p2.wait_for_selector(".sp-item", timeout=20000); time.sleep(1)
+    p2.goto("http://127.0.0.1:7896"); from shell_compat import wait_frame, go_tab; wait_frame(p2); go_tab(p2, "Script"); p2.wait_for_selector(".sp-item", timeout=20000); time.sleep(1)
     rd = p2.evaluate("({vsr: VS.reduced(), bar: parseFloat(getComputedStyle(document.querySelector('.sp-hl-bar')).transitionDuration) * 1000, d3: getComputedStyle(document.documentElement).getPropertyValue('--vs-d-3')})")
     check("reduced motion: VS.reduced() true and durations <= 100 ms", rd["vsr"] and rd["bar"] <= 100, str(rd)); ctx2.close()
     # ------------------------------------------------ custom header: tab bar keys, project dropdown, Info, Paste JSON, Saved
     from studio.session import Session
     S2 = Session(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner)); S2.new_video("History", 2, "Second video", ["Only paragraph here."], None)
     check("header is custom: no stock Gradio tab bar or project dropdown visible", pg.locator("#main-tabs .tab-wrapper").count() == 0 or not pg.locator("#main-tabs .tab-wrapper").is_visible())
-    check("header shows Saved text and exactly one Paste JSON", "Saved" in pg.locator("#sh-saved").inner_text() and pg.locator("button:visible", has_text="Paste JSON").count() == 1)
-    ind0 = pg.evaluate("document.querySelector('#sh-ind').style.transform")
-    pg.locator("#sh-tabs [aria-selected=true]").focus(); pg.keyboard.press("ArrowRight"); time.sleep(0.6)
-    check("tab bar: ArrowRight selects Voices, content switches, indicator slides", pg.locator("#sh-tabs [role=tab][aria-selected=true]").inner_text() == "Voices" and pg.evaluate("document.querySelector('#sh-ind').style.transform") != ind0 and pg.get_by_text("Clone-only").is_visible())
-    pg.keyboard.press("End"); time.sleep(0.4); check("tab bar: End -> Package", pg.locator("#sh-tabs [aria-selected=true]").inner_text() == "Package")
-    pg.keyboard.press("ArrowRight"); time.sleep(0.4); check("tab bar: ArrowRight wraps to Script and the Script page returns", pg.locator("#sh-tabs [aria-selected=true]").inner_text() == "Script" and pg.locator(".sp-item").first.is_visible())
-    shot(pg, "header_tabs", 1440)
-    pg.locator("#btn-refresh").click(); time.sleep(1.2)
-    pg.locator("#video-pick .vs-select__btn").focus(); pg.keyboard.press("Enter"); time.sleep(0.3)
-    check("project dropdown lists both videos", pg.locator(".vs-layer [role=option]:visible").count() == 2)
+    check("header shows the Saved chip and exactly one Paste JSON", "Saved" in pg.locator("#chip-t").inner_text() and pg.locator("#topbar button:visible", has_text="Paste JSON").count() == 1)
+    # v3-01-shell: the old tab bar (arrow keys), dropdown + Open and the Info popover were replaced by the frame (global tabs, step row, switcher, connection chip); their checks live in playwright_shell3.py.
+    # What this file still proves: the switcher opens the other video and the Script page follows it.
+    pg.locator("#sw-btn").click(); time.sleep(0.8)
+    check("switcher lists both videos", pg.locator("#sw-list li[data-i]").count() == 2)
     shot(pg, "header_projects_open", 1440)
-    pg.keyboard.type("Sec"); pg.keyboard.press("Enter"); time.sleep(0.3)
-    pg.locator("#sh-open").click(); pg.wait_for_function("document.querySelector('#sp-title') && document.querySelector('#sp-title').textContent === 'Second video'", timeout=15000); time.sleep(0.8)
-    check("typeahead + Open switches the open video", S.project["title"] == "Second video" and pg.locator(".sp-item").count() == 1)
-    pg.locator("#video-pick .vs-select__btn").focus(); pg.keyboard.press("Enter"); time.sleep(0.3); pg.keyboard.type("Aqu"); pg.keyboard.press("Enter"); pg.locator("#sh-open").click()
+    pg.locator("#sw-list li[data-i]", has_text="Second video").click(); pg.wait_for_function("document.querySelector('#sp-title') && document.querySelector('#sp-title').textContent === 'Second video'", timeout=15000); time.sleep(0.8)
+    check("switcher opens the other video", S.project["title"] == "Second video" and pg.locator(".sp-item").count() == 1)
+    pg.locator("#sw-btn").click(); time.sleep(0.5); pg.locator("#sw-list li[data-i]", has_text="Aqueducts").click()
     pg.wait_for_function("document.querySelector('#sp-title') && document.querySelector('#sp-title').textContent === 'Aqueducts of Rome'", timeout=15000); time.sleep(0.8)
-    pg.locator("#btn-info").click(); time.sleep(0.6); check("Info popover shows rows and the video", "EP01_Aqueducts_of_Rome" in pg.locator("#info-pop").inner_text() and pg.locator("#info-pop .sh-rows > div").count() >= 5)
+    pg.locator("#chip").click(); time.sleep(0.6); check("connection chip popover shows rows", pg.locator("#cp dl > div").count() >= 4)
     shot(pg, "header_info", 1440); pg.keyboard.press("Escape"); time.sleep(0.4)
     pg.locator("#btn-paste").click(); time.sleep(0.5); pg.locator("#sh-json").fill("{nope"); pg.locator("#sh-json-go").click(); time.sleep(0.8)
     check("Paste JSON: error stays in the dialog", pg.locator("#sh-json-h").is_visible()); pg.keyboard.press("Escape"); time.sleep(0.4)
     # ------------------------------------------------ reload keeps selection and statuses
-    pg.locator("#sp-i4").click(); time.sleep(0.8); pg.reload(); pg.wait_for_selector("#topbar"); time.sleep(1.5); pg.wait_for_selector(".sp-item", timeout=20000)
+    pg.locator("#sp-i4").click(); time.sleep(0.8); pg.reload(); pg.wait_for_selector("#vs-shell"); time.sleep(1.5); go_tab(pg, "Script"); pg.wait_for_selector(".sp-item", timeout=20000)
     check("reload keeps video, selected paragraph and statuses", pg.locator("#sp-i4").get_attribute("aria-current") == "true" and st(0) == "to hear" and "Water pressure" in pg.locator("#sp-cur textarea").input_value())
     b.close()
 errors = [e for e in errors if "AbortError" not in e and "Connection errored out" not in e]       # Gradio logs these when the page is reloaded on purpose

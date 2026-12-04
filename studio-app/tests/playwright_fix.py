@@ -14,11 +14,7 @@ S, demo = A.launch(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, aligne
 DEMO = json.load(open(os.path.join(HERE, "..", "demo", "demo_script.json")))["data"]["paragraphs"]
 from playwright.sync_api import sync_playwright
 import time
-def to_tabs(pg):
-    """The first screen is Home while no video is open: press "+ New video" to reach the tabs (the same thing a user does)."""
-    pg.wait_for_selector("#topbar"); time.sleep(1)
-    if not pg.locator("#main-tabs").is_visible():
-        pg.locator("[data-new]").first.click(); pg.wait_for_selector("#main-tabs", state="visible")
+from shell_compat import to_tabs, go_tab           # v3-01-shell: the frame replaced the old header (see shell_compat.py)
 
 checks, errors = [], []
 def check(name, ok, extra=""):
@@ -27,7 +23,7 @@ SELECT = sys.argv[2:] or ["bug4", "bug6"]
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": 1440, "height": 900}); pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7895"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    pg.goto("http://127.0.0.1:7895"); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals"); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     if "bug6" in SELECT:
         # BUG-6: no video open -> banner says so; after a video exists the banner must clear by itself (timer refresh) without any click
         time.sleep(1.5)
@@ -44,7 +40,7 @@ with sync_playwright() as pw:
     if "bug4" in SELECT:
         if not S.dir:
             S.new_video("History", 1, "Shot", DEMO, "narrator", settings={"steps": 10, "cfg": 2.0, "pause": 0.6, "sub_format": "srt"})
-            pg.reload(); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+            pg.reload(); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals"); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
         bs = S.beats()
         pg.locator("#vs-rail label").nth(1).click(); pg.wait_for_selector("#vs-apply"); time.sleep(0.8)
         h0 = pg.evaluate("document.documentElement.scrollHeight"); box0 = pg.locator("#vs-plan-code").bounding_box()["height"] if pg.locator("#vs-plan-code").count() else None

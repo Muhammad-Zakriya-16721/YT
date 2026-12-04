@@ -1,4 +1,6 @@
-"""The shared app header (custom, from the VS kit): brand, project dropdown, Open, refresh, Saved text, Paste JSON, Info popover, tab bar. One gr.HTML; the old Gradio controls stay only as hidden plumbing."""
+"""The v3 app frame (static/shell.js + static/frame.css, VS kit): row 1 (brand, video switcher, + menu, pages, Ctrl K, connection chip, bell, gear, Paste JSON, help), row 2 (the 8 steps), hint bar,
+footer, connection manager (Studio.conn), palette, first-run guide, placeholder pages. The frame DOM is built into <body> by shell.js; this gr.HTML only carries the script and its single server function.
+The Gradio tabs stay as hidden containers that the frame switches; the old Gradio controls stay only as hidden plumbing."""
 import os
 import gradio as gr
 from . import shell_api

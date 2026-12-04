@@ -301,3 +301,10 @@ textarea.vs-field__ctl{height:auto;min-height:96px;padding-top:24px;resize:verti
 @keyframes vs-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes vs-pulse{50%{opacity:.35}}
 @keyframes vs-bump{0%{transform:translateY(0)}35%{transform:translateY(calc(var(--vs-shift) * -.5));opacity:.5}100%{transform:none;opacity:1}}
+
+/* info (i) button + popover (kit 0.3): 24 px target, colour-only hover, 2 px focus ring */
+.vs-info-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:var(--vs-faint);vertical-align:middle;cursor:pointer;flex:none;transition:color var(--vs-d-1),background-color var(--vs-d-1)}
+.vs-info-btn:hover,.vs-info-btn[aria-expanded=true]{color:var(--vs-text);background:rgba(255,244,228,.08)}
+.vs-info-btn:focus-visible{outline:2px solid var(--vs-clay2);outline-offset:2px}.vs-info-btn .vs-i{width:14px;height:14px}
+.vs-info{width:min(300px,calc(100vw - 24px));padding:12px 14px}.vs-info__t{margin:0 0 10px;color:var(--vs-text);line-height:1.5}
+.vs-info__f{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.vs-info__why{color:var(--vs-faint);font-size:12px}

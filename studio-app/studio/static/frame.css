@@ -1,0 +1,209 @@
+/* IA v3 app frame (session 1): row 1 (global), row 2 (steps), reconnecting banner, hint bar, footer, switcher, + menu, stopped dialog, placeholders, first run.
+   Built from the kit tokens in vs/ui.css; layout ported from design/ia_v3/html/ia.css + v3.css. Only transform/opacity are animated. */
+html,body{height:100%;overflow:hidden!important}
+:root{--vs-top:46px;--vs-bot:0px}
+.vsh{position:fixed;left:0;right:0;top:0;z-index:30;background:var(--vs-bg)}
+:where(.swl,.menu3,.stopd,.cp,.swp) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.vsh .in{box-sizing:border-box;width:100%;max-width:1920px;margin:0 auto;height:100%;padding:0 20px;display:flex;align-items:center;gap:8px}
+.vsh .fx{flex:1;min-width:8px}
+.vsh .in>:not(.fx),.ft .in>:not(.fx):not(.st){flex:none}
+:where(.vsh,.ft) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.ft .in{box-sizing:border-box;width:100%;max-width:1920px;margin:0 auto;height:100%;padding:0 20px;display:flex;align-items:center;gap:14px}
+.vsh kbd,.ft kbd,.menu3 kbd,.swp kbd,.st-po kbd{font:11px var(--vs-mono);padding:1px 6px;border:1px solid var(--vs-line2);border-radius:5px;color:var(--vs-faint);background:transparent}
+.ft .next kbd{border-color:rgba(28,18,11,.35);color:rgba(28,18,11,.7)}
+.vsh .mono{font-family:var(--vs-mono);font-variant-numeric:tabular-nums}
+/* the Gradio content sits between the rows and the footer and is THE scrolling column (R1: the page itself never scrolls) */
+.gradio-container{position:fixed!important;left:0;right:0;top:var(--vs-top);bottom:var(--vs-bot);margin:0 auto!important;overflow:auto!important;overscroll-behavior:contain}
+body[data-page=home] .gradio-container,body[data-page=voices] .gradio-container{padding-top:6px!important}
+body.vs-layer-on .gradio-container{visibility:hidden}
+.b1{height:46px;border-bottom:1px solid var(--vs-line);position:relative}
+.brand{display:flex;align-items:center;gap:9px;min-width:28px;min-height:32px;font:600 15px var(--vs-serif);white-space:nowrap;margin-right:8px;color:var(--vs-text)}
+.brand .mark{width:16px;height:14px;display:inline-block;border:2px solid var(--vs-clay);border-bottom:0;border-radius:9px 9px 0 0}
+.brand:hover{color:var(--vs-clay2)}
+.sw{display:flex;align-items:center;gap:9px;height:36px;padding:0 10px 0 12px;width:220px;border:1px solid var(--vs-line2);border-radius:8px;text-align:left;transition:border-color var(--vs-d-1),background-color var(--vs-d-1)}
+.sw:hover{border-color:var(--vs-line3);background:rgba(255,244,228,.03)}
+.sw[aria-expanded=true],.sw[data-cur]{border-color:rgba(208,138,92,.6)}
+.sw .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw .tt small{display:block;font:500 10px/1.2 var(--vs-ui);letter-spacing:.09em;text-transform:uppercase;color:var(--vs-faint);margin-bottom:1px}
+.sw .tt b{font:500 13px/1.1 var(--vs-ui);color:var(--vs-text)}
+.sw .vs-i{color:var(--vs-mute);flex:none;transform-origin:50% 50%;transform-box:fill-box;transition:transform var(--vs-d-3) var(--vs-ease-out)}
+.sw[aria-expanded=true] .vs-i{transform:rotate(180deg)}
+.gt{display:flex;position:relative;height:46px;margin-left:6px}
+.gt button{display:flex;align-items:center;gap:6px;padding:0 10px;color:var(--vs-mute);transition:color var(--vs-d-1);white-space:nowrap}
+.gt button:hover,.gt button[aria-selected=true]{color:var(--vs-text)}
+.gt .vs-i{width:15px;height:15px;opacity:.8;flex:none}
+.ind{position:absolute;bottom:-1px;left:0;height:2px;width:100px;border-radius:2px;background:var(--vs-clay);transform-origin:0 0;transition:transform var(--vs-d-3) var(--vs-ease-out),width var(--vs-d-3) var(--vs-ease-out);will-change:transform}
+.ind[data-instant]{transition:none}
+.kcmd{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px 0 10px;border:1px solid var(--vs-line2);border-radius:8px;color:var(--vs-faint);width:150px;transition:border-color var(--vs-d-1),color var(--vs-d-1)}
+.kcmd:hover{border-color:var(--vs-line3);color:var(--vs-text)}.kcmd span{flex:1;text-align:left;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kcmd kbd{flex:none;white-space:nowrap}
+.saved{display:flex;align-items:center;gap:7px;height:30px;padding:0 8px;border-radius:8px;font:11.5px var(--vs-mono);color:var(--vs-mute);white-space:nowrap;margin-right:4px;transition:background-color var(--vs-d-1)}
+.saved:hover{background:rgba(255,244,228,.06)}
+.saved i{width:6px;height:6px;border-radius:50%;background:var(--vs-ok);flex:none}
+.saved[data-s=reconnecting] i{background:var(--vs-warn)}.saved[data-s=reconnecting]{color:var(--vs-warn)}
+.saved[data-s=stopped] i,.saved[data-s=offline] i{background:var(--vs-bad)}.saved[data-s=stopped],.saved[data-s=offline]{color:var(--vs-bad)}
+.saved .vs-i{opacity:.6;width:12px;height:12px}
+.pj{gap:6px}
+.vsh .badge{position:relative}
+/* measured: with every label the frame needs ~1400 px. Below 1400 the chip text, Paste JSON and Quick actions collapse to icons (still labelled); below 1250 the page labels collapse too */
+@media(max-width:1400px){.saved span,.pj span{display:none}.pj{width:32px;padding:0}.sw{width:210px}.kcmd{width:34px;padding:0;justify-content:center}.kcmd span,.kcmd kbd{display:none}}
+@media(max-width:1250px){.gt button{padding:0 9px}.gt button span{display:none}.brand .bn{display:none}}
+/* row 2 */
+.b2{height:46px;background:var(--vs-rail);border-bottom:1px solid var(--vs-line);position:relative}
+.b2[hidden]{display:none}
+.pl{position:absolute;left:0;right:0;top:0;height:2px;background:rgba(255,244,228,.06)}
+.pl i{display:block;height:100%;background:var(--vs-ok);transform-origin:0 0;transform:scaleX(var(--p,0));transition:transform 900ms var(--vs-ease-out);opacity:.85}
+.vt{display:flex;align-items:center;gap:10px;min-width:180px;flex:0 1 300px}
+.back{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 7px;border-radius:7px;color:var(--vs-mute);border:1px solid var(--vs-line);transition:color var(--vs-d-1),background-color var(--vs-d-1),border-color var(--vs-d-1)}
+.back:hover{color:var(--vs-text);background:rgba(255,244,228,.06);border-color:var(--vs-line2)}
+.vt h2{font:500 15px/1.2 var(--vs-serif);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;cursor:pointer;color:var(--vs-text)}
+.vt .draft{font:500 11px var(--vs-ui);color:var(--vs-mute);border:1px solid var(--vs-line2);border-radius:999px;padding:1px 8px}
+.steps{display:flex;position:relative;height:46px}
+.s{display:flex;align-items:center;gap:8px;padding:0 clamp(8px,.85vw,14px);color:var(--vs-mute);white-space:nowrap;transition:color var(--vs-d-1)}
+.s:hover:not([aria-disabled=true]){color:var(--vs-text)}.s[aria-selected=true]{color:var(--vs-text)}
+.s[aria-disabled=true]{color:var(--vs-faint);cursor:not-allowed}
+.s em{font:normal 11px var(--vs-mono);color:var(--vs-mute)}
+.g{width:16px;height:16px;flex:none}
+.g-done{color:var(--vs-ok)}.g-prog{color:var(--vs-clay)}.g-attn{color:var(--vs-warn)}.g-lock,.g-todo,.g-notbuilt{color:var(--vs-faint)}
+.g .ring{transform-origin:12px 12px;animation:vsspin 6s linear infinite}
+@keyframes vsspin{to{transform:rotate(360deg)}}
+.stat{font:11.5px var(--vs-mono);color:var(--vs-faint);white-space:nowrap}.stat b{color:var(--vs-text);font-weight:500}
+.b2 .adv{margin-left:6px}.adv kbd{margin-left:2px}
+@media(max-width:1250px){.s{padding:0 6px!important}.vt{flex:0 1 190px;min-width:140px}.s{padding:0 10px;gap:6px}.stat{display:none}.adv span,.adv kbd{display:none}.adv{width:32px;padding:0}}
+/* hint bar + reconnect banner */
+.hintbar{height:34px;display:flex;align-items:center;background:rgba(127,160,198,.06);border-bottom:1px solid var(--vs-line);font-size:12.5px;color:var(--vs-mute)}
+.hintbar[hidden],.recon[hidden]{display:none}
+.hintbar b{color:var(--vs-text);font-weight:500}.hintbar .vs-i{color:var(--vs-info);flex:none}
+.hintbar .mini{font-size:12px;color:var(--vs-mute);padding:0 8px;min-height:28px;display:inline-flex;align-items:center;border-radius:6px}.hintbar .mini:hover{color:var(--vs-text)}
+.recon{height:44px;display:flex;align-items:center;background:rgba(214,162,74,.1);border-bottom:1px solid rgba(214,162,74,.4);color:var(--vs-text);font-size:13px}
+.recon b{color:var(--vs-warn);font-weight:600}.recon .vs-working__eq{color:var(--vs-warn)}
+/* footer */
+.ft{position:fixed;left:0;right:0;bottom:0;height:62px;border-top:1px solid var(--vs-line2);background:var(--vs-rail);z-index:30}
+.ft[hidden]{display:none}.ft .in{gap:14px}
+.ft .st{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}.ft .st .tt{min-width:0}
+.ft .st b{font-weight:500;margin-right:6px}.ft .st small{display:block;color:var(--vs-mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft .st .row1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft .tone-ok{color:var(--vs-ok)}.ft .tone-warn{color:var(--vs-warn)}.ft .tone-info{color:var(--vs-info)}
+.ft .miss a,.ft .miss button{color:var(--vs-clay2);text-decoration:underline;text-underline-offset:2px;font:inherit;display:inline-flex;align-items:center;min-height:24px;padding:0 2px}
+.ft .why{display:flex;align-items:center;gap:8px;color:var(--vs-warn);font-size:12px;margin-right:4px;max-width:340px}
+.ft .next kbd{margin-left:6px}
+/* a blocked Next stays legible: tinted, text at full strength, not 40 % opacity (R18) */
+.ft .vs-btn[disabled],.ft .vs-btn[aria-disabled=true]{opacity:1;background:rgba(255,244,228,.06);color:var(--vs-mute);border-color:var(--vs-line2);cursor:not-allowed}
+.vs-btn[disabled],.vs-ibtn[disabled]{cursor:not-allowed}
+/* menus */
+.menu3{padding:6px;min-width:260px}.menu3 .mh{display:flex;align-items:center;justify-content:space-between;padding:4px 10px 6px;color:var(--vs-faint);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.menu3 .mi{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;width:100%;text-align:left;color:var(--vs-text);transition:background-color var(--vs-d-1)}
+.menu3 .mi:hover,.menu3 .mi:focus-visible{background:rgba(255,244,228,.06)}
+.menu3 .mi b{font-weight:500;display:block}.menu3 .mi small{color:var(--vs-faint);font-size:11.5px;display:block}.menu3 .mi .vs-i{color:var(--vs-mute);flex:none}
+.menu3 .mi[disabled]{opacity:1;color:var(--vs-faint)}.menu3 .mi kbd{margin-left:auto}
+/* switcher */
+.swp{width:min(460px,calc(100vw - 24px));padding:10px}
+.swp .vs-field{margin-bottom:8px}
+.swl{list-style:none;margin:0;padding:0;max-height:min(52vh,420px);overflow:auto}
+.swl li{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:8px;cursor:pointer}
+.swl li:hover,.swl li[aria-selected=true]{background:rgba(255,244,228,.06)}
+.swl li[data-cur]{box-shadow:inset 2px 0 0 var(--vs-clay)}
+.swl .gl{flex:none;display:flex}.swl .tx{flex:1;min-width:0}.swl .tx b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swl .tx small{color:var(--vs-faint);font-size:12px}
+.swl .sub{display:flex;gap:6px;flex:none}.swl .sub button{font-size:11.5px;color:var(--vs-mute);padding:2px 8px;border:1px solid var(--vs-line);border-radius:6px}.swl .sub button:hover{color:var(--vs-text);border-color:var(--vs-line3)}
+.swl .sub button[disabled]{opacity:1;color:var(--vs-faint)}
+.swl .eq{flex:none;color:var(--vs-clay)}
+.swn{padding:12px 8px;color:var(--vs-faint);font-size:12.5px}
+/* connection chip popover + stopped dialog */
+.cp{width:min(340px,calc(100vw - 16px))}.cp dl{margin:8px 0;display:grid}.cp dl>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--vs-line)}.cp dt{color:var(--vs-mute)}.cp dd{margin:0;text-align:right}
+.stopd{width:min(520px,94vw)}.stopd h2{font:500 22px var(--vs-serif);margin:0 0 6px;display:flex;align-items:center;gap:10px}.stopd h2 .vs-i{color:var(--vs-bad)}
+.stopd ol{margin:12px 0;padding-left:20px;color:var(--vs-mute)}.stopd .meta{font:11.5px var(--vs-mono);color:var(--vs-faint);margin-top:12px;display:flex;gap:14px;flex-wrap:wrap}
+.stopd .act{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+/* placeholder pages, first run */
+.vs-layer-page{position:fixed;left:0;right:0;top:var(--vs-top);bottom:var(--vs-bot);overflow:auto;background:var(--vs-bg);z-index:20}
+.vs-layer-page[hidden]{display:none}
+.pg{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) 360px}
+.pg.one{grid-template-columns:minmax(0,1fr)}
+.pg .main1{padding:56px 40px 40px;max-width:980px;justify-self:center;width:100%;box-sizing:border-box}
+.pg .frs{border-left:1px solid var(--vs-line);padding:20px 22px;background:var(--vs-rail)}
+.ph{max-width:560px;margin:12vh auto 0;padding:0 20px}
+.ph h1{font:500 30px/1.15 var(--vs-serif);margin:6px 0 10px}.ph p{color:var(--vs-mute);margin:0 0 14px}
+.fr h1{font:500 34px/1.15 var(--vs-serif);margin:4px 0 8px}.fr .lead{color:var(--vs-mute);max-width:560px;margin:0 0 20px}
+.fr ol{list-style:none;margin:0 0 18px;padding:0;border:1px solid var(--vs-line);border-radius:12px;max-width:860px}
+.fr li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:14px 18px;border-bottom:1px solid var(--vs-line)}.fr li:last-child{border:0}
+.fr li b{display:block;font-weight:500}.fr li small{color:var(--vs-mute)}.fr li .n{color:var(--vs-faint);font-family:var(--vs-mono)}
+.fr li .m{font:11.5px var(--vs-mono);color:var(--vs-faint)}
+.fr .go{display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:860px}
+.fr .fnote{color:var(--vs-faint);font-size:12px;margin-top:12px}
+.rd{display:grid;gap:0}.rd>div{display:grid;grid-template-columns:20px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--vs-line)}.rd b{font-weight:500}.rd small{display:block;color:var(--vs-mute)}
+.rd .vs-i{margin-top:2px}.rd .ok{color:var(--vs-ok)}.rd .warn{color:var(--vs-warn)}.rd .off{color:var(--vs-faint)}
+/* custom select with (i) help pattern */
+.ihelp{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;color:var(--vs-faint);vertical-align:middle}
+.ihelp:hover{color:var(--vs-text);background:rgba(255,244,228,.06)}
+.ihelp .vs-i{width:14px;height:14px}
+/* empty state + skeleton */
+.empty{display:grid;gap:10px;justify-items:start;padding:28px 4px;max-width:420px}.empty p{margin:0;color:var(--vs-mute)}
+.skel-rows{display:grid;gap:10px;padding:14px 4px}
+/* render progress (R4: animated, says what is working) */
+.rnp{margin:0 0 10px;padding:12px 14px;border:1px solid var(--vs-line2);border-radius:10px;background:var(--vs-raise)}
+.rnp[hidden]{display:none}.rnp .row{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.rnp .vs-progress{height:6px}
+.vs-disabled-why{cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.g .ring{animation:none}.ind{transition:none}}
+:root[data-vs-motion=reduce] .g .ring{animation:none}:root[data-vs-motion=reduce] .ind{transition:none}
+/* the old Gradio toast area and the replaced header pieces */
+#sh-html{display:none!important}
+/* Script step: the audio panel and its controls are display:none (out of the tab order), the same page shows them on the Voice step. CSS only, so a re-mount cannot desync it. */
+body[data-sp-mode=script] .sp-panel,body[data-sp-mode=script] #sp-make,body[data-sp-mode=script] .sp-filters,body[data-sp-mode=script] .sp-railsel,body[data-sp-mode=script] .sp-chipw,body[data-sp-mode=script] .sp-rail__foot,body[data-sp-mode=script] #sp-run{display:none!important}
+.st-pg{padding:8px 12px 2px;list-style:none}
+.st-po[aria-disabled=true]{color:var(--vs-faint);cursor:not-allowed}
+body[data-sp-mode=script] .sp-os{grid-template-columns:280px minmax(0,1fr)}
+@media (max-width:1100px){body[data-sp-mode=script] .sp-os{grid-template-columns:minmax(0,1fr)}}
+
+/* a visible 2 px focus ring on every frame control (the kit only draws it on its own components) */
+.vsh :is(button,[role=link],a):focus-visible,.ft :is(button,a):focus-visible{outline:2px solid var(--vs-clay2);outline-offset:2px}
+
+/* toasts and the clear-all button sit ABOVE the footer, never on its status text */
+.vs-toasts{bottom:calc(var(--vs-bot,0px) + 16px)!important}
+.st-clear{bottom:calc(var(--vs-bot,0px) + 20px)!important}
+a.vs-btn{text-decoration:none}
+@media(min-width:1500px){.kcmd{width:190px}.sw{width:250px}}
+@media(min-width:1401px) and (max-width:1499px){.kcmd{width:190px}.sw{width:190px}.gt button{padding:0 8px}}
+/* ---- kit extension: the three motion designs of RULES (transform/opacity only; reduced motion = no loops) ---- */
+.vs-gen{display:grid;gap:8px}.vs-gen__row{display:flex;align-items:center;gap:12px}.vs-gen__t{margin-left:auto;font:12px var(--vs-mono);color:var(--vs-mute)}
+.vs-gen .vs-progress{height:6px}.vs-gen .vs-progress__fill{position:relative;overflow:hidden}
+.vs-gen[data-running] .vs-progress__fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-100%);animation:vsSheen 1.6s var(--vs-ease-io) infinite}
+.vs-gen__ok path{stroke-dasharray:22;stroke-dashoffset:22;animation:vsDraw 300ms var(--vs-ease-out) forwards}
+.vs-wave{display:flex;align-items:center;gap:2px;height:32px}.vs-wave i{display:block;width:3px;height:var(--h,60%);border-radius:2px;background:var(--vs-faint);opacity:.55;transform-origin:center;transition:transform 180ms var(--vs-ease-out),opacity 120ms}
+.vs-wave i[data-played]{background:var(--vs-clay);opacity:1}.vs-wave i[data-near]{transform:scaleY(1.08)}
+.vs-ticks{display:flex;align-items:center;gap:12px}.vs-ticks__row{display:flex;gap:4px}.vs-ticks i{display:block;width:8px;height:18px;border:1px solid var(--vs-line3);border-radius:2px;position:relative;overflow:hidden}
+.vs-ticks i::after{content:"";position:absolute;inset:0;background:var(--vs-clay);transform:scaleY(0);transform-origin:bottom;transition:transform 240ms var(--vs-ease-out)}.vs-ticks i[data-done]::after{transform:scaleY(1)}
+.vs-ticks i[data-cur]{animation:vsPulse 1.2s ease-in-out infinite}.vs-ticks__n{font:500 20px var(--vs-mono)}
+@keyframes vsSheen{to{transform:translateX(100%)}}@keyframes vsDraw{to{stroke-dashoffset:0}}@keyframes vsPulse{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.vs-gen[data-running] .vs-progress__fill::after,.vs-ticks i[data-cur]{animation:none}.vs-wave i,.vs-ticks i::after{transition:none}.vs-gen__ok path{animation:none;stroke-dashoffset:0}}
+:root[data-vs-motion=reduce] .vs-gen[data-running] .vs-progress__fill::after,:root[data-vs-motion=reduce] .vs-ticks i[data-cur]{animation:none}
+/* an element with the hidden attribute is really hidden even when a component class sets display */
+.vsh [hidden],.ft [hidden],.vs-layer-page [hidden]{display:none!important}
+/* ---- v3-01 follow-up ---- */
+body[data-sp-mode=script] .sp-os{grid-template-columns:280px minmax(0,1fr)!important}
+@media (max-width:1100px){body[data-sp-mode=script] .sp-os{grid-template-columns:minmax(0,1fr)!important}}
+/* Script and Voice: the rail and panel plates run to the screen edges (no 32 px bands), so left and right margins are equal (R6) */
+body[data-page=video][data-step=script] .gradio-container,body[data-page=video][data-step=voice] .gradio-container{padding-left:0!important;padding-right:0!important}
+body[data-page=video][data-step=script] .sp-os,body[data-page=video][data-step=voice] .sp-os{margin:0!important}
+/* play button: clay fill, lighter on hover, darker when pressed (R2) */
+#sp-play.vs-ibtn--solid{background:var(--vs-clay)!important;color:#1b140e!important}
+#sp-play.vs-ibtn--solid:hover:not(:disabled){background:var(--vs-clay2)!important}
+#sp-play.vs-ibtn--solid:active:not(:disabled){background:#b4703f!important}
+#sp-undo[disabled]{opacity:1;color:var(--vs-faint);border-color:var(--vs-line);cursor:not-allowed}
+/* compact counter at narrow widths */
+.stat .sm{display:none}
+@media(max-width:1250px){.stat{display:block!important}.stat .lg{display:none}.stat .sm{display:inline}}
+/* switcher: compact search, two sub-buttons */
+.sw-search{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;margin:0 2px 8px;border:1px solid var(--vs-line2);border-radius:8px;background:var(--vs-sunk);color:var(--vs-faint);transition:border-color var(--vs-d-1)}
+.sw-search:focus-within{border-color:var(--vs-clay)}
+.sw-search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--vs-text);font:inherit}
+.swl .sub{flex-wrap:nowrap}
+/* page enter: opacity + 6 px rise, only transform/opacity, off with reduced motion */
+@keyframes vsEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.vs-enter{animation:vsEnter var(--vs-d-3) var(--vs-ease-out) both}
+@keyframes vsPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:none}}
+.g.is-new{animation:vsPop 320ms var(--vs-ease-out) both}
+.ft .tt{transition:opacity 150ms}.ft .tt.swap{opacity:0}
+@media (prefers-reduced-motion:reduce){.vs-enter,.g.is-new{animation:none}}
+:root[data-vs-motion=reduce] .vs-enter,:root[data-vs-motion=reduce] .g.is-new{animation:none}
+
+.vs-pop.swp{width:min(500px,calc(100vw - 24px))!important}.swl .tx{min-width:110px}.swl .sub button{white-space:nowrap}

@@ -217,9 +217,11 @@ async function load() {
 }
 build(); load();
 // the page follows the server: a video opened or created elsewhere, a plan changed in the archive tools, a preview finished in the background
-setInterval(async () => {
+const mcPoll = async () => {
   if (document.hidden || root.offsetParent === null || busy) return;
   const a = document.activeElement;
   if (a && a.closest && a.closest('.card') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;      // never redraw under a field the user is typing in
   try { const r = await server.act({op: 'poll'}); if (r.sig !== undefined && r.sig !== sig) await load(); else if (r.msg && S && !S.open) await load(); } catch (e) { /* the server restarted: try again next tick */ }
-}, 1500);
+};
+// polling belongs to the connection manager (runs only while connected, stops when the server is stopped)
+if (window.Studio && Studio.conn) Studio.conn.every('media', mcPoll, 1500); else setInterval(mcPoll, 1500);

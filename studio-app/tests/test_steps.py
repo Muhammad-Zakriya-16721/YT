@@ -1,0 +1,74 @@
+"""Shared step state (steps.py): the 8-step list (R15), unlock rules, user decisions of 2026-12-03 (Look/Review passable, Package never auto-done, max 5/8),
+one derivation for row 2 / footer / switcher, and the facts from a real Session (subtitle style only when applied, render from files on disk, no beats = not done)."""
+import sys, os, tempfile, json; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from studio import steps as T
+from studio.session import Session
+from studio.jobs import Engine
+from studio import spec
+
+# R15: the step list is locked
+assert T.STEPS == ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package"), T.STEPS
+assert T.NOT_BUILT == {"look", "review"} and T.NEVER_DONE == {"package"}
+S8 = lambda f: {s["key"]: s for s in T.derive(f)["steps"]}
+# empty studio / new video: everything locked after Script, Script is 'todo' and its footer says Ready (never a green Done)
+d = T.derive({})
+st = {s["key"]: s for s in d["steps"]}
+assert [s["key"] for s in d["steps"]] == list(T.STEPS) and d["done_n"] == 0 and d["current"] == "script"
+assert st["script"]["state"] == "todo" and st["script"]["footer"]["lead"] == "Ready" and st["script"]["footer"]["tone"] == "info"
+assert st["voice"]["state"] == "locked" and st["voice"]["reason"] == "Unlocks when Script is done"
+assert st["script"]["next"]["enabled"] is False and "Start process" in st["script"]["next"]["reason"]
+# script created: Voice open, others locked; Look is not built and never locked-by-itself
+f = {"exists": True, "paras": 12}
+st = S8(f)
+assert st["script"]["state"] == "done" and st["voice"]["state"] == "todo" and st["look"]["state"] == "notbuilt" and not st["look"]["unlocked"] and st["scenes"]["state"] == "locked"
+assert st["voice"]["footer"]["lead"] == "Ready"
+# partial voice
+f.update(audio_ok=11, audio_running=True, heard=9)
+d = T.derive(f); st = {s["key"]: s for s in d["steps"]}
+assert st["voice"]["state"] == "progress" and st["voice"]["count"] == "11/12" and d["done_n"] == 1
+assert st["voice"]["footer"]["missing"] and st["voice"]["next"]["enabled"] is False and st["voice"]["next"]["key"] == "look"
+assert "Voice is done" in st["voice"]["next"]["reason"]
+# voice done: Look (not built) AND Scenes both open, Look never blocks
+f.update(audio_ok=12, audio_running=False)
+st = S8(f)
+assert st["voice"]["state"] == "done" and st["look"]["state"] == "notbuilt" and st["look"]["unlocked"] and st["scenes"]["unlocked"] and st["scenes"]["state"] == "todo"
+assert st["look"]["next"]["enabled"] is True and st["look"]["done"] is False
+# stale or failed audio is not done and shows attention
+st = S8({**f, "audio_ok": 11, "audio_stale": 1}); assert st["voice"]["state"] == "attn" and not st["voice"]["done"]
+# scenes: no beats = not done (never vacuous); all ready + none blocked = done; blocked = attn
+assert S8({**f, "beats": 0})["scenes"]["done"] is False
+assert S8({**f, "beats": 14, "beats_ready": 14})["scenes"]["done"] is True
+st = S8({**f, "beats": 14, "beats_ready": 13, "beats_blocked": 1}); assert st["scenes"]["state"] == "attn" and st["scenes"]["count"] == "13/14"
+# subtitles / render / package chain; the counter can never pass 5/8
+full = {**f, "beats": 14, "beats_ready": 14, "style_applied": True, "rendered": True}
+d = T.derive(full); st = {s["key"]: s for s in d["steps"]}
+assert d["done_n"] == 5 and st["render"]["done"] and st["package"]["unlocked"] and not st["package"]["done"] and st["package"]["state"] == "todo", d["done_n"]
+assert st["review"]["unlocked"] and st["render"]["unlocked"]
+assert d["current"] == "package" and st["package"]["next"]["enabled"] is False
+assert "built" in st["package"]["footer"]["text"]
+# render needs subtitles done even though Review is passable
+st = S8({**f, "beats": 14, "beats_ready": 14, "rendered": True}); assert st["subtitles"]["state"] == "todo" and st["render"]["state"] == "locked"
+# one derivation: row-2 counts equal footer numbers equal hint inputs
+d = T.derive({**f, "audio_ok": 11}); v = {s["key"]: s for s in d["steps"]}["voice"]
+assert v["count"] == "11/12" and v["footer"]["text"].startswith("11 of 12 clips ready")
+# facts from a real Session
+root = tempfile.mkdtemp()
+S = Session(root, lambda proj, dd: Engine(proj, dd, None, None, None))
+assert T.facts_open(S)["exists"] is False
+S.new_video("History", 1, "Aq", ["One two three.", "Four five six."], None)
+fo = T.facts_open(S)
+assert fo["exists"] and fo["paras"] == 2 and fo["audio_ok"] == 0 and fo["style_applied"] is False and fo["rendered"] is False and fo["beats"] >= 1 and fo["beats_ready"] == 0, fo
+assert not T.derive(fo)["steps"][3]["done"]
+# a subtitle style that exists only as a default never counts; applying one does
+assert "subtitle_style" not in S.sections
+S.set_section("subtitle_style", spec.SubtitleStyle())
+assert T.facts_open(S)["style_applied"] is True
+# render: the in-memory render state is ignored, files on disk decide
+S.render_state["state"] = "done"; assert T.facts_open(S)["rendered"] is False
+open(os.path.join(S.dir, "draft.mp4"), "w").close(); assert T.facts_open(S)["rendered"] is True
+# disk facts (switcher rows) agree with the open facts on what both can know
+fd = T.facts_disk(S.dir)
+for k in ("exists", "paras", "audio_ok", "style_applied", "rendered", "beats"):
+    assert fd[k] == T.facts_open(S)[k], (k, fd[k], T.facts_open(S)[k])
+assert fd["approx"] is True and T.facts_disk(os.path.join(root, "nope")) == T.BLANK
+print("test_steps OK")

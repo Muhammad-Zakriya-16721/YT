@@ -21,7 +21,7 @@ def cand(b, k, **kw):
     return {"source": "wikimedia", "id": f"File:c{b}_{k}.jpg", "url": f"https://upload.wikimedia.org/c{b}_{k}.jpg", "page_url": f"https://commons.wikimedia.org/wiki/File:c{b}_{k}.jpg", "title": f"Roman aqueduct {b}.{k}",
             "creator": "Ann Example", "date": "1890", "licence": "PD", "credit": "", "thumb": "https://x/t.jpg", "width": 2000 if k != 2 else 600, "height": 1300 if k != 2 else 400, **kw}
 def slow_find(todo, sources, get=None, **k):
-    time.sleep(0.6); b = todo[0]; return {b["id"]: [cand(b["id"], j) for j in (1, 2, 3)]}, {"wikimedia": net.status_ok(), "aic": net.SourceStatus("HTTPError: HTTP 429 rate limited, retry after 30s", "rate_limited", 30.0)}
+    time.sleep(1.5); b = todo[0]; return {b["id"]: [cand(b["id"], j) for j in (1, 2, 3)]}, {"wikimedia": net.status_ok(), "aic": net.SourceStatus("HTTPError: HTTP 429 rate limited, retry after 30s", "rate_limited", 30.0)}
 def fake_sheet(b, c, path, get=None, **k):
     im = Image.new("RGB", (1200, 700), (30, 28, 25)); d = ImageDraw.Draw(im)
     for i in range(len(c)): d.rectangle((20 + i * 390, 60, 380 + i * 390, 360), fill=(90 + 40 * i, 80, 70)); d.text((30 + i * 390, 70), str(i + 1), fill=(255, 255, 255))
@@ -30,11 +30,7 @@ finder.find, finder.contact_sheet = slow_find, fake_sheet
 assets.SEARCHERS = {"wikimedia": lambda q, n=12, get=None: [], "aic": lambda q, n=12, get=None: []}
 from playwright.sync_api import sync_playwright
 import time
-def to_tabs(pg):
-    """The first screen is Home while no video is open: press "+ New video" to reach the tabs (the same thing a user does)."""
-    pg.wait_for_selector("#topbar"); time.sleep(1)
-    if not pg.locator("#main-tabs").is_visible():
-        pg.locator("[data-new]").first.click(); pg.wait_for_selector("#main-tabs", state="visible")
+from shell_compat import to_tabs, go_tab           # v3-01-shell: the frame replaced the old header (see shell_compat.py)
 
 errors, checks = [], []
 def check(name, ok, extra=""):
@@ -44,8 +40,8 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"], device_scale_factor=1)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg)
-    pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("#vs-shell"); to_tabs(pg)
+    go_tab(pg, "Visuals"); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     pg.wait_for_function("document.querySelectorAll('#vs-rail input').length >= 2"); time.sleep(1)
     pg.screenshot(path=os.path.join(OUT, "step1_beats.png"))
     check("1440 no horizontal overflow (step 1)", not overflow(pg))
@@ -72,11 +68,17 @@ with sync_playwright() as pw:
     # step 3: search runs in the background and the 1 s timer shows progress
     S.apply_paste(json.dumps({"beats": [{"beat": x.id, "sha": x.sha, "show": "picture", "queries": [f"aqueduct {x.id}"]} for x in bs]}), "visual_plan")
     pg.locator("#vs-rail label").nth(2).click(); pg.wait_for_selector("#vs-search")
-    pg.locator("#vs-search").click(); pg.wait_for_function("document.querySelector('#vs-progress').innerText.includes('Searching')", timeout=10000)
+    # v3-01-shell: archive search is ON HOLD, so the UI is built but switched off ("coming later"). This test keeps proving the built code path: it checks the button is disabled WITH a reason,
+    # then enables it in the DOM for the rest of the test (the server handler is unchanged).
+    check("search button is disabled with the reason 'coming later'", pg.locator("#vs-search").is_disabled() and "coming later" in (pg.locator("#vs-search").get_attribute("data-vs-tip") or ""), str(pg.locator("#vs-search").get_attribute("data-vs-tip")))
+    pg.evaluate("document.querySelector('#vs-search').disabled = false"); pg.locator("#vs-search").click(); pg.wait_for_function("document.querySelector('#vs-progress').innerText.includes('Searching')", timeout=10000)
     time.sleep(1.5); pg.screenshot(path=os.path.join(OUT, "step3_search_running.png"))
     check("progress shown while running", "Searching beat" in pg.locator("#vs-progress").inner_text(), pg.locator("#vs-progress").inner_text())
-    pg.reload(); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
-    check("reload keeps the running job visible", S.search_state()["state"] == "running" and "Search" in pg.locator("#vs-rail").inner_text() and "searching" in pg.locator("#vs-rail").inner_text())
+    pg.reload(); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals"); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    for _ in range(20):          # v3-01-shell: the first refresh now comes from the shell poll (about 2 s) instead of a 1 s timer
+        if "searching" in pg.locator("#vs-rail").inner_text(): break
+        time.sleep(0.3)
+    check("reload keeps the running job visible", S.search_state()["state"] == "running" and "Search" in pg.locator("#vs-rail").inner_text() and "searching" in pg.locator("#vs-rail").inner_text(), f"{S.search_state()['state']} | {pg.locator('#vs-rail').inner_text()[:160]!r}")
     pg.wait_for_function("window.__x = 1; true"); end = time.time() + 30
     while S.search_state()["state"] == "running" and time.time() < end: time.sleep(0.3)
     pg.locator("#vs-rail label").nth(2).click(); time.sleep(2); pg.screenshot(path=os.path.join(OUT, "step3_search_done.png"))
@@ -113,12 +115,12 @@ with sync_playwright() as pw:
     check("info card has the video facts", "Wikimedia contact" in pg.locator("#vs-info-card").inner_text())
     pg.keyboard.press("Escape"); time.sleep(0.5); check("Esc closes the info card", not pg.locator("#vs-info-card").is_visible())
     # checklist card (now in the Visuals tab, under the media cards)
-    pg.get_by_role("tab", name="Visuals").click(); pg.locator("#vs-check-btn").click(); pg.wait_for_selector("#vs-check-card", state="visible"); time.sleep(0.5)
+    go_tab(pg, "Visuals"); pg.locator("#vs-check-btn").click(); pg.wait_for_selector("#vs-check-card", state="visible"); time.sleep(0.5)
     pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=os.path.join(OUT, "checklist.png"))
     check("checklist shows 9 ticks", pg.locator("#vs-check-card tbody tr").count() == 9, str(pg.locator("#vs-check-card tbody tr").count()))
     pg.keyboard.press("Escape"); time.sleep(0.3); check("Esc closes the checklist", not pg.locator("#vs-check-card").is_visible())
     # phone width: only 'no horizontal overflow' is promised
-    pg.get_by_role("tab", name="Visuals").click(); pg.set_viewport_size({"width": 390, "height": 800}); time.sleep(0.5)
+    go_tab(pg, "Visuals"); pg.set_viewport_size({"width": 390, "height": 800}); time.sleep(0.5)
     for i, name in enumerate(("beats", "plan", "search", "picks", "compile")):
         pg.locator("#vs-rail label").nth(i).click(); time.sleep(0.8)
         check(f"390px no horizontal overflow ({name})", not overflow(pg), str(pg.evaluate("document.documentElement.scrollWidth")))
@@ -127,7 +129,7 @@ with sync_playwright() as pw:
     # clipboard denied: the text is selected and the fallback line is shown
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=[]); pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.add_init_script("Object.defineProperty(navigator, 'clipboard', {get: () => ({writeText: () => Promise.reject(new Error('denied'))})})")
-    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("text=Voice Studio"); to_tabs(pg); pg.get_by_role("tab", name="Visuals").click(); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
+    pg.goto("http://127.0.0.1:7898"); pg.wait_for_selector("#vs-shell"); to_tabs(pg); go_tab(pg, "Visuals"); pg.get_by_text("Search archives (optional)").click(); pg.wait_for_selector("#vs-rail")
     pg.get_by_role("button", name="Copy plan packet").click(); pg.wait_for_function("document.querySelector('#vs-copy1').innerText.includes('Could not copy')", timeout=10000)
     sel = pg.evaluate("(() => { const t = document.querySelector('#vs-plan-packet textarea'); return t.value.substring(t.selectionStart, t.selectionEnd).length })()")
     check("clipboard denied: fallback line and the text is selected", sel > 100, f"selected {sel} chars")

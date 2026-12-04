@@ -86,15 +86,15 @@ def layout():
                 gr.Markdown("### 3  Search\nFinds open-licence images for every picture beat that has no results yet. It runs in the background: you can leave this tab.")
                 ns.contact_note = gr.HTML("")
                 with gr.Row():
-                    ns.search_btn = gr.Button("Search", variant="primary", elem_id="vs-search")
-                    ns.cancel_btn = gr.Button("Cancel search")
+                    ns.search_btn = gr.Button("Search", variant="primary", elem_id="vs-search", interactive=False)
+                    ns.cancel_btn = gr.Button("Cancel search", elem_id="vs-search-cancel", interactive=False)
                 ns.progress = gr.Markdown("", elem_id="vs-progress")
                 ns.src_df = gr.Dataframe(headers=V.SOURCE_HEADERS, interactive=False, wrap=True, label="Sources", column_widths=["25%", "20%", "55%"])
                 ns.search_notes = gr.HTML("")
                 gr.Markdown("**Search one beat again** (results are replaced; if the beat already has a pick it is cleared first)")
                 with gr.Row():
                     ns.rs_beat = gr.Number(1, precision=0, minimum=1, label="Beat", scale=1)
-                    ns.rs_btn = gr.Button("Search this beat again", scale=2)
+                    ns.rs_btn = gr.Button("Search this beat again", scale=2, elem_id="vs-search-again", interactive=False)
                     ns.rs_yes = gr.Button("Yes, clear and search again", variant="stop", visible=False, scale=2)
             # ------------------------------------------------ 4 Picks
             with gr.Column(visible=False) as ns.panels["picks"]:
@@ -155,8 +155,9 @@ def _html(msg):
     return U.banner_html(msg) if msg else ""
 
 
-def wire(ns, S, open_btn, demo, timer):
-    """Event wiring. open_btn: the existing 'Open' button (the rail must refresh when a video is opened). timer: the app's 1 s gr.Timer, reused for the search progress."""
+def wire(ns, S, open_btn, demo, tick_btn):
+    """Event wiring. open_btn: the existing 'Open' button (the rail must refresh when a video is opened). tick_btn: a hidden button the shell's connection manager clicks when the open video or the search state changes
+    (it replaces the always-on gr.Timer: nothing fires while the server is unreachable)."""
     panels = ns.panels
     steps = list(panels)
     OUT = [ns.rail, ns.beats_df, ns.plan_code, ns.banner, ns.picks_df, ns.progress, ns.src_df, ns.search_notes, ns.contact_note]
@@ -181,8 +182,12 @@ def wire(ns, S, open_btn, demo, timer):
     def refresh(step, only):
         return pack(refresh_parts(step, only))
 
+    shown = {"step": "beats"}                                                          # the rail starts on Beats: the first programmatic refresh is not a step change
+
     def show(step):
-        return [gr.update(visible=(s == step)) for s in steps] + [""]                 # changing step clears the banner (it belonged to the step you left)
+        same = step == shown["step"]                                                  # a refresh that re-sets the same step is not a step change: keep the banner it just wrote
+        shown["step"] = step
+        return [gr.update(visible=(s == step)) for s in steps] + [gr.update() if same else ""]        # changing step clears the banner (it belonged to the step you left)
     ns.rail.change(show, ns.rail, [panels[s] for s in steps] + [ns.banner])
     ns.beats_refresh.click(refresh, ins, OUT)
     ns.only_problems.change(refresh, ins, OUT)
@@ -230,7 +235,7 @@ def wire(ns, S, open_btn, demo, timer):
     ns.copy_json.click(current_json, None, [ns.json_box, ns.banner]).then(None, ns.json_box, ns.copy_status2, js=copy_js("vs-json-box"))
     ns.copy_err.click(lambda t: t, ns.err_box, ns.err_box).then(None, ns.err_box, ns.copy_status2, js=copy_js("vs-err-box"))
 
-    # ---- step 3: search (background job; the app's 1 s timer shows progress; nothing here blocks)
+    # ---- step 3: search (background job; the shell's poll clicks tick_btn on every change; nothing here blocks)
     def start(step, only):
         msg = V.search_start(S)
         return pack(refresh_parts(step, only), {ns.banner: _html(msg)})
@@ -253,7 +258,7 @@ def wire(ns, S, open_btn, demo, timer):
     last = {"key": None}
 
     def tick(step, only):
-        """1 s poll. Cheap while nothing changes: only the progress text while a search runs. When the video, the search state or its progress changes, every card and
+        """Called by the shell poll (hidden button) on a change or while a search runs. Cheap while nothing changes: only the progress text while a search runs. When the video, the search state or its progress changes, every card and
         the banner are rebuilt, so a banner from an earlier state (for example 'Open or create a video first') never outlives it."""
         j = S.search_state() if S.dir else {"state": "idle", "done": 0}
         key = (S.dir, j["state"], j["done"])
@@ -265,7 +270,7 @@ def wire(ns, S, open_btn, demo, timer):
             prog, srows, notes, _ = V.search_view(S)
             return [gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), prog, srows, notes_html(notes), gr.update()]
         return pack(refresh_parts(step, only))
-    timer.tick(tick, ins, OUT)
+    tick_btn.click(tick, ins, OUT)
 
     # ---- step 4: picks
     def show_beat(beat):
