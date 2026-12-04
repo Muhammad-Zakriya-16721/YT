@@ -110,7 +110,7 @@ with sync_playwright() as pw:
     sd = os.path.join(root, "channels", "Hist", "EP90_Stub"); os.makedirs(sd)
     store.atomic_write_json(os.path.join(sd, "manifest.json"), {"format": 1, "title": "Far future stub", "channel": "Hist", "number": 90, "paras": 1, "bytes": 5, "summary": None, "written": "2099-01-01T00:00:00",
                                                                  "files": [{"path": "project.json", "size": 1, "sha256": "0" * 64}], "archived": True})
-    go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(1.0)
+    storage.set_last_opened(S.shared, V1); go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(1.0)
     check("Continue shows the last-opened video, not the newest Drive-only stub", "Aqueducts of Rome" in txt(pg, ".cont h2") and "Far future stub" not in txt(pg, ".cont h2"), txt(pg, ".cont h2"))
     check("the stub's time comes from its manifest (2099), not from 'Today <startup>'", "Today" not in txt(pg, row(pg, "Hist/EP90_Stub") + " .ed") if vis(pg, row(pg, "Hist/EP90_Stub")) else True, txt(pg, row(pg, "Hist/EP90_Stub") + " .ed"))
     shutil.rmtree(sd)
@@ -141,6 +141,7 @@ with sync_playwright() as pw:
     check("the copy never reached Drive: the dialog says 'This is the only copy' (computed from the files, in red) and offers Sync / Export first", "only copy" in txt(pg, "#sto-trash .oc") and vis(pg, "#sto-ps") and vis(pg, "#sto-pz") and "NOT verified" in txt(pg, "#sto-trash .oc"), txt(pg, "#sto-trash .pgb")[:200])
     check("Delete is blocked: the button is disabled until BOTH phrases are typed", pg.evaluate("document.getElementById('sto-pc-go').getAttribute('aria-disabled')") == "true")
     shot(pg, "purge-only-copy-1440")
+    pg.click("#sto-trash summary"); time.sleep(0.3)
     pg.fill("#sto-pc", "DELETE"); time.sleep(0.2); pg.click("#sto-pc-go", force=True); time.sleep(0.6)
     check("DELETE alone does NOT destroy the only copy", os.path.isdir(os.path.join(root, ".trash", storage.trash_list(S.shared)[0]["local"])) and pg.evaluate("document.getElementById('sto-pc-go').getAttribute('aria-disabled')") == "true")
     pg.click("#sto-pc-x"); time.sleep(0.5); pg.click("#sto-trash [data-p]"); time.sleep(0.8)
