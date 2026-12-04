@@ -26,7 +26,9 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"]); pg = ctx.new_page(); ready(pg, URL)
     states = []
+    ONLY = os.environ.get("VS_ONLY", "")
     def state(name, setup, section="voice", step="voice", ctxd=None, tab=None, teardown=close):
+        if ONLY and ONLY not in name: return
         for w, h in SIZES:
             pg.set_viewport_size({"width": w, "height": h}); time.sleep(0.7); go(pg, step); op(pg, section, ctxd, tab); setup(pg); shoot(pg, name, w, h); teardown(pg)
     state("01_form_voice", lambda pg: set_num(pg, "cfg", 1.6))
@@ -56,10 +58,12 @@ with sync_playwright() as pw:
         pg.click("#itab-hist"); time.sleep(0.5); pg.evaluate("document.querySelector('.hp').scrollIntoView()"); time.sleep(0.3)
     state("10_presets_and_versions", presets, "voice", "voice")
     def full(pg):
-        pg.click("#insp-exp"); time.sleep(0.9)
+        if pg.evaluate("document.getElementById('insp').dataset.mode") != "full": pg.click("#insp-exp")
+        time.sleep(0.9)
     state("11_full_screen_form_json", full, "subtitle_style", "subtitles")
     def full_err(pg):
-        pg.click("#insp-exp"); time.sleep(0.8); pg.click("#itab-json"); t = pg.input_value("#je-t"); pg.fill("#je-t", t.replace('"fade_ms": 80', '"fade_ms": "fast"')); time.sleep(0.5)
+        if pg.evaluate("document.getElementById('insp').dataset.mode") != "full": pg.click("#insp-exp"); time.sleep(0.8)
+        pg.click("#itab-json"); t = pg.input_value("#je-t"); pg.fill("#je-t", t.replace('"fade_ms": 80', '"fade_ms": "fast"')); time.sleep(0.5)
     state("12_full_screen_json_error", full_err, "subtitle_style", "subtitles")
     def prompt(pg):
         set_num(pg, "steps", 9); pg.focus("#itab-form"); pg.keyboard.press("Escape"); time.sleep(0.7)
