@@ -69,3 +69,13 @@ Video settings: no generic button / no `video` schema now (values open voice/sub
 
 ## 2026-12-04 all-features checking + R20 + Files panel
 User: all-features end-to-end checking is mandatory for every session and verifier: `notes/FEATURE_CHECKLIST_V3.md` must be cited in EVERY future brief and verifier prompt (add to briefs 4+ at spawn time). New rule R20 (honest Saving/Saved/Not saved chip, warn before closing while unsaved/unsynced) in design/ia_v3/RULES.md. Audit: no 'auto-save' concept exists; files are atomic + queued to Drive; no per-video Files/export list exists -> Video home 'Files' panel (list, per-file download, Export as zip, Drive tick) added to session 19 (BUILD_V3_19_STORAGE.md section I). Sessions 3 and 18 were told to run the checklist and report VERIFIED/UNVERIFIED/NOT BUILT/BROKEN per item; verifiers must re-run it independently.
+
+## 2026-12-04 merge W3 + NIGHT RUN rules (user asleep ~23:40 PKT to 06:00-06:30 PKT = 18:40-01:30 UTC)
+- v3-18 Library+Settings MERGED to main (73064e2) after round-2 fixes. v3-03 Home: round 2 verified (6a98394) but merge conflicts in shell.js + playwright_shell3.py; builder asked to merge main into its branch, resolve, re-run, push. v3-18b (tiny leftovers: add-dialog error placement, library left margin 1100, backup audio default) requested on new branch.
+- NIGHT RUN (user-approved): ONE build session at a time. Poll every 10 min (send_later 10). Answer child questions AND add improvements/QOL/automation/animation polish; for questions the user's answers do not cover: pick best by RULES.md + past answers + research, label "MAIN-decided" here and in the report so the user can overrule at wake-up. NEVER auto-decide irreversible/destructive/cost/licence choices: park them, note here, do other work.
+- May merge to main on my own ONLY when: fresh verifier clean + all tests green + my screenshots 1100/1440/1920 reviewed + all defects fixed or explicitly owned by a later session (which then must be verified top-tier). One merge at a time, re-run run_all after merge. If main goes red and 2 fixes fail: git revert the merge, note, continue other work.
+- Nothing stops the run: anything blocked (real Colab/Drive, big decision) is saved in this file under "PARKED FOR USER" and I continue with other work. Never claim real-Colab things work: UNVERIFIED.
+- Order: 19 Storage, 4 Script, 5 Voice, 6+7 Voices+Look, 8 Scenes, then 9+10, 11+13, 12+15, 14+16, 17 if time/tokens allow. Real-Colab test after session 5 is the user's; hold it, keep building.
+- Every brief/verifier prompt: cite notes/FEATURE_CHECKLIST_V3.md, R20, rule 0b verbatim, all-features end-to-end, animation/QOL/immersive polish, i-buttons with docs links, no AI slop (R8).
+## PARKED FOR USER (read at wake-up)
+- (none yet)
