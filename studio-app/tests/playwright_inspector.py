@@ -110,10 +110,11 @@ with sync_playwright() as pw:
     tab(pg, "hist"); check("History lists the applied version with Restore", vis(pg, "[data-restore]"))
     set_num(pg, "steps", 7) if False else None
     # ------------------------------------------------------------------ acceptance 2: invalid JSON
-    tab(pg, "json"); good = pg.input_value("#je-t"); form_before = val(pg, "steps")
-    pg.fill("#je-t", good.replace('"steps": 12', '"steps": "many"')); time.sleep(0.5)
+    tab(pg, "form"); set_num(pg, "steps", 13); tab(pg, "json"); good = pg.input_value("#je-t"); form_before = val(pg, "steps")        # a real change is pending, so a disabled Apply can only come from the error
+    check("with a valid pending change Apply is enabled", not pg.evaluate("document.getElementById('if-apply').disabled"))
+    pg.fill("#je-t", good.replace('"steps": 13', '"steps": "many"')); time.sleep(0.5)
     err = pg.inner_text("#je-err"); check("acceptance 2: schema error shows line + field message", re.search(r"Line \d+ · steps: .*whole number", err) is not None, err)
-    check("acceptance 2: Apply disabled, tab badge + strip say 1 error, form unchanged", pg.evaluate("document.getElementById('if-apply').disabled") and "1 error" in pg.inner_text("#ivalid") and vis(pg, "#itb-json") and val(pg, "steps") == form_before)
+    check("acceptance 2: Apply disabled, tab badge + strip say 1 error, form unchanged", pg.evaluate("document.getElementById('if-apply').disabled") and "error" in pg.evaluate("document.getElementById('if-why').textContent") and "1 error" in pg.inner_text("#ivalid") and vis(pg, "#itb-json") and val(pg, "steps") == form_before)
     check("strip: the error state is marked (data-bad) and the valid state is not", pg.evaluate("document.getElementById('ivalid').hasAttribute('data-bad')") is True)
     check("error line is highlighted in the editor", pg.evaluate("document.querySelectorAll('.je-p .jl-bad').length") == 1)
     check("Fix button offers the default", "Fix to 10" in pg.inner_text("#je-err")); pg.click("[data-fix]"); time.sleep(0.5); check("Fix to <suggestion> repairs the text and clears the error", "Valid" in pg.inner_text("#ivalid") and val(pg, "steps") == 10 and not pg.evaluate("document.getElementById('if-apply').disabled") and not pg.evaluate("document.getElementById('ivalid').hasAttribute('data-bad')"))
