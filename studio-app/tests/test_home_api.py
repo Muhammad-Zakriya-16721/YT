@@ -9,7 +9,7 @@ root = tempfile.mkdtemp()
 assert H.list_projects(root) == []
 S = Session(root, lambda proj, d: Engine(proj, d, None, None, None))
 e = H.state(S, root)
-assert e == {"open": False, "current": None, "title": None, "projects": [], "labels": T.LABELS, "total": 8}, e
+assert e == {"open": False, "current": None, "title": None, "projects": [], "labels": T.LABELS, "total": 8, "last_opened": None, "deleted": []}, e       # UPDATED v3-19: last_opened + deleted rows
 S.new_video("History", 1, "First video", ["One.", "Two."], None)
 time.sleep(0.05)
 S.new_video("History", 2, "Second video", ["Three."], None)
