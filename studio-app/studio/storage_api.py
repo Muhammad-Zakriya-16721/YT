@@ -268,6 +268,8 @@ def act(S, root, a):
         if op == "sto_archive":
             return {"ok": True, **archive(S, root, a.get("id"))}
         if op == "sto_archive_many":
+            if job_running(S):
+                raise storage.StorageError("A job is running. Archive after it finishes.")
             done, failed = [], []
             for vid in a.get("ids") or []:
                 try:

@@ -40,12 +40,12 @@
 .hp-ck{margin-right:6px;align-self:center}
 @media (prefers-reduced-motion:reduce){.hp-bulk{animation:none}}
 /* Files panel */
-.fl{display:grid;gap:2px;margin:6px 0}
-.fr{display:grid;grid-template-columns:minmax(0,1fr) auto 24px 28px 28px;gap:6px;align-items:center;padding:3px 0;font:12.5px var(--vs-mono)}
-.fr .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--vs-text)}.fr .fs{color:var(--vs-faint)}
-.fr.gone{grid-template-columns:auto minmax(0,1fr);opacity:.85;align-items:start}.fr.gone .fs{font:12px/1.35 var(--vs-ui);text-align:right;white-space:normal}.fr.gone .fn{color:var(--vs-faint);overflow:visible}
-.fr .ft{display:inline-grid;place-items:center;color:var(--vs-faint)}.fr .ft.ok{color:var(--vs-ok)}.fr .ft.warn{color:var(--vs-warn)}
-.fx{display:grid;gap:8px;margin-top:8px}.fo{display:flex;flex-wrap:wrap;gap:10px}
+.sf-l{display:grid;gap:2px;margin:6px 0}
+.sf-r{display:grid;grid-template-columns:minmax(0,1fr) auto 24px 28px 28px;gap:6px;align-items:center;padding:3px 0;font:12.5px var(--vs-mono)}
+.sf-r .sf-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--vs-text)}.sf-r .sf-s{color:var(--vs-faint)}
+.sf-r.gone{grid-template-columns:auto minmax(0,1fr);opacity:.85;align-items:start}.sf-r.gone .sf-s{font:12px/1.35 var(--vs-ui);text-align:right;white-space:normal}.sf-r.gone .sf-n{color:var(--vs-faint);overflow:visible}
+.sf-r .sf-t{display:inline-grid;place-items:center;color:var(--vs-faint)}.sf-r .sf-t.ok{color:var(--vs-ok)}.sf-r .sf-t.warn{color:var(--vs-warn)}
+.sf-x{display:grid;gap:8px;margin-top:8px}.sf-o{display:flex;flex-wrap:wrap;gap:10px}
 #vh-files .note{margin:6px 0 0;min-height:1.2em}
 /* Home select mode: one extra leading column, the checkbox sits above the row's click overlay */
 .hp-row.sm{grid-template-columns:26px minmax(0,1fr) 150px 124px 124px 92px 32px}

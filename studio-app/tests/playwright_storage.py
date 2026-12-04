@@ -153,9 +153,9 @@ with sync_playwright() as pw:
     check("every icon in the Storage card is drawn", empty_icons(pg, "#sto-card") == 0, str(empty_icons(pg, "#sto-card")))
     shot(pg, "settings-storage-1440")
     # ---------------------------------------------------------------- Files panel
-    act(op="open", id=V2); pg.evaluate("Studio.openVideo && Studio.openVideo('%s','home')" % V2); time.sleep(2.0); pg.wait_for_selector("#vh-files .fr", timeout=8000); time.sleep(0.5)
-    files = pg.evaluate("[...document.querySelectorAll('#vh-files .fr:not(.gone) .fn')].map(e => e.textContent)")
-    check("Files panel lists project.json, audio and more, with a Drive tick for each", "project.json" in files and any(f.startswith("audio/") for f in files) and len(pg.query_selector_all("#vh-files .ft")) >= len(files), str(files[:4]))
+    act(op="open", id=V2); pg.evaluate("Studio.openVideo && Studio.openVideo('%s','home')" % V2); time.sleep(2.0); pg.wait_for_selector("#vh-files .sf-r", timeout=8000); time.sleep(0.5)
+    files = pg.evaluate("[...document.querySelectorAll('#vh-files .sf-r:not(.gone) .sf-n')].map(e => e.textContent)")
+    check("Files panel lists project.json, audio and more, with a Drive tick for each", "project.json" in files and any(f.startswith("audio/") for f in files) and len(pg.query_selector_all("#vh-files .sf-t")) >= len(files), str(files[:4]))
     check("every icon in the Files panel is drawn", empty_icons(pg, "#vh-files") == 0, str(empty_icons(pg, "#vh-files")))
     check("files that do not exist yet say why (R18), e.g. subtitles / final render", "final.mp4" in txt(pg, "#vh-files") and "Render step" in txt(pg, "#vh-files"))
     with pg.expect_download(timeout=8000) as dl: pg.click("[data-fdl='project.json']")
@@ -185,7 +185,7 @@ with sync_playwright() as pw:
         go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.6)
         check(f"{w}: Home with chips + Select/Recently deleted tools: no page scroll, no clipped rows", scroll_ok(pg) and not pg.evaluate("[...document.querySelectorAll('.hp-row')].some(e => e.scrollWidth > e.clientWidth + 2)"))
         shot(pg, f"home-{w}")
-        pg.evaluate("Studio.openVideo('%s','home')" % V2); time.sleep(1.5); pg.wait_for_selector("#vh-files .fr", timeout=8000); time.sleep(0.5)
+        pg.evaluate("Studio.openVideo('%s','home')" % V2); time.sleep(1.5); pg.wait_for_selector("#vh-files .sf-r", timeout=8000); time.sleep(0.5)
         check(f"{w}: Video home with Files panel: no page scroll", scroll_ok(pg)); shot(pg, f"video-home-{w}")
     pg.set_viewport_size({"width": 1440, "height": 900})
     # ---------------------------------------------------------------- reduced motion: idle card without animation

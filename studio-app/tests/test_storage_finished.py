@@ -60,7 +60,8 @@ proj = json.loads(zf.read("project.json")); texts = [q["text"] for q in proj["pa
 check(texts == TXT and "manifest.json" in zf.namelist(), "zip holds the project JSON with the script text")
 mf = json.loads(zf.read("manifest.json")); import hashlib
 check(all(hashlib.sha256(zf.read(f["path"])).hexdigest() == f["sha256"] and len(zf.read(f["path"])) == f["size"] for f in mf["files"]), "every file in the zip matches its manifest sha256 and size")
-imp = store.import_project(zf.read("project.json").decode())
+pj = json.loads(zf.read("project.json")); pj["voice_id"] = pj.get("voice_id") or "none"      # fixture videos have no voice; import needs text
+imp = store.import_project(json.dumps(pj))
 S.close_video(); S.new_video(imp["channel"], 9, "Imported", [q["text"] for q in imp["paragraphs"]], imp.get("voice_id"), imp["settings"])
 check([q["text"] for q in S.project["paragraphs"]] == TXT and S.project["settings"] == imp["settings"], "round trip: same script and settings in the imported video (audio is not re-attached: stated in the panel)")
 
