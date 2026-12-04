@@ -316,8 +316,8 @@ with sync_playwright() as pw:
         if ok:
             pg.focus(sel); pg.keyboard.press("Enter"); time.sleep(0.4); pop = pg.evaluate("(() => { const p = document.getElementById('vs-info-pop'); const b = p.querySelector('.vs-info__f button'); return {vis: !p.hidden && p.getClientRects().length > 0, txt: p.querySelector('.vs-info__t').textContent.length, dis: b && b.disabled, why: p.querySelector('.vs-info__why') && p.querySelector('.vs-info__why').textContent}; })()")
             pg.keyboard.press("Escape"); time.sleep(0.3); back = pg.evaluate("[document.getElementById('vs-info-pop').hidden || !document.getElementById('vs-info-pop').hasAttribute('data-open'), document.activeElement.matches(arguments_sel)]".replace("arguments_sel", repr(sel)))
-            ok = pop["vis"] and 5 < pop["txt"] < 260 and pop["dis"] and pop["why"] == "Docs arrive with the Inspector (session 2)" and back[0] and back[1]
-        check(f"info (i): {name} opens a short popover, Read docs disabled with its reason, Esc closes and returns focus", ok)
+            ok = pop["vis"] and 5 < pop["txt"] < 260 and pop["dis"] is False and not pop["why"] and back[0] and back[1]
+        check(f"info (i): {name} opens a short popover, Read docs ENABLED (docs wired by session 2), Esc closes and returns focus", ok)
     go(pg, "video", "voice")
     for nm, js, sl in [("step row", "0", "#step-i"), ("footer", "0", "#ft-i"), ("connection chip", "document.querySelector('#chip').click()", "#cp [data-vs-info]"), ("+ menu", "document.querySelector('#plus-btn').click()", "#plus-pop [data-vs-info]"), ("switcher", "document.querySelector('#sw-btn').click()", ".sw-search [data-vs-info]"), ("palette", "Studio.openPalette()", "#st-pal [data-vs-info]"), ("Voice: heard back", "0", ".sp-sec [data-vs-info]"), ("Voice: paragraphs", "0", ".sp-rail__head [data-vs-info]")]:
         info_check(nm, js, sl)
@@ -328,8 +328,8 @@ with sync_playwright() as pw:
     for w_ in (1100, 1440, 1920):
         pg.set_viewport_size({"width": w_, "height": 1080 if w_ == 1920 else 900}); time.sleep(0.7); pg.focus("#ft-i"); pg.keyboard.press("Enter"); time.sleep(0.5); pg.mouse.move(2, 2); pg.screenshot(path=os.path.join(OUT, f"info_popover_{w_}.png")); pg.keyboard.press("Escape"); time.sleep(0.3)
     pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
-    pg.evaluate("VS.docs['step-voice'] = '#docs-steps'"); go(pg, "video", "voice"); pg.focus("#step-i"); pg.keyboard.press("Enter"); time.sleep(0.3)
-    check("info (i): once VS.docs[id] is filled by the docs session, Read docs becomes a real link", pg.evaluate("(() => { const a = document.querySelector('#vs-info-pop .vs-info__f a'); return !!a && a.getAttribute('href') === '#docs-steps'; })()")); pg.keyboard.press("Escape"); pg.evaluate("delete VS.docs['step-voice']")
+    pg.evaluate("delete VS.docs['step-voice']"); go(pg, "video", "voice"); pg.focus("#step-i"); pg.keyboard.press("Enter"); time.sleep(0.3)
+    check("info (i): an id with no docs page keeps Read docs disabled with its reason", pg.evaluate("(() => { const b = document.querySelector('#vs-info-pop .vs-info__f button'); const w = document.querySelector('#vs-info-pop .vs-info__why'); return !!b && b.disabled && !!w && w.textContent === 'No documentation page exists for this yet'; })()")); pg.keyboard.press("Escape"); pg.evaluate("VS.docs['step-voice'] = 1")
     # toast watchdog: an ok toast is gone after its timeout even with the mouse parked
     pg.evaluate("document.querySelectorAll('.vs-toast button[aria-label=Dismiss]').forEach(b => b.click())"); time.sleep(0.5); pg.mouse.move(700, 300); pg.evaluate("Studio.toast({kind: 'ok', text: 'Created EP99 with 2 paragraphs.'})"); time.sleep(0.5)
     check("a success toast is shown", toasts(pg) == 1); pg.wait_for_timeout(7500); check("a success toast auto-dismisses (no stale 'Created EP..' toast)", toasts(pg) == 0)
