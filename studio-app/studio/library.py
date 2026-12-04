@@ -122,12 +122,12 @@ def credit_line(it):
 def origin_fields(it):
     """The media-registry fields a library item becomes when it is used in a beat (media.ORIGINS). ai_class is always set (a render is blocked while it is empty); `credit` is the structured credit Package prints."""
     lic, label = it["licence"], _clean(it["title"] or it["name"], 60)
-    credit = {"licence": lic, "source": it["source"], "author": it["author"], "title": it["title"] or it["name"], "url": it["source_url"]}
+    credit = {"licence": "Other (licence not verified)" if lic == "Other" else lic, "source": it["source"], "author": it["author"], "title": it["title"] or it["name"], "url": it["source_url"]}
     if lic == "Own":
         return {"origin": "own", "ai_class": "none", "label": label}
     if lic == "AI-made":
         return {"origin": it["ai_tool"], "ai_class": "stylised", "label": label, "tool_note": "from the Library"}
-    note = {"CC0": f"CC0, {it['source']}", "Public domain": f"Public domain, {it['source']}", "CC BY": credit_line(it), "Other": f"{it['source']}: {it['licence_note']}"}[lic]
+    note = {"CC0": f"CC0, {it['source']}", "Public domain": f"Public domain, {it['source']}", "CC BY": credit_line(it), "Other": f"{it['source']}: {it['licence_note']} (licence not verified)"}[lic]
     return {"origin": "other", "ai_class": "none", "licence_note": _clean(note, 300), "label": label, "credit": credit}
 
 
@@ -232,7 +232,16 @@ def file_sha256(path):
 def check_upload(shared, src, settings=None):
     """Before the licence form is filled: the file's sha256 and, when the library already holds the same bytes, that item (a warning, never a block)."""
     if not os.path.isfile(src):
-        raise LibraryError("The uploaded file is gone: add it again.")
+        raise LibraryError("The uploaded file is gone: choose it again.")
+    if os.path.getsize(src) == 0:
+        raise LibraryError("That file is empty (0 bytes). Choose another file.")
+    try:                                                                  # refuse a wrong type / hostile header NOW, before the licence form is filled
+        pr = M.probe(src)
+        if pr["kind"] == "gif":
+            pr = {**pr, "frames": M.probe(src, count_packets=True)["frames"]}
+        M.check_limits(pr, os.path.getsize(src))
+    except M.MediaError as e:
+        raise LibraryError(str(e))
     sha = file_sha256(src)
     dup = find_duplicate(shared, sha)
     warn = (settings or settings_get(shared)).get("warn_duplicates", True)
@@ -246,6 +255,8 @@ def add(shared, src, orig_name, fields):
     if not os.path.isfile(src):
         raise LibraryError("The uploaded file is gone: add it again.")
     size = os.path.getsize(src)
+    if size == 0:
+        raise LibraryError("That file is empty (0 bytes). Choose another file.")
     if size > M.MAX_BYTES:
         raise LibraryError(f"The file is {size / 1e6:.0f} MB, the limit is {M.MAX_BYTES // 1024 // 1024} MB.")
     fdir = os.path.join(_dir(shared), "files")

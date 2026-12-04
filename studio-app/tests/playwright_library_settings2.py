@@ -1,7 +1,7 @@
 """Library + Settings, end-to-end function checks that need a real browser (session 18 feature checklist): prefs survive F5 with the local cache cleared (server is the source), keyboard map, every (i) + Read docs,
 R20 (Saved chip says Saving... / Saved hh:mm / Not saved: reason; the browser warns before closing while something is unsaved or not yet on Drive), stopped server on both pages, delete + Undo, contact never in DOM/log.
 Run: /home/user/gvenv/bin/python tests/playwright_library_settings2.py > log.txt (the log is grepped for the dummy contact below)."""
-import sys, os, json, time, re, tempfile
+import sys, os, json, time, re, tempfile, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from insp_common import *
 import media_fixtures as F
@@ -32,6 +32,7 @@ def newpage(b, fast=False, w=1440):
 
 def go(pg, page, step=None): pg.evaluate("([p, s]) => Studio.go(p, s, {force: true})", [page, step]); time.sleep(0.9)
 def vis(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }", sel)
+def txt(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(s); return e ? e.innerText : ''; }", sel)
 def chip(pg): return pg.evaluate("document.getElementById('chip-t').textContent.trim()")
 BU = "(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; })()"
 
@@ -97,6 +98,21 @@ with sync_playwright() as pw:
     go(pg, "settings"); pg.click("[data-sec=appearance]"); time.sleep(0.5); pg.evaluate("document.querySelector('#vs-layer [data-vs-info]').click()"); time.sleep(0.3); pg.click("#vs-info-pop [data-doc-go]"); time.sleep(0.8)
     check("Read docs opens a docs page with real text", pg.evaluate("document.body.innerText.length") > 0 and pg.evaluate("!!document.querySelector('#insp[data-open]') || !!document.querySelector('.vs-modal:not([hidden])')"))
     pg.keyboard.press("Escape"); time.sleep(0.6)
+    # ---------------------------------------------------------------- MAIN 5 + cheap wins: backup with nothing to back up, backup warnings, damaged library index
+    go(pg, "settings"); pg.click("[data-sec=backup]"); pg.wait_for_selector(".bk label"); time.sleep(0.5)
+    check("backup: with videos present 'Make backup zip' is enabled", not pg.evaluate("document.getElementById('bk-go').disabled"))
+    os.rename(os.path.join(root, "channels"), os.path.join(root, "channels_x")); os.rename(os.path.join(root, "library"), os.path.join(root, "library_x")); pg.click("[data-sec=connection]"); pg.click("[data-sec=backup]"); time.sleep(1.0)
+    bk = pg.evaluate("(() => { const b = document.getElementById('bk-go'); return {dis: b.disabled, why: (document.getElementById('bk-why') || {}).textContent || '', tip: b.getAttribute('data-vs-tip')}; })()")
+    check("MAIN 5 / R18: with 0 videos and 0 files the backup button is disabled and says why", bk["dis"] and "no videos or files" in bk["why"] and bk["tip"], str(bk))
+    os.rename(os.path.join(root, "channels_x"), os.path.join(root, "channels")); os.rename(os.path.join(root, "library_x"), os.path.join(root, "library"))
+    os.makedirs(os.path.join(root, "channels", "History", "EP09_Broken"), exist_ok=True); open(os.path.join(root, "channels", "History", "EP09_Broken", "project.json"), "w").write("{broken")
+    pg.click("[data-sec=connection]"); pg.click("[data-sec=backup]"); time.sleep(1.0); bw = txt(pg, "#st-bk")
+    check("backup: a corrupt project.json is warned about BEFORE building", "Check before you rely on this backup" in bw and "EP09_Broken" in bw and "cannot be read" in bw, bw[:200]); shutil.rmtree(os.path.join(root, "channels", "History", "EP09_Broken"))
+    ip = os.path.join(root, "library", "index.json"); keep = open(ip).read(); open(ip, "w").write('{"items": ['); go(pg, "library"); time.sleep(1.2)
+    dm = pg.evaluate("({add: document.getElementById('lb-add').disabled, kinds: [...document.querySelectorAll('#lb-f .kc[data-kind], #lb-f .vs-select__btn')].every(b => b.disabled), err: document.getElementById('lb-col').innerText, why: (document.getElementById('lb-dmg') || {}).textContent || ''})")
+    check("damaged library index: the page says so, Add files and the filters are disabled with a reason, the raw file is kept", dm["add"] and dm["kinds"] and "damaged" in dm["err"] and "repaired" in dm["why"] and open(ip).read() == '{"items": [' and os.path.exists(ip + ".damaged"), str(dm))
+    open(ip, "w").write(keep); os.remove(ip + ".damaged"); go(pg, "library"); pg.wait_for_selector(".lbr"); time.sleep(0.5)
+    check("after repair the library is back and Add files is enabled", not pg.evaluate("document.getElementById('lb-add').disabled"))
     # ---------------------------------------------------------------- stopped server on both pages
     ctx2, p2 = newpage(b, fast=True); html502 = "<html><body>502 Bad Gateway</body></html>"
     go(p2, "library"); p2.wait_for_selector(".lbr")

@@ -22,6 +22,7 @@ seed = [("Pont du Gard, three tiers", F.png(src, "a.png", "640x360"), dict(licen
         ("Legion march", F.mp4(src, "k.mp4"), dict(licence="Own", source="Own work")), ("Water loop", F.gif(src, "g.gif"), dict(licence="Own", source="Own work"))]
 for name, p, f in seed:
     L.add(S.shared, p, os.path.basename(p), dict(f, title=f.get("title") or name))
+LONG = "L" * 80
 checks, errors = [], []
 
 
@@ -90,10 +91,16 @@ with sync_playwright() as pw:
     pg.fill("#lb-q", "zzzz"); settle(pg, 0.8); check("No match: explains and offers Clear filters", "Nothing matches" in txt(pg, "#lb-col") and vis(pg, "#lb-clr")); pg.click("#lb-clr"); settle(pg, 0.8); check("Clear filters restores the list", len(rows(pg)) == 6)
     pg.click(".kc[data-kind=video]"); settle(pg, 0.7); check("Clips chip shows the clip", rows(pg) == ["Legion march"], str(rows(pg))); pg.click(".kc[data-kind=gif]"); settle(pg, 0.7); check("GIFs chip shows the GIF", rows(pg) == ["Water loop"]); pg.click(".kc[data-kind=image]"); settle(pg, 0.7)
     # keyboard
-    pg.focus(".lbr >> nth=0"); pg.keyboard.press("ArrowDown"); settle(pg, 0.3); check("keyboard: Down moves the selection and focus", pg.evaluate("document.activeElement.classList.contains('lbr') && document.activeElement.getAttribute('aria-selected') === 'true'") and "chorobates" in txt(pg, "#lb-d").lower(), pg.evaluate("[document.activeElement.className, document.activeElement.getAttribute('aria-selected'), document.querySelector('#lb-d .vs-cap').textContent, [...document.querySelectorAll('.vs-modal:not([hidden])')].map(e => e.id)]").__repr__())
+    pg.focus(".lbr >> nth=0"); pg.keyboard.press("ArrowDown"); settle(pg, 0.3); check("keyboard: Down moves the selection and focus", pg.evaluate("document.activeElement.classList.contains('lbr') && document.activeElement.getAttribute('aria-current') === 'true'") and "chorobates" in txt(pg, "#lb-d").lower(), pg.evaluate("[document.activeElement.className, document.activeElement.getAttribute('aria-current'), document.querySelector('#lb-d .vs-cap').textContent, [...document.querySelectorAll('.vs-modal:not([hidden])')].map(e => e.id)]").__repr__())
     pg.keyboard.press("/"); settle(pg, 0.2); check("keyboard: / focuses the search", pg.evaluate("document.activeElement.id") == "lb-q"); pg.keyboard.press("Escape"); pg.focus(".lbr >> nth=0")
     # ------------------------------------------------------------------ Add files: licence rules, duplicate, progress, success
     pg.click("#lb-add"); time.sleep(0.5); check("Add files opens a dialog (primary button disabled with a reason, R18)", vis(pg, "#lb-modal .lbdlg") and pg.evaluate("document.getElementById('ad-go').disabled") and "Choose a file" in txt(pg, "#ad-why"), txt(pg, "#ad-why"))
+    shot3(pg, "library_add_files_empty")
+    check("MAIN 7: the Name/Licence/Source form is hidden until a file is chosen", not vis(pg, "#ad-form") and not pg.evaluate("[...document.querySelectorAll('#lb-modal .vs-field, #lb-modal .vs-select')].some(e => e.getClientRects().length > 0)"))
+    empty = os.path.join(src, "empty.png"); open(empty, "w").close(); pg.set_input_files("#ad-file", empty); time.sleep(0.8)
+    check("MAIN 3: a 0-byte file is refused early with a clear message and the drop zone stays (no Retry of the same file)", "empty (0 bytes)" in txt(pg, "#ad-e") and vis(pg, "#ad-pick") and not vis(pg, "#ad-retry") and not vis(pg, "#ad-form"), txt(pg, "#ad-e"))
+    bad_t = os.path.join(src, "notimg.png"); open(bad_t, "w").write("hello, this is not an image"); pg.set_input_files("#ad-file", bad_t); time.sleep(1.2)
+    check("MAIN 3: a text file named .png: real error text from the server, drop zone back, no Retry of the same file", len(txt(pg, "#ad-e").strip()) > 20 and "notimg.png" in txt(pg, "#ad-e") and vis(pg, "#ad-pick") and not vis(pg, "#ad-retry") and not vis(pg, "#ad-form") and pg.evaluate("!!document.getElementById('ad-file')"), txt(pg, "#ad-e"))
     up = F.png(src, "new.png", "700x400"); pg.set_input_files("#ad-file", up); pg.wait_for_selector("#ad-form:not([hidden])"); time.sleep(0.5)
     opts = pg.evaluate("[...document.querySelectorAll('#ad-lic [role=option]')].map(o => o.dataset.value)"); check("licence list: CC0, Public domain, CC BY, Own, AI-made, Other; CC BY-SA is not offered", opts[1:] == ["CC0", "Public domain", "CC BY", "Own", "AI-made", "Other"] and "CC BY-SA" not in opts, str(opts))
     cd_ = pg.evaluate(CONTRAST_JS, "#lb-modal .vs-btn--primary"); check("R18: the disabled primary in the dialog keeps a readable label (contrast >= 3:1, not just 42 % opacity)", cd_ and all(c >= 3 and o == 1 for _, c, o in cd_), str(cd_))
@@ -121,11 +128,11 @@ with sync_playwright() as pw:
     shot3(pg, "library_use_in_beat")
     pg.click("#ub-l label >> nth=0"); pg.click("#ub-go"); time.sleep(1.5); settle(pg, 0.8)
     check("Use in a beat: copied into the video, set on the beat, used-in shows the video", "Aqueducts of Rome" in txt(pg, "#lb-d") and "beat 1" in txt(pg, "#lb-d") and S.media().items()[-1]["origin"] == "other" and any(r.media_id for r in S.sections["visual_plan"].beats if r.beat == 1))
-    check("the row says 'Used in 1' and Used-in filter 'Used in a video' finds it", "Used in 1" in txt(pg, ".lbr[aria-selected=true]"))
+    check("the row says 'Used in 1' and Used-in filter 'Used in a video' finds it", "Used in 1" in txt(pg, ".lbr[aria-current=true]"))
     choose(pg, 'lb-used', 'yes'); settle(pg, 0.7); check("Used-in filter works", rows(pg) == ["Pont du Gard, three tiers"], str(rows(pg)))
     choose(pg, 'lb-used', ''); settle(pg, 0.7)
     # ------------------------------------------------------------------ delete confirmation (acceptance 2)
-    pg.click(".lbr[aria-selected=true]"); pg.click("#lbd-del"); time.sleep(0.6); dd = txt(pg, "#lb-modal")
+    pg.click(".lbr[aria-current=true]"); pg.click("#lbd-del"); time.sleep(0.6); dd = txt(pg, "#lb-modal")
     check("acceptance 2: deleting a used file asks first and names the video", "Aqueducts of Rome" in dd and "keep their own copy" in dd and vis(pg, "#dl-go") and "Delete anyway" in dd, dd[:200]); shot3(pg, "library_delete_used")
     pg.click("#lb-modal [data-x]"); time.sleep(0.5); check("'Keep it' leaves the file", len(L._load(S.shared)["items"]) == 9)
     pg.click("#lbd-del"); time.sleep(0.5); pg.click("#dl-go"); time.sleep(1.2); settle(pg, 0.8)
@@ -138,6 +145,7 @@ with sync_playwright() as pw:
     # restore fixtures for the rest
     for name, p, f in seed[:6]: L.add(S.shared, p, os.path.basename(p), dict(f, title=f.get("title") or name))
     # ------------------------------------------------------------------ rules on the Library page, three widths
+    L.add(S.shared, F.png(src, "long.png", "280x280"), "long.png", dict(licence="Other", source="A very long source " + "s" * 60, licence_note="note", title=LONG))
     go(pg, "library"); pg.wait_for_selector(".lbr"); settle(pg, 0.5)
     for w in (1100, 1440, 1920):
         pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.7)
@@ -146,9 +154,16 @@ with sync_playwright() as pw:
         m = pg.evaluate("""() => { const col = document.querySelector('.lbm').getBoundingClientRect(), hs = [...document.querySelectorAll('.lbh > *, .lbf > *, .ft2 > *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().width > 2); return {l: Math.min(...hs.map(e => e.getBoundingClientRect().left)) - col.left, r: col.right - Math.max(...hs.map(e => e.getBoundingClientRect().right))}; }""")
         check(f"{w}: R6 the main column's content has equal left and right padding (library)", abs(m["l"] - m["r"]) <= 1.5, str(m))
         n = pg.evaluate("document.querySelectorAll('#vs-layer .vs-btn--primary').length"); check(f"{w}: R10 exactly one primary in the content area (library)", n == 1, str(n))
+        fr = pg.evaluate("(() => { const t = [...document.querySelectorAll('#lb-f > *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().width > 2).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }); const f = document.getElementById('lb-f').getBoundingClientRect(); return {spread: Math.max(...t) - Math.min(...t), over: [...document.querySelectorAll('#lb-f > *')].some(e => e.getBoundingClientRect().right > f.right + 1)}; })()")
+        check(f"{w}: MAIN 1: kind chips and the three filters sit on ONE row, nothing overflows", fr["spread"] <= 3 and not fr["over"], str(fr))
+        pg.click(".lbr >> nth=0"); time.sleep(0.3)
+        dp = pg.evaluate("(() => { const d = document.getElementById('lb-d'), r = d.getBoundingClientRect(), cap = d.querySelector('.vs-cap'), over = [...d.querySelectorAll('.kv dd, .kv .chp, .vs-cap, .btns button')].filter(e => e.getClientRects().length && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible' || e.getBoundingClientRect().right > r.right - 10)).map(e => (e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().right - r.right)); const i = d.querySelector('.kv .vs-info-btn'); return {over, info: i ? Math.round(i.getBoundingClientRect().right - r.right) : null, caps: cap.scrollWidth <= cap.clientWidth + 1}; })()")
+        check(f"{w}: MAIN 2: detail panel (unbroken 80-char name, Other chip, (i)) stays inside the panel with a 10 px margin and the name wraps", not dp["over"] and dp["caps"] and (dp["info"] is None or dp["info"] <= -10), str(dp))
     pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
     r2 = pg.evaluate("""(() => { const out = []; for (const sel of ['#lb-add', '#lbd-use', '.lbr [data-use]', '#lbd-set']) { const e = document.querySelector(sel); if (!e) continue; e.style.transition = 'none'; const cs = () => getComputedStyle(e).backgroundColor; const idle = cs(); e.classList.add('is-hover'); const hov = cs(); e.classList.remove('is-hover'); e.style.transition = ''; out.push([sel, idle, hov, getComputedStyle(e.closest('.lbd, .lbm')).backgroundColor]); } return out; })()""")
     check("R2: hover colour differs from idle and from the surface behind (primary, secondary, ghost)", all(h != i and h != par for _, i, h, par in r2) and len(r2) >= 3, str(r2))
+    pg.evaluate("Studio.setPref('density', 'comfortable')"); time.sleep(0.5); h1 = pg.evaluate("document.querySelector('.lbr').getBoundingClientRect().height"); pg.evaluate("Studio.setPref('density', 'compact')"); time.sleep(0.5); h2 = pg.evaluate("document.querySelector('.lbr').getBoundingClientRect().height")
+    check("MAIN 4: Density Compact really changes the Library rows (shorter)", h2 < h1 - 8, f"{h1} -> {h2}"); pg.evaluate("Studio.setPref('density', 'comfortable')"); time.sleep(0.5)
     small = pg.evaluate("[...document.querySelectorAll('#vs-layer button, #vs-layer [role=option], #vs-layer input')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [(e.id || e.className.toString()).slice(0, 26), Math.round(r.width), Math.round(r.height)]; }).filter(x => x[1] < 24 || x[2] < 24)")
     check("R12: every visible target >= 24 px (library)", not small, str(small[:6]))
     pg.focus("#lb-add"); pg.keyboard.press("Tab"); ring = pg.evaluate("(() => { const a = document.activeElement, cs = getComputedStyle(a); return [a.id || a.className.toString().slice(0, 20), cs.outlineStyle, cs.outlineWidth]; })()"); check("R12: visible 2 px focus ring on keyboard focus", ring[1] != "none" and ring[2] == "2px", str(ring))
@@ -250,6 +265,7 @@ with sync_playwright() as pw:
             pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.5)
             r = pg.evaluate(R1_JS, ALLOWED); c = pg.evaluate(CONTENT_JS, ".sts .sec"); e = pg.evaluate(EDGE_JS, ".sts")
             mm = pg.evaluate("() => { const b = document.querySelector('#st-body').getBoundingClientRect(), s = document.querySelector('.sts .sec').getBoundingClientRect(); return {l: s.left - b.left, r: b.right - s.right}; }")
+            if w == 1920 and sec in ("appearance", "connection", "backup"): check(f"{sec} 1920: MAIN 6: the section uses the width (>= 1100 px), not a fixed 860 px column", pg.evaluate("document.querySelector('.sts .sec').getBoundingClientRect().width") >= 1100)
             check(f"{sec} {w}: R6 the section is centred in its column (left == right)", abs(mm["l"] - mm["r"]) <= 1.5, str(mm))
             check(f"{sec} {w}: R1 no page scroll, R6 equal margins", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"] and r["layerOver"] <= 1 and abs(e["l"] - e["r"]) <= 1 and c["l"] > 0, f"{r} {c} {e}")
         n = pg.evaluate("document.querySelectorAll('#vs-layer .vs-btn--primary').length"); check(f"{sec}: R10 at most one primary in the content area", n <= 1, str(n))

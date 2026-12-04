@@ -67,13 +67,45 @@ def collect(root, shared):
     return out
 
 
+def warnings(root, shared):
+    """Plain-text problems the user should know BEFORE trusting a backup: unreadable project.json, clips whose audio file is missing, a damaged library index. Never raises."""
+    out = []
+    base = os.path.join(root, "channels")
+    for ch in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        for v in sorted(os.listdir(os.path.join(base, ch))):
+            d = os.path.join(base, ch, v)
+            pj = os.path.join(d, "project.json")
+            if not os.path.isfile(pj):
+                continue
+            try:
+                with open(pj, encoding="utf-8") as f:
+                    proj = json.load(f)
+                missing = [i + 1 for i, q in enumerate(proj.get("paragraphs") or []) if q.get("audio_file") and not os.path.isfile(os.path.join(d, q["audio_file"]))]
+            except (OSError, ValueError, AttributeError):
+                out.append(f"{ch}/{v}: project.json cannot be read. The file is backed up as it is, but this video may not open after a restore.")
+                continue
+            if missing:
+                out.append(f"{ch}/{v}: {len(missing)} clip(s) are listed in the project but their audio file is missing ({', '.join(map(str, missing[:6]))}{'…' if len(missing) > 6 else ''}).")
+    ip = os.path.join(shared, "library", "index.json")
+    if os.path.isfile(ip):
+        try:
+            with open(ip, encoding="utf-8") as f:
+                ok = isinstance(json.load(f).get("items"), list)
+        except (OSError, ValueError, AttributeError):
+            ok = False
+        if not ok:
+            out.append("The library index file is damaged. It is backed up as it is; the library will not open until it is repaired.")
+    return out
+
+
 def estimate(root, shared, opts=None):
     """Sizes per category and the total for the chosen ones. opts = {category: bool}; missing = default."""
     files = collect(root, shared)
     on = {c: bool((opts or {}).get(c, DEFAULT_ON[c])) for c in CATS}
     on["project"] = True                                      # without the project files the zip is empty
     cats = {c: {"label": LABEL[c], "files": sum(1 for f in files if f[0] == c), "bytes": sum(f[3] for f in files if f[0] == c), "on": on[c], "default": DEFAULT_ON[c], "fixed": c == "project"} for c in CATS}
-    return {"cats": cats, "bytes": sum(v["bytes"] for v in cats.values() if v["on"]), "files": sum(v["files"] for v in cats.values() if v["on"])}
+    videos = len({tuple(f[2].split("/")[1:3]) for f in files if f[2].startswith("channels/") and f[2].count("/") >= 3})
+    return {"cats": cats, "bytes": sum(v["bytes"] for v in cats.values() if v["on"]), "files": sum(v["files"] for v in cats.values() if v["on"]), "videos": videos, "warnings": warnings(root, shared)}
 
 
 def export_dir(root):

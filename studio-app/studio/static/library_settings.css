@@ -1,7 +1,7 @@
 /* Library and Settings pages (IA v3 session 18). Kit tokens only; only transform/opacity animate. Goes in <head> (Gradio rewrites @media inside css=). */
 .lbs,.sts{box-sizing:border-box;width:100%;max-width:1920px;margin:0 auto;height:100%;display:grid;min-height:0}
 .lbs{grid-template-columns:minmax(0,1fr) clamp(300px,24vw,420px)}
-.sts{grid-template-columns:clamp(200px,16vw,260px) minmax(0,1fr)}
+.sts{grid-template-columns:clamp(200px,16vw,300px) minmax(0,1fr)}
 .lbs .col,.sts .col{min-height:0;overflow:auto;overscroll-behavior:contain}
 .lbm{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;padding:24px 24px 0}
 .lbd{border-left:1px solid var(--vs-line);padding:22px 24px;background:var(--vs-rail)}
@@ -21,10 +21,10 @@
 .lbs .kc:disabled{cursor:not-allowed;color:var(--vs-faint);border-style:dashed}
 .lbs .kc:focus-visible,.lbr:focus-visible,.sts .nv button:focus-visible{outline:var(--vs-focus);outline-offset:2px}
 .lbl{list-style:none;margin:0;padding:0}
-.lbr{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto auto;align-items:center;gap:14px;padding:9px 10px;border-bottom:1px solid var(--vs-line);cursor:pointer;border-radius:6px;transition:background-color var(--vs-d-1)}
+.lbr{--thw:56px;--thh:40px;display:grid;grid-template-columns:var(--thw) minmax(0,1fr) auto auto auto;align-items:center;gap:14px;padding:9px 10px;border-bottom:1px solid var(--vs-line);cursor:pointer;border-radius:6px;transition:background-color var(--vs-d-1)}
 .lbr:is(:hover,.is-hover){background:rgba(255,244,228,.05)}
 .lbr[aria-selected=true]{background:var(--vs-clay-soft);box-shadow:inset 2px 0 0 var(--vs-clay)}
-.lbr .th{width:56px;height:40px;border-radius:5px;object-fit:cover;background:var(--vs-sunk);border:1px solid var(--vs-line2);display:block}
+.lbr .th{width:var(--thw);height:var(--thh);border-radius:5px;object-fit:cover;background:var(--vs-sunk);border:1px solid var(--vs-line2);display:block}
 .lbr .nm{font:500 15px/1.25 var(--vs-serif);color:var(--vs-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbr .sub{font:12px var(--vs-ui);color:var(--vs-mute);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbs .chp{display:inline-flex;align-items:center;gap:5px;min-height:22px;padding:0 9px;border:1px solid var(--vs-line2);border-radius:99px;font:500 11.5px var(--vs-ui);color:var(--vs-mute);white-space:nowrap}
@@ -35,8 +35,9 @@
 .lbm .ft2{display:flex;align-items:center;justify-content:space-between;padding:12px 0 16px;font:12px var(--vs-mono);color:var(--vs-faint)}
 .lbd .ph{margin-top:10px;aspect-ratio:16/9;border:1px solid var(--vs-line2);border-radius:8px;overflow:hidden;background:var(--vs-sunk);display:grid;place-items:center;max-width:none;padding:0}
 .lbd .ph img{width:100%;height:100%;object-fit:contain;display:block}
-.lbd .kv{display:grid;grid-template-columns:76px minmax(0,1fr);gap:9px 14px;margin:16px 0 0;font:13.5px/1.4 var(--vs-ui)}
-.lbd .kv dt{color:var(--vs-faint)}.lbd .kv dd{margin:0;color:var(--vs-text);word-break:break-word}
+.lbd .kv{display:grid;grid-template-columns:64px minmax(0,1fr);gap:9px 12px;margin:16px 0 0;font:13.5px/1.4 var(--vs-ui)}
+.lbd .kv dt{color:var(--vs-faint)}.lbd .kv dd{margin:0;color:var(--vs-text);overflow-wrap:anywhere;min-width:0}.lbd .kv dd:has(.chp){display:flex;flex-wrap:wrap;align-items:center;gap:6px}.lbd .kv .chp{max-width:100%;white-space:normal;min-height:22px;height:auto;padding-top:2px;padding-bottom:2px}
+.lbd .vs-cap{overflow-wrap:anywhere;line-height:1.4}
 .lbd .btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .lbd .btns .fx{flex:1}
 .lbd .note{font:12.5px/1.5 var(--vs-ui);color:var(--vs-mute);margin:14px 0 0}
@@ -70,7 +71,7 @@
 .sts .nv button:is(:hover,.is-hover){background:rgba(255,244,228,.07);color:var(--vs-text)}
 .sts .nv button[aria-current=true]{background:var(--vs-clay-soft);color:var(--vs-text);box-shadow:inset 2px 0 0 var(--vs-clay)}
 .sts .body{padding:28px clamp(24px,4vw,64px) 48px}
-.sts .sec{max-width:860px;margin:0 auto}
+.sts .sec{max-width:min(1240px,100%);margin:0 auto}
 .sts .lead{color:var(--vs-mute);font:14px/1.5 var(--vs-ui);margin:6px 0 18px}
 .sts .row{display:flex;align-items:center;gap:20px;justify-content:space-between;padding:14px 0;border-top:1px solid var(--vs-line)}
 .sts .row .tx{flex:1;min-width:0}.sts .row b{font:500 14px var(--vs-ui);color:var(--vs-text);display:flex;align-items:center;gap:8px}
@@ -98,8 +99,17 @@
 .sts .soon b{color:var(--vs-text);font-weight:500;display:flex;align-items:center;gap:8px}
 .sts .soon ul{margin:8px 0 0;padding-left:18px}
 .sts .about dt{color:var(--vs-faint)}
-@media (max-width:1280px){.lbs{grid-template-columns:minmax(0,1fr) 300px}.lbr{gap:10px}.lbf{gap:6px}.lbf .vs-select{min-width:112px}.lbs .kc{padding:0 9px}.lbs .lbm{padding:20px 18px 0}}
+@media (max-width:1280px){.lbs{grid-template-columns:minmax(0,1fr) 320px}.lbd{padding:18px 18px}.lbr{gap:10px}.lbf{flex-wrap:nowrap;gap:5px}.lbf .fx{display:none}.lbf .vs-select{min-width:0;flex:0 1 auto}.lbs .kc{padding:0 7px;flex:none}.lbs .lbm{padding:20px 14px 0}}
 @media (max-width:1180px){.sts{grid-template-columns:190px minmax(0,1fr)}.sts .body{padding:24px 24px 40px}}
 @media (prefers-reduced-motion:reduce){.lbs *,.sts *{transition-duration:.01ms!important}}
 /* R18: a disabled primary keeps a readable label (>= 3:1), it is not just the enabled one at 42 % opacity */
 :is(.lbs,.sts,.lbdlg) .vs-btn--primary:disabled{opacity:1;background:var(--vs-hover);color:var(--vs-mute);border-color:var(--vs-line2);box-shadow:none}
+
+/* hidden must win over the display rules above (Add dialog form showed before a file was chosen) */
+.lbs [hidden],.sts [hidden],.lbdlg [hidden]{display:none!important}
+/* Density: Compact really packs the Library and Settings rows */
+:root[data-density=compact] .lbr{--thw:44px;--thh:30px;padding:4px 10px}
+:root[data-density=compact] .lbr .nm{font-size:14px}
+:root[data-density=compact] .lbr .sub{display:none}
+:root[data-density=compact] .sts .row{padding:8px 0}
+:root[data-density=compact] .sts .bk label{padding:6px 10px}

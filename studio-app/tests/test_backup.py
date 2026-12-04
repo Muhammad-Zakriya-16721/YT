@@ -57,6 +57,11 @@ s3 = build({"media": False}); assert not any("/media/" in n for n in zipfile.Zip
 # ---- a video with missing files still backs up (media.json names a file that is gone; no audio folder); round trip: unzip -> the project opens with the same script, settings and sections
 w("channels/History/EP02_Missing/project.json", '{"schema":1,"title":"Missing"}'); w("channels/History/EP02_Missing/media.json", json.dumps({"next": 2, "items": [{"id": "m1", "file": "media/gone.png"}]}))
 s5 = build(); assert s5["state"] == "done" and not any("gone.png" in n for n in zipfile.ZipFile(s5["file"]).namelist())
+# ---- warnings before trusting a backup: unreadable project.json, missing clip audio, damaged library index; an empty root has 0 files
+w("channels/History/EP03_Broken/project.json", "{not json"); w("channels/History/EP04_NoAudio/project.json", json.dumps({"schema": 1, "title": "NoAudio", "paragraphs": [{"text": "a", "audio_file": "audio/p1.wav"}, {"text": "b"}]}))
+wr = B.estimate(root, shared)["warnings"]; assert any("EP03_Broken" in x and "cannot be read" in x for x in wr) and any("EP04_NoAudio" in x and "audio file is missing" in x for x in wr) and not any("library index" in x for x in wr), wr
+w("library/index.json", '{"items": [', shared); assert any("library index file is damaged" in x for x in B.estimate(root, shared)["warnings"]); w("library/index.json", '{"items":[]}', shared)
+em = tempfile.mkdtemp(); ee = B.estimate(em, em); assert ee["files"] == 0 and ee["videos"] == 0 and ee["warnings"] == [] and B.estimate(root, shared)["videos"] >= 2
 # one at a time + errors are readable
 B.STATE["state"] = "running"
 try: B.start(root, shared); raise AssertionError("second build started")

@@ -112,6 +112,23 @@ import time as _t; bulk = tempfile.mkdtemp(); base = F.png(src, "bulk.png", s="6
 d_["items"] = [{**a, "id": f"L{i}", "name": f"Item {i}", "sha256": f"{i:064x}", "file": a["file"], "poster": a["poster"]} for i in range(1, 201)]; d_["next"] = 201; os.makedirs(os.path.join(bulk, "library"), exist_ok=True); L._save(bulk, d_)
 t0 = _t.time(); r200 = L.list_items(bulk, root, "image"); dt = _t.time() - t0; assert r200["total"] == 200 and dt < 1.5, dt
 
+# ---- every licence kind: use in a beat sets origin + ai_class + label, the compile has no media blocker, Other says "not verified" (MAIN verification item 8)
+S.open_video("History", 1, "Aqueducts")
+for b in S.beats(): S.clear_beat(b.id)
+kinds = [("CC0", dict(licence="CC0", source="Wikimedia"), ("other", "none")), ("Public domain", dict(licence="Public domain", source="Museum"), ("other", "none")),
+         ("CC BY", dict(licence="CC BY", source="Flickr", author="A B", title="T", source_url="https://e.org/1"), ("other", "none")), ("Own", dict(licence="Own", source="me"), ("own", "none")),
+         ("AI-made", dict(licence="AI-made", source="prompt", ai_tool="ai_chatgpt"), ("ai_chatgpt", "stylised")), ("Other", dict(licence="Other", source="Book", licence_note="1890 print"), ("other", "none"))]
+for i, (lic, f, (origin, aic)) in enumerate(kinds):
+    item = L.add(S.shared, F.png(src, f"k{i}.png", s=f"{150 + 7 * i}x{150 + 7 * i}"), f"k{i}.png", f)
+    of = L.origin_fields(item); assert of["origin"] == origin and of["ai_class"] == aic and of["label"], (lic, of)
+    beat = (i % 2) + 1
+    e = L.use_in_beat(S, item["id"], beat); assert e["origin"] == origin and e["ai_class"] == aic and e["label"], (lic, e)
+    S.compile_visuals(allow_gaps=True); mb = S.media_blockers(S.sections["scene_plan"]); assert not [x for x in mb if f"media {e['id']}" in x], (lic, mb)
+    if lic == "Other": assert "licence not verified" in e["licence_note"] and e["credit"]["licence"] == "Other (licence not verified)", e
+    if lic == "CC BY": assert e["credit"]["author"] == "A B"
+refused(lambda: L.add(S.shared, os.path.join(src, "empty.png") if open(os.path.join(src, "empty.png"), "w").close() is None else "", "empty.png", ok()), "empty")
+refused(lambda: L.check_upload(S.shared, os.path.join(src, "empty.png")), "empty")
+
 # ---- update re-validates
 u = L.update(S.shared, "L3", dict(licence="Own")); assert u["licence"] == "Own" and not u["unverified"]
 refused(lambda: L.update(S.shared, "L3", dict(licence="CC BY")), "CC BY needs")
