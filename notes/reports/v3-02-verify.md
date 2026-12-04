@@ -1,0 +1,11 @@
+# Verify v3-02-inspector (head 2dd097b). Verdict: FIX FIRST (small fixes; no blockers in logic)
+VERIFIED (run by me, fresh venv gradio 6.32.0): run_all 64/64; playwright_shell3 298/298; playwright_inspector 148/148 (~15 min). 7 acceptance tests exist (playwright_inspector.py lines 70-229, test_inspector_api.py, test_schemas.py).
+Mutations by me: MAX_HISTORY 25, skip sha check, preset "used" count -> all killed; focus-return removed (inspector.js:176) -> 4 browser checks FAIL (good). Survivor: adding "beat" to PRESET_SECTIONS passes (test_inspector_api.py:61 saves value={} which fails validation anyway).
+Defects:
+1. MED text bug: Form row docs say "Range 1 to undefined." and "Default ." (Beat number, Note). Cause inspector.js:257 docLine (uses min and max without checking; empty default prints). Shot: v3-02-verify/D1_range_undefined_04_form_beat_1100.png.
+2. MED R6: full-screen at 1920: header, strip and footer are inset ~130 px while the Form/JSON body runs 20 px to the edge (left 130 vs 20, right ~146 vs 20). Shot: D2_fullscreen_1920_margins.png (also 11_*_1920).
+3. LOW R11/R18: offline reason ("not reachable") exists only as tooltip + sr-only text (#if-why is .vs-sr); nothing visible in the inspector while offline. Shot: D3_offline_no_visible_reason.png (14_offline_1440; the shot is also full-screen mode, top bar hidden). Test line 284 has `or True` (preset actions disabled = vacuous).
+4. LOW: full-screen JSON editor stops mid-column (11_full_screen_form_json_1440), empty space below; "Fix to 80" looks like plain text, not a button (05_json_error_1440).
+5. LOW: Voice mockup puts Preset select right of the title; built puts it under the title at 1100/1440 (right at 1920). Design drift, not a rule break.
+Checked OK in shots: no page scroll, drawer 480/560 at 1100/1440, dock 720 at 1920 pushes page, tabs, hidden preambles only in Ask AI > Preamble variants (checkboxes list their names only), unsaved prompt is a kit dialog, docs reader (i) opens, focus ring visible, Advanced + Alt+. + Ctrl K wired (tests), VS.docs filled, 4 schemas, session-1 suites still pass.
+UNVERIFIED: real Colab (clipboard, iframe keys, docked at real 1920, Drive sync); only 3 mutations of mine run, the report's other 23 not re-run; shots not re-taken (I viewed the committed ones; test re-run overwrote none: files identical dir untouched).
