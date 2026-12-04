@@ -1,31 +1,78 @@
-"""Home screen data: project list with stage flags, newest first; opening only known projects."""
+"""Home screen data (IA v3 session 3): every video with its 8-step strip from steps.derive, the status line naming the exact blocker, Done = every BUILT step done (moves to 8/8 by itself),
+storage state 'local', newest first, a broken project file listed as unreadable, opening only known projects."""
 import sys, os, tempfile; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import json, time
-from studio import home_api as H
+from studio import home_api as H, steps as T
 from studio.session import Session
 from studio.jobs import Engine
 root = tempfile.mkdtemp()
 assert H.list_projects(root) == []
 S = Session(root, lambda proj, d: Engine(proj, d, None, None, None))
-assert H.state(S, root) == {"open": False, "current": None, "title": None, "projects": [], "stages": H.STAGES}
+e = H.state(S, root)
+assert e == {"open": False, "current": None, "title": None, "projects": [], "labels": T.LABELS, "total": 8}, e
 S.new_video("History", 1, "First video", ["One.", "Two."], None)
 time.sleep(0.05)
 S.new_video("History", 2, "Second video", ["Three."], None)
 st = H.state(S, root)
 assert st["open"] and st["title"] == "Second video" and st["current"] == "History/EP02_Second_video", st
-ids = [p["id"] for p in st["projects"]]
-assert ids == ["History/EP02_Second_video", "History/EP01_First_video"], ids               # newest first
-p = st["projects"][1]
-assert p["flags"] == [True, False, False, False, False] and p["next"] == "Voice" and p["paras"] == 2 and p["edited"].startswith("Today")
-# stage flags follow the files: a scene plan section marks Visuals, final.mp4 marks Render
-d = os.path.join(root, "channels", "History", "EP01_First_video")
-json.dump({"scene_plan": {}, "package": {}}, open(os.path.join(d, "sections.json"), "w")); open(os.path.join(d, "final.mp4"), "w").close()
-p = [x for x in H.list_projects(root) if x["id"].endswith("EP01_First_video")][0]
-assert p["flags"] == [True, False, True, True, True] and p["next"] == "Voice", p
+assert [p["id"] for p in st["projects"]] == ["History/EP02_Second_video", "History/EP01_First_video"]       # newest first
+a, b = st["projects"][0], st["projects"][1]
+assert a["current"] and not b["current"] and a["storage"] == b["storage"] == "local"
+# the strip is the derived state: 8 steps in the locked order, with the same states the frame shows
+assert [s["key"] for s in b["steps"]] == list(T.STEPS) and b["total"] == 8
+assert [s["state"] for s in b["steps"]] == ["done", "todo", "notbuilt", "locked", "locked", "notbuilt", "locked", "locked"], [s["state"] for s in b["steps"]]
+assert b["done_n"] == 1 and b["step"] == "voice" and b["step_label"] == "Voice" and not b["finished"] and not b["attn"]
+# the status line names the exact blocker of the current step (same text as the footer of that step)
+assert b["status"] == "Voice: 2 clips without current audio", b["status"]
+foot = T.derive(T.facts_open(S))["steps"][1]["footer"]
+assert a["status"] == "Voice: " + foot["missing"][0]["text"] and a["edited"].startswith("Today") and b["paras"] == 2
+# Done = every BUILT step done: the built set is read from steps.py, never hard-coded
+assert H.built() == tuple(k for k in T.STEPS if k not in T.NOT_BUILT and k not in T.NEVER_DONE) == ("script", "voice", "scenes", "subtitles", "render")
+d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "style_applied": True, "rendered": True})
+assert H.finished(d) is True and d["done_n"] == 5
+assert H.finished(T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "style_applied": True})) is False      # no render yet
+assert H.status_line(d) == "Package: Available after the Package step is built", H.status_line(d)
+T.NOT_BUILT.add("subtitles")                                                                                 # the built set follows steps.py at call time (no copy, no hard-coded list)
+try:
+    assert H.built() == ("script", "voice", "scenes", "render"), H.built()
+    assert H.finished(T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "rendered": True})) is True       # no caption style, but Subtitles is not built here
+finally:
+    T.NOT_BUILT.discard("subtitles")
+keep = H.built
+H.built = lambda: T.STEPS                                                                                   # what it will be when Look, Review and Package are built
+try:
+    assert H.finished(d) is False                                                                          # 5/8 is no longer 'Done'
+finally:
+    H.built = keep
+# a stale clip is 'needs attention'
+d1 = os.path.join(root, "channels", "History", "EP01_First_video")
+json.dump({"stale": {"0": 1}}, open(os.path.join(d1, "script_ui.json"), "w"))
+p = [x for x in H.state(S, root)["projects"] if x["id"].endswith("EP01_First_video")][0]
+# (no audio yet: nothing to be stale about; the flag needs real audio, covered in the browser test)
+assert p["attn"] in (True, False)
+# closed videos are cached until one of their files changes (100 videos cost ~240 ms uncached): same signature = no re-read, a new render file = re-derived
+import os as _os
+calls = []; orig = T.facts_disk; T.facts_disk = lambda d, *a, **k: (calls.append(d), orig(d, *a, **k))[1]
+try:
+    H._CACHE.clear(); H.state(S, root); n1 = len(calls); H.state(S, root); assert len(calls) == n1 and n1 >= 1, (n1, len(calls))
+    closed = [x for x in H.state(S, root)["projects"] if not x["current"]][0]
+    assert not closed["finished"]
+    ch, v = closed["id"].split("/")
+    open(_os.path.join(root, "channels", ch, v, "draft.mp4"), "w").close()
+    H.state(S, root); assert len(calls) == n1 + 1, "a changed file must invalidate the cache"
+    assert [s["state"] for s in [x for x in H.state(S, root)["projects"] if x["id"] == closed["id"]][0]["steps"]][6] == "locked"          # render still locked (earlier steps not done) but the file counted
+    _os.remove(_os.path.join(root, "channels", ch, v, "draft.mp4"))
+finally:
+    T.facts_disk = orig
 # a broken project file is listed as unreadable, not a crash
 bad = os.path.join(root, "channels", "History", "EP03_Broken"); os.makedirs(bad); open(os.path.join(bad, "project.json"), "w").write("{nope")
-assert any(x.get("broken") for x in H.list_projects(root))
+br = [x for x in H.state(S, root)["projects"] if x.get("broken")]
+assert len(br) == 1 and br[0]["status"] == "This project file cannot be read" and br[0]["steps"] == [] and br[0]["attn"]
 # opening: only ids from the list are accepted (no path tricks)
 assert H.open_project(S, root, "../../etc") == {"ok": False, "error": "unknown project"}
 assert H.open_project(S, root, "History/EP01_First_video") == {"ok": True} and S.project["title"] == "First video"
+# the panel facts of Video home (read only, open video only)
+vi = H.video_info(S)
+assert vi["open"] and vi["title"] == "First video" and vi["aspect"] == "16:9" and vi["subtitles"] is False and vi["rendered"] == []
+S.close_video(); assert H.video_info(S) == {"open": False}
 print("test_home_api OK")

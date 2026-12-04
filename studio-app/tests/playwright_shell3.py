@@ -118,7 +118,9 @@ with sync_playwright() as pw:
     check("locked tabs are aria-disabled, others not", [k for k, v, a in st if a == "true"] == ["subtitles", "review", "render", "package"], str(st))
     # ------------------------------------------------------------------ locked tab: click does nothing, keyboard can reach it, tooltip names what unlocks it
     pg.click("#s-subtitles", force=True); time.sleep(0.3)
-    check("clicking a locked tab does not move", view(pg)["step"] == "voice")
+    # UPDATED in session 3 (the user-approved locked-step Preview): a click on a locked tab now opens the read-only Preview of that step (no toast, no edit page); the rest of the suite continues from Voice
+    check("clicking a locked tab opens its read-only Preview", view(pg) == {"page": "video", "step": "subtitles", "preview": True} and "why it is locked" in pg.evaluate("document.querySelector('#vs-layer').innerText").lower(), str(view(pg)))
+    go(pg, "video", "voice")
     pg.focus("#s-subtitles"); tip = pg.get_attribute("#s-subtitles", "data-vs-tip"); check("locked tab is keyboard-focusable and its tooltip says what unlocks it", pg.evaluate("document.activeElement.id") == "s-subtitles" and tip == "Unlocks when Scenes is done", str(tip))
     # ------------------------------------------------------------------ footer: Done/Missing/Next, blocked reason, Look passable
     check("footer Next on Voice (voice done) goes to Look and is enabled", not pg.evaluate("document.querySelector('#ft-next').disabled") and "Look" in pg.evaluate("document.querySelector('#ft-next-l').textContent"))
@@ -160,7 +162,8 @@ with sync_playwright() as pw:
     go(pg, "video", "scenes"); pg.click("#sw-btn"); time.sleep(0.4); pg.click("#sw-list li[data-i] >> text=The Pantheon dome"); time.sleep(1.2)
     # B is far along: switching from A at Scenes lands on Scenes of B (unlocked there too)
     go(pg, "video", "render", True); time.sleep(0.4); pg.click("#sw-btn"); time.sleep(0.4); pg.click("#sw-list li[data-i] >> text=Aqueducts"); time.sleep(1.2)
-    check("switching to a video where the step is locked falls back to its current step", view(pg)["step"] == "scenes", str(view(pg)))
+    # UPDATED in session 3 (user-approved): the fallback when the step is locked in the target video is Video home (spec switcher_plus), not the current step
+    check("switching to a video where the step is locked falls back to its Video home", view(pg) == {"page": "video", "step": "home"}, str(view(pg)))
     # ------------------------------------------------------------------ new video: ALWAYS blank, from any page, empty Script step
     S_title_before = S.project["title"]
     go(pg, "home"); pg.click("#plus-btn"); time.sleep(0.4); pg.click("#mi-video"); time.sleep(1.5)
@@ -224,7 +227,7 @@ with sync_playwright() as pw:
             r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
             check(f"R1 {nm} @{w}: page never scrolls (page {r['page']}, x {r['pageX']}), no stray scrollers {r['bad']}", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"])
             check(f"R6 {nm} @{w}: row gutters equal (L {g['l']:.0f} / R {g['r']:.0f})", abs(g["l"] - g["r"]) <= 2)
-            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .pg > *';
+            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .pg > *, #vs-layer .hp > *';   /* UPDATED in session 3: Home, Video home and the locked Preview are drawn by home.js (.hp) */
               const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 40, sp = [...document.querySelectorAll('.sp-os > .sp-rail, .sp-os > .sp-main, .sp-os > .sp-panel')].filter(vis);
               const els = (sp.length && document.body.dataset.page === 'video' && ['script', 'voice'].includes(document.body.dataset.step)) ? sp : [...document.querySelectorAll(sel)].filter(vis);
               return {l: Math.min(...els.map(e => e.getBoundingClientRect().left)), r: vw - Math.max(...els.map(e => e.getBoundingClientRect().right)), n: els.length}; }""")
@@ -323,7 +326,7 @@ with sync_playwright() as pw:
         info_check(nm, js, sl)
         pg.evaluate("document.querySelectorAll('.vs-modal:not([hidden]) [data-vs-close]').forEach(b => b.click()); const p = document.querySelector('.vs-pop[data-open]'); if (p) { const t = document.querySelector('[data-vs-popover=\\''+p.id+'\\']'); t && t.click(); }"); pg.keyboard.press("Escape"); time.sleep(0.3)
     go(pg, "video", "script"); info_check("Script: script text", "document.querySelector('body').click()", ".sp-sec [data-vs-info], .sp-rail__head [data-vs-info]")
-    go(pg, "home"); info_check("Home: card", "0", "#home-main [data-vs-info]")
+    go(pg, "home"); info_check("Home: card", "0", "#hp-root [data-vs-info]")   # UPDATED in session 3: the legacy #home-main was replaced by #hp-root
     go(pg, "video", "voice")
     for w_ in (1100, 1440, 1920):
         pg.set_viewport_size({"width": w_, "height": 1080 if w_ == 1920 else 900}); time.sleep(0.7); pg.focus("#ft-i"); pg.keyboard.press("Enter"); time.sleep(0.5); pg.mouse.move(2, 2); pg.screenshot(path=os.path.join(OUT, f"info_popover_{w_}.png")); pg.keyboard.press("Escape"); time.sleep(0.3)

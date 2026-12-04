@@ -119,7 +119,7 @@ shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
   <button class="vs-ibtn vs-ibtn--outline" id="btn-help" type="button" aria-label="Help and shortcuts (?)" data-vs-tip="Help and shortcuts (?)"><span data-vs-icon="info" data-size="16"></span></button>
 </div></header>
 <div class="b2" id="row2" hidden><div class="pl" id="pl" style="--p:0"><i></i></div><div class="in">
-  <div class="vt"><button class="back" id="back-home" type="button" aria-label="Back to Home">${xi('back', 14)}<span>Home</span></button><h2 id="vt-t" tabindex="0" role="link" title="Open this video at its current step">New video</h2><span class="draft" id="vt-draft" hidden>draft</span></div>
+  <div class="vt"><button class="back" id="back-home" type="button" aria-label="Back to Home">${xi('back', 14)}<span>Home</span></button><h2 id="vt-t" tabindex="0" role="link" title="Open Video home">New video</h2><span class="draft" id="vt-draft" hidden>draft</span></div>
   <nav class="steps" id="steps" role="tablist" aria-label="Steps of this video">${STEPKEYS.map(k => `<button type="button" class="s" role="tab" data-step="${k}" id="s-${k}" aria-selected="false" data-state="locked"></button>`).join('')}<i class="ind" id="st-ind"></i></nav>
   <div class="fx"></div><button type="button" id="step-i" data-vs-info="Each step uses the result of the one before. Locked steps open when the step before is done." data-doc="steps" aria-label="About this step"></button><div class="stat" id="stat" role="status"><b>0</b><span class="lg"> of 8 done</span><span class="sm">/8</span></div>
   <button class="vs-btn vs-btn--secondary vs-btn--sm adv" id="adv" type="button" disabled data-vs-tip="Open a video step to see its advanced settings" aria-describedby="adv-why" aria-label="Advanced settings for this step (Alt+.)">${xi('sliders', 14)}<span>Advanced</span><kbd>Alt .</kbd></button><span class="sr-only" id="adv-why">Open a video step to see its advanced settings</span>
@@ -245,18 +245,19 @@ function moveInd(indId, host, btn, instant) {
 const gradioTab = n => [...document.querySelectorAll('#main-tabs button[role=tab]')].find(b => b.textContent.trim() === n);
 function showTab(name) { const g = gradioTab(name); if (g) { if (g.getAttribute('aria-selected') !== 'true') g.click(); } else setTimeout(() => gradioTab(name) && showTab(name), 300); }
 function go(page, step, o) {
-  o = o || {};
+  o = o || {}; let preview = false;
   if (page === 'video') {
     step = step || (P && P.steps ? P.steps.current : 'script');
-    if (P && P.open && !o.force && !unlocked(step)) { const s = stepOf(step); toast('info', `${LAB[step]} is locked`, s ? s.reason : ''); return false; }
+    if (step === 'home' && !(P && P.open)) step = 'script';                                    // Video home needs an open video
+    else if (step !== 'home' && P && P.open && !o.force && !unlocked(step)) preview = true;               // a locked step opens its read-only Preview (session 3), never an edit page
     if (P && !P.open && step !== 'script' && !o.force) step = 'script';
   }
-  const was = view; view = {page, step: page === 'video' ? step : null};
+  const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true;
   document.body.dataset.page = page; document.body.dataset.step = view.step || ''; document.body.dataset.spMode = step === 'voice' ? 'voice' : 'script';
   document.body.classList.toggle('studio-home', page === 'home');
   const layer = layerFor();
   if (layer) { $d('vs-layer').innerHTML = layer; $d('vs-layer').hidden = false; document.body.classList.add('vs-layer-on'); wireLayer(); }
-  else { $d('vs-layer').hidden = true; $d('vs-layer').innerHTML = ''; document.body.classList.remove('vs-layer-on'); if (page === 'voices') showTab('Voices'); else if (page === 'video') showTab(TAB_OF[step]); }
+  else { $d('vs-layer').hidden = true; $d('vs-layer').innerHTML = ''; document.body.classList.remove('vs-layer-on'); if (page === 'voices') showTab('Voices'); else if (page === 'video' && TAB_OF[step]) showTab(TAB_OF[step]); }
   draw();
   { const t = layer ? $d('vs-layer') : document.querySelector('.gradio-container'); if (t && !VS.reduced()) { t.classList.remove('vs-enter'); void t.offsetWidth; t.classList.add('vs-enter'); } }
   document.dispatchEvent(new CustomEvent('studio:view', {detail: view}));
@@ -265,16 +266,18 @@ function go(page, step, o) {
 }
 const goVideo = step => go('video', step);
 function layerFor() {
+  if (view.page === 'video' && (view.step === 'home' || view.preview) && Studio.pageHtml) return Studio.pageHtml(view, P);
   if (view.page === 'video' && (view.step === 'look' || view.step === 'review')) {
     const k = view.step, n = STEPKEYS.indexOf(k) + 1, nx = STEPKEYS[n];
-    return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
+    return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
   }
   if (PAGE_NOTE[view.page]) return `<div class="ph"><div class="vs-cap">Coming later</div><h1>${LAB_PAGE(view.page)}</h1><p>${PAGE_NOTE[view.page]}</p></div>`;
   if (view.page === 'home' && showFirstRun()) return firstRunHtml();
+  if (view.page === 'home' && Studio.pageHtml) return Studio.pageHtml(view, P);
   return '';
 }
 const LAB_PAGE = k => (PAGES.find(p => p[0] === k) || [0, k])[1];
-function wireLayer() { $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
+function wireLayer() { if (Studio.pageWire && $d('vs-layer').querySelector('#hp-root')) Studio.pageWire($d('vs-layer'), view); $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
 // ---- first run (spec palette_firstrun): shown on Home while there are no videos
 const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
 let ready = {voices: null};
@@ -287,7 +290,7 @@ function firstRunHtml() {
     <ol>${rows.map((r, i) => `<li><span class="n">${i + 1}</span><span><b>${r[0]}</b><small>${r[1]}</small></span><span class="m">${r[2]}</span></li>`).join('')}</ol>
     <div class="go"><button class="vs-btn vs-btn--primary" id="fr-new" type="button">${xi('plus', 14)}<span>New video</span></button>
       <button class="vs-btn vs-btn--secondary" id="fr-demo" type="button" disabled aria-describedby="fr-demo-why">Try the demo script</button><span class="sh-info__n" id="fr-demo-why" style="margin:0">Available after the Script step is built.</span>
-      <button class="vs-btn vs-btn--ghost" id="fr-x" type="button" style="margin-left:auto">Dismiss this guide</button></div>
+      <button class="vs-btn vs-btn--ghost" id="fr-x" type="button" data-vs-offline-ok style="margin-left:auto">Dismiss this guide</button></div>
     <p class="fnote">The demo will be a short public-domain text. It creates a normal video you can delete.</p></div>
     <aside class="frs"><div class="vs-cap">Before you start</div><div class="rd">${items.map(([t, a, b]) => `<div class="${t}">${gl[t]}<span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div></aside></div>`;
 }
@@ -326,7 +329,7 @@ $d('st-copy').onclick = async () => { await copyText('1. Open the Colab notebook
 let offObs = null;
 const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider], input[type=checkbox], input[type=radio], input[type=range], input[type=file]';
 function offlineApply(scope) {
-  scope.querySelectorAll(OFFSEL).forEach(el => { if (el.closest('#vs-shell,#stopped,.vs-layer,.vs-toasts')) return; if (!el.disabled) { el.disabled = true; el.dataset.vsOff = '1'; if (!el.getAttribute('data-vs-tip')) { el.dataset.vsOffTip = '1'; el.setAttribute('data-vs-tip', 'The server is not reachable'); } } });
+  scope.querySelectorAll(OFFSEL).forEach(el => { if (el.closest('#stopped,.vs-layer,.vs-toasts') || (el.closest('#vs-shell') && !el.closest('#vs-layer'))) return; /* the page layer sits inside #vs-shell: its server-bound buttons must be disabled too (session 3) */ if (!el.disabled) { el.disabled = true; el.dataset.vsOff = '1'; if (!el.getAttribute('data-vs-tip')) { el.dataset.vsOffTip = '1'; el.setAttribute('data-vs-tip', 'The server is not reachable'); } } });
 }
 function applyOffline(off) {
   document.body.classList.toggle('vs-offline', off);
@@ -342,7 +345,7 @@ const STEP_INFO = {script: 'Paste the text. A blank line starts a new paragraph;
 const prevStates = {};
 function drawRow2() {
   const on = view.page === 'video'; $d('row2').hidden = !on; if (!on || !P) return;
-  const d = P.steps, open = P.open; $d('step-i').setAttribute('data-vs-info', STEP_INFO[view.step] || ''); $d('step-i').setAttribute('data-doc', 'step-' + view.step); $d('vt-t').textContent = open ? P.title : 'New video'; $d('vt-draft').hidden = open;
+  const d = P.steps, open = P.open; $d('step-i').setAttribute('data-vs-info', view.step === 'home' ? 'The overview of this video: the next best action, the 8 steps and what needs attention.' : STEP_INFO[view.step] || ''); $d('step-i').setAttribute('data-doc', view.step === 'home' ? 'video-home' : 'step-' + view.step); $d('vt-t').textContent = open ? P.title : 'New video'; $d('vt-draft').hidden = open;
   d.steps.forEach(s => {
     const b = $d('s-' + s.key), sel = view.step === s.key, lock = !s.unlocked;
     const label = `${LAB[s.key]}${s.count ? ', ' + s.count : ''}, ${GW[s.state]}`;
@@ -358,13 +361,13 @@ function drawRow2() {
 // ---- hint bar (belongs to the video being shown; absent on offline pages)
 const hintKey = () => 'vs-hint-off:' + ((P && P.current) || 'new');
 function drawHint() {
-  const on = view.page === 'video' && P && P.steps && conn.state === 'connected' && store.get(hintKey()) !== '1'; $d('hintbar').hidden = !on;
+  const on = view.page === 'video' && view.step !== 'home' && !view.preview && P && P.steps && conn.state === 'connected' && store.get(hintKey()) !== '1'; $d('hintbar').hidden = !on;
   if (on) $d('hint-t').textContent = P.steps.hints[view.step] || '';
 }
 $d('hint-x').onclick = () => { store.set(hintKey(), '1'); drawHint(); fitTop(); };
 // ---- footer: Done / Missing / Next from the SAME derived state as row 2
 function drawFoot() {
-  const on = view.page === 'video' && P && P.steps; foot.hidden = !on; fitTop(); if (!on) return;
+  const on = view.page === 'video' && view.step !== 'home' && P && P.steps; foot.hidden = !on; fitTop(); if (!on) return;
   const s = stepOf(view.step); if (!s) return; const f = s.footer, nx = f.next || s.next;
   const gl = {ok: sg('done'), warn: sg('attn'), info: VS.icon('info', 16)}[f.tone]; $d('ft-g').innerHTML = gl;
   $d('ft-1').innerHTML = `<b class="tone-${f.tone}">${esc(f.lead)}</b> ${esc(f.text)}`;
@@ -387,20 +390,20 @@ $d('ft-back').onclick = () => { const t = $d('ft-back').dataset.target; if (t) g
 // ---- layout: the Gradio content region sits between the rows and the footer
 function fitTop() { const h = shell.getBoundingClientRect().height; document.documentElement.style.setProperty('--vs-top', Math.round(h) + 'px'); document.documentElement.style.setProperty('--vs-bot', (!foot.hidden ? foot.getBoundingClientRect().height : 0) + 'px'); }
 new ResizeObserver(fitTop).observe(shell); __mine.push(() => { });
-function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); Studio.updateAdv && Studio.updateAdv(); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
+function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); Studio.updateAdv && Studio.updateAdv(); Studio.pageDraw && Studio.pageDraw(); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
 on(window, 'resize', () => { moveInd('gt-ind', 'gt', root.querySelector('#gt [aria-selected=true]'), true); moveInd('st-ind', 'steps', $d('s-' + view.step), true); fitTop(); });
 // ---- global tabs and step tabs (roving focus; locked tabs stay readable by keyboard)
 $d('brand').onclick = () => go('home');
 root.querySelector('#gt').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) go(b.dataset.page); });
 function rove(list, e, activate) { const bs = [...list.querySelectorAll('[role=tab]')], i = bs.indexOf(document.activeElement); if (i < 0) return; const k = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bs.length - 1}[e.key]; if (k == null) return; e.preventDefault(); const n = bs[(k + bs.length) % bs.length]; n.focus(); if (activate) activate(n); }
 root.querySelector('#gt').addEventListener('keydown', e => rove(root.querySelector('#gt'), e, b => go(b.dataset.page)));
-$d('steps').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (!b) return; if (b.getAttribute('aria-disabled') === 'true') return; go('video', b.dataset.step); });
-$d('steps').addEventListener('keydown', e => { rove($d('steps'), e, null); if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.matches && document.activeElement.matches('#steps [role=tab]')) { e.preventDefault(); const b = document.activeElement; if (b.getAttribute('aria-disabled') !== 'true') go('video', b.dataset.step); } });
+$d('steps').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (!b) return; go('video', b.dataset.step); });
+$d('steps').addEventListener('keydown', e => { rove($d('steps'), e, null); if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.matches && document.activeElement.matches('#steps [role=tab]')) { e.preventDefault(); const b = document.activeElement; go('video', b.dataset.step); } });
 $d('back-home').onclick = () => go('home');
-const titleGo = () => { if (P && P.open) go('video', P.steps.current); };
+const titleGo = () => { if (P && P.open) go('video', 'home'); };
 $d('vt-t').onclick = titleGo; $d('vt-t').onkeydown = e => { if (e.key === 'Enter') titleGo(); };
 // ---- switcher + new menu
-async function loadProjects() { try { const r = await act({op: 'projects'}); if (r.ok) { Q = r.projects; drawSw(); if (view.page === 'home') { const want = showFirstRun(); const has = !$d('vs-layer').hidden; if (want !== has) go('home', null, {noFocus: true}); } } } catch (e) { /* the banner says it */ } }
+async function loadProjects() { try { const r = await act({op: 'projects'}); if (r.ok) { Q = r.projects; drawSw(); if (view.page === 'home') { const want = showFirstRun(); const has = !!$d('vs-layer').querySelector('.pg.fr'); if (want !== has) go('home', null, {noFocus: true}); } } } catch (e) { /* the banner says it */ } }
 let swSel = 0, swItems = [];
 function drawSw() {
   const list = $d('sw-list'); if (!list) return;
@@ -409,7 +412,7 @@ function drawSw() {
   swItems = Q.filter(p => !q || (p.title + ' ' + p.channel).toLowerCase().includes(q));
   swSel = Math.min(swSel, Math.max(0, swItems.length - 1));
   if (!swItems.length) { list.innerHTML = `<li class="swn" style="display:block;cursor:default">${Q.length ? 'Nothing found. Try a title.' : 'No videos yet. Use the + button to start one.'}</li>`; return; }
-  list.innerHTML = swItems.map((p, i) => `<li role="option" id="swo${i}" data-i="${i}" aria-selected="${i === swSel}"${p.current ? ' data-cur' : ''}><span class="gl">${sg(p.issues ? 'attn' : p.state)}</span><span class="tx"><b>${esc(p.title)}</b><small>${p.current ? 'Current · ' : ''}${esc(p.label)}${p.issues ? ` · ${p.issues} need attention` : ''}${p.approx ? '' : ''}</small></span>${p.running ? '<span class="eq vs-working__eq" aria-label="A job is running"><i></i><i></i><i></i></span>' : ''}<span class="sub"><button type="button" data-step-go="${p.step}" data-vs-tip="Video home arrives in build session 3: this opens the current step">Video home</button><button type="button" data-step-go="${p.step}">${LAB[p.step]}</button></span></li>`).join('');
+  list.innerHTML = swItems.map((p, i) => `<li role="option" id="swo${i}" data-i="${i}" aria-selected="${i === swSel}"${p.current ? ' data-cur' : ''}><span class="gl">${sg(p.issues ? 'attn' : p.state)}</span><span class="tx"><b>${esc(p.title)}</b><small>${p.current ? 'Current · ' : ''}${esc(p.label)}${p.issues ? ` · ${p.issues} need attention` : ''}${p.approx ? '' : ''}</small></span>${p.running ? '<span class="eq vs-working__eq" aria-label="A job is running"><i></i><i></i><i></i></span>' : ''}<span class="sub"><button type="button" data-step-go="home">Video home</button><button type="button" data-step-go="${p.step}">${LAB[p.step]}</button></span></li>`).join('');
 }
 $d('sw-btn').addEventListener('click', () => { swSel = 0; $d('sw-q').value = ''; drawSw(); loadProjects(); setTimeout(() => $d('sw-q').focus(), 0); });
 $d('sw-q').addEventListener('input', () => { swSel = 0; drawSw(); });
@@ -418,13 +421,13 @@ $d('sw-list').addEventListener('click', e => { const li = e.target.closest('li[d
 function closePops() { const o = document.querySelector('.vs-pop[data-open]'); if (o) { const t = document.querySelector(`[data-vs-popover="${o.id}"]`); t && t.click(); } }
 async function switchTo(id, want) {
   closePops();
-  if (P && P.current === id) { go('video', want && unlocked(want) ? want : (view.page === 'video' && unlocked(view.step) ? view.step : P.steps.current)); return; }
+  if (P && P.current === id) { go('video', want && (want === 'home' || unlocked(want)) ? want : (view.page === 'video' && unlocked(view.step) ? view.step : 'home')); return; }
   switching = true;
   try {
     const keep = view.page === 'video' ? view.step : null, r = await act({op: 'open', id});
     if (r.ok === false) { toast('bad', r.error || 'Could not open the video.'); return; }
     applyState(r.state); reloadPages();
-    const target = want && unlocked(want) ? want : (keep && unlocked(keep) ? keep : P.steps.current);           // same step type if unlocked, else the video's current step (Video home arrives in session 3)
+    const target = want && (want === 'home' || unlocked(want)) ? want : (keep && unlocked(keep) ? keep : 'home');           // same step type if unlocked, else Video home (spec switcher_plus)
     go('video', target); document.dispatchEvent(new CustomEvent('studio:opened')); toast('ok', `Opened ${P.title}.`);
   } catch (e) { toast('bad', 'The server did not answer. The video was not opened.'); } finally { switching = false; }
 }
@@ -523,7 +526,7 @@ const typing = t => t && t.matches && t.matches('input,textarea,select,[contente
 on(document, 'keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if ($d('st-pal').hidden) Studio.openPalette(); return; }
   if (anyOverlay()) return;
-  if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && view.page === 'video') { const b = $d(e.key === 'ArrowRight' ? 'ft-next' : 'ft-back'); if (b && !b.disabled && b.dataset.target && b.dataset.target !== '__create') { e.preventDefault(); b.click(); } return; }
+  if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && view.page === 'video' && view.step !== 'home') { const b = $d(e.key === 'ArrowRight' ? 'ft-next' : 'ft-back'); if (b && !b.disabled && b.dataset.target && b.dataset.target !== '__create') { e.preventDefault(); b.click(); } return; }
   if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '?') { e.preventDefault(); VS.open('help-dlg', null); } else if (e.key.toLowerCase() === 'n' && !(view.page === 'video' && view.step === 'voice') && !e.target.closest('button,a,[role=tab],[role=option]')) {           // on the Voice page N / Shift N belong to the page (next paragraph needing attention); user decision 2026-12-03
     e.preventDefault(); newVideo(e.shiftKey ? 'short' : undefined); }
@@ -538,4 +541,5 @@ let whyQ = false;
 function applyWhy() { whyQ = false; Object.keys(WHY).forEach(id => { const b = document.getElementById(id); if (b && b.disabled && b.getAttribute('data-vs-tip') !== WHY[id]) { b.setAttribute('data-vs-tip', WHY[id]); b.setAttribute('aria-label', (b.textContent || '').trim() + ': ' + WHY[id]); } }); }
 const whyObs = new MutationObserver(() => { if (!whyQ) { whyQ = true; requestAnimationFrame(applyWhy); } }); whyObs.observe(document.body, {childList: true, subtree: true}); __mine.push(() => whyObs.disconnect());
 // ---- boot
+Studio.ui = {xi, sg, ICON, LAB, STEPKEYS, GW, STEP_INFO, esc, store, act};      // for page scripts that are separate files (home.js)
 document.body.dataset.page = 'home'; draw();
