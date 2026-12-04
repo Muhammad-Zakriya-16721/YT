@@ -30,16 +30,18 @@ const cur = () => Studio.view ? Studio.view() : {page: 'home', step: null};
 const active = () => { const l = layerEl(), v = cur(); return !!(l && !l.hidden && l.querySelector('#hp-root') && (v.page === 'home' || (v.page === 'video' && (v.step === 'home' || v.preview)))); };
 // ------------------------------------------------------------------ pieces
 const chipHtml = (st, word, tone, icon) => `<span class="vs-chip" data-tone="${tone}">${icon || U().sg(st)}<span>${esc(word)}</span></span>`;
-const storageChip = p => { const s = STORAGE[p.storage] || STORAGE.local; return chipHtml('', s.word, s.tone, U().xi(s.icon, 12)); };
+const storageChip = p => Studio.storage && Studio.storage.chip ? Studio.storage.chip(p) : (() => { const s = STORAGE[p.storage] || STORAGE.local; return chipHtml('', s.word, s.tone, U().xi(s.icon, 12)); })();
 const segTip = s => `${s.label}: ${WORD[s.state]}${s.count ? ' ' + s.count : ''}${s.state === 'locked' ? '. ' + s.reason : s.state === 'notbuilt' ? '' : s.state === 'done' ? '' : '. ' + s.line}`;
 const frac = s => { const m = /^(\d+)\/(\d+)$/.exec(s.count || ''); return s.state === 'done' ? 1 : m && +m[2] ? +m[1] / +m[2] : .5; };
 const stripLabel = p => 'Steps: ' + p.steps.map(s => `${s.label} ${WORD[s.state]}${s.count ? ' ' + s.count : ''}`).join(', ');
 const strip = (p, big) => `<span class="hp-strip${big ? ' big' : ''}" role="img" aria-label="${esc(stripLabel(p))}">${p.steps.map(s => `<i class="hp-seg" aria-hidden="true" data-state="${s.state}" data-step="${s.key}" data-vs-tip="${esc(segTip(s))}" style="--f:${frac(s).toFixed(3)}"></i>`).join('')}</span>`;
 const progChip = p => p.missing ? chipHtml('attn', 'No project file', 'bad') : p.broken ? chipHtml('attn', 'Unreadable', 'bad') : p.finished ? chipHtml('done', 'Done', 'ok') : p.attn ? chipHtml('attn', 'Needs attention', 'warn') : p.done_n || p.steps.some(s => s.state === 'progress') ? chipHtml('progress', 'In progress', 'warn') : chipHtml('todo', 'Not started', 'neutral');
 const info = (t, d) => VS.infoBtn(t, d);
+const showArch = () => !(Studio.prefs && Studio.prefs.show_archived === false);
+let selMode = false; const picked = new Set();
 function visible() {
   const q = filter.trim().toLowerCase();
-  let l = (H ? H.projects : []).filter(p => (flt === 'all' || (flt === 'done') === p.finished) && (!q || (p.title + ' ' + p.channel + ' ' + p.status).toLowerCase().includes(q)));
+  let l = (H ? H.projects : []).filter(p => (showArch() || (p.storage !== 'drive' && p.storage !== 'restoring')) && (flt === 'all' || (flt === 'done') === p.finished) && (!q || (p.title + ' ' + p.channel + ' ' + p.status).toLowerCase().includes(q)));
   if (sort === 'name') l = l.slice().sort((a, b) => a.title.localeCompare(b.title));
   else if (sort === 'status') l = l.slice().sort((a, b) => (b.attn - a.attn) || (a.done_n - b.done_n) || (b.mtime - a.mtime));
   else l = l.slice().sort((a, b) => b.mtime - a.mtime);
@@ -49,9 +51,15 @@ const counts = () => { const l = H ? H.projects : []; return {all: l.length, act
 // ------------------------------------------------------------------ Home
 function rowHtml(p, i, tab) {
   const t = `${esc(p.channel)} · ${p.paras} paragraph${p.paras === 1 ? '' : 's'}`;
-  return `<li class="hp-row" style="--i:${Math.min(i, 12)}"${p.current ? ' data-cur' : ''} data-id="${esc(p.id)}" data-title="${esc(p.title)}"><div class="t"><button class="hp-open" type="button" data-open="${esc(p.id)}" tabindex="${tab}" aria-label="Open ${esc(p.title)} at ${esc(p.step_label)}. ${esc(p.status)}"><b>${esc(p.title)}</b></button><small>${t}<span class="edm"> · ${esc(p.edited)}</span>. ${esc(p.status)}${p.approx ? ' (estimated from files: open it for exact numbers)' : ''}</small></div>
+  const arch = p.storage === 'drive' || p.storage === 'restoring';
+  return `<li class="hp-row${selMode ? ' sm' : ''}${arch ? ' arch' : ''}" style="--i:${Math.min(i, 12)}"${p.current ? ' data-cur' : ''} data-id="${esc(p.id)}" data-title="${esc(p.title)}">${selMode ? `<label class="vs-check hp-ck"><input type="checkbox" data-pick="${esc(p.id)}" ${picked.has(p.id) ? 'checked' : ''} aria-label="Select ${esc(p.title)}"${p.current ? ' disabled aria-disabled="true" data-vs-tip="This video is open. Open another one first."' : ''}><span class="vs-check__box"></span></label>` : ''}<div class="t"><button class="hp-open" type="button" data-open="${esc(p.id)}" tabindex="${tab}" aria-label="Open ${esc(p.title)} at ${esc(p.step_label)}. ${esc(p.status)}"><b>${esc(p.title)}</b></button><small>${t}<span class="edm"> · ${esc(p.edited)}</span>. ${esc(p.status)}${p.approx ? ' (estimated from files: open it for exact numbers)' : ''}</small></div>
     ${p.broken ? '<span></span>' : strip(p)}<span class="stc">${progChip(p)}</span><span class="sto">${storageChip(p)}</span><span class="ed">${esc(p.edited)}</span>
-    <button class="vs-ibtn vs-ibtn--sm mn" type="button" data-menu="${esc(p.id)}" data-vs-popover="hp-menu" tabindex="${tab}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(p.title)}" data-vs-tip="Open at a step, archive">${U().xi('more', 16)}</button></li>`;
+    <button class="vs-ibtn vs-ibtn--sm mn" type="button" data-menu="${esc(p.id)}" data-vs-popover="hp-menu" tabindex="${tab}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${esc(p.title)}" data-vs-tip="Open at a step, archive, duplicate, delete">${U().xi('more', 16)}</button></li>`;
+}
+function bulkHtml() {
+  if (!selMode) return '';
+  const n = picked.size, off = n ? '' : ' aria-disabled="true" data-vs-tip="Tick one or more videos first"';
+  return `<div class="hp-bulk" role="toolbar" aria-label="Selected videos"><b>${n} selected</b><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-bulk="archive"${off}>Archive</button><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-bulk="delete"${off}>Delete</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-bulk="clear">Cancel</button></div>`;
 }
 function listHtml() {
   if (loadFail && !H) return `<div class="empty-s" role="status"><p>The video list could not be loaded.</p><button class="vs-btn vs-btn--secondary" type="button" data-retry>Try again</button></div>`;
@@ -76,7 +84,10 @@ function homeHtml() {
     <div class="tools"><label class="srch">${U().xi('search', 14)}<input id="hp-q" type="search" placeholder="Search videos" aria-label="Search videos" autocomplete="off" value="${esc(filter)}"><kbd aria-hidden="true">/</kbd></label>
     <div class="vs-seg" data-vs="seg" role="radiogroup" aria-label="Filter videos" id="hp-flt" style="--vs-seg-min:72px"><i class="vs-seg__thumb"></i>${segs.map(([k, l]) => `<button class="vs-seg__opt" type="button" role="radio" data-value="${k}" aria-checked="${k === flt}">${l}<em id="hp-n-${k}">${c[k]}</em></button>`).join('')}</div>
     <div class="vs-select" data-vs="select" id="hp-sort" data-placeholder="Sort"><span class="vs-select__label">Sort</span><button class="vs-select__btn" type="button" aria-label="Sort videos"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${Object.entries(SORTS).map(([k, l]) => `<div role="option" data-value="${k}" data-label="${l}"${k === sort ? ' data-selected' : ''}>${l}</div>`).join('')}</div></div>
-    ${info('Search filters by title, channel and status text. Sort is remembered. Done means every step that is built is done.', 'home-search')}</div></div>
+    <label class="hp-sa" data-vs-tip="List videos that are on Drive only"><span>Show archived</span><span class="vs-switch"><input type="checkbox" role="switch" id="hp-sa" ${showArch() ? 'checked' : ''} aria-label="Show archived videos"><span class="vs-switch__track"><i></i></span></span></label>
+    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="hp-selmode" aria-pressed="${selMode}">${U().xi('check', 14)}<span>${selMode ? 'Done selecting' : 'Select'}</span></button>
+    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="hp-trash">${U().xi('trash', 14)}<span>Recently deleted</span></button>
+    ${info('Search filters by title, channel and status text. Sort is remembered. Done means every step that is built is done. Select lets you archive or delete several videos at once. Deleted videos are kept 30 days.', 'home-search')}</div></div><div id="hp-bulk">${bulkHtml()}</div>
     <div id="hp-cont">${contHtml()}</div>
     <div class="vs-cap sec">All videos ${info('Each strip shows the 8 steps: filled = done, partly filled clay = in progress, hatched = needs attention, outline = not started or locked, dotted = not built yet. Hover a segment for its name and what is missing. Click it to open that step.', 'home-strip')}</div>
     <div id="hp-l">${listHtml()}</div>
@@ -90,7 +101,7 @@ function homeHtml() {
 }
 function paintHome() {                                                  // live update: only the regions that change, so the search box, the filter and the sort never lose focus
   const l = layerEl(); if (!l || !l.querySelector('#hp-l')) return;
-  const html = listHtml(), c = contHtml(), n = counts(); const sig = html + c;
+  const html = listHtml(), c = contHtml(), n = counts(); const sig = html + c + bulkHtml(); const bk = l.querySelector('#hp-bulk'); if (bk && bk.innerHTML !== bulkHtml()) { bk.innerHTML = bulkHtml(); VS.init(bk); okOffline(bk); }
   if (sig !== hSig) { hSig = sig; const hadFocus = l.contains(document.activeElement) && document.activeElement.closest('.hp-rows'); const k = hadFocus && document.activeElement.dataset.open;
     l.querySelector('#hp-l').innerHTML = html; l.querySelector('#hp-cont').innerHTML = c; VS.init(l); okOffline(l); if (k) { const b = [...l.querySelectorAll('.hp-open')].find(x => x.dataset.open === k); b && b.focus(); } }
   Object.keys(n).forEach(k => { const e = l.querySelector('#hp-n-' + k); if (e && e.textContent !== String(n[k])) e.textContent = n[k]; });
@@ -122,7 +133,7 @@ function videoHtml() {
   const kv = (k, inner) => `<dt>${k}</dt><dd>${inner}</dd>`;
   const link = (id, txt, sec, off, why) => off ? `<span class="vlink" id="${id}" aria-disabled="true" data-vs-tip="${esc(why)}" tabindex="0">${esc(txt)}</span>` : `<button class="vlink" type="button" data-insp="${sec}" id="${id}">${esc(txt)}${U_.xi('chev', 12)}</button>`;
   return `<div class="hp${animate ? ' hp-enter' : ''}"><main class="hpm" aria-label="Video home"><div class="vs-cap sec">Video home ${info('The overview of this video: the next best action, every step with its real numbers, and what needs attention. It reads the same state as the step row and the footer.', 'video-home')}</div>
-    <h1>${esc(p.title)}</h1><div class="vh-meta">${aspect ? chipHtml('', aspect, 'neutral', U_.xi('video', 12)) : ''}${progChip({finished: fin, attn: d.steps.some(s => s.state === 'attn'), done_n: d.done_n, steps: d.steps})}${vv && vv.voice ? chipHtml('', vv.voice, 'neutral', U_.xi('mic', 12)) : ''}${storageChip({storage: 'local'})}${info('Where this video lives. Local now; On Drive only and Restoring arrive with the Storage session.', 'storage-state')}</div>
+    <h1>${esc(p.title)}</h1><div class="vh-meta">${aspect ? chipHtml('', aspect, 'neutral', U_.xi('video', 12)) : ''}${progChip({finished: fin, attn: d.steps.some(s => s.state === 'attn'), done_n: d.done_n, steps: d.steps})}${vv && vv.voice ? chipHtml('', vv.voice, 'neutral', U_.xi('mic', 12)) : ''}${storageChip({storage: 'local', pending: Studio.storage && Studio.storage.drive ? Studio.storage.drive.pending : null})}${info('Where this video lives. Local: the files are on this runtime (the tick means Drive has them too). On Drive only: archived, the local copy was removed. Restoring: copying back from Drive.', 'storage-state')}</div>
     <section class="nba" aria-label="Next best action"><div><div class="vs-cap sec">Next best action ${info('The single most useful thing to do now, taken from the step you are on. Continue opens that step.', 'video-next')}</div><h2>${esc(head)}</h2><p>${esc(sub)}</p></div>
       <div class="cact" style="display:flex;flex-direction:column;gap:8px"><button class="vs-btn vs-btn--primary" type="button" data-go="${cs.key}" data-fk="nba">Continue: ${esc(cs.label)} ${U_.xi('next', 14)}</button>${cs.key === 'scenes' ? `<button class="vs-btn vs-btn--secondary" type="button" disabled aria-disabled="true" aria-describedby="sam-why" data-vs-tip="Archive search is coming later">Search all missing</button><small class="why" id="sam-why">Archive search is coming later.</small>` : ''}</div>
       <div class="vs-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${d.total}" aria-valuenow="${d.done_n}" aria-label="Steps done"><div class="vs-progress__fill" style="--p:${(d.done_n / d.total).toFixed(3)}"></div></div><div class="num"${d.steps.some(x => x.state === 'notbuilt') ? ' data-vs-tip="Look, Review and Package are not built yet, so this counter tops out at 5 for now." tabindex="0"' : ''}>${d.done_n} of ${d.total} steps done</div></section>
@@ -134,6 +145,7 @@ function videoHtml() {
       ${kv('Look', link('vp-look', 'Not built yet', '', true, 'The Look step is built in a later session'))}
       ${kv('Subtitles', vv ? link('vp-sub', vv.subtitles ? 'Style applied' : 'Not chosen', 'subtitle_style') : '<span class="vs-skel" style="display:block;height:18px;width:90px"></span>')}
       ${kv('Output', vv ? link('vp-out', `${vv.aspect} · ${vv.resolution}${vv.rendered.length ? ' · rendered' : ''}`, 'render') : '<span class="vs-skel" style="display:block;height:18px;width:110px"></span>')}</dl></div>
+    ${Studio.storage ? Studio.storage.filesHtml() : ''}
     <div class="grp"><div class="vs-cap sec">Hints for this video ${info('Warnings and notes about this video only, each with a link to where it is fixed.', 'video-hints')}</div>
       ${hints.length ? `<ul class="hints">${hints.map(h => `<li data-tone="${h.tone}">${U_.xi(h.tone === 'warn' ? 'warn' : 'info', 16)}<span><b>${esc(h.t)}</b>${h.sub ? esc(h.sub) + ' ' : ''}<button type="button" data-go="${h.step}">Fix in ${esc(h.label)}</button></span></li>`).join('')}</ul>` : '<p class="note">Nothing needs attention.</p>'}</div></aside></div>`;
 }
@@ -160,7 +172,7 @@ Studio.pageHtml = (v) => {
 function ensureData() {
   const k = kind(cur());
   if (k === 'home') { if (!H) load(); else load(); if (voices == null && Studio.ui) Studio.ui.act({op: 'voices'}).then(r => { voices = r.n; paintHome(); }).catch(() => { }); }
-  if (k === 'videohome') loadV(true);
+  if (k === 'videohome') { loadV(true); if (Studio.storage) Studio.storage.filesMount(layerEl()); }
 }
 async function loadV(force) {
   const p = P(); if (!p || !p.open) return; if (!force && vSig === p.sig && vFor === p.current) return;
@@ -171,23 +183,29 @@ function repaint() {
   const l = layerEl(); if (!l || !active()) return; const v = cur(), k = kind(v); if (k === 'home') return;
   animate = false; const html = k === 'videohome' ? videoHtml() : previewHtml(v); if (html === lastHtml) return; lastHtml = html;
   const fk = document.activeElement && l.contains(document.activeElement) ? document.activeElement.dataset.fk : null, top = l.scrollTop;
-  l.querySelector('#hp-root').innerHTML = html; VS.init(l); okOffline(l); l.scrollTop = top; if (fk) { const b = l.querySelector(`[data-fk="${fk}"]`); b && b.focus(); }
+  l.querySelector('#hp-root').innerHTML = html; VS.init(l); okOffline(l); if (k === 'videohome' && Studio.storage) Studio.storage.filesMount(l); l.scrollTop = top; if (fk) { const b = l.querySelector(`[data-fk="${fk}"]`); b && b.focus(); }
 }
 Studio.pageDraw = () => {                                                                   // called by the frame whenever its state may have changed
   if (!active()) return; const k = kind(cur()); const p = P();
   if (k === 'home') { if (p && p.sig !== hSig2) { hSig2 = p.sig; load(); } paintHome(); } else if (k === 'videohome') { loadV(false); repaint(); } else repaint();
 };
 let hSig2 = '';
+async function bulkArchive(ids) {
+  let ok = 0, bad = [];
+  for (const id of ids) { const r = await Studio.ui.act({op: 'sto_archive', id}).catch(() => ({ok: false, error: 'The app did not answer.'})); if (r.ok) ok++; else bad.push((H.projects.find(x => x.id === id) || {}).title + ': ' + r.error); }
+  Studio.toast({kind: bad.length ? 'warn' : 'ok', title: `Archived ${ok} of ${ids.length}`, text: bad.length ? bad.join(' ') : 'Drive holds an exact copy of each.', timeout: bad.length ? 0 : 5000}); picked.clear(); load();
+}
+document.addEventListener('studio:storage-changed', () => { if (active() && kind(cur()) === 'home') load(); }); __mine.push(() => { });
 function openAt(id, step) { return Studio.openVideo(id, step); }
 function menuFor(id) {
   const p = H && H.projects.find(x => x.id === id); if (!p) return '';
-  return `<div class="vs-cap mh">Open at step ${info('Opens the video on that step. A locked step is listed but disabled and says why. Archive arrives with the Storage session.', 'home-menu')}</div>${p.steps.map(s => `<button type="button" role="menuitem" data-mstep="${s.key}"${s.unlocked ? '' : ` aria-disabled="true" data-vs-tip="${esc(s.reason)}"`}>${U().sg(s.state)}<span>${esc(s.label)}</span><small>${s.unlocked ? esc(s.count) : 'Locked'}</small></button>`).join('')}
-    <hr><button type="button" role="menuitem" data-mhome>${U().xi('home', 16)}<span>Open video home</span></button><button type="button" role="menuitem" aria-disabled="true" data-vs-tip="Arrives with the Storage session">${U().xi('cloud', 16)}<span>Archive video</span><small>Arrives with the Storage session</small></button>`;
+  return `<div class="vs-cap mh">Open at step ${info('Opens the video on that step. A locked step is listed but disabled and says why. Archive, Duplicate and Delete are below the steps.', 'home-menu')}</div>${p.steps.map(s => `<button type="button" role="menuitem" data-mstep="${s.key}"${s.unlocked ? '' : ` aria-disabled="true" data-vs-tip="${esc(s.reason)}"`}>${U().sg(s.state)}<span>${esc(s.label)}</span><small>${s.unlocked ? esc(s.count) : 'Locked'}</small></button>`).join('')}
+    <hr><button type="button" role="menuitem" data-mhome>${U().xi('home', 16)}<span>Open video home</span></button>${Studio.storage ? Studio.storage.menuHtml({...p, bytes: p.bytes}) : ''}`;
 }
 function menuEl() {
   let m = document.getElementById('hp-menu');
   if (!m) { m = document.createElement('div'); m.id = 'hp-menu'; m.className = 'vs-pop hp-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Video actions'); m.setAttribute('data-align', 'end'); m.setAttribute('data-max-h', '480'); m.hidden = true; document.body.appendChild(m);
-    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.getAttribute('aria-disabled') === 'true') return; const id = m.dataset.id, t = menuTrigger; if (t) t.click(); if (b.dataset.mstep) openAt(id, b.dataset.mstep); else if (b.dataset.mhome) openAt(id, 'home'); }); }
+    m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.getAttribute('aria-disabled') === 'true') return; const id = m.dataset.id, t = menuTrigger; if (t) t.click(); if (b.dataset.mstep) openAt(id, b.dataset.mstep); else if (b.dataset.mhome) openAt(id, 'home'); else if (b.dataset.sto) { const p = H && H.projects.find(x => x.id === id); if (p && Studio.storage) Studio.storage.menuAction(b.dataset.sto, {id: p.id, title: p.title, bytes: p.bytes || null}); } }); }
   return m;
 }
 const typing = t => t && t.matches && t.matches('input,textarea,select,[contenteditable],[role=combobox]');
@@ -203,6 +221,10 @@ Studio.pageWire = (l) => {
     if ((b = cl('[data-cont]'))) { openAt(b.dataset.cont, b.dataset.step); return; }
     if ((b = cl('[data-cont-home]'))) { openAt(b.dataset.contHome, 'home'); return; }
     if ((b = cl('[data-open]'))) { const p = H && H.projects.find(x => x.id === b.dataset.open); openAt(b.dataset.open, p ? p.step : null); return; }
+    if ((b = cl('[data-bulk]'))) { if (b.getAttribute('aria-disabled') === 'true') return; const ids = [...picked], t = ids.map(i => (H.projects.find(x => x.id === i) || {}).title || i);
+      if (b.dataset.bulk === 'clear') { selMode = false; picked.clear(); paintHome(); } else if (b.dataset.bulk === 'delete') { Studio.storage.remove(ids, t).then(() => { picked.clear(); load(); }); } else if (b.dataset.bulk === 'archive') { bulkArchive(ids); } return; }
+    if (cl('#hp-selmode')) { selMode = !selMode; if (!selMode) picked.clear(); hSig = ''; paintHome(); return; }
+    if (cl('#hp-trash')) { Studio.storage && Studio.storage.trash(); return; }
     if (cl('[data-new-short]')) { Studio.newVideo('short'); return; }
     if (cl('[data-new]')) { Studio.newVideo(); return; }
     if ((b = cl('[data-page]'))) { Studio.go(b.dataset.page); return; }
@@ -213,6 +235,7 @@ Studio.pageWire = (l) => {
   });
   ['pointerdown', 'focusin', 'mouseover'].forEach(ev => l.addEventListener(ev, e => { const b = e.target.closest && e.target.closest('[data-menu]'); if (b && l.contains(b)) prepMenu(b); }));
   l.addEventListener('input', e => { if (e.target.id === 'hp-q') { filter = e.target.value; sel = 0; paintHome(); } });
+  l.addEventListener('change', e => { const t = e.target; if (t.id === 'hp-sa') { Studio.setPref('show_archived', t.checked); paintHome(); } else if (t.dataset && t.dataset.pick) { t.checked ? picked.add(t.dataset.pick) : picked.delete(t.dataset.pick); paintHome(); } });
   l.addEventListener('vs:change', e => { const t = e.target; if (t.id === 'hp-flt') { flt = e.detail.value; store.set('vs-home-flt', flt); sel = 0; paintHome(); } else if (t.id === 'hp-sort') { sort = e.detail.value; store.set('vs-home-sort', sort); paintHome(); } });
   l.addEventListener('keydown', e => {
     const o = e.target.closest && e.target.closest('.hp-open'); if (!o || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;

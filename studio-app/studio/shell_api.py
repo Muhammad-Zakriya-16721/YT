@@ -80,8 +80,8 @@ def _rows(S):
     return rows, i
 
 
-PREF_DEFAULTS = {"motion": "system", "text_size": "M", "density": "comfortable", "quiet": False, "listen_speed": 1, "chime": False, "leave_warn": True}
-PREF_ALLOWED = {"motion": ("system", "reduce", "full"), "text_size": ("S", "M", "L"), "density": ("comfortable", "compact"), "quiet": (True, False), "listen_speed": (0.75, 1, 1.25, 1.5, 2), "chime": (True, False), "leave_warn": (True, False)}
+PREF_DEFAULTS = {"show_archived": True, "motion": "system", "text_size": "M", "density": "comfortable", "quiet": False, "listen_speed": 1, "chime": False, "leave_warn": True}
+PREF_ALLOWED = {"show_archived": (True, False), "motion": ("system", "reduce", "full"), "text_size": ("S", "M", "L"), "density": ("comfortable", "compact"), "quiet": (True, False), "listen_speed": (0.75, 1, 1.25, 1.5, 2), "chime": (True, False), "leave_warn": (True, False)}
 
 
 def _prefs_path(S):

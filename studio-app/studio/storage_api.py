@@ -183,7 +183,8 @@ def poll_part(S, root):
     c = S._storage_cache
     busy = job_running(S)
     hub = S.hub.status() if S.hub else None
-    out = {"drive": ({"pending": hub["pending"], "failing": hub["failing"], "error": hub["last_error"]} if hub else None), "restoring": S.restores.running(), "events": list(S.events[-5:])}
+    out = {"drive": ({"pending": hub["pending"], "failing": hub["failing"], "error": hub["last_error"]} if hub else None), "restoring": S.restores.running(), "events": list(S.events[-5:]),
+           "loading": ({"kind": S.models.loading, "last_s": S.models.load_s.get(S.models.loading)} if S.models and S.models.loading else None)}
     if c.get("at", 0) + POLL_EVERY_S > now and c.get("busy") == busy:
         out["idle"] = c.get("idle", [])
         return out
@@ -285,6 +286,25 @@ def act(S, root, a):
         if op == "sto_restore_cancel":
             S.restores.cancel(a.get("id"))
             return {"ok": True}
+        if op == "sto_prefs":                                           # {patch: {auto_archive, video_idle_minutes, unload_after_work, backup_reminder, models: {kind: {idle_minutes, policy}}}}
+            raw = settings_api.read(S, "app_prefs")
+            patch = a.get("patch") or {}
+            if not isinstance(patch, dict):
+                raise storage.StorageError("Nothing to change.")
+            sp = raw["storage"]
+            for k, v in patch.items():
+                if k == "models" and isinstance(v, dict):
+                    for mk, mv in v.items():
+                        if mk not in sp["models"] or not isinstance(mv, dict):
+                            raise storage.StorageError("Unknown model.")
+                        sp["models"][mk].update(mv)
+                elif k in sp and k != "models":
+                    sp[k] = v
+                else:
+                    raise storage.StorageError(f"Unknown storage setting {k!r}.")
+            settings_api.apply(S, "app_prefs", raw)
+            S._storage_cache = {}
+            return {"ok": True, "prefs": settings_api.storage_prefs(S)}
         if op == "sto_unload":
             return {"ok": True, **unload_model(S, a.get("kind"))}
         if op == "sto_unload_all":

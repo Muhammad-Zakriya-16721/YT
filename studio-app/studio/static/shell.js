@@ -177,7 +177,7 @@ $('#btn-paste').onclick = () => window.studioPaste();
 $d('sh-json-go').onclick = async () => { const b = $d('sh-json-go'); VS.busy(b, true); const h = $d('sh-json-h'); try { const r = await act({op: 'paste', text: $d('sh-json').value}); if (r.ok) { VS.close($d('sh-dlg')); toast('ok', (r.lines || ['Applied.']).join(' · ').slice(0, 240)); const rb = document.querySelector('#btn-reload'); if (rb) rb.click(); document.dispatchEvent(new CustomEvent('studio:changed')); } else { h.textContent = r.error || 'Could not apply.'; h.hidden = false; $d('sh-json').parentNode.setAttribute('data-invalid', ''); } } finally { VS.busy(b, false); } };
 $d('sh-ai-go').onclick = async () => { const r = await act({op: 'ai', section: aiSec}); if (r.ok) copyText(r.text, 'AI instructions'); else toast('bad', r.error); };
 // ================================================================ Studio: shared notifications, prefs, commands, connection, title, save state (used by every page)
-Studio.prefs = Object.assign(Studio.prefs || {}, {motion: 'system', text_size: 'M', density: 'comfortable', quiet: false, listen_speed: 1, chime: false, leave_warn: true}, Studio.prefs || {});
+Studio.prefs = Object.assign(Studio.prefs || {}, {motion: 'system', text_size: 'M', density: 'comfortable', quiet: false, listen_speed: 1, chime: false, leave_warn: true, show_archived: true}, Studio.prefs || {});
 const hist = [], liveT = new Map(); let unread = 0;
 const TONE = {error: 'bad', ok: 'ok', info: 'info', warn: 'warn'}, TIMEOUT = {error: 0, ok: 4000, info: 6000, warn: 8000};
 function anyOverlay() { return !!document.querySelector('.vs-modal:not([hidden]), .vs-pop[data-open]'); }
@@ -231,7 +231,7 @@ Studio.save = (st, retry, why) => { saveSt = st; saveRetry = retry || null; cons
 Studio.busyLocal = false;
 Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
 Studio.ok = () => { conn.callOk(); };
-on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()))) { e.preventDefault(); e.returnValue = ''; } });
+on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()) || (Studio.storage && Studio.storage.unsafeToLeave && Studio.storage.unsafeToLeave()))) { e.preventDefault(); e.returnValue = ''; } });
 // ================================================================ the frame: state, navigation, rows, footer
 let P = null, Q = null, view = {page: 'home', step: null}, blankStart = false, switching = false, pendingShort = false, lastSig = '', lastVid = '__none__';
 const stepOf = k => P && P.steps ? P.steps.steps.find(s => s.key === k) : null;
@@ -305,10 +305,10 @@ function drawRow1() {
   $d('mi-import').disabled = !(P && P.open); $d('mi-import').setAttribute('aria-describedby', 'mi-import-s'); $d('mi-import-s').textContent = P && P.open ? 'Applies to the open video' : 'Open or create a video first: pasted JSON is applied to the open video';
   $d('btn-paste').disabled = !(P && P.open) || conn.state !== 'connected'; $d('btn-paste').setAttribute('data-vs-tip', P && P.open ? 'Paste JSON' : 'Open or create a video first');
   const chip = $d('chip'), st = conn.state; chip.dataset.s = st;
-  if (st === 'connected') { if (saveSt === 'saved' || saveSt === 'ok') $d('chip-t').textContent = P && P.saved ? P.saved : 'Connected'; } else if (saveSt !== 'error') $d('chip-t').textContent = {reconnecting: 'Reconnecting', stopped: 'Server stopped', offline: 'No internet'}[st];
+  if (st === 'connected') { if (saveSt === 'saved' || saveSt === 'ok') { const dp = Studio.storage && Studio.storage.pending ? Studio.storage.pending() : 0; $d('chip-t').textContent = (P && P.saved ? P.saved : 'Connected') + (dp ? ` · ${dp} to Drive` : ''); } } else if (saveSt !== 'error') $d('chip-t').textContent = {reconnecting: 'Reconnecting', stopped: 'Server stopped', offline: 'No internet'}[st];
 }
 function drawCp() {
-  const d = P || {}, fmt = t => t ? new Date(t).toTimeString().slice(0, 8) : '-', rows = [['Connection', {connected: 'Connected', reconnecting: 'Reconnecting', stopped: 'Stopped', offline: 'No internet'}[conn.state]], ['Last save', (d.saved || '-').replace('Saved ', '')], ['Last contact', fmt(conn.lastOk)], ['Drive copy', d.drive ? d.drive : '-'], ['GPU', 'not reported by this build']];
+  const d = P || {}, fmt = t => t ? new Date(t).toTimeString().slice(0, 8) : '-', rows = [['Connection', {connected: 'Connected', reconnecting: 'Reconnecting', stopped: 'Stopped', offline: 'No internet'}[conn.state]], ['Last save', (d.saved || '-').replace('Saved ', '')], ['Last contact', fmt(conn.lastOk)], ['Drive copy', (() => { const sd = d.storage && d.storage.drive; if (sd) return sd.pending ? `${sd.pending} file${sd.pending === 1 ? '' : 's'} not on Drive yet` + (sd.error ? ' (' + sd.error + ')' : '') : 'All files copied'; return d.drive ? d.drive : 'No Drive on this run'; })()], ['GPU', 'not reported by this build']];
   $d('cp-rows').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd class="vs-num">${esc(v)}</dd></div>`).join('');
 }
 $d('cp-retry').onclick = () => { conn.now(); };
@@ -428,6 +428,7 @@ async function switchTo(id, want) {
   switching = true;
   try {
     const keep = view.page === 'video' ? view.step : null, r = await act({op: 'open', id});
+    if (r.ok === false && r.restore && Studio.storage) { switching = false; Studio.storage.restore(id, () => switchTo(id, want)); return; }          // archived: copy it back first (progress dialog), then open
     if (r.ok === false) { toast('bad', r.error || 'Could not open the video.'); return; }
     applyState(r.state); reloadPages();
     const target = want && (want === 'home' || unlocked(want)) ? want : (keep && unlocked(keep) ? keep : 'home');           // same step type if unlocked, else Video home (spec switcher_plus)
@@ -454,7 +455,7 @@ function applyState(st) {
   if (P.open) { blankStart = false; }
   if (prev && prev.current !== P.current) { if (P.current !== lastVid) { lastVid = P.current; Studio.title(P.title); } visTick(); loadProjects(); }
   const ch = !prev || prev.sig !== P.sig; lastSig = P.sig;
-  jobTicks(prev); drawRnp();
+  jobTicks(prev); drawRnp(); if (Studio.storage && Studio.storage.onState) Studio.storage.onState(P);
   if (ch) { draw(); if (swOpen()) loadProjects(); }
 }
 const swOpen = () => { const p = $d('sw-pop'); return p && !p.hidden; };

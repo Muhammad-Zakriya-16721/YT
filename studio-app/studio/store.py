@@ -296,7 +296,9 @@ class SyncQueue:
         if not self.pending and self._dirty and self.on_idle:
             self._dirty = False
             try:
-                self.on_idle(self.local)                                 # writes manifest.json and enqueues it (its own enqueue does not set _dirty)
+                self.on_idle(self.local)                                 # writes manifest.json ...
+                if os.path.isfile(os.path.join(self.local, "manifest.json")):
+                    self.enqueue("manifest.json")                        # ... and queues it (its own enqueue does not set _dirty)
             except Exception as e:
                 self.last_error = f"manifest: {type(e).__name__}: {e}"
         return n

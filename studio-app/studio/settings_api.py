@@ -51,7 +51,10 @@ def apply(S, section, value):
 def connection(S):
     """Rows of the Settings Connection panel. Drive copy comes from the open video's engine (Session.info); without a video there is nothing to report."""
     out = {"server_since": time.strftime("%H:%M", time.localtime(SERVER_START)), "server_since_ts": SERVER_START, "gpu": None, "drive": None, "drive_pending": 0, "has_video": bool(S.dir)}
-    if S.dir:
+    if S.hub is not None:                                     # storage session: ALL videos, not only the open one
+        h = S.hub.status()
+        out["drive"], out["drive_pending"], out["has_video"] = ("copying" if h["pending"] else "ok"), h["pending"], True
+    elif S.dir:
         i = S.info()
         out["drive"], out["drive_pending"] = i["drive_sync"], int(i["drive_pending"] or 0)
     return out

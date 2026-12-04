@@ -551,11 +551,27 @@ def export_zip(vdir, out_path, include=None):
 
 
 # ------------------------------------------------------------------ the sync hub: one thread, one durable queue per video folder
+def manifest_writer(root):
+    """on_idle callback for the sync queues: when a video's files are all on Drive, rewrite its manifest (with the step summary Home shows for archived videos)."""
+    def write(vdir):
+        from . import home_api
+        if state_of(vdir) != "local":
+            return
+        summary = None
+        try:
+            d, _ = home_api._derived_closed(root, vdir)
+            summary = home_api.summary_of(d)
+        except Exception:
+            pass
+        write_manifest(vdir, summary=summary)
+    return write
+
+
 class SyncHub:
     """Owns the per-video SyncQueues (made by `queue_for(dir)`), runs them all from ONE thread, and answers 'how many files are not on Drive yet'."""
 
     def __init__(self, root, drive_root, copy=shutil.copy2, on_idle=None):
-        self.root, self.drive_root, self.copy, self.on_idle = root, drive_root, copy, on_idle
+        self.root, self.drive_root, self.copy, self.on_idle = root, drive_root, copy, on_idle or manifest_writer(root)
         self.queues, self.lock, self._stop, self._thread = {}, threading.RLock(), None, None
 
     def queue_for(self, vdir):

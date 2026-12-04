@@ -12,6 +12,14 @@
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "show_archived": {
+   "type": "boolean",
+   "default": true,
+   "x-label": "Show archived videos on Home",
+   "x-group": "Home",
+   "x-help": "Archived videos live on Drive only. Turn this off to list only the videos on this runtime.",
+   "description": "Show videos that are on Drive only in the Home list."
+  },
   "motion": {
    "type": "string",
    "default": "system",

@@ -40,12 +40,13 @@ function paint() {
   if (T.sec === 'connection') h = head('Connection', 'What the studio server is doing right now.') + `<div id="st-conn"></div>`;
   if (T.sec === 'contact') h = head('Wikimedia contact', 'Only needed for archive search, which is on hold.') + `<div class="card2"><div class="row"><b>Status</b><div class="tx">Not needed now. The app does not ask for it, show it, log it or put it in a backup. When archive search returns, the app asks again each session.</div></div></div>`;
   if (T.sec === 'backup') h = head('Backup and export', 'One zip with all your videos, to keep or move to another machine.') + `<div id="st-bk"></div>`;
-  if (T.sec === 'storage') h = head('Storage and memory', 'Automatic clean-up of idle videos and AI models.') + `<div class="soon" role="note"><b>${xi('lock', 14)} Arrives in the Storage session</b>Nothing here works yet. These settings are reserved (their keys are already in your preferences JSON) so they will be ready:<ul><li>Auto-archive idle videos: off, ask or auto. Idle after 20 minutes (you can change it).</li><li>Auto-unload AI models after 10 idle minutes, set per model (voice, speech check, aligner).</li><li>Choose which items are unloaded automatically.</li></ul></div>`;
+  if (T.sec === 'storage') h = head('Storage and memory', 'What is loaded on this runtime, what is on Drive, and when idle videos and AI models are cleared.') + (Studio.storage ? Studio.storage.settingsHtml() : '');
   if (T.sec === 'about') h = head('About', 'Voice Studio, the narration and video workshop.') + `<div class="card2"><div class="row"><b>App</b><div class="tx">Voice Studio · IA v3</div></div><div class="row"><b>Your files</b><div class="tx">Videos, voices, presets and the Library live in the VoxCPM_Studio folder on your Drive.</div></div><div class="row"><b>Docs</b><div class="tx">Every (i) button opens a short page about that thing.</div></div></div>`;
   if (['appearance', 'notifications'].includes(T.sec)) h += `<p class="saved${T.warn ? ' warn' : ''}" id="st-note" role="status" aria-live="polite">${esc(T.note)}</p>` + jsonBtn();
   b.innerHTML = `<div class="sec">${h}</div>`; wireSec();
 }
 function wireSec() {
+  if (T.sec === 'storage' && Studio.storage) Studio.storage.settingsWire(T.root);
   ['motion', 'density', 'text_size', 'listen_speed'].forEach(k => { const e = $('#st-p-' + k); if (e) e.addEventListener('vs:change', ev => save(k, k === 'listen_speed' ? +ev.detail.value : ev.detail.value)); });
   ['quiet', 'chime', 'leave_warn'].forEach(k => { const e = $('#st-p-' + k); if (e) e.addEventListener('change', () => { if (k === 'chime' && e.checked) Studio.chime(true); save(k, e.checked); }); });
   const j = $('#st-json'); if (j) j.onclick = () => Studio.openInspector('app_prefs', {}, {opener: j});
