@@ -77,6 +77,8 @@ try:
     S.open_video("Hist", 1, "Rome"); check(False, "open succeeded during archive")
 except ValueError as e:
     check("being archived or restored" in str(e), f"opening a video while it is archived is refused with a plain sentence: {e}")
+except Exception as e:
+    check(False, f"opening during an archive raised {e!r} instead of a plain refusal")
 release.set(); t.join(10); check(isinstance(res["r"], dict) and storage.state_of(d) == "drive", "the archive itself completed")
 # a file created mid-archive: archive aborts, nothing deleted
 shutil.rmtree(T); T, root, drive = new_env(); d = make_video(root)
@@ -146,6 +148,11 @@ except storage.Crash:
     pass
 storage.FAULT = None; b2 = open(os.path.join(d2, "manifest.json")).read()
 storage.manifest_writer(root)(d2); check(open(os.path.join(d2, "manifest.json")).read() == b2, "a folder killed right after the stub write is not rewritten blindly by the writer either")
+shutil.rmtree(T)
+
+# duplicate of an archived (stub) video explains itself
+T, root, drive = new_env(); d = make_video(root, 1, "Stubbed"); storage.archive_video(root, drive, d)
+e = raises(storage.duplicate_blank, root, "Hist/" + os.path.basename(d)); check(e and "Drive only" in e, f"duplicate of a Drive-only video says why: {e}")
 shutil.rmtree(T)
 
 # ================================================================ same device, undo over existing, clean messages
