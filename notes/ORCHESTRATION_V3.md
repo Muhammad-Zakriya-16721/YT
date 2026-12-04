@@ -57,3 +57,6 @@ v3-01-shell (a6b2ee8) merged into main as 0a654c7 after user approval. User ruli
 
 ## 2026-12-04 session 2 (Inspector) verification
 Builder head 2dd097b; verifier (v3-02-verify) FIX FIRST: 5 defects + slider widths (see notes/reports/v3-02-verify.md on branch v3-02-verify). USER rulings: fix all now (same branch); keep dock >=1700 px, drawer 560 from 1280/480 below, presets global (no channel level yet), preamble editing in session 9; preambles/docs texts accepted as drafts (to be tested in session 9 / read by user later). Real-Colab test: SKIP until session 5 (Voice) (user choice; session 1 login/connection stays unproven on Colab until then; notebook not rebuilt).
+
+## 2026-12-04 session 2 merged; W3 started
+v3-02-inspector (8f3766a) merged into main as 76320ec after user approval (run_all 64/64 on merge). W3 = sessions 3 (Home + Video home + locked-step Preview) and 18 (Library + Settings) started in parallel by user choice. Briefs: BUILD_V3_03_HOME.md, BUILD_V3_18_LIBRARY_SETTINGS.md. Colab test still deferred until after session 5 (user).
