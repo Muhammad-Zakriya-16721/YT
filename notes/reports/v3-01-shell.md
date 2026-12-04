@@ -8,3 +8,9 @@
 7. FOR THE COLAB CHECKLIST: Look/Review are "not built" and never block; counter tops at 5/8; Home/Voice N key = page key on Voice; archive search disabled.
 8. QUESTIONS ANSWERED (user): Script/Voice flag, placeholders passable, done rules, video-home fallback = current step, Import JSON disabled w/o video, key N page-wins on Voice. See notes/questions/shell.md.
 9. SUGGESTIONS: notes/suggestions/shell.md (14 items; #1 Gradio rewrites @media selectors in css=, kit CSS may be affected).
+
+## Follow-up (user rulings 2026-12-04)
+- Rulings applied: Script "Done" stays (spec/script.md note appended); locked Preview deferred; 1400 px collapse accepted; empty Script right band FIXED (grid rule needed !important: Gradio prefixes page CSS) + new R6 margin test on every step page at 1100/1440/1920 (mutation-checked).
+- Verifier items fixed: D2 Voice eyebrow, D3 hint vs chip, D4 compact "n/8", D5 switcher (compact search, Video home + step buttons), D6 Ctrl K hint at 1440, D9/D10 play button + Undo reason, D11 plate bands, D13 banner below row 2, D16 login messages, stale toast ROOT CAUSE (kit `remove()` cancelled by sibling `flip()`; fixed in vs/ui.js + watchdog + test), D14 shots 1080 high at 1920.
+- New: kit 0.3 info (i) button `data-vs-info` + `data-doc`, registry `VS.docs`, Read docs disabled with "Docs arrive with the Inspector (session 2)": step row, footer, chip, palette, + menu, switcher, Voice (heard back, estimates, paragraphs), Script (new video, script), Home cards. Small motion: page enter, check pop on step done, "Continue to <next>" toast when the viewed step turns done.
+- Tests: run_all 62/62; playwright_shell3 298/298; old browser tests all pass; 9 new mutations detected (D2 detected via crash). Bigger ideas: notes/suggestions/shell.md items 15-21.

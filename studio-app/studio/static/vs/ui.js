@@ -93,10 +93,12 @@
   function remove(node, after) {
     var c = node.parentNode;
     if (!c) return;
-    function go() { flip(c, function () { node.remove(); }); if (after) after(); }
+    var done = false;
+    function go() { if (done) return; done = true; flip(c, function () { node.remove(); }); if (after) after(); }      // go also runs on cancel: a flip() of a sibling cancels this exit animation and the node used to stay on screen for good (stale toasts)
     if (reduced()) { node.remove(); if (after) after(); return; }
     node.style.pointerEvents = 'none';
-    node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-8px)' }], { duration: ms(tok('--vs-d-exit')) + 40, easing: tok('--vs-ease-in'), fill: 'forwards' }).onfinish = go;
+    var anim = node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-8px)' }], { duration: ms(tok('--vs-d-exit')) + 40, easing: tok('--vs-ease-in'), fill: 'forwards' });
+    anim.onfinish = go; anim.oncancel = go;
   }
 
   /* ---------- Select (APG select-only combobox) ---------- */
@@ -389,8 +391,30 @@
   }
 
   /* ---------- init + delegated events ---------- */
+  /* ---------- info (i) button: 1-3 plain lines + a "Read docs" button. <button data-vs-info="text" data-doc="id">. VS.docs[id] = url is the ONLY thing the docs session fills in;
+     until then Read docs is rendered disabled with its reason ---------- */
+  var DOCS = {}, DOCS_WHY = 'Docs arrive with the Inspector (session 2)', infoPop;
+  function fillInfo(t) {
+    if (!infoPop) { infoPop = el('div', 'vs-pop vs-pop--panel vs-info', '<p class="vs-info__t" id="vs-info-t"></p><div class="vs-info__f"></div>'); infoPop.id = 'vs-info-pop'; infoPop.setAttribute('role', 'dialog'); infoPop.setAttribute('aria-labelledby', 'vs-info-t'); infoPop.setAttribute('data-align', 'start'); infoPop.hidden = true; getLayer().appendChild(infoPop); }
+    $('.vs-info__t', infoPop).textContent = t.getAttribute('data-vs-info') || '';
+    var id = t.getAttribute('data-doc'), url = id && DOCS[id], f = $('.vs-info__f', infoPop);
+    f.innerHTML = url ? '<a class="vs-btn vs-btn--secondary vs-btn--sm" target="_blank" rel="noopener"></a>' : '<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" disabled aria-describedby="vs-info-why"></button><span class="vs-info__why" id="vs-info-why"></span>';
+    var b = f.firstChild; b.textContent = 'Read docs'; if (url) b.href = url; else $('.vs-info__why', f).textContent = DOCS_WHY;
+  }
+  var infoOpen = null;                      // the info popover is independent of the single kit popover, so an (i) inside a menu or dialog does not close that menu
+  function closeInfo(refocus) { if (!infoOpen) return; var o = infoOpen; infoOpen = null; o.off(); o.t.setAttribute('aria-expanded', 'false'); hideEl(infoPop); if (refocus) o.t.focus(); }
+  function toggleInfo(t) {
+    if (infoOpen && infoOpen.t === t) { closeInfo(true); return; } closeInfo(); hideTip(); fillInfo(t); getLayer().appendChild(infoPop); infoPop.hidden = false; place(t, infoPop, { gap: 8, align: 'start', maxH: 0 });
+    t.setAttribute('aria-expanded', 'true'); showEl(infoPop);
+    function out(e) { if (!infoPop.contains(e.target) && !t.contains(e.target)) closeInfo(); }
+    function key(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeInfo(true); } }
+    doc.addEventListener('pointerdown', out, true); doc.addEventListener('keydown', key, true);
+    infoOpen = { t: t, off: function () { doc.removeEventListener('pointerdown', out, true); doc.removeEventListener('keydown', key, true); } };
+  }
+  function infoBtn(text, docId, label) { return '<button type="button" class="vs-info-btn" data-vs-info="' + String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"' + (docId ? ' data-doc="' + docId + '"' : '') + (label ? ' aria-label="' + String(label).replace(/"/g, '&quot;') + '"' : '') + '></button>'; }
   function init(root) {
     root = root || doc;
+    $$('[data-vs-info]', root).forEach(function (n) { if (n._info) return; n._info = 1; n.classList.add('vs-info-btn'); n.setAttribute('aria-haspopup', 'dialog'); n.setAttribute('aria-expanded', 'false'); n.setAttribute('aria-controls', 'vs-info-pop'); if (!n.getAttribute('aria-label')) n.setAttribute('aria-label', 'What is this?'); if (!n.firstChild) n.innerHTML = icon('info', 14); });
     $$('[data-vs-icon]', root).forEach(function (n) { if (!n.firstChild || n._vsi !== n.getAttribute('data-vs-icon')) { n.innerHTML = icon(n.getAttribute('data-vs-icon'), n.getAttribute('data-size')); n._vsi = n.getAttribute('data-vs-icon'); } });
     $$('[data-vs="select"]', root).forEach(function (n) { if (!n._vs) initSelect(n); });
     $$('[data-vs="tabs"]', root).forEach(function (n) { if (!n._vs) initTabs(n); });
@@ -401,6 +425,7 @@
     var b = e.target.closest('[aria-busy="true"],[aria-disabled="true"].vs-btn'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     var o = e.target.closest('[data-vs-open]'); if (o) { openModal(o.getAttribute('data-vs-open'), o); return; }
     var c = e.target.closest('[data-vs-close]'); if (c) { var m = c.closest('.vs-modal'); if (m) closeModal(m); return; }
+    var ib = e.target.closest('[data-vs-info]'); if (ib) { e.preventDefault(); e.stopImmediatePropagation(); toggleInfo(ib); return; }
     var p = e.target.closest('[data-vs-popover]'); if (p) { togglePop(p); return; }
     if (e.target.classList && e.target.classList.contains('vs-scrim')) { var mm = e.target.closest('.vs-modal'); if (mm && !mm.hasAttribute('data-static')) closeModal(mm); }
   }, true);
@@ -416,7 +441,7 @@
 
   window.VS = {
     init: init, icon: icon, toast: toast, flip: flip, remove: remove, progress: progress, busy: busy, working: working,
-    open: openModal, close: closeModal, reduced: reduced, version: '0.2.0',
+    open: openModal, close: closeModal, reduced: reduced, version: '0.3.0', docs: DOCS, infoBtn: infoBtn,
     setMotion: function (m) { forcedMotion = m === 'reduce' ? true : m === 'full' ? false : null; doc.documentElement.setAttribute('data-vs-motion', m || 'system'); }
   };
 })();

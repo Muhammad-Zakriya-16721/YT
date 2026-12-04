@@ -118,21 +118,21 @@ shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
   <button class="vs-btn vs-btn--secondary vs-btn--sm pj" id="btn-paste" type="button" aria-label="Paste JSON">${xi('braces', 16)}<span>Paste JSON</span></button>
   <button class="vs-ibtn vs-ibtn--outline" id="btn-help" type="button" aria-label="Help and shortcuts (?)" data-vs-tip="Help and shortcuts (?)"><span data-vs-icon="info" data-size="16"></span></button>
 </div></header>
-<div class="recon" id="recon" role="status" hidden><div class="in"><span id="recon-i"></span><span id="recon-t"></span><div class="fx"></div><button class="vs-btn vs-btn--secondary vs-btn--sm" id="recon-now" type="button">Try now</button></div></div>
 <div class="b2" id="row2" hidden><div class="pl" id="pl" style="--p:0"><i></i></div><div class="in">
   <div class="vt"><button class="back" id="back-home" type="button" aria-label="Back to Home">${xi('back', 14)}<span>Home</span></button><h2 id="vt-t" tabindex="0" role="link" title="Open this video at its current step">New video</h2><span class="draft" id="vt-draft" hidden>draft</span></div>
   <nav class="steps" id="steps" role="tablist" aria-label="Steps of this video">${STEPKEYS.map(k => `<button type="button" class="s" role="tab" data-step="${k}" id="s-${k}" aria-selected="false" data-state="locked"></button>`).join('')}<i class="ind" id="st-ind"></i></nav>
-  <div class="fx"></div><div class="stat" id="stat"><b>0</b> of 8 done</div>
+  <div class="fx"></div><button type="button" id="step-i" data-vs-info="Each step uses the result of the one before. Locked steps open when the step before is done." data-doc="steps" aria-label="About this step"></button><div class="stat" id="stat" role="status"><b>0</b><span class="lg"> of 8 done</span><span class="sm">/8</span></div>
   <button class="vs-btn vs-btn--secondary vs-btn--sm adv" id="adv" type="button" disabled data-vs-tip="Inspector arrives in build session 2" aria-describedby="adv-why" aria-label="Advanced settings for this step (Alt+.)">${xi('sliders', 14)}<span>Advanced</span><kbd>Alt .</kbd></button><span class="sr-only" id="adv-why">Inspector arrives in build session 2</span>
 </div></div>
+<div class="recon" id="recon" role="status" hidden><div class="in"><span id="recon-i"></span><span id="recon-t"></span><div class="fx"></div><button class="vs-btn vs-btn--secondary vs-btn--sm" id="recon-now" type="button">Try now</button></div></div>
 <div class="hintbar" id="hintbar" hidden><div class="in" style="gap:10px">${xi('info', 14)}<span><b>What is next</b> &nbsp;<span id="hint-t"></span></span><div class="fx"></div><button class="mini" id="why-btn" type="button" data-vs-popover="why-pop" aria-haspopup="dialog" aria-expanded="false" aria-controls="why-pop">Why this order?</button><button class="vs-ibtn" id="hint-x" type="button" aria-label="Hide hints for this video"><span data-vs-icon="close" data-size="14"></span></button></div></div>
 <div class="vs-pop vs-pop--panel" id="why-pop" role="dialog" aria-label="Why this order" data-align="end" hidden><p style="margin:0;max-width:320px">Each step uses the result of the one before: the voice sets the timing, the timing sets the scenes, the scenes set what the captions sit on. You can always go back to a finished step. Look and Review are built in later sessions and never block you.</p></div>
-<div class="vs-pop vs-pop--panel swp" id="sw-pop" role="dialog" aria-label="Switch video" data-max-h="560" hidden><div class="vs-field"><input class="vs-field__ctl" id="sw-q" placeholder=" " autocomplete="off" role="combobox" aria-expanded="true" aria-controls="sw-list" aria-autocomplete="list" data-autofocus><label class="vs-field__label" for="sw-q">Find a video</label><i class="vs-field__line"></i></div><ul class="swl" id="sw-list" role="listbox" aria-label="Videos"></ul></div>
-<div class="vs-pop vs-pop--panel menu3" id="plus-pop" role="menu" aria-label="New" data-align="start" hidden>
+<div class="vs-pop vs-pop--panel swp" id="sw-pop" role="dialog" aria-label="Switch video" data-max-h="560" hidden><div class="sw-search">${xi('search', 14)}<input id="sw-q" placeholder="Find a video" aria-label="Find a video" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="sw-list" aria-autocomplete="list" data-autofocus><button type="button" data-vs-info="Switching keeps the same step when it is unlocked in the other video. The number shows what needs attention." data-doc="switcher" aria-label="About the switcher"></button></div><ul class="swl" id="sw-list" role="listbox" aria-label="Videos"></ul></div>
+<div class="vs-pop vs-pop--panel menu3" id="plus-pop" role="menu" aria-label="New" data-align="start" hidden><div class="mh">New <button type="button" data-vs-info="A new video or short is always blank. The video you have open stays as it is." data-doc="plus-menu" aria-label="About the new menu"></button></div>
   <button class="mi" role="menuitem" id="mi-video" type="button">${xi('video', 16)}<span><b>New video</b><small>Blank script, 16:9</small></span><kbd>N</kbd></button>
   <button class="mi" role="menuitem" id="mi-short" type="button">${xi('phone', 16)}<span><b>New short</b><small>Blank script, 9:16</small></span><kbd>Shift N</kbd></button>
   <button class="mi" role="menuitem" id="mi-import" type="button">${xi('braces', 16)}<span><b>Import project JSON</b><small id="mi-import-s">Applies to the open video</small></span></button></div>
-<div class="vs-pop vs-pop--panel cp" id="cp" role="dialog" aria-label="Save and connection details" data-align="end" hidden><div class="sh-info__t">Connection</div><dl id="cp-rows"></dl><div class="sh-info__f"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="cp-retry" type="button"><span data-vs-icon="retry" data-size="14"></span>Retry now</button></div></div>
+<div class="vs-pop vs-pop--panel cp" id="cp" role="dialog" aria-label="Save and connection details" data-align="end" hidden><div class="sh-info__t">Connection <button type="button" data-vs-info="Last save and last contact come from the server. If it stops answering, a banner appears and the page stops asking until you press Try now." data-doc="connection" aria-label="About the connection"></button></div><dl id="cp-rows"></dl><div class="sh-info__f"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="cp-retry" type="button"><span data-vs-icon="retry" data-size="14"></span>Retry now</button></div></div>
 <div class="vs-modal" id="stopped" data-static hidden><div class="vs-scrim"></div><div class="vs-dialog stopd" aria-labelledby="stopped-t"><h2 id="stopped-t">${xi('plug', 20)}The server has stopped</h2><p style="margin:0;color:var(--vs-mute)">Colab probably timed out or was closed. Your work is saved on Drive. You can read everything here, but nothing can run until the server is back.</p>
   <ol><li>Open the Colab notebook.</li><li>Run the last cell and wait for the new link.</li><li>Open the new link. This page will not reconnect by itself.</li></ol>
   <div class="act"><a class="vs-btn vs-btn--primary" id="st-colab" href="https://colab.research.google.com/" target="_blank" rel="noopener">${xi('cloud', 16)}<span>Open Colab</span></a><button class="vs-btn vs-btn--secondary" id="st-copy" type="button"><span data-vs-icon="copy" data-size="14"></span><span id="st-copy-l">Copy steps</span></button><button class="vs-btn vs-btn--ghost" id="st-again" type="button">Check again</button></div>
@@ -143,7 +143,7 @@ shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
 <div class="vs-layer-page" id="vs-layer" hidden></div>
 `;
 const foot = document.createElement('footer'); foot.id = 'vs-foot'; foot.className = 'ft'; foot.hidden = true;
-foot.innerHTML = `<div class="in"><div class="st"><span id="ft-g"></span><div class="tt"><div class="row1" id="ft-1"></div><small class="miss" id="ft-2"></small></div></div><div class="fx"></div>
+foot.innerHTML = `<div class="in"><div class="st"><span id="ft-g"></span><button type="button" id="ft-i" data-vs-info="Done and Missing come from the same check as the step row. Missing items are links to where they are fixed. Next opens when this step is done." data-doc="footer" aria-label="About Done, Missing and Next"></button><div class="tt"><div class="row1" id="ft-1"></div><small class="miss" id="ft-2"></small></div></div><div class="fx"></div>
   <span class="why" id="ft-why" hidden>${xi('lock', 15)}<span id="ft-why-t"></span></span>
   <button class="vs-btn vs-btn--secondary" id="ft-back" type="button" data-vs-offline-ok>${xi('back', 14)}<span>Back</span></button>
   <button class="vs-btn vs-btn--primary next" id="ft-next" type="button" data-vs-offline-ok><span id="ft-next-l">Next</span>${xi('next', 14)}<kbd>Alt →</kbd></button></div>`;
@@ -161,7 +161,7 @@ root.insertAdjacentHTML('beforeend', `
   <div class="st-row"><span class="vs-cap">Listen-through speed</span><div class="vs-seg" data-vs="seg" role="radiogroup" aria-label="Listen-through speed" id="st-speed"><i class="vs-seg__thumb"></i>${[0.75, 1, 1.25, 1.5, 2].map(v => `<button class="vs-seg__opt" role="radio" data-value="${v}" aria-checked="${v === 1}" type="button">${v}×</button>`).join('')}</div></div>
   <label class="vs-switch st-quietrow"><input type="checkbox" role="switch" id="st-quiet"><span class="vs-switch__track"><i></i></span>Quiet mode: only errors pop up</label>
   <label class="vs-switch st-quietrow"><input type="checkbox" role="switch" id="st-chime"><span class="vs-switch__track"><i></i></span>Soft chime when audio finishes</label></div>
-<div class="vs-modal" id="st-pal" hidden><div class="vs-scrim"></div><div class="vs-dialog st-pal" aria-label="Quick actions"><div class="vs-field"><input class="vs-field__ctl" id="st-pal-in" placeholder=" " autocomplete="off" data-autofocus role="combobox" aria-expanded="true" aria-controls="st-pal-list" aria-autocomplete="list"><label class="vs-field__label" for="st-pal-in">Type a command or a paragraph number</label><i class="vs-field__line"></i></div><ul class="st-pal__list" id="st-pal-list" role="listbox" aria-label="Quick actions"></ul><div class="st-pal__f">↑↓ choose · Enter run · Esc close</div></div></div>
+<div class="vs-modal" id="st-pal" hidden><div class="vs-scrim"></div><div class="vs-dialog st-pal" aria-label="Quick actions"><div class="vs-field"><input class="vs-field__ctl" id="st-pal-in" placeholder=" " autocomplete="off" data-autofocus role="combobox" aria-expanded="true" aria-controls="st-pal-list" aria-autocomplete="list"><label class="vs-field__label" for="st-pal-in">Type a command or a paragraph number</label><i class="vs-field__line"></i></div><ul class="st-pal__list" id="st-pal-list" role="listbox" aria-label="Quick actions"></ul><div class="st-pal__f">↑↓ choose · Enter run · Esc close <button type="button" data-vs-info="Type a few letters to jump to a step, run an action or switch video. Unavailable actions only show when you type their name, with the reason." data-doc="palette" aria-label="About quick actions"></button></div></div></div>
 <div class="vs-modal" id="sh-dlg" hidden><div class="vs-scrim"></div><div class="vs-dialog sh-dlg" aria-labelledby="sh-dlg-t" aria-describedby="sh-dlg-d"><h2 id="sh-dlg-t">Paste JSON</h2><p id="sh-dlg-d">One section <code>{"section":…,"name":…,"data":{…}}</code> or a list of them. Nothing is applied unless every part is valid.</p>
   <div class="vs-field" style="margin-top:14px"><textarea class="vs-field__ctl sh-json" id="sh-json" placeholder=" " data-autofocus spellcheck="false"></textarea><label class="vs-field__label" for="sh-json">JSON</label><i class="vs-field__line"></i></div><div class="vs-help" id="sh-json-h" hidden></div>
   <div class="vs-dialog__foot sh-dlg__foot"><div class="vs-select sh-ai" data-vs="select" id="sh-ai-sel" data-placeholder="AI instructions for…"><span class="vs-select__label">AI instructions for</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list" id="sh-ai-list"></div></div>
@@ -187,7 +187,8 @@ Studio.toast = function (o) {
   if (Studio.prefs.quiet && kind !== 'error') return null;
   const key = o.key || [kind, title, body].join('|'), old = liveT.get(key);
   if (old && old.isConnected && !old._gone) { old._n = (old._n || 1) + 1; const t = old.querySelector('.vs-toast__t'); if (t) t.textContent = `${title} ×${old._n}`; return old; }
-  const n = VS.toast({tone: TONE[kind] || 'info', title, body, timeout: o.timeout != null ? o.timeout : TIMEOUT[kind]});
+  const tmo = o.timeout != null ? o.timeout : TIMEOUT[kind], n = VS.toast({tone: TONE[kind] || 'info', title, body, timeout: tmo});
+  if (tmo > 0) setTimeout(() => { if (n.isConnected && !n._gone && !n.matches(':hover') && !n.contains(document.activeElement)) n.dismiss(); }, tmo + 1500);          // watchdog: a toast never outlives its timeout (stale 'Created EP..' toasts)
   if (o.action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'vs-btn vs-btn--secondary vs-btn--sm st-act'; b.textContent = o.action.label; b.onclick = () => { o.action.fn(); n.dismiss(); }; n.querySelector('div').appendChild(b); }
   liveT.set(key, n);
   const alive = () => [...liveT.values()].filter(x => x.isConnected && !x._gone);
@@ -257,6 +258,7 @@ function go(page, step, o) {
   if (layer) { $d('vs-layer').innerHTML = layer; $d('vs-layer').hidden = false; document.body.classList.add('vs-layer-on'); wireLayer(); }
   else { $d('vs-layer').hidden = true; $d('vs-layer').innerHTML = ''; document.body.classList.remove('vs-layer-on'); if (page === 'voices') showTab('Voices'); else if (page === 'video') showTab(TAB_OF[step]); }
   draw();
+  { const t = layer ? $d('vs-layer') : document.querySelector('.gradio-container'); if (t && !VS.reduced()) { t.classList.remove('vs-enter'); void t.offsetWidth; t.classList.add('vs-enter'); } }
   document.dispatchEvent(new CustomEvent('studio:view', {detail: view}));
   if (!o.noFocus && was.page !== page) { const m = document.querySelector('.gradio-container'); if (m) m.scrollTop = 0; }
   return true;
@@ -336,18 +338,21 @@ function applyOffline(off) {
 }
 conn.on(ev => { if (ev === 'online') { refresh(true); } drawRecon(); drawRow1(); drawHint(); if (ev === 'state') { document.dispatchEvent(new CustomEvent('studio:conn', {detail: conn.state})); } });
 // ---- row 2
+const STEP_INFO = {script: 'Paste the text. A blank line starts a new paragraph; each paragraph gets one voice clip. Press Start process to create the video.', voice: 'Make a voice clip for every paragraph, then listen to them. Hearing every clip is optional; the next step opens when none is missing.', look: 'The picture style of the video. This step is built in a later session and never blocks you.', scenes: 'Give every beat a picture, clip or card. Your own media comes first; archive search is on hold.', subtitles: 'Choose the caption style and check the words. Opens when every beat has a visual.', review: 'AI checks, then you check. Built in a later session; it never blocks you.', render: 'Make a draft to watch, then the final video.', package: 'Title, description and credits for YouTube. Completed in a later session.'};
+const prevStates = {};
 function drawRow2() {
   const on = view.page === 'video'; $d('row2').hidden = !on; if (!on || !P) return;
-  const d = P.steps, open = P.open; $d('vt-t').textContent = open ? P.title : 'New video'; $d('vt-draft').hidden = open;
+  const d = P.steps, open = P.open; $d('step-i').setAttribute('data-vs-info', STEP_INFO[view.step] || ''); $d('step-i').setAttribute('data-doc', 'step-' + view.step); $d('vt-t').textContent = open ? P.title : 'New video'; $d('vt-draft').hidden = open;
   d.steps.forEach(s => {
     const b = $d('s-' + s.key), sel = view.step === s.key, lock = !s.unlocked;
     const label = `${LAB[s.key]}${s.count ? ', ' + s.count : ''}, ${GW[s.state]}`;
     const html = `${sg(s.state)}<span>${LAB[s.key]}</span>${s.count ? `<em class="mono">${esc(s.count)}</em>` : ''}`;
-    if (b.dataset.k !== html) { b.innerHTML = html; b.dataset.k = html; }
+    if (b.dataset.k !== html) { b.innerHTML = html; b.dataset.k = html; if (s.state === 'done' && prevStates[s.key] && prevStates[s.key] !== 'done') { const g = b.querySelector('svg.g'); g && g.classList.add('is-new'); } }
+    prevStates[s.key] = s.state;
     b.dataset.state = s.state; b.setAttribute('aria-selected', sel); b.setAttribute('aria-label', label); b.tabIndex = sel ? 0 : -1;
     if (lock) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-vs-tip', s.reason || 'Locked'); } else { b.removeAttribute('aria-disabled'); if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', 'Built in a later session. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
   });
-  $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b> of ${d.total} done`;
+  $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b><span class="lg"> of ${d.total} done</span><span class="sm">/${d.total}</span>`; $d('stat').setAttribute('aria-label', `${d.done_n} of ${d.total} steps done`);
   moveInd('st-ind', 'steps', $d('s-' + view.step));
 }
 // ---- hint bar (belongs to the video being shown; absent on offline pages)
@@ -404,7 +409,7 @@ function drawSw() {
   swItems = Q.filter(p => !q || (p.title + ' ' + p.channel).toLowerCase().includes(q));
   swSel = Math.min(swSel, Math.max(0, swItems.length - 1));
   if (!swItems.length) { list.innerHTML = `<li class="swn" style="display:block;cursor:default">${Q.length ? 'Nothing found. Try a title.' : 'No videos yet. Use the + button to start one.'}</li>`; return; }
-  list.innerHTML = swItems.map((p, i) => `<li role="option" id="swo${i}" data-i="${i}" aria-selected="${i === swSel}"${p.current ? ' data-cur' : ''}><span class="gl">${sg(p.issues ? 'attn' : p.state)}</span><span class="tx"><b>${esc(p.title)}</b><small>${p.current ? 'Current · ' : ''}${esc(p.label)}${p.issues ? ` · ${p.issues} need attention` : ''}${p.approx ? '' : ''}</small></span>${p.running ? '<span class="eq vs-working__eq" aria-label="A job is running"><i></i><i></i><i></i></span>' : ''}<span class="sub"><button type="button" data-step-go="${p.step}">${LAB[p.step]}</button></span></li>`).join('');
+  list.innerHTML = swItems.map((p, i) => `<li role="option" id="swo${i}" data-i="${i}" aria-selected="${i === swSel}"${p.current ? ' data-cur' : ''}><span class="gl">${sg(p.issues ? 'attn' : p.state)}</span><span class="tx"><b>${esc(p.title)}</b><small>${p.current ? 'Current · ' : ''}${esc(p.label)}${p.issues ? ` · ${p.issues} need attention` : ''}${p.approx ? '' : ''}</small></span>${p.running ? '<span class="eq vs-working__eq" aria-label="A job is running"><i></i><i></i><i></i></span>' : ''}<span class="sub"><button type="button" data-step-go="${p.step}" data-vs-tip="Video home arrives in build session 3: this opens the current step">Video home</button><button type="button" data-step-go="${p.step}">${LAB[p.step]}</button></span></li>`).join('');
 }
 $d('sw-btn').addEventListener('click', () => { swSel = 0; $d('sw-q').value = ''; drawSw(); loadProjects(); setTimeout(() => $d('sw-q').focus(), 0); });
 $d('sw-q').addEventListener('input', () => { swSel = 0; drawSw(); });
@@ -435,8 +440,10 @@ async function newVideo(kind) {
 Studio.newVideo = newVideo; Studio.go = (p, st, o) => go(p, st, o); Studio.view = () => Object.assign({}, view); Studio.state = () => P;
 $d('mi-video').onclick = () => newVideo(); $d('mi-short').onclick = () => newVideo('short'); $d('mi-import').onclick = () => { closePops(); window.studioPaste(); };
 // ---- poll: ONE cheap answer drives rows, footer, switcher and every job (render, search, voice). No gr.Timer anywhere.
+function toast2(title, nx) { Studio.toast({kind: 'ok', title, text: `Next: ${nx.label}`, action: {label: `Continue to ${nx.label}`, fn: () => go('video', nx.key)}}); }
 function applyState(st) {
   const prev = P; P = st; S = Object.assign(S || {}, st);
+  if (prev && prev.current === P.current && P.open && view.page === 'video') { const a = prev.steps.steps.find(x => x.key === view.step), c = stepOf(view.step); if (a && c && !a.done && c.done && c.next && c.next.enabled) toast2(`${LAB[view.step]} is done`, c.next); }
   if (prev && !prev.open && P.open && blankStart && !switching && view.page === 'video' && view.step === 'script') { blankStart = false; if (pendingShort) { pendingShort = false; act({op: 'format', aspect: '9:16'}).catch(() => { }); } go('video', 'voice'); }
   if (P.open) { blankStart = false; }
   if (prev && prev.current !== P.current) { if (P.current !== lastVid) { lastVid = P.current; Studio.title(P.title); } visTick(); loadProjects(); }

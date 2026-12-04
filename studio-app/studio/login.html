@@ -72,8 +72,8 @@ f.addEventListener('submit',async e=>{e.preventDefault();if(go.disabled)return;i
   const d=await r.json().catch(()=>({}));
   if(r.ok&&d.ok){p.value='';document.body.classList.remove('busy');document.body.classList.add('open');setTimeout(()=>location.replace(d.next||'/'),matchMedia('(prefers-reduced-motion:reduce)').matches?0:650);return}
   p.value='';p.focus();shake();
-  if(r.status===429){lock(d.retry_in||30)}else{say(r.status===401?'That username or password is not right.':'The server refused the request ('+r.status+').');go.disabled=false}
- }catch(x){say('Cannot reach the server. If Colab was closed, start the notebook again.');shake();go.disabled=false}
+  if(r.status===429){lock(d.retry_in||30)}else{say(r.status===401?'That username or password is not right.':'The request was refused (code '+r.status+'). Try again.');go.disabled=false}
+ }catch(x){say('No answer came back. Check your connection and try again.');shake();go.disabled=false}
  document.body.classList.remove('busy');if(!document.body.classList.contains('open'))go.textContent='Open the studio'});
 u.focus();
 })();

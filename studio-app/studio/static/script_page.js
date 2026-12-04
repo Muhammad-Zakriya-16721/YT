@@ -53,7 +53,7 @@ function buildCreate() {
   const voices = [{v: '', html: 'No voice (set later)', label: 'No voice yet'}].concat(S.voices.map(v => ({v: v.id, label: v.id, html: esc(v.id) + `<small>${v.consent ? 'consent noted' : 'no consent note'} · ${v.ready ? 'words confirmed' : 'needs transcript'}</small>`})));
   const first = S.channels.length ? S.channels[0].name : '__new';
   $('#sp-create').innerHTML = `<div class="sp-cr">
-    <div class="sp-cr__side"><div class="vs-cap">New video</div><h1 class="sp-h1">Start with the script</h1><p class="sp-note">Paste it as plain text. A blank line starts a new paragraph, and <code>[pause 1.5]</code> adds silence.</p>
+    <div class="sp-cr__side"><div class="vs-cap">New video${VS.infoBtn('A video is created only when you press Start process. Nothing is made before that.', 'script-new')}</div><h1 class="sp-h1">Start with the script</h1><p class="sp-note">Paste it as plain text. A blank line starts a new paragraph, and <code>[pause 1.5]</code> adds silence.</p>
       <div class="sp-fields">
         ${selectHTML('sp-ch', 'Channel', chans, first, 'Choose a channel')}
         <div class="vs-field" id="sp-chnew" hidden><input class="vs-field__ctl" id="sp-chnew-in" placeholder=" " autocomplete="off" aria-describedby="sp-chnew-h"><label class="vs-field__label" for="sp-chnew-in">New channel name</label><i class="vs-field__line"></i></div><div class="vs-help" id="sp-chnew-h" hidden></div>
@@ -61,7 +61,7 @@ function buildCreate() {
         <div class="vs-field" id="sp-ti-wrap"><input class="vs-field__ctl" id="sp-ti" placeholder=" " autocomplete="off" aria-describedby="sp-ti-h"><label class="vs-field__label" for="sp-ti">Video title</label><i class="vs-field__line"></i></div><div class="vs-help" id="sp-ti-h" hidden></div>
         ${selectHTML('sp-vo', 'Voice', voices, '', 'Choose a voice')}
       </div></div>
-    <div class="sp-cr__main"><div class="vs-cap">Script</div><div class="sp-scriptbox"><div id="sp-script"></div></div><div class="vs-help" id="sp-tx-h" hidden></div>
+    <div class="sp-cr__main"><div class="vs-cap">Script${VS.infoBtn('A blank line starts a new paragraph. [pause 1.5] adds 1.5 seconds of silence.', 'script-text')}</div><div class="sp-scriptbox"><div id="sp-script"></div></div><div class="vs-help" id="sp-tx-h" hidden></div>
       <div class="sp-importrow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sp-clip" type="button"><span data-vs-icon="copy" data-size="14"></span>Paste from clipboard</button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sp-file" type="button">Open a .txt or .md file</button><input type="file" id="sp-file-in" accept=".txt,.md,text/plain,text/markdown" hidden>
         <label class="vs-check"><input type="checkbox" id="sp-clean" checked><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span>Clean smart quotes and odd spaces</label></div>
       <div class="sp-counts" aria-live="polite"><span id="sp-c1" class="vs-num">0 paragraphs</span><span class="dot"></span><span id="sp-c2" class="vs-num">0 words</span><span class="dot"></span><span id="sp-c3">audio length: rough guess</span></div>
@@ -103,7 +103,7 @@ function buildCreate() {
 // ---------------------------------------------------------------- open view
 function buildOpen() {
   $('#sp-open').innerHTML = `<div class="sp-os">
-    <aside class="sp-rail" aria-label="Paragraphs"><div class="sp-sticky"><div class="sp-rail__head"><span class="vs-cap">Paragraphs</span><span class="sp-rail__vid vs-num" id="sp-vid"></span></div>
+    <aside class="sp-rail" aria-label="Paragraphs"><div class="sp-sticky"><div class="sp-rail__head"><span class="vs-cap">Paragraphs</span>${VS.infoBtn('Each paragraph becomes one voice clip. Pick one to edit its text or hear its audio.', 'script-paragraphs')}<span class="sp-rail__vid vs-num" id="sp-vid"></span></div>
       <div class="sp-filters" id="sp-filters" role="group" aria-label="Filter paragraphs"></div>
       <div class="sp-railsel" id="sp-railsel"></div>
       <ul class="vs-rail sp-rail__list" id="sp-list" role="listbox" aria-label="Paragraphs"><i class="sp-hl-bar" aria-hidden="true"></i></ul>
@@ -116,9 +116,9 @@ function buildOpen() {
       <div class="sp-foot"><div class="sp-meta vs-num" id="sp-meta" aria-live="off"></div><div class="sp-foot__btns"><span class="sp-saved" id="sp-saved" aria-live="polite"></span><button class="vs-btn vs-btn--secondary" id="sp-undo" type="button">Undo</button><button class="vs-btn vs-btn--primary sp-make" id="sp-make" type="button"><span data-vs-icon="play" data-size="14"></span><span class="vs-spinner sp-spin" aria-hidden="true"></span><span id="sp-make-l">Make audio</span></button></div></div></main>
     <aside class="sp-panel" aria-label="Audio, heard back and estimates"><div class="sp-sticky">
       <section class="sp-p1"><div class="vs-cap" id="sp-acap"></div><div class="sp-audio" id="sp-audio"></div><div class="sp-run" id="sp-run"></div></section>
-      <section class="sp-p2"><div class="vs-cap sp-sec">Heard back</div><p class="sp-note">Automatic checks can miss a robotic word. Only your ear marks this.</p>
+      <section class="sp-p2"><div class="vs-cap sp-sec">Heard back${VS.infoBtn('Automatic checks can miss a robotic word. Only your ear marks a clip as heard. Changing the text clears the mark.', 'voice-heard-back')}</div><p class="sp-note">Automatic checks can miss a robotic word. Only your ear marks this.</p>
       <div class="sp-heard" id="sp-heard" role="radiogroup" aria-label="Heard back"></div><p class="sp-note" id="sp-heard-n">Changing the text clears this mark.</p></section>
-      <section class="sp-p3"><div class="vs-cap sp-sec">Estimates</div><dl class="sp-est" id="sp-est"></dl><p class="sp-note" id="sp-estnote">Rough guide, not a promise. The time to generate appears after the app has measured this GPU on a real paragraph.</p></section></div></aside></div>
+      <section class="sp-p3"><div class="vs-cap sp-sec">Estimates${VS.infoBtn('A rough guide from the text length until the app has measured your GPU. It is not a promise.', 'voice-estimates')}</div><dl class="sp-est" id="sp-est"></dl><p class="sp-note" id="sp-estnote">Rough guide, not a promise. The time to generate appears after the app has measured this GPU on a real paragraph.</p></section></div></aside></div>
     <div class="vs-pop vs-pop--panel" id="sp-keys" role="dialog" aria-label="Keyboard shortcuts" hidden><div class="vs-cap" style="margin-bottom:8px">Keyboard</div><dl class="sp-keys">
       <dt>↑ ↓</dt><dd>previous / next paragraph (rail focused)</dd><dt>H</dt><dd>mark “Sounds right”</dd><dt>R</dt><dd>mark “Redo this one”</dd><dt>Space</dt><dd>play / pause the audio (audio card focused)</dd><dt>← →</dt><dd>seek ±5 s (waveform focused)</dd><dt>N / Shift+N</dt><dd>next / previous paragraph needing attention</dd><dt>Ctrl+K</dt><dd>quick actions</dd><dt>Ctrl+Enter</dt><dd>make audio for this paragraph</dd><dt>Undo button</dt><dd>restore the text before your last saved change</dd><dt>Esc</dt><dd>close a menu, dialog or this list</dd></dl><p class="sp-note" style="margin:8px 0 0">Single keys work when focus is not in a text box.</p></div>
 `;
@@ -223,7 +223,7 @@ function moveBar() { const li = $('#sp-i' + sel), bar = $('.sp-hl-bar'); if (!li
 function showPara(immediate) {
   const p = S.paragraphs[sel]; if (!p) return; lastRendered = sel; const area = window.__area;
   const n = S.paragraphs.length;
-  $('#sp-eyebrow').textContent = `Script · paragraph ${sel + 1} of ${n}`; $('#sp-title').textContent = S.video.title;
+  $('#sp-eyebrow').textContent = `${document.body.dataset.spMode === 'voice' ? 'Voice' : 'Script'} · paragraph ${sel + 1} of ${n}`; if (!window.__spEyeOn) { window.__spEyeOn = true; document.addEventListener('studio:view', () => { const e = document.getElementById('sp-eyebrow'); if (e) e.textContent = e.textContent.replace(/^(Voice|Script)/, document.body.dataset.spMode === 'voice' ? 'Voice' : 'Script'); }); } $('#sp-title').textContent = S.video.title;
   const dr = !dirty ? draftGet(sel) : null;
   if (dr && dr.text !== p.text) { area.set(dr.text); area.fit(); dirty = true; Studio.save('saving'); clearTimeout(saveT); saveT = setTimeout(save, 600); toast('info', `Your unsaved text for paragraph ${sel + 1} was restored and is being saved.`, null, sel); }
   else if (!dirty) { area.set(p.text); area.fit(); }
@@ -292,7 +292,7 @@ function syncFoot() {
   const p = S.paragraphs[sel]; $('#sp-meta').innerHTML = `${p.words} words<span class="dot"></span>${p.chars} chars<span class="dot"></span>est. ${rough(p.est_s).replace('~', '')}${p.audio ? `<span class="dot"></span>audio ${fmt(p.duration)}` : p.status === 'stale' && p.stale && p.stale.dur ? `<span class="dot"></span>audio ${fmt(p.stale.dur)} (old text)` : ''}`;
   const rd = $('#sp-read'); if (p.spoken) { rd.hidden = false; rd.innerHTML = `<span class="vs-cap">How it will be read</span> ${esc(p.spoken)}`; } else rd.hidden = true;
   const hl = $('#sp-hints'); if (p.hints && p.hints.length) { hl.hidden = false; hl.innerHTML = p.hints.map(h => `<li>${VS.icon('info', 13)}<span>${esc(h)}</span></li>`).join(''); } else hl.hidden = true;
-  $('#sp-undo').disabled = !p.can_undo; const mk = $('#sp-make-l'); if (mk && p.status !== 'generating') mk.textContent = p.audio ? 'Make audio again' : 'Make audio';
+  $('#sp-undo').disabled = !p.can_undo; $('#sp-undo').setAttribute('data-vs-tip', p.can_undo ? 'Put back the text this paragraph had before your last edit' : 'Nothing to undo: this paragraph has no earlier text'); $('#sp-undo').setAttribute('aria-label', p.can_undo ? 'Undo the last edit of this paragraph' : 'Undo: nothing to undo yet'); const mk = $('#sp-make-l'); if (mk && p.status !== 'generating') mk.textContent = p.audio ? 'Make audio again' : 'Make audio';
 }
 function syncRail() {
   const n = S.counts.n;

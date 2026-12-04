@@ -79,12 +79,12 @@ def vis(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(
 def toasts(pg): return pg.evaluate("document.querySelectorAll('.vs-toast').length")
 def shot3(pg, name):
     for w in (1100, 1440, 1920):
-        pg.mouse.move(1, 1); pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.8); pg.mouse.move(2, 2); time.sleep(0.2); pg.screenshot(path=os.path.join(OUT, f"{name}_{w}.png"))
+        pg.mouse.move(1, 1); pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.8); pg.mouse.move(2, 2); time.sleep(0.2); pg.screenshot(path=os.path.join(OUT, f"{name}_{w}.png"))
     pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.6)
 
 
 def shot(pg, name, w=None):
-    if w: pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.7)
+    if w: pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.7)
     pg.screenshot(path=os.path.join(OUT, f"{name}{'_' + str(w) if w else ''}.png"))
 
 
@@ -112,7 +112,7 @@ with sync_playwright() as pw:
     go(pg, "video", "voice")
     cnt = pg.evaluate("document.querySelector('#s-voice em').textContent"); ft = pg.evaluate("document.querySelector('#ft-1').textContent")
     nvoice = re.match(r"(\d+)/(\d+)", cnt); check("footer numbers equal row-2 count (one derived state)", nvoice and f"{nvoice.group(1)} of {nvoice.group(2)} clips ready" in ft, f"{cnt!r} / {ft!r}")
-    check("done counter n/8 matches the derived state", pg.evaluate("document.querySelector('#stat').textContent").strip() == "2 of 8 done", pg.evaluate("document.querySelector('#stat').textContent"))
+    check("done counter n/8 matches the derived state", pg.get_attribute("#stat", "aria-label") == "2 of 8 steps done", str(pg.get_attribute("#stat", "aria-label")))
     st = pg.evaluate("[...document.querySelectorAll('#steps [data-step]')].map(e => [e.dataset.step, e.dataset.state, e.getAttribute('aria-disabled')])")
     check("states: look/review not built, subtitles/render/package locked", dict((k, v) for k, v, _ in st) == {"script": "done", "voice": "done", "look": "notbuilt", "scenes": "todo", "subtitles": "locked", "review": "notbuilt", "render": "locked", "package": "locked"}, str(st))
     check("locked tabs are aria-disabled, others not", [k for k, v, a in st if a == "true"] == ["subtitles", "review", "render", "package"], str(st))
@@ -179,6 +179,8 @@ with sync_playwright() as pw:
     check("New short opens a blank Script step too", S.dir is None and view(pg)["step"] == "script")
     create_ui(pg, "Short vertical", "Vertical one.\n\nVertical two."); pg.click("#ft-next"); time.sleep(3)
     check("the short is created as 9:16", S.dir is not None and S.get("render").aspect == "9:16", str(S.dir and S.get("render").aspect))
+    pg.mouse.move(700, 300); pg.wait_for_timeout(8000); tt = pg.evaluate("[...document.querySelectorAll('.vs-toast')].map(e => e.innerText)")
+    check("the 'Created EP..' toast of Start process auto-dismisses", not tt, str(tt))
     # N key / Shift N
     S.open_video("History", 1, "Aqueducts of Rome"); pg.evaluate("Studio.view()"); go(pg, "home"); time.sleep(0.5)
     pg.evaluate("document.activeElement && document.activeElement.blur()"); pg.keyboard.press("n"); time.sleep(1.2)
@@ -216,12 +218,17 @@ with sync_playwright() as pw:
     # ------------------------------------------------------------------ R15 + pages at 3 widths: R1 (no page scroll), equal gutters, screenshots
     go(pg, "video", "voice")
     for w in (1100, 1440, 1920):
-        pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6)
+        pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.6)
         for p, st in [("home", None), ("voices", None), ("styles", None), ("library", None), ("settings", None), ("video", "script"), ("video", "voice"), ("video", "look"), ("video", "scenes"), ("video", "subtitles"), ("video", "review"), ("video", "render"), ("video", "package")]:
             go(pg, p, st, True); time.sleep(0.5); nm = f"{p}_{st}" if st else p
             r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
             check(f"R1 {nm} @{w}: page never scrolls (page {r['page']}, x {r['pageX']}), no stray scrollers {r['bad']}", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"])
             check(f"R6 {nm} @{w}: row gutters equal (L {g['l']:.0f} / R {g['r']:.0f})", abs(g["l"] - g["r"]) <= 2)
+            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .pg > *';
+              const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 40, sp = [...document.querySelectorAll('.sp-os > .sp-rail, .sp-os > .sp-main, .sp-os > .sp-panel')].filter(vis);
+              const els = (sp.length && document.body.dataset.page === 'video' && ['script', 'voice'].includes(document.body.dataset.step)) ? sp : [...document.querySelectorAll(sel)].filter(vis);
+              return {l: Math.min(...els.map(e => e.getBoundingClientRect().left)), r: vw - Math.max(...els.map(e => e.getBoundingClientRect().right)), n: els.length}; }""")
+            check(f"R6 {nm} @{w}: content left margin == right margin (L {mg['l']:.0f} / R {mg['r']:.0f})", mg["n"] > 0 and abs(mg["l"] - mg["r"]) <= 2)
             bx = pg.evaluate("""() => { const c = document.querySelector('.gradio-container').getBoundingClientRect(), sh = document.querySelector('#vs-shell').getBoundingClientRect(), f = document.querySelector('#vs-foot'), ft = f.hidden ? innerHeight : f.getBoundingClientRect().top; return {top: c.top - sh.bottom, bottom: ft - c.bottom, ov: getComputedStyle(document.querySelector('.gradio-container')).overflowY}; }""")
             check(f"R1 {nm} @{w}: the scrolling content column sits exactly between the rows and the footer {bx}", abs(bx["top"]) <= 1 and abs(bx["bottom"]) <= 1 and bx["ov"] == "auto")
             shot(pg, nm, w)
@@ -286,6 +293,49 @@ with sync_playwright() as pw:
     check("motion 3 (filling ticks): one tick per item, 9 of 14 filled, current pulses, label and numeral", mo["ticks"] == 14 and mo["tdone"] == 9 and mo["tcur"] == 1 and mo["tlabel"] == "9 of 14 done" and mo["num"] in ("9", "8", "7", "6", "5", "4", "3", "2", "1", "0"), str(mo))
     check("empty state: one sentence + one action, no illustration; skeleton rows", mo["empty"] == 2 and mo["skel"] == 3, str(mo))
     time.sleep(0.7); check("ticks numeral reaches its value", pg.evaluate("document.querySelector('#mo3 .vs-ticks__n').textContent") == "9"); shot3(pg, "motions"); pg.evaluate("document.getElementById('mo-fix').remove()")
+    # ------------------------------------------------------------------ follow-up: rulings, verifier items, info (i) buttons, toast watchdog
+    ctx, pg = newpage(b, ctx_kw={"permissions": ["clipboard-read", "clipboard-write"]}); ready(pg); go(pg, "video", "voice"); pg.evaluate("localStorage.clear()"); go(pg, "video", "voice"); time.sleep(0.6)
+    check("D2 Voice eyebrow says Voice, Script eyebrow says Script", pg.evaluate("document.querySelector('#sp-eyebrow').textContent").startswith("Voice") and (go(pg, "video", "script") or pg.evaluate("document.querySelector('#sp-eyebrow').textContent").startswith("Script")))
+    go(pg, "video", "voice"); h = pg.evaluate("document.querySelector('#hint-t').textContent"); chips = pg.evaluate("document.body.innerText")
+    check("D3 Voice hint and the 'To hear' chip agree", ("3 you have not heard" in h and "To hear 3" in chips.replace("\n", " ")) or ("left" in h), h)
+    pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(0.5); st_ = pg.evaluate("[document.querySelector('#stat').getBoundingClientRect().width, document.querySelector('#stat').innerText]")
+    check("D4 the done counter stays visible (compact) at 1100", st_[0] > 10 and "/8" in st_[1], str(st_)); pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
+    check("D6 Ctrl K hint is visible at 1440", vis(pg, "#kcmd kbd"))
+    rb = pg.evaluate("[document.querySelector('#recon').compareDocumentPosition(document.querySelector('#hintbar')) & 4, document.querySelector('#row2').compareDocumentPosition(document.querySelector('#recon')) & 4]"); check("D13 the reconnecting banner sits after row 2 (below the steps)", rb[0] and rb[1], str(rb))
+    pg.click("#sw-btn"); time.sleep(0.5); sw_ = pg.evaluate("[document.querySelector('.sw-search').getBoundingClientRect().height, [...document.querySelectorAll('#sw-list li[data-i]')][0].querySelectorAll('.sub button').length]")
+    check("D5 switcher: compact search field and a Video home + step button per row", sw_[0] <= 40 and sw_[1] == 2, str(sw_)); pg.keyboard.press("Escape"); time.sleep(0.3)
+    go(pg, "video", "voice"); pg.evaluate("document.querySelector('#sp-list li') && document.querySelector('#sp-list li').click()"); time.sleep(0.5)
+    pg.mouse.move(1, 1); idle = pg.eval_on_selector("#sp-play", "e => getComputedStyle(e).backgroundColor"); pg.hover("#sp-play"); time.sleep(0.4); hv = pg.eval_on_selector("#sp-play", "e => getComputedStyle(e).backgroundColor"); pg.mouse.down(); time.sleep(0.3); pr = pg.eval_on_selector("#sp-play", "e => getComputedStyle(e).backgroundColor"); pg.mouse.up(); pg.mouse.move(1, 1)
+    check("D9 play button: clay idle, lighter clay on hover (not white), darker pressed", hv != "rgb(255, 255, 255)" and idle != hv and pr != hv and pr != idle, f"{idle} {hv} {pr}")
+    und = pg.evaluate("(() => { const u = document.querySelector('#sp-undo'); return [u.disabled, u.getAttribute('data-vs-tip')]; })()"); check("D10 disabled Undo says why", (not und[0]) or bool(und[1]), str(und))
+    # info (i) buttons: step row, footer, chip, palette, + menu, switcher, Voice and Script controls, Home cards
+    pg.evaluate("localStorage.clear()")
+    def info_check(name, open_js, sel):
+        pg.evaluate(open_js); time.sleep(0.5)
+        ok = pg.evaluate("(s) => { const t = document.querySelector(s); return !!t && t.getClientRects().length > 0 && t.getBoundingClientRect().width >= 24 && t.getBoundingClientRect().height >= 24; }", sel)
+        if ok:
+            pg.focus(sel); pg.keyboard.press("Enter"); time.sleep(0.4); pop = pg.evaluate("(() => { const p = document.getElementById('vs-info-pop'); const b = p.querySelector('.vs-info__f button'); return {vis: !p.hidden && p.getClientRects().length > 0, txt: p.querySelector('.vs-info__t').textContent.length, dis: b && b.disabled, why: p.querySelector('.vs-info__why') && p.querySelector('.vs-info__why').textContent}; })()")
+            pg.keyboard.press("Escape"); time.sleep(0.3); back = pg.evaluate("[document.getElementById('vs-info-pop').hidden || !document.getElementById('vs-info-pop').hasAttribute('data-open'), document.activeElement.matches(arguments_sel)]".replace("arguments_sel", repr(sel)))
+            ok = pop["vis"] and 5 < pop["txt"] < 260 and pop["dis"] and pop["why"] == "Docs arrive with the Inspector (session 2)" and back[0] and back[1]
+        check(f"info (i): {name} opens a short popover, Read docs disabled with its reason, Esc closes and returns focus", ok)
+    go(pg, "video", "voice")
+    for nm, js, sl in [("step row", "0", "#step-i"), ("footer", "0", "#ft-i"), ("connection chip", "document.querySelector('#chip').click()", "#cp [data-vs-info]"), ("+ menu", "document.querySelector('#plus-btn').click()", "#plus-pop [data-vs-info]"), ("switcher", "document.querySelector('#sw-btn').click()", ".sw-search [data-vs-info]"), ("palette", "Studio.openPalette()", "#st-pal [data-vs-info]"), ("Voice: heard back", "0", ".sp-sec [data-vs-info]"), ("Voice: paragraphs", "0", ".sp-rail__head [data-vs-info]")]:
+        info_check(nm, js, sl)
+        pg.evaluate("document.querySelectorAll('.vs-modal:not([hidden]) [data-vs-close]').forEach(b => b.click()); const p = document.querySelector('.vs-pop[data-open]'); if (p) { const t = document.querySelector('[data-vs-popover=\\''+p.id+'\\']'); t && t.click(); }"); pg.keyboard.press("Escape"); time.sleep(0.3)
+    go(pg, "video", "script"); info_check("Script: script text", "document.querySelector('body').click()", ".sp-sec [data-vs-info], .sp-rail__head [data-vs-info]")
+    go(pg, "home"); info_check("Home: card", "0", "#home-main [data-vs-info]")
+    go(pg, "video", "voice")
+    for w_ in (1100, 1440, 1920):
+        pg.set_viewport_size({"width": w_, "height": 1080 if w_ == 1920 else 900}); time.sleep(0.7); pg.focus("#ft-i"); pg.keyboard.press("Enter"); time.sleep(0.5); pg.mouse.move(2, 2); pg.screenshot(path=os.path.join(OUT, f"info_popover_{w_}.png")); pg.keyboard.press("Escape"); time.sleep(0.3)
+    pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
+    pg.evaluate("VS.docs['step-voice'] = '#docs-steps'"); go(pg, "video", "voice"); pg.focus("#step-i"); pg.keyboard.press("Enter"); time.sleep(0.3)
+    check("info (i): once VS.docs[id] is filled by the docs session, Read docs becomes a real link", pg.evaluate("(() => { const a = document.querySelector('#vs-info-pop .vs-info__f a'); return !!a && a.getAttribute('href') === '#docs-steps'; })()")); pg.keyboard.press("Escape"); pg.evaluate("delete VS.docs['step-voice']")
+    # toast watchdog: an ok toast is gone after its timeout even with the mouse parked
+    pg.evaluate("document.querySelectorAll('.vs-toast button[aria-label=Dismiss]').forEach(b => b.click())"); time.sleep(0.5); pg.mouse.move(700, 300); pg.evaluate("Studio.toast({kind: 'ok', text: 'Created EP99 with 2 paragraphs.'})"); time.sleep(0.5)
+    check("a success toast is shown", toasts(pg) == 1); pg.wait_for_timeout(7500); check("a success toast auto-dismisses (no stale 'Created EP..' toast)", toasts(pg) == 0)
+    pg.evaluate("Studio.toast({kind: 'error', text: 'Boom'})"); pg.wait_for_timeout(7500); check("an error toast persists until dismissed", toasts(pg) == 1); pg.evaluate("document.querySelectorAll('.vs-toast button[aria-label=Dismiss]').forEach(b => b.click())")
+    # automation: finishing the viewed step offers 'Continue to <next>' (here: Voice is already done, so the offer is made by completing audio on a fresh video)
+    ctx.close()
     # ------------------------------------------------------------------ first-run is on a separate empty server below. Connection: reconnecting -> stopped -> recover
     ctx.close()
     ctx, pg = newpage(b, fast=True, track=True); ready(pg); go(pg, "video", "voice"); time.sleep(0.5)
@@ -353,7 +403,7 @@ with sync_playwright() as pw:
     check("demo-script button is DISABLED with the reason 'available after the Script step is built'", demo_b["dis"] and "after the Script step is built" in demo_b["why"], str(demo_b))
     check("readiness: server connected, no voice yet, picture search on hold (no Wikimedia contact asked)", all(x in pg.evaluate("document.querySelector('#vs-layer .frs').innerText") for x in ("Server connected", "No voice yet", "Picture search", "On hold")) and "Wikimedia" not in pg.evaluate("document.querySelector('#vs-layer').innerText"))
     for w in (1100, 1440, 1920):
-        pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6); r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
+        pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.6); r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
         check(f"R1 first-run @{w}: no page scroll (page {r['page']}) and no stray scrollers {r['bad']}", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"]); check(f"R6 first-run @{w}: row gutters equal", abs(g["l"] - g["r"]) <= 2); shot(pg, "first_run", w)
     pg.set_viewport_size({"width": 1440, "height": 900}); pg.click("#fr-new"); time.sleep(1.2); check("first-run New video opens a blank Script step", view(pg) == {"page": "video", "step": "script"} and S2.dir is None)
     go(pg, "home"); pg.click("#fr-x"); time.sleep(0.5); check("Dismiss this guide leaves the normal Home", not vis(pg, ".fr") and pg.evaluate("localStorage.getItem('vs-firstrun-off')") == "1")
@@ -377,6 +427,9 @@ with sync_playwright() as pw:
     check("the countdown ticks down", c1 and c2 and int(c2.group(1)) * 60 + int(c2.group(2)) < int(c1.group(1)) * 60 + int(c1.group(2)), f"{msg2!r}")
     for w in (1100, 1440, 1920): shot(pg, "login_lockout", w)
     [time.sleep(0.5) for _ in range(40) if pg.evaluate("document.querySelector('#go').disabled")]; check("when the wait is over the button works again", not pg.evaluate("document.querySelector('#go').disabled"))
+    pg.fill("#u", "studio"); pg.fill("#p", "right-pw"); pg.click("#go"); pg.wait_for_url(f"http://127.0.0.1:{PORT + 2}/", timeout=8000); pg.wait_for_selector("#vs-shell", timeout=15000)
+    n_e2 = len(errors); pg.goto(f"http://127.0.0.1:{PORT + 2}/logout"); pg.wait_for_selector("#u"); del errors[n_e2:]; pg.route("**/login?**", lambda r: r.abort()); pg.fill("#u", "studio"); pg.fill("#p", "x"); pg.click("#go"); time.sleep(1.0)
+    m_ = pg.evaluate("document.querySelector('#msg').innerText"); check("D16 a login request that gets no answer does not claim anything about the server or Colab", "No answer" in m_ and "server" not in m_.lower() and "Colab" not in m_, m_); pg.unroute("**/login?**"); time.sleep(0.5)
     pg.fill("#u", "studio"); pg.fill("#p", "right-pw"); pg.click("#go"); pg.wait_for_url(f"http://127.0.0.1:{PORT + 2}/", timeout=8000); pg.wait_for_selector("#vs-shell", timeout=15000)
     check("the right password opens the studio", vis(pg, "#vs-shell"))
     n_err = len(errors); ctx.clear_cookies(); pg.wait_for_url("**/login**", timeout=15000); del errors[n_err:]        # Gradio logs its own 401 noise while the session is being dropped; check("health ok but the session is gone (401): the app goes back to /login instead of showing a dead page", "/login" in pg.url, pg.url); ctx.close()

@@ -42,3 +42,6 @@ Reads script drafts. Writes `script.txt`, `project.json` on Start.
 2. New video after another video exists starts empty.
 3. Footer never shows green Done on this step.
 4. beforeunload warning while Start is running.
+
+## Note (build session v3-01, user ruling 2026-12-04)
+Acceptance 3 is changed: on the Script step the footer DOES show a green "Done" once the video exists (Script done = the video exists). Before the video exists it reads "Ready", never "Done" (rule in `spec/00_shell.md`). Implemented in `studio/steps.py`; tested in `tests/test_steps.py` and `tests/playwright_shell3.py`.
