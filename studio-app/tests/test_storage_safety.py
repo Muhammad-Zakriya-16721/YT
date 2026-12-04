@@ -60,6 +60,8 @@ for pt in ARCH:
         pass
     storage.FAULT = None
     st = storage.state_of(d)
+    if pt in ("archive:after_project_removed", "archive:mid_removal"):
+        check(not os.path.exists(os.path.join(d, "project.json")) and st == "drive", f"{pt}: project.json goes FIRST, so a kill leaves a 'drive' video, never a 'local' one with half its files")
     # invariant: every file is either still here (exact) or on Drive (exact): nothing orphaned or lost
     mdr = storage.read_manifest(remote)
     for rel, sha in orig.items():
@@ -69,6 +71,8 @@ for pt in ARCH:
     check(mdr is None or (len(mdr["files"]) == len(orig) and not mdr.get("archived")), f"{pt}: Drive manifest (if written) lists ALL files and is honest")
     # the hub / manifest writer must never shrink the Drive manifest after a crash
     storage.recover(root, drive, d)
+    if pt == "archive:after_stub":
+        mm = storage.read_manifest(d); check(storage.state_of(d) == "local" and mm and not mm.get("archived") and len(mm["files"]) == len(orig), "after_stub: recovery makes the complete local video 'local' again with a full manifest")
     storage.manifest_writer(root)(d); hub = storage.SyncHub(root, drive)
     q = hub.queue_for(d)
     for f in storage.list_files(d): q.enqueue(f)
@@ -111,7 +115,8 @@ check(raises(storage.restore_video, root, os.path.join(T, "nope"), d), "restore 
 # Drive vanishes while copying: no local removal
 T2, root2, drive2 = new_env(); d2 = make_video(root2)
 def vanish(src, dst):
-    shutil.copy2(src, dst); os.remove(os.path.join(drive2, storage.SENTINEL))
+    shutil.copy2(src, dst)
+    if os.path.exists(os.path.join(drive2, storage.SENTINEL)): os.remove(os.path.join(drive2, storage.SENTINEL))
 e = raises(storage.archive_video, root2, drive2, d2, copy=vanish)
 check(e and os.path.isfile(os.path.join(d2, "project.json")), f"Drive disappears mid-archive: nothing removed ({e})")
 shutil.rmtree(T); shutil.rmtree(T2)
