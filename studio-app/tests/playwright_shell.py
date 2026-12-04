@@ -39,12 +39,12 @@ with sync_playwright() as pw:
     # empty Status strip must not take space
     check("empty status strip is collapsed", pg.evaluate("(() => { const e = document.querySelector('#status-strip'); return !e || e.offsetHeight === 0 })()"))
     # Home: a video is already open on the server, so the page starts on the tabs; the brand opens Home
-    pg.locator("#topbar .brand").click(); pg.wait_for_selector(".prow", timeout=10000); time.sleep(0.5)
-    check("Home lists both videos", pg.locator(".prow").count() == 2 and "The Pantheon dome" in pg.locator(".cont").inner_text())
+    pg.locator("#topbar .brand").click(); pg.wait_for_selector(".hp-row", timeout=10000); time.sleep(0.5)       # UPDATED in session 3: the legacy Home (.prow) was replaced by .hp-row
+    check("Home lists both videos", pg.locator(".hp-row").count() == 2 and "The Pantheon dome" in pg.locator(".cont").inner_text())
     check("Home hides the tab bar", not pg.locator("#main-tabs").is_visible())
     for w in (1100, 1440, 1920): pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6); verdict(pg, "home", w)
     pg.set_viewport_size({"width": 1440, "height": 900})
-    pg.locator(".prow", has_text="The Pantheon dome").click(); pg.wait_for_selector("#main-tabs", state="visible", timeout=10000); time.sleep(1.5)
+    pg.locator(".hp-row", has_text="The Pantheon dome").locator(".hp-open").click(); pg.wait_for_selector("#main-tabs", state="visible", timeout=10000); time.sleep(1.5)
     check("opening a project opens its step page and the project on the server", S.project["title"] == "The Pantheon dome" and pg.evaluate("Studio.view().page") == "video" and pg.locator("#main-tabs").is_visible())
     S.open_video("History", 1, "Aqueducts of Rome")
     for nm in ("Script", "Voices", "Subtitles", "Visuals", "Preview", "Package"):

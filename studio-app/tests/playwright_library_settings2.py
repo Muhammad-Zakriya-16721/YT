@@ -53,7 +53,7 @@ with sync_playwright() as pw:
     pg.route("**/gradio_api/**", lambda r: r.fulfill(status=502, content_type="text/html", body="<html>502 Bad Gateway</html>")); pg.click("#st-p-quiet", force=True); time.sleep(1.5)
     check("R20: when the server is not reachable the chip says 'Not saved: …' with Retry", chip(pg).startswith("Not saved: the server is not reachable") and "Retry" in chip(pg), chip(pg))
     check("R20: the browser warns before closing while a preference is unsent", pg.evaluate(BU) is True)
-    pg.unroute("**/gradio_api/**"); pg.wait_for_function("Studio.conn.state === 'connected'", timeout=30000); time.sleep(1.0); pg.click(".sh-retry"); time.sleep(2.5)
+    pg.unroute("**/gradio_api/**"); pg.wait_for_function("Studio.conn.state === 'connected'", timeout=30000); time.sleep(1.0); pg.click(".sh-retry") if pg.locator(".sh-retry").count() else None; time.sleep(2.5)       # session 3: whether the connection manager saw the outage (3 s threshold) decides if the automatic flush on reconnect already sent it; both paths must end Saved
     check("R20: Retry sends it; chip 'Saved hh:mm'; the warning is gone", re.fullmatch(r"Saved \d\d:\d\d", chip(pg)) is not None and H.prefs_get(S)["quiet"] is True and pg.evaluate(BU) is False, chip(pg))
     H.prefs_set(S, "quiet", False); pg.evaluate("Studio.prefs.quiet = false"); time.sleep(0.5)
     S.engine.sync = type("Q", (), {"state": "copying", "pending": ["a"]})(); pg.evaluate("Studio.refresh && Studio.refresh(true)"); time.sleep(3.5)

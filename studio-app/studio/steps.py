@@ -51,7 +51,7 @@ def derive(f):
         count["scenes"] = f"{r}/{b}"
         text["scenes"] = f"{r} of {b} beats have a visual"
         if b - r:
-            missing["scenes"].append({"text": f"{_plural(b - r, 'beat')} need a picture, clip or card", "step": "scenes"})
+            missing["scenes"].append({"text": f"{_plural(b - r, 'beat')} {'needs' if b - r == 1 else 'need'} a picture, clip or card", "step": "scenes"})
         if bl:
             missing["scenes"].append({"text": f"{_plural(bl, 'beat')} blocked", "step": "scenes"})
     else:
@@ -86,7 +86,8 @@ def derive(f):
             st = "progress"
         else:
             st = "todo"
-        steps.append({"key": k, "label": LABELS[k], "state": st, "unlocked": unlocked, "done": done[k], "count": count.get(k, ""), "reason": why})
+        steps.append({"key": k, "label": LABELS[k], "state": st, "unlocked": unlocked, "done": st == "done",           # ONE count rule: only a step that is really done counts (not a locked one, not a not-built one)
+                      "facts_done": done[k], "count": count.get(k, ""), "reason": why})
         if k not in NOT_BUILT and not done[k] and gate:
             gate, gate_name = False, k                  # the first built step that is not done holds back everything after it
     for i, s in enumerate(steps):

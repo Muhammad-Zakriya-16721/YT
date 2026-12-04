@@ -3,6 +3,7 @@
 Sections (subtitle_style, channel_look, render, scene_plan, package) live in <video>/sections.json; `script` lives in project.json.
 Anything the UI can set can be pasted as JSON through apply_paste(); docs() gives the AI instructions for a section.
 """
+import dataclasses
 import json
 import os
 import re
@@ -220,8 +221,15 @@ class Session:
 
     # ------------------------------------------------------------ visual plan -> scene plan
     def beats(self):
+        """Beats of the open video. split_beats (text preparation) is the costly part and several callers ask in a row (cards, beat states), so the result is kept per (texts, pronunciations)
+        and every caller gets its own copies (Beat is a mutable dataclass)."""
         self._need()
-        return beats_mod.split_beats([q["text"] for q in self.project["paragraphs"]], self.engine._pron())
+        texts, pron = [q["text"] for q in self.project["paragraphs"]], self.engine._pron()
+        key = (tuple(texts), tuple(sorted(pron.items())))
+        hit = getattr(self, "_beats_memo", None)
+        if hit is None or hit[0] != key:
+            hit = self._beats_memo = (key, beats_mod.split_beats(texts, pron))
+        return [dataclasses.replace(b) for b in hit[1]]
 
     def beats_table(self):
         return beats_mod.table(self.beats())

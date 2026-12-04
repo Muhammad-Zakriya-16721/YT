@@ -113,13 +113,15 @@ with sync_playwright() as pw:
     cnt = pg.evaluate("document.querySelector('#s-voice em').textContent"); ft = pg.evaluate("document.querySelector('#ft-1').textContent")
     nvoice = re.match(r"(\d+)/(\d+)", cnt); check("footer numbers equal row-2 count (one derived state)", nvoice and f"{nvoice.group(1)} of {nvoice.group(2)} clips ready" in ft, f"{cnt!r} / {ft!r}")
     check("done counter n/8 matches the derived state", pg.get_attribute("#stat", "aria-label") == "2 of 8 steps done", str(pg.get_attribute("#stat", "aria-label")))
-    st = pg.evaluate("[...document.querySelectorAll('#steps [data-step]')].map(e => [e.dataset.step, e.dataset.state, e.getAttribute('aria-disabled')])")
+    st = pg.evaluate("[...document.querySelectorAll('#steps [data-step]')].map(e => [e.dataset.step, e.dataset.state, /opens a preview/.test(e.getAttribute('aria-label')) ? 'true' : null])")       # UPDATED in session 3 (user-approved): locked tabs are not aria-disabled any more, their label says 'opens a preview'
     check("states: look/review not built, subtitles/render/package locked", dict((k, v) for k, v, _ in st) == {"script": "done", "voice": "done", "look": "notbuilt", "scenes": "todo", "subtitles": "locked", "review": "notbuilt", "render": "locked", "package": "locked"}, str(st))
-    check("locked tabs are aria-disabled, others not", [k for k, v, a in st if a == "true"] == ["subtitles", "review", "render", "package"], str(st))
+    check("locked tabs say 'opens a preview' (and are not aria-disabled), others do not", pg.evaluate("document.querySelectorAll('#steps [aria-disabled]').length") == 0 and [k for k, v, a in st if a == "true"] == ["subtitles", "review", "render", "package"], str(st))
     # ------------------------------------------------------------------ locked tab: click does nothing, keyboard can reach it, tooltip names what unlocks it
     pg.click("#s-subtitles", force=True); time.sleep(0.3)
-    check("clicking a locked tab does not move", view(pg)["step"] == "voice")
-    pg.focus("#s-subtitles"); tip = pg.get_attribute("#s-subtitles", "data-vs-tip"); check("locked tab is keyboard-focusable and its tooltip says what unlocks it", pg.evaluate("document.activeElement.id") == "s-subtitles" and tip == "Unlocks when Scenes is done", str(tip))
+    # UPDATED in session 3 (the user-approved locked-step Preview): a click on a locked tab now opens the read-only Preview of that step (no toast, no edit page); the rest of the suite continues from Voice
+    check("clicking a locked tab opens its read-only Preview", view(pg) == {"page": "video", "step": "subtitles", "preview": True} and "why it is locked" in pg.evaluate("document.querySelector('#vs-layer').innerText").lower(), str(view(pg)))
+    go(pg, "video", "voice")
+    pg.focus("#s-subtitles"); tip = pg.get_attribute("#s-subtitles", "data-vs-tip"); check("locked tab is keyboard-focusable and its tooltip says what unlocks it", pg.evaluate("document.activeElement.id") == "s-subtitles" and tip == "Unlocks when Scenes is done. Opens a preview.", str(tip))
     # ------------------------------------------------------------------ footer: Done/Missing/Next, blocked reason, Look passable
     check("footer Next on Voice (voice done) goes to Look and is enabled", not pg.evaluate("document.querySelector('#ft-next').disabled") and "Look" in pg.evaluate("document.querySelector('#ft-next-l').textContent"))
     pg.click("#ft-next"); time.sleep(0.5); check("Look placeholder page shows", view(pg)["step"] == "look" and "built in a later session" in pg.evaluate("document.querySelector('#vs-layer').innerText"))
@@ -160,13 +162,14 @@ with sync_playwright() as pw:
     go(pg, "video", "scenes"); pg.click("#sw-btn"); time.sleep(0.4); pg.click("#sw-list li[data-i] >> text=The Pantheon dome"); time.sleep(1.2)
     # B is far along: switching from A at Scenes lands on Scenes of B (unlocked there too)
     go(pg, "video", "render", True); time.sleep(0.4); pg.click("#sw-btn"); time.sleep(0.4); pg.click("#sw-list li[data-i] >> text=Aqueducts"); time.sleep(1.2)
-    check("switching to a video where the step is locked falls back to its current step", view(pg)["step"] == "scenes", str(view(pg)))
+    # UPDATED in session 3 (user-approved): the fallback when the step is locked in the target video is Video home (spec switcher_plus), not the current step
+    check("switching to a video where the step is locked falls back to its Video home", view(pg) == {"page": "video", "step": "home"}, str(view(pg)))
     # ------------------------------------------------------------------ new video: ALWAYS blank, from any page, empty Script step
     S_title_before = S.project["title"]
     go(pg, "home"); pg.click("#plus-btn"); time.sleep(0.4); pg.click("#mi-video"); time.sleep(1.5)
     check("Home -> New video opens a BLANK flow (the old 'opened Demo 2' bug)", S.dir is None and view(pg) == {"page": "video", "step": "script"}, f"{S.dir} {view(pg)}")
     check("blank Script step: create form, empty text, row 2 says New video + draft", vis(pg, "#sp-create") and pg.evaluate("document.querySelector('#sp-script textarea').value") == "" and pg.evaluate("document.querySelector('#vt-t').textContent") == "New video" and vis(pg, "#vt-draft"))
-    check("blank video: every later step is locked, hint bar shows the Script hint", pg.evaluate("[...document.querySelectorAll('#steps .s')].filter(e => e.getAttribute('aria-disabled') === 'true').length") == 7 and "Paste the script" in pg.evaluate("document.querySelector('#hint-t').textContent"))
+    check("blank video: every later step is locked, hint bar shows the Script hint", pg.evaluate("[...document.querySelectorAll('#steps .s')].filter(e => /opens a preview/.test(e.getAttribute('aria-label'))).length") == 7 and "Paste the script" in pg.evaluate("document.querySelector('#hint-t').textContent"))
     check("blank: footer primary is Start process", pg.evaluate("document.querySelector('#ft-next-l').textContent") == "Start process")
     shot3(pg, "script_blank")
     S.open_video("History", 1, "Aqueducts of Rome") if False else None
@@ -224,7 +227,7 @@ with sync_playwright() as pw:
             r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
             check(f"R1 {nm} @{w}: page never scrolls (page {r['page']}, x {r['pageX']}), no stray scrollers {r['bad']}", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"])
             check(f"R6 {nm} @{w}: row gutters equal (L {g['l']:.0f} / R {g['r']:.0f})", abs(g["l"] - g["r"]) <= 2)
-            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .pg > *, #vs-layer .lbs, #vs-layer .sts';
+            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .pg > *, #vs-layer .hp > *, #vs-layer .lbs, #vs-layer .sts';
               const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 40, sp = [...document.querySelectorAll('.sp-os > .sp-rail, .sp-os > .sp-main, .sp-os > .sp-panel')].filter(vis);
               const els = (sp.length && document.body.dataset.page === 'video' && ['script', 'voice'].includes(document.body.dataset.step)) ? sp : [...document.querySelectorAll(sel)].filter(vis);
               return {l: Math.min(...els.map(e => e.getBoundingClientRect().left)), r: vw - Math.max(...els.map(e => e.getBoundingClientRect().right)), n: els.length}; }""")
@@ -323,7 +326,7 @@ with sync_playwright() as pw:
         info_check(nm, js, sl)
         pg.evaluate("document.querySelectorAll('.vs-modal:not([hidden]) [data-vs-close]').forEach(b => b.click()); const p = document.querySelector('.vs-pop[data-open]'); if (p) { const t = document.querySelector('[data-vs-popover=\\''+p.id+'\\']'); t && t.click(); }"); pg.keyboard.press("Escape"); time.sleep(0.3)
     go(pg, "video", "script"); info_check("Script: script text", "document.querySelector('body').click()", ".sp-sec [data-vs-info], .sp-rail__head [data-vs-info]")
-    go(pg, "home"); info_check("Home: card", "0", "#home-main [data-vs-info]")
+    go(pg, "home"); info_check("Home: card", "0", "#hp-root [data-vs-info]")   # UPDATED in session 3: the legacy #home-main was replaced by #hp-root
     go(pg, "video", "voice")
     for w_ in (1100, 1440, 1920):
         pg.set_viewport_size({"width": w_, "height": 1080 if w_ == 1920 else 900}); time.sleep(0.7); pg.focus("#ft-i"); pg.keyboard.press("Enter"); time.sleep(0.5); pg.mouse.move(2, 2); pg.screenshot(path=os.path.join(OUT, f"info_popover_{w_}.png")); pg.keyboard.press("Escape"); time.sleep(0.3)
@@ -398,7 +401,8 @@ with sync_playwright() as pw:
     root2 = tempfile.mkdtemp(); S2, demo2 = A.launch(root2, mk, prevent_thread_lock=True, server_port=PORT + 1, quiet=True)
     ctx, pg = newpage(b); ready(pg, f"http://127.0.0.1:{PORT + 1}")
     check("empty studio: Home shows the first-run guide, no row 2, no footer", view(pg)["page"] == "home" and vis(pg, "#vs-layer") and "Make your first video" in pg.evaluate("document.querySelector('#vs-layer').innerText") and not vis(pg, "#row2") and not vis(pg, "#vs-foot"))
-    check("first run lists the 8 steps with time estimates", pg.evaluate("document.querySelectorAll('#vs-layer .fr li').length") == 8 and "2 min" in pg.evaluate("document.querySelector('#vs-layer .fr li').innerText"))
+    # UPDATED in session 3 (user rule: NO time estimates anywhere): the guide lists the 8 steps without minutes
+    check("first run lists the 8 steps, no time estimates", pg.evaluate("document.querySelectorAll('#vs-layer .fr li').length") == 8 and not re.search(r"\d+\s*min", pg.evaluate("document.querySelector('#vs-layer .fr').innerText")))
     demo_b = pg.evaluate("(() => { const b = document.querySelector('#fr-demo'); return {dis: b.disabled, why: document.getElementById(b.getAttribute('aria-describedby')).innerText}; })()")
     check("demo-script button is DISABLED with the reason 'available after the Script step is built'", demo_b["dis"] and "after the Script step is built" in demo_b["why"], str(demo_b))
     check("readiness: server connected, no voice yet, picture search on hold (no Wikimedia contact asked)", all(x in pg.evaluate("document.querySelector('#vs-layer .frs').innerText") for x in ("Server connected", "No voice yet", "Picture search", "On hold")) and "Wikimedia" not in pg.evaluate("document.querySelector('#vs-layer').innerText"))

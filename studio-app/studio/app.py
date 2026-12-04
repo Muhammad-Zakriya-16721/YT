@@ -271,5 +271,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, **kw):
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
     kw.setdefault("ssr_mode", False)                                   # the Node SSR proxy sits in front of the gate otherwise
     kw["app_kwargs"] = {**(kw.get("app_kwargs") or {}), **gate.app_kwargs(*(login or (None, None)))}
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + home_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

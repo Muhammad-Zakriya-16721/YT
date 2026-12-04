@@ -71,4 +71,11 @@ fd = T.facts_disk(S.dir)
 for k in ("exists", "paras", "audio_ok", "style_applied", "rendered", "beats"):
     assert fd[k] == T.facts_open(S)[k], (k, fd[k], T.facts_open(S)[k])
 assert fd["approx"] is True and T.facts_disk(os.path.join(root, "nope")) == T.BLANK
+# copy: singular / plural agree ('1 beat needs', '3 beats need')
+m1 = [x["text"] for x in T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 3, "beats_ready": 2})["steps"][3]["footer"]["missing"]]
+m3 = [x["text"] for x in T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 3, "beats_ready": 0})["steps"][3]["footer"]["missing"]]
+assert m1 == ["1 beat needs a picture, clip or card"] and m3 == ["3 beats need a picture, clip or card"], (m1, m3)
+# ONE count rule: only a step that is really done counts; a locked step with 'done' facts and the not-built steps never do
+d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 3, "beats_ready": 1, "style_applied": True, "rendered": True})
+assert d["done_n"] == 2 and [s["done"] for s in d["steps"]] == [True, True, False, False, False, False, False, False], [s["done"] for s in d["steps"]]
 print("test_steps OK")
