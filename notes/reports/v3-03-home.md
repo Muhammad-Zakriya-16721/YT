@@ -8,3 +8,27 @@
 7. UNTESTED on real Colab (all of it: share link, tunnel, real Drive mtimes for the closed-video cache); Voices count and Narrator use real data only when voices exist; archive search untouched (disabled).
 8. QUESTIONS: AskUserQuestion was available. USER-approved: omit no-data items, Home scope (no destructive actions), Done filter, Preview + Video-home fallback. Answered by MAIN (user can override): Video-settings handling, sort "status". MAIN-relayed scope: storage chip slot + disabled Archive.
 9. SUGGESTIONS: notes/suggestions/home.md (12 items; #8 steps.py counts locked steps as done; #9 aria-disabled locked tabs are clickable). Questions: notes/questions/home.md.
+
+## Feature check (MAIN request, notes/FEATURE_CHECKLIST_V3.md A-D). Evidence: `tests/playwright_home_features.py` 36/36, `tests/playwright_home.py` 152/152, `tests/test_home_*.py`.
+| Item | Status | Evidence |
+|---|---|---|
+| C1 lists: 0 / 1 / 100 videos, 2 channels, long, unicode/RTL, duplicate titles, corrupted project.json, missing files | VERIFIED | features test (0: first-run guide then one sentence; 1: row + Continue; 100: playwright_home) |
+| C1 folder without project.json | GAP | silently not listed (no error row); test documents it |
+| C2 counts equal in Home row / Video home / frame n/8 / row-2 counts in 6 states | VERIFIED | playwright_home (5 videos, + `test_home_consistency` 5 states open and on disk); footer shares the same derive() (shell3 checks footer vs row 2) |
+| C3 Continue goes to the right step and names the next thing | VERIFIED | playwright_home. "Blocked video goes to Video home": NOT BUILT (Continue always opens the current step; the blocker is named on the card) |
+| C4 New video/short always blank; N, Shift N from Home and Video home | VERIFIED | both tests |
+| C5 search, filter counts, sort; `/`, Up/Down/Enter; focus ring; sort + filter remembered over F5 | VERIFIED (filter persistence added now) | features test. Search TEXT is not remembered (by design). `Del` key: NOT BUILT (delete moved to Storage 19) |
+| C6 hints only for the open video | VERIFIED | playwright_home (A's hint absent on B) |
+| C7 locked Preview: read-only, no inputs, zero state-changing calls, steps 3..8 at 3 widths, keyboard | VERIFIED for steps subtitles/review/render/package (the only locked ones in the fixture; look/review are never locked) | request log: ops only `poll`, functions `act`/`video`/`state` (reads); folder bytes unchanged |
+| C8 storage chip placeholders, Archive disabled with reason | VERIFIED (layout, reason). Not wired by design | playwright_home |
+| C9 stopped server: controls disabled with reason, no polling, search still works | VERIFIED | playwright_home. "Cached list": the list stays as last drawn; a fresh load while stopped is not cached (UNVERIFIED) |
+| C10 switch video while a job runs | UNVERIFIED (my fixture could not keep a job running); folder renamed under the app: VERIFIED no crash (poll/Home); deleting the folder: UNVERIFIED |
+| C11 perf: 100 videos | VERIFIED 254 ms cold (limit 300, tight), 5 ms warm (mtime cache) | /tmp perf run + test_home_api cache test |
+| D keys / (i) + Read docs / reduced motion / R1 / R6 / no native dialogs | VERIFIED | playwright_home. `?` overlay opens from Video home. Contrast, screen-reader pass: UNVERIFIED (labels present, no audit) |
+| D secrets in logs/shots | VERIFIED by inspection: no email/contact used; fixture has no settings.json |
+| A1 edit -> file -> when -> Drive | INVENTORY: script text/paragraph/audio/heard-marks, sections (style, render, plans), review flags, media prefs, rights, candidates: atomic write at once + `_enq` (Drive). Inspector history/applied: atomic, NOT queued to Drive (known). Presets/defaults/ui_prefs (`shared/`): atomic, not per video. Hint dismissed, Home sort/filter, first-run flag: browser localStorage only (never on disk/Drive). Last-opened step: NOT stored |
+| A2 kill-test, truncated project.json | VERIFIED | SIGKILL right after set_section: reopened has the change; truncated project.json -> "cannot be read" row, raw file byte-identical |
+| A3 Saved chip truth, A4 two tabs/rapid edits, A6 fake Drive failing | UNVERIFIED (not touched by Home; chip is session 1 `Studio.save`) |
+| A5 F5 restores same video, step, paragraph | BROKEN-by-design GAP: same video yes, but F5 lands on the video's CURRENT step (verified: on Voice with current=Scenes -> lands on Scenes), paragraph not restored. Needs a stored last-opened step (suggestion 13) |
+| B1 export/import inventory | INVENTORY (code grep, not clicked): episode.wav/.mp3 and words.json/preview.html/subtitles are written into the video folder (no download button found); visual_plan "Download current JSON" (old Scenes page); Inspector preset export/import (browser download); `store.export_project/import_project` exist, reachable only via "Paste JSON". No whole-video zip, no Files list, no copy path, no open-on-Drive: GAPS for MAIN/user. Nothing built here |
+| B2 click-through, B3 round trip | UNVERIFIED (not done: out of the Home paths; no new export built) |

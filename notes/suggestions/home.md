@@ -11,3 +11,8 @@
 10. **Server cache for closed videos** is mtime-based (5 ms vs 244 ms for 100 videos). If Drive sync touches mtimes often the cache just misses; fine.
 11. **Sort 'recent' follows the file mtime, so merely opening a video can touch it** (project save on open). A stored `last_opened/edited` field would be steadier. Cost: S. Where: `store.py`.
 12. **Home empty-state after the first-run guide is dismissed** is one sentence; the guide could be re-opened from the empty state. Cost: S.
+13. **F5 / reconnect lands on the video's current step, not where the user was** (evidence: features run, on Voice with current=Scenes -> Scenes). Fix: store `last_view` (step, paragraph) in `script_ui.json` or localStorage per video and use it in `shell.js start()`. Cost: S. Risk: stale step if it became locked (fall back to Video home).
+14. **Folder without project.json is invisible** on Home (a half-copied or Drive-restoring video would vanish). Option: list it as an "Incomplete" row. Cost: S, `home_api.list_projects`.
+15. **Home list when the server is stopped is only what was last drawn**; a reload while stopped shows an empty list. Option: cache the last list in localStorage. Cost: S.
+16. **Continue for a blocked video** (checklist C3) opens the current step; spec wants Video home with the reason. Needs a rule for what "blocked" means (a step in attention?). Ask the user.
+17. **Per-video export gaps** (see report table B): no per-file download or zip, no Files list, no copy path. For MAIN/user.

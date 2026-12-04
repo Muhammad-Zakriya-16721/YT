@@ -14,6 +14,7 @@ const STORAGE = {local: {word: 'Local', icon: 'disk', tone: 'neutral'}, drive: {
 const CONN = {connected: ['ok', 'Server running'], reconnecting: ['warn', 'Reconnecting'], stopped: ['warn', 'Server stopped'], offline: ['warn', 'No internet']};
 let H = null, V = null, vSig = '', vFor = null, voices = null, loadFail = false, filter = '', flt = 'all', sel = 0, animate = false, lastHtml = '', menuTrigger = null, lastKind = '';
 let sort = store.get('vs-home-sort'); if (!SORTS[sort]) sort = 'recent';
+if (['all', 'active', 'done'].includes(store.get('vs-home-flt'))) flt = store.get('vs-home-flt');
 let hSig = '';
 const icons = () => {
   const I = U().ICON;
@@ -212,7 +213,7 @@ Studio.pageWire = (l) => {
   });
   ['pointerdown', 'focusin', 'mouseover'].forEach(ev => l.addEventListener(ev, e => { const b = e.target.closest && e.target.closest('[data-menu]'); if (b && l.contains(b)) prepMenu(b); }));
   l.addEventListener('input', e => { if (e.target.id === 'hp-q') { filter = e.target.value; sel = 0; paintHome(); } });
-  l.addEventListener('vs:change', e => { const t = e.target; if (t.id === 'hp-flt') { flt = e.detail.value; sel = 0; paintHome(); } else if (t.id === 'hp-sort') { sort = e.detail.value; store.set('vs-home-sort', sort); paintHome(); } });
+  l.addEventListener('vs:change', e => { const t = e.target; if (t.id === 'hp-flt') { flt = e.detail.value; store.set('vs-home-flt', flt); sel = 0; paintHome(); } else if (t.id === 'hp-sort') { sort = e.detail.value; store.set('vs-home-sort', sort); paintHome(); } });
   l.addEventListener('keydown', e => {
     const o = e.target.closest && e.target.closest('.hp-open'); if (!o || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
     const bs = [...l.querySelectorAll('.hp-open')], i = bs.indexOf(o), n = bs[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (!n) return; e.preventDefault();
