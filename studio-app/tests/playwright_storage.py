@@ -75,11 +75,11 @@ with sync_playwright() as pw:
     check("archived row keeps its progress counts (same chip as before)", "In progress" in txt(pg, row(pg, V1) + " .stc") or "Done" in txt(pg, row(pg, V1) + " .stc"), txt(pg, row(pg, V1) + " .stc"))
     shot(pg, "home-archived-1440")
     # ---------------------------------------------------------------- Show archived pref: server-side, survives F5 with localStorage wiped
-    pg.click("label.hp-sa"); time.sleep(0.8)
+    pg.click("label:has(#hp-sa)"); time.sleep(0.8)
     check("Show archived OFF hides the archived row", not vis(pg, row(pg, V1)) and vis(pg, row(pg, V2)))
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.state && Studio.state()"); time.sleep(1.5); go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.6)
     check("the choice came back from the server after F5 (localStorage cleared)", not vis(pg, row(pg, V1)) and not pg.evaluate("document.getElementById('hp-sa').checked"))
-    pg.click("label.hp-sa"); time.sleep(0.8); check("Show archived ON lists it again", vis(pg, row(pg, V1)))
+    pg.click("label:has(#hp-sa)"); time.sleep(0.8); check("Show archived ON lists it again", vis(pg, row(pg, V1)))
     # ---------------------------------------------------------------- lazy restore on open: progress, cancel, retry
     SLOW["d"] = 0.5
     pg.click(row(pg, V1) + " .hp-open"); time.sleep(0.8)
@@ -98,6 +98,14 @@ with sync_playwright() as pw:
     check("duplicate dialog says what is copied and what is not", "not" in txt(pg, "#sto-dup") and pg.evaluate("document.getElementById('sto-dup-t').value") == "Copy of The Pantheon dome")
     pg.click("#sto-dup-go"); time.sleep(1.5)
     check("duplicate: a new blank video appears (text only, no audio files)", len(pg.query_selector_all(".hp-row")) == 4 and not any(f.endswith(".wav") for _, _, fs in os.walk(os.path.join(root, "channels", "History", "EP04_Copy_of_The_Pantheon_dome")) for f in fs))
+    # ---------------------------------------------------------------- Continue prefers the last-opened video, never a newer-looking Drive-only stub (MAIN verification #7)
+    sd = os.path.join(root, "channels", "Hist", "EP90_Stub"); os.makedirs(sd)
+    store.atomic_write_json(os.path.join(sd, "manifest.json"), {"format": 1, "title": "Far future stub", "channel": "Hist", "number": 90, "paras": 1, "bytes": 5, "summary": None, "written": "2099-01-01T00:00:00",
+                                                                 "files": [{"path": "project.json", "size": 1, "sha256": "0" * 64}], "archived": True})
+    go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(1.0)
+    check("Continue shows the last-opened video, not the newest Drive-only stub", "Aqueducts of Rome" in txt(pg, ".cont h2") and "Far future stub" not in txt(pg, ".cont h2"), txt(pg, ".cont h2"))
+    check("the stub's time comes from its manifest (2099), not from 'Today <startup>'", "Today" not in txt(pg, row(pg, "Hist/EP90_Stub") + " .ed") if vis(pg, row(pg, "Hist/EP90_Stub")) else True, txt(pg, row(pg, "Hist/EP90_Stub") + " .ed"))
+    shutil.rmtree(sd)
     # ---------------------------------------------------------------- multi-select + soft delete + Undo + Recently deleted
     S.close_video() if S.dir else None; time.sleep(1.2)
     pg.click("#hp-selmode"); time.sleep(0.5)
@@ -115,6 +123,20 @@ with sync_playwright() as pw:
     shot(pg, "recently-deleted-1440")
     pg.click("#sto-trash [data-r]"); time.sleep(1.2); pg.keyboard.press("Escape"); time.sleep(0.4)
     check("Restore from Recently deleted puts it back", vis(pg, row(pg, "History/EP04_Copy_of_The_Pantheon_dome")))
+    # typed confirmation for Delete for good (the 30 days are shortened on the server side for the test)
+    pg.click(row(pg, "History/EP04_Copy_of_The_Pantheon_dome") + " .mn"); time.sleep(0.3); pg.click("#hp-menu [data-sto=delete]"); time.sleep(1.2)
+    idx = storage.trash_list(S.shared); idx[0]["purge_after"] = time.time() - 5; storage._trash_save(S.shared, idx)
+    pg.click("label:has(#hp-sd)"); time.sleep(0.8)
+    check("Show deleted lists the deleted video with Restore only (no Open)", vis(pg, ".hp-row.del") and "Copy of The Pantheon dome" in txt(pg, ".hp-row.del") and not pg.query_selector_all(".hp-row.del .hp-open"))
+    pg.click("label:has(#hp-sd)"); time.sleep(0.5); check("Show deleted OFF hides it again", not vis(pg, ".hp-row.del"))
+    pg.click("#hp-trash"); time.sleep(0.8); pg.click("#sto-trash [data-p]"); time.sleep(0.4)
+    check("Delete for good asks to TYPE the word (not a second click): the button is disabled until DELETE is typed", pg.evaluate("document.getElementById('sto-pc-go').getAttribute('aria-disabled')") == "true" and vis(pg, "#sto-pc"))
+    pg.fill("#sto-pc", "delete me"); time.sleep(0.2); pg.click("#sto-pc-go", force=True); time.sleep(0.5)
+    check("a wrong word does nothing: the local copy is still there", os.path.isdir(os.path.join(root, ".trash", storage.trash_list(S.shared)[0]["local"])))
+    shot(pg, "delete-for-good-typed-1440")
+    pg.fill("#sto-pc", "DELETE"); time.sleep(0.2); pg.click("#sto-pc-go"); time.sleep(1.2)
+    check("typing DELETE removes the LOCAL copy only (Drive folder is not touched)", not storage.trash_list(S.shared) and not os.listdir(os.path.join(root, ".trash")))
+    pg.keyboard.press("Escape"); time.sleep(0.4)
     # ---------------------------------------------------------------- idle card
     clock[0] += 25 * 60; S._storage_cache = {}; S.idle.last = {}
     pg.evaluate("Studio.conn && Studio.conn.now && Studio.conn.now()"); time.sleep(3.5)
@@ -156,6 +178,7 @@ with sync_playwright() as pw:
     act(op="open", id=V2); pg.evaluate("Studio.openVideo && Studio.openVideo('%s','home')" % V2); time.sleep(2.0); pg.wait_for_selector("#vh-files .sf-r", timeout=8000); time.sleep(0.5)
     files = pg.evaluate("[...document.querySelectorAll('#vh-files .sf-r:not(.gone) .sf-n')].map(e => e.textContent)")
     check("Files panel lists project.json, audio and more, with a Drive tick for each", "project.json" in files and any(f.startswith("audio/") for f in files) and len(pg.query_selector_all("#vh-files .sf-t")) >= len(files), str(files[:4]))
+    check("Files names are wrapped, never ellipsised (p01 / p02 / p03 differ at every width)", pg.evaluate("[...document.querySelectorAll('#vh-files .sf-n')].every(e => getComputedStyle(e).textOverflow !== 'ellipsis' && getComputedStyle(e).whiteSpace === 'normal')"))
     check("every icon in the Files panel is drawn", empty_icons(pg, "#vh-files") == 0, str(empty_icons(pg, "#vh-files")))
     check("files that do not exist yet say why (R18), e.g. subtitles / final render", "final.mp4" in txt(pg, "#vh-files") and "Render step" in txt(pg, "#vh-files"))
     with pg.expect_download(timeout=8000) as dl: pg.click("[data-fdl='project.json']")
@@ -179,6 +202,14 @@ with sync_playwright() as pw:
     other = os.path.join(root, "channels", V3); open(os.path.join(other, "other.txt"), "w").write("x"); SLOW["d"] = 2.0; hub.queue_for(other).enqueue("other.txt"); time.sleep(3.0)
     check("R20: files of ANOTHER (closed) video not on Drive also warn before leaving", pg.evaluate(BU) is True)
     hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0)
+    # ---------------------------------------------------------------- header never clips its actions when the chip shows 'n to Drive' (MAIN verification #6)
+    SLOW["d"] = 3.0; open(os.path.join(S.dir, "late2.txt"), "w").write("x"); S.engine._enqueue("late2.txt"); time.sleep(3.0)
+    for w in (1100, 1280, 1440, 1920):
+        pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6)
+        r = pg.evaluate("(() => { const q = id => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }; return {chip: document.getElementById('chip-t').textContent, paste: q('btn-paste'), help: q('btn-help') || q('btn-settings'), w: innerWidth, over: document.getElementById('vs-shell') ? document.getElementById('vs-shell').scrollWidth > innerWidth : false}; })()")
+        right = pg.evaluate("[...document.querySelectorAll('#vs-shell header button, #vs-shell .row1 button')].map(b => Math.round(b.getBoundingClientRect().right)).reduce((a, b) => Math.max(a, b), 0)")
+        check(f"{w}: header with '{r['chip']}' keeps every action inside the window (rightmost {right} <= {w})", right <= w and not r["over"], str(r))
+    hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0); pg.set_viewport_size({"width": 1440, "height": 900})
     # ---------------------------------------------------------------- R1 / R6 at 3 widths + screenshots
     for w, h in ((1100, 800), (1440, 900), (1920, 1080)):
         pg.set_viewport_size({"width": w, "height": h}); go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.6)

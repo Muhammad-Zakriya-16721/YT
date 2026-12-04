@@ -38,7 +38,7 @@ const strip = (p, big) => `<span class="hp-strip${big ? ' big' : ''}" role="img"
 const progChip = p => p.missing ? chipHtml('attn', 'No project file', 'bad') : p.broken ? chipHtml('attn', 'Unreadable', 'bad') : p.finished ? chipHtml('done', 'Done', 'ok') : p.attn ? chipHtml('attn', 'Needs attention', 'warn') : p.done_n || p.steps.some(s => s.state === 'progress') ? chipHtml('progress', 'In progress', 'warn') : chipHtml('todo', 'Not started', 'neutral');
 const info = (t, d) => VS.infoBtn(t, d);
 const showArch = () => !(Studio.prefs && Studio.prefs.show_archived === false);
-let selMode = false; const picked = new Set();
+let selMode = false; const picked = new Set(); let showDel = store.get('vs-home-showdel') === '1';
 function visible() {
   const q = filter.trim().toLowerCase();
   let l = (H ? H.projects : []).filter(p => (showArch() || (p.storage !== 'drive' && p.storage !== 'restoring')) && (flt === 'all' || (flt === 'done') === p.finished) && (!q || (p.title + ' ' + p.channel + ' ' + p.status).toLowerCase().includes(q)));
@@ -67,11 +67,16 @@ function listHtml() {
   const l = visible();
   if (!l.length) return `<div class="empty-s" role="status"><p>${H.projects.length ? 'No video matches. Clear the search or the filter.' : 'No videos yet. Start one with New video.'}</p></div>`;
   sel = Math.max(0, Math.min(sel, l.length - 1));
-  return `<ul class="hp-rows" aria-label="All videos">${l.map((p, i) => rowHtml(p, i, i === sel ? 0 : -1)).join('')}</ul>`;
+  return `<ul class="hp-rows" aria-label="All videos">${l.map((p, i) => rowHtml(p, i, i === sel ? 0 : -1)).join('')}</ul>` + delHtml();
+}
+function delHtml() {
+  const d = (H && H.deleted) || []; if (!showDel) return '';
+  return `<div class="vs-cap sec" style="margin-top:18px">Deleted ${info('Deleted videos wait here for 30 days and can only be restored. Nothing on Drive is deleted by the app.', 'recently-deleted')}</div>` + (d.length ? `<ul class="hp-rows del" aria-label="Deleted videos">${d.map(x => `<li class="hp-row del" data-id="${esc(x.id)}"><div class="t"><b class="dt">${esc(x.title)}</b><small>${esc(x.channel)} · deleted ${esc(x.edited)}${x.purged ? '. Local copy removed, the files are still on Drive' : ''}</small></div>${chipHtml('', 'Deleted', 'neutral', U().xi('trash', 12))}<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-undel="${esc(x.id)}" aria-label="Restore ${esc(x.title)}">Restore</button></li>`).join('')}</ul>` : '<div class="empty-s" role="status"><p>Nothing deleted.</p></div>');
 }
 function contHtml() {
   if (!H || !H.projects.length) return '';
-  const p = H.projects.slice().sort((a, b) => b.mtime - a.mtime)[0];
+  const byTime = H.projects.slice().sort((a, b) => b.mtime - a.mtime), lo = H.last_opened && H.projects.find(x => x.id === H.last_opened);
+  const p = lo || byTime.find(x => x.storage !== 'drive' && x.storage !== 'restoring') || byTime[0];       // what you worked on last; a Drive-only stub only when it IS the last one you opened
   return `<section class="cont" aria-label="Continue where you left off"><div class="cmain"><div class="vs-cap sec">Continue where you left off ${info('Opens your most recent video at the step you left. The line under the title is the exact next thing to do.', 'home-continue')}</div>
     <h2>${esc(p.title)}</h2><p>${esc(p.status)}</p>${p.broken ? '' : strip(p, true) + `<ol class="hp-lab" aria-hidden="true">${p.steps.map(s => `<li${s.key === p.step ? ' data-cur' : ''}>${esc(s.label)}</li>`).join('')}</ol>`}</div>
     <div class="cact"><button class="vs-btn vs-btn--primary" type="button" data-cont="${esc(p.id)}" data-step="${p.step}">Continue: ${esc(p.step_label)} ${U().xi('next', 14)}</button><button class="vs-btn vs-btn--ghost" type="button" data-cont-home="${esc(p.id)}">Open video home</button></div></section>`;
@@ -86,7 +91,7 @@ function homeHtml() {
     <div class="vs-select" data-vs="select" id="hp-sort" data-placeholder="Sort"><span class="vs-select__label">Sort</span><button class="vs-select__btn" type="button" aria-label="Sort videos"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${Object.entries(SORTS).map(([k, l]) => `<div role="option" data-value="${k}" data-label="${l}"${k === sort ? ' data-selected' : ''}>${l}</div>`).join('')}</div></div>
     ${info('Search filters by title, channel and status text. Sort is remembered. Done means every step that is built is done. Select lets you archive or delete several videos at once. Deleted videos are kept 30 days.', 'home-search')}</div></div><div id="hp-bulk">${bulkHtml()}</div>
     <div id="hp-cont">${contHtml()}</div>
-    <div class="hp-lh"><div class="vs-cap sec">All videos ${info('Each strip shows the 8 steps: filled = done, partly filled clay = in progress, hatched = needs attention, outline = not started or locked, dotted = not built yet. Hover a segment for its name and what is missing. Click it to open that step.', 'home-strip')}</div><div class="hp-lt">    <label class="hp-sa" data-vs-tip="List videos that are on Drive only"><span>Show archived</span><span class="vs-switch"><input type="checkbox" role="switch" id="hp-sa" ${showArch() ? 'checked' : ''} aria-label="Show archived videos"><span class="vs-switch__track"><i></i></span></span></label>    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="hp-selmode" aria-pressed="${selMode}" aria-label="${selMode ? 'Done selecting' : 'Select videos'}" data-vs-tip="Select several videos to archive or delete">${U().xi('check', 14)}<span>${selMode ? 'Done selecting' : 'Select'}</span></button>    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="hp-trash" aria-label="Recently deleted" data-vs-tip="Recently deleted: kept 30 days">${U().xi('trash', 14)}<span>Recently deleted</span></button></div></div>
+    <div class="hp-lh"><div class="vs-cap sec">All videos ${info('Each strip shows the 8 steps: filled = done, partly filled clay = in progress, hatched = needs attention, outline = not started or locked, dotted = not built yet. Hover a segment for its name and what is missing. Click it to open that step.', 'home-strip')}</div><div class="hp-lt">    <label class="hp-sa" data-vs-tip="List deleted videos (they offer Restore only)"><span>Show deleted</span><span class="vs-switch"><input type="checkbox" role="switch" id="hp-sd" ${showDel ? 'checked' : ''} aria-label="Show deleted videos"><span class="vs-switch__track"><i></i></span></span></label><label class="hp-sa" data-vs-tip="List videos that are on Drive only"><span>Show archived</span><span class="vs-switch"><input type="checkbox" role="switch" id="hp-sa" ${showArch() ? 'checked' : ''} aria-label="Show archived videos"><span class="vs-switch__track"><i></i></span></span></label>    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="hp-selmode" aria-pressed="${selMode}" aria-label="${selMode ? 'Done selecting' : 'Select videos'}" data-vs-tip="Select several videos to archive or delete">${U().xi('check', 14)}<span>${selMode ? 'Done selecting' : 'Select'}</span></button>    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="hp-trash" aria-label="Recently deleted" data-vs-tip="Recently deleted: kept 30 days">${U().xi('trash', 14)}<span>Recently deleted</span></button></div></div>
     <div id="hp-l">${listHtml()}</div>
     <p class="hp-key"><span><kbd>/</kbd> search</span><span><kbd>N</kbd> new video</span><span><kbd>Up</kbd><kbd>Down</kbd> select</span><span><kbd>Enter</kbd> open</span></p></main>
     <aside class="hps" aria-label="Start and studio"><div class="grp"><div class="vs-cap sec">Start something ${info('A new video or short always starts empty on the Script step. Nothing of another video is kept.', 'home-new')}</div>
@@ -221,6 +226,7 @@ Studio.pageWire = (l) => {
     if ((b = cl('[data-open]'))) { const p = H && H.projects.find(x => x.id === b.dataset.open); openAt(b.dataset.open, p ? p.step : null); return; }
     if ((b = cl('[data-bulk]'))) { if (b.getAttribute('aria-disabled') === 'true') return; const ids = [...picked], t = ids.map(i => (H.projects.find(x => x.id === i) || {}).title || i);
       if (b.dataset.bulk === 'clear') { selMode = false; picked.clear(); paintHome(); } else if (b.dataset.bulk === 'delete') { Studio.storage.remove(ids, t).then(() => { picked.clear(); load(); }); } else if (b.dataset.bulk === 'archive') { bulkArchive(ids); } return; }
+    if ((b = cl('[data-undel]'))) { VS.busy(b, true); Studio.ui.act({op: 'sto_undo_delete', id: b.dataset.undel}).then(r => { VS.busy(b, false); if (r.ok) { Studio.toast({kind: 'ok', title: 'Restored', text: 'It is back in your list.'}); load(); } else Studio.toast({kind: 'error', title: 'Not restored', text: r.error}); }).catch(() => { VS.busy(b, false); Studio.toast({kind: 'error', title: 'Not restored', text: 'The app did not answer.'}); }); return; }
     if (cl('#hp-selmode')) { selMode = !selMode; if (!selMode) picked.clear(); hSig = ''; paintHome(); return; }
     if (cl('#hp-trash')) { Studio.storage && Studio.storage.trash(); return; }
     if (cl('[data-new-short]')) { Studio.newVideo('short'); return; }
@@ -233,7 +239,7 @@ Studio.pageWire = (l) => {
   });
   ['pointerdown', 'focusin', 'mouseover'].forEach(ev => l.addEventListener(ev, e => { const b = e.target.closest && e.target.closest('[data-menu]'); if (b && l.contains(b)) prepMenu(b); }));
   l.addEventListener('input', e => { if (e.target.id === 'hp-q') { filter = e.target.value; sel = 0; paintHome(); } });
-  l.addEventListener('change', e => { const t = e.target; if (t.id === 'hp-sa') { Studio.setPref('show_archived', t.checked); paintHome(); } else if (t.dataset && t.dataset.pick) { t.checked ? picked.add(t.dataset.pick) : picked.delete(t.dataset.pick); paintHome(); } });
+  l.addEventListener('change', e => { const t = e.target; if (t.id === 'hp-sa') { Studio.setPref('show_archived', t.checked); paintHome(); } else if (t.id === 'hp-sd') { showDel = t.checked; store.set('vs-home-showdel', showDel ? '1' : '0'); hSig = ''; paintHome(); } else if (t.dataset && t.dataset.pick) { t.checked ? picked.add(t.dataset.pick) : picked.delete(t.dataset.pick); paintHome(); } });
   l.addEventListener('vs:change', e => { const t = e.target; if (t.id === 'hp-flt') { flt = e.detail.value; store.set('vs-home-flt', flt); sel = 0; paintHome(); } else if (t.id === 'hp-sort') { sort = e.detail.value; store.set('vs-home-sort', sort); paintHome(); } });
   l.addEventListener('keydown', e => {
     const o = e.target.closest && e.target.closest('.hp-open'); if (!o || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;

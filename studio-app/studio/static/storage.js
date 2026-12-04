@@ -66,16 +66,20 @@ ST.menuAction = (what, p) => { if (what === 'archive') ST.archive(p); else if (w
 
 // ---- Recently deleted
 ST.trash = async () => {
-  const m = dlg('sto-trash', 'Recently deleted', `<h3>Recently deleted ${VS.infoBtn('Deleted videos are kept for 30 days. Restore puts one back. After 30 days you can remove the local copy for good; the app never deletes anything on Drive.', 'recently-deleted')}</h3><div id="sto-trash-b" role="status"><div class="vs-skel" style="height:44px"></div></div><p class="msg" role="alert" hidden></p><div class="acts"><button class="vs-btn vs-btn--ghost" type="button" data-vs-close>Close</button></div>`);
+  const m = dlg('sto-trash', 'Recently deleted', `<h3>Recently deleted ${VS.infoBtn('Deleted videos are kept for 30 days. Restore puts one back. After 30 days you can remove the local copy for good (you type DELETE). The app never deletes anything on Drive: a video whose local copy was removed stays listed here and can still be restored from Drive.', 'recently-deleted')}</h3><div id="sto-trash-b" role="status"><div class="vs-skel" style="height:44px"></div></div><p class="msg" role="alert" hidden></p><div class="acts"><button class="vs-btn vs-btn--ghost" type="button" data-vs-close>Close</button></div>`);
   VS.open(m, document.activeElement);
   const draw = async () => {
     const r = await call({op: 'sto_state'}, m); if (!r.ok) { m.querySelector('#sto-trash-b').innerHTML = '<p class="note">Could not load the list.</p>'; return; }
     const b = m.querySelector('#sto-trash-b'), now = Date.now() / 1000;
-    b.innerHTML = r.trash.length ? `<ul class="trl">${r.trash.map(i => { const left = Math.ceil((i.purge_after - now) / 86400); return `<li><span><b>${esc(i.title)}</b><small>${esc(i.channel)} · ${left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'can be removed for good'}</small></span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-r="${esc(i.id)}">Restore</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-p="${esc(i.id)}"${left > 0 ? ` aria-disabled="true" data-vs-tip="Kept 30 days. Available after the days are over."` : ''}>Delete for good</button></li>`; }).join('')}</ul>` : '<p class="note">Nothing was deleted. Deleted videos wait here for 30 days.</p>';
+    b.innerHTML = r.trash.length ? `<ul class="trl">${r.trash.map(i => { const left = Math.ceil(((i.purge_after || 0) - now) / 86400), can = i.local && left <= 0; return `<li data-id="${esc(i.id)}"><span><b>${esc(i.title)}</b><small>${esc(i.channel)} · ${!i.local ? 'local copy removed, files still on Drive' : left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'can be removed for good'}</small></span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-r="${esc(i.id)}">Restore</button>${i.local ? `<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-p="${esc(i.id)}" data-t="${esc(i.title)}"${can ? '' : ' aria-disabled="true" data-vs-tip="Kept 30 days. Available after the days are over."'}>Delete for good</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="note">Nothing was deleted. Deleted videos wait here for 30 days.</p>';
     b.querySelectorAll('[data-r]').forEach(x => x.onclick = async () => { VS.busy(x, true); const u = await call({op: 'sto_undo_delete', id: x.dataset.r}, m); VS.busy(x, false); if (u.ok) { toast('ok', 'Restored'); document.dispatchEvent(new CustomEvent('studio:storage-changed')); draw(); } });
-    b.querySelectorAll('[data-p]').forEach(x => x.onclick = async () => { if (x.getAttribute('aria-disabled') === 'true') return; if (!confirmPurge(x)) return; });
+    b.querySelectorAll('[data-p]').forEach(x => x.onclick = () => { if (x.getAttribute('aria-disabled') === 'true') return; const li = x.closest('li'), id = x.dataset.p, t = x.dataset.t;
+      li.innerHTML = `<span style="flex:1"><b>Remove "${esc(t)}" from this runtime for good?</b><small>Type <b>DELETE</b> to confirm. The files on Drive are not touched.</small><div class="vs-field" style="margin-top:6px"><input class="vs-field__ctl" id="sto-pc" placeholder=" " autocomplete="off" aria-label="Type DELETE to confirm"><label class="vs-field__label" for="sto-pc">Type DELETE</label><i class="vs-field__line"></i></div></span><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="sto-pc-x">Cancel</button><button class="vs-btn vs-btn--primary vs-btn--sm" type="button" id="sto-pc-go" aria-disabled="true" data-vs-tip="Type DELETE first">Delete for good</button>`; VS.init(li);
+      const inp = li.querySelector('#sto-pc'), go = li.querySelector('#sto-pc-go'); inp.focus();
+      inp.addEventListener('input', () => { const ok = inp.value.trim() === 'DELETE'; go.setAttribute('aria-disabled', ok ? 'false' : 'true'); ok ? go.removeAttribute('aria-disabled') : 0; });
+      li.querySelector('#sto-pc-x').onclick = draw;
+      go.onclick = async () => { if (go.getAttribute('aria-disabled') === 'true') return; VS.busy(go, true); const u = await call({op: 'sto_purge', id, confirm: inp.value.trim()}, m); VS.busy(go, false); if (u.ok) { toast('ok', 'Local copy removed', 'The Drive folder was not touched.'); draw(); document.dispatchEvent(new CustomEvent('studio:storage-changed')); } }; });
   };
-  const confirmPurge = x => { const id = x.dataset.p; x.textContent = 'Really delete? Click again'; x.dataset.armed = '1'; x.onclick = async () => { const u = await call({op: 'sto_purge', id, confirm: true}, m); if (u.ok) { toast('ok', 'Local copy removed', 'The Drive folder was not touched.'); draw(); } }; return false; };
   draw();
 };
 
@@ -88,17 +92,18 @@ ST.restore = (id, then) => {
   const bar = m.querySelector('#sto-rest-bar'); VS.progress(bar, null); VS.open(m, document.activeElement); let stop = false;
   const title = () => ((window.Studio.homeTitle && Studio.homeTitle(id)) || id.split('/')[1].replace(/_/g, ' '));
   m.querySelector('#sto-rest-h').textContent = `Restoring ${title()}…`;
-  const fail = t => { VS.progress(bar, 0); bar.dataset.tone = ''; note(m, t, 1); m.querySelector('#sto-rest-r').hidden = false; m.querySelector('#sto-rest-x').textContent = 'Close'; };
+  let lastFrac = 0;
+  const fail = t => { VS.progress(bar, lastFrac); bar.dataset.tone = 'bad'; note(m, t, 1); m.querySelector('#sto-rest-r').hidden = false; m.querySelector('#sto-rest-x').textContent = 'Close'; };
   const tick = async () => {
     if (stop) return; if (!up()) { note(m, 'The server is not reachable. The restore keeps running there; this window checks again when you are connected.', 1); setTimeout(tick, 2500); return; }
     const r = await act({op: 'sto_restore_status', id}).catch(() => null); if (stop) return;
     if (!r || !r.ok) { setTimeout(tick, 1500); return; }
     const s = r.status; if (!s) { fail('No restore is running for this video.'); return; }
     note(m, '');
-    if (s.state === 'running') { if (s.n) { VS.progress(bar, s.i / s.n); m.querySelector('#sto-rest-n').textContent = `${s.i} of ${s.n} files · ${Math.round(s.seconds)} s`; m.querySelector('#sto-rest-f').textContent = s.file || ''; } setTimeout(tick, 600); }
+    if (s.state === 'running') { if (s.n) { lastFrac = s.i / s.n; VS.progress(bar, lastFrac); m.querySelector('#sto-rest-n').textContent = `${s.i} of ${s.n} files · ${Math.round(s.seconds)} s`; m.querySelector('#sto-rest-f').textContent = s.file || ''; } setTimeout(tick, 600); }
     else if (s.state === 'done') { VS.progress(bar, 1); bar.dataset.tone = 'ok'; stop = true; m.querySelector('#sto-rest-n').textContent = `${s.n} of ${s.n} files · checked`; setTimeout(() => { VS.close(m); then && then(); }, 350); }
     else if (s.state === 'cancelled') fail('Restore stopped. The files copied so far are kept; Retry continues where it stopped.');
-    else fail(s.error || 'The restore failed.');
+    else { if (s.n) { lastFrac = s.i / s.n; m.querySelector('#sto-rest-n').textContent = `${s.i} of ${s.n} files copied before it stopped`; } fail(s.error || 'The restore failed.'); }
   };
   m.querySelector('#sto-rest-x').onclick = async () => { const b = m.querySelector('#sto-rest-x'); if (b.textContent === 'Close') { stop = true; VS.close(m); return; } b.disabled = true; await act({op: 'sto_restore_cancel', id}).catch(() => { }); b.disabled = false; };
   m.querySelector('#sto-rest-r').onclick = async () => { m.querySelector('#sto-rest-r').hidden = true; m.querySelector('#sto-rest-x').textContent = 'Cancel'; note(m, ''); VS.progress(bar, null); stop = false; const r = await act({op: 'sto_restore', id}).catch(() => ({ok: false, error: 'The app did not answer.'})); if (r.ok === false) { fail(r.error); return; } tick(); };

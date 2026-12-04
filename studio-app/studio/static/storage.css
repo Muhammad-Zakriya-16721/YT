@@ -57,3 +57,13 @@
 .stdlg .vs-working[hidden]{display:none}
 .hp-lh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.hp-lh .vs-cap{margin-bottom:0}
 .hp-lt{display:flex;align-items:center;gap:10px}
+/* v3-19 fixes after MAIN verification */
+.saved #chip-t{max-width:168px;overflow:hidden;text-overflow:ellipsis}                 /* the Drive count never pushes the header actions out of the row */
+.hp .cont h2,.hp-row .t b,.hp h1{overflow-wrap:anywhere}                                 /* a long folder name of an unreadable video wraps instead of overflowing */
+.sf-r{align-items:start}
+.sf-r .sf-n{overflow:visible;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}   /* tail of the name stays visible: p01 / p02 / p03 are different at every width */
+.sf-r.gone{grid-template-columns:1fr;gap:1px;opacity:.85}
+.sf-r.gone .sf-s{text-align:left;font:12px/1.35 var(--vs-ui);color:var(--vs-faint)}
+.sf-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 12px}
+.hp-row.del{grid-template-columns:minmax(0,1fr) auto auto}
+.stdlg .vs-progress[data-tone=bad] .vs-progress__fill{background:var(--vs-bad)}
