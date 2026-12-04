@@ -51,8 +51,8 @@ def projects(S, root):
     cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir and S.project else None
     rows = []
     for p in home_api.list_projects(root):
-        if p.get("broken"):
-            rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "step": "script", "state": "attn", "issues": 1, "label": "Unreadable", "running": False, "current": False})
+        if p.get("broken") or p.get("missing"):
+            rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "step": "script", "state": "attn", "issues": 1, "label": "No project file" if p.get("missing") else "Unreadable", "running": False, "current": False})
             continue
         d_ = os.path.join(root, "channels", p["id"])
         f = steps_mod.facts_open(S) if p["id"] == cur else steps_mod.facts_disk(d_)

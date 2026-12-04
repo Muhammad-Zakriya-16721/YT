@@ -67,6 +67,8 @@ def atomic_write_json(path, obj):
 def load_project(path):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    if not isinstance(data, dict):
+        raise ValueError("project file is not a project object")                 # valid JSON of another kind ('[]', '5'): was an AttributeError that crashed the Home list
     if data.get("schema", 0) > SCHEMA:
         raise ValueError(f"project file is from a newer version (schema {data['schema']})")
     return data

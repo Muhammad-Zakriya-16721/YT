@@ -16,3 +16,5 @@
 15. **Home list when the server is stopped is only what was last drawn**; a reload while stopped shows an empty list. Option: cache the last list in localStorage. Cost: S.
 16. **Continue for a blocked video** (checklist C3) opens the current step; spec wants Video home with the reason. Needs a rule for what "blocked" means (a step in attention?). Ask the user.
 17. **Per-video export gaps** (see report table B): no per-file download or zip, no Files list, no copy path. For MAIN/user.
+18. **Cold Home list is 554 ms for 100 videos** now that closed videos are exact (goal 300). Options: compute the changed/first N rows first and stream the rest, or keep a per-video derived-state file written when the video is saved (then Home reads one small file). Cost: M. Where: `home_api._derived_closed`.
+19. **Suggestions 8, 9, 13, 14 are fixed** (counter rule, tab semantics, F5 route, No-project-file row); 15 (list while stopped) and 16 (blocked Continue = current step, USER ruling) stay as noted.

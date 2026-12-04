@@ -35,9 +35,19 @@ for b in S.beats(): S.set_beat_card(b.id, "c", "text")                          
 S.set_section("subtitle_style", spec.SubtitleStyle())                                                     # 4
 open(os.path.join(S.dir, "draft.mp4"), "w").close()                                                       # 5 (every built step done)
 S.new_video("H", 5, "Stale clip", TXT, None); voice(S); json.dump({"stale": {"0": 1}}, open(os.path.join(S.dir, "script_ui.json"), "w"))
+S.new_video("H", 6, "Stale beat", TXT, None); voice(S)
+for b in S.beats(): S.set_beat_card(b.id, "c", "text")
+S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close()        # every built step done ...
+sp6 = os.path.join(S.dir, "sections.json")
+S.close_video()
+sec = json.load(open(sp6)); sec["visual_plan"]["beats"][0]["sha"] = sec["visual_plan"]["beats"][1]["sha"]; json.dump(sec, open(sp6, "w"))          # ... then the script text under one beat changes: its card is stale (blocked), Scenes needs attention
+S.new_video("H", 7, "Locked but done flags", TXT, None); voice(S)
+S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close()        # style + render exist although Scenes is not done: locked steps must not count
+S.new_video("H", 8, "Missing audio files", TXT, None); voice(S)
+for f in os.listdir(os.path.join(S.dir, "audio"))[:1]: os.remove(os.path.join(S.dir, "audio", f))
 S.close_video()
 disk = {p["id"]: p for p in H.state(S, root)["projects"]}                                                   # nothing open: every row is read from files
-assert len(disk) == 5 and not any(p["current"] for p in disk.values())
+assert len(disk) == 8 and not any(p["current"] for p in disk.values())
 seen = set()
 for pid, dp in disk.items():
     ch, v = pid.split("/"); proj = json.load(open(os.path.join(root, "channels", ch, v, "project.json")))
@@ -50,6 +60,11 @@ for pid, dp in disk.items():
     assert row["step"] == frame["current"] == dp["step"] and row["status"] == dp["status"], (row["status"], dp["status"])
     seen.add(frame["done_n"])
 assert seen == {1, 2, 5}, seen
+# EXACT, not approximate: a video that is only on disk is derived by the same function on the same facts as the open one (state, counts, status line, done count)
+assert not any(p["approx"] for p in disk.values())
+st6, st7 = disk["H/EP06_Stale_beat"], disk["H/EP07_Locked_but_done_flags"]
+assert st6["steps"][3]["state"] == "attn" and st6["done_n"] == 2 and not st6["finished"] and st6["step"] == "scenes", (st6["steps"][3], st6["done_n"])       # Scenes needs attention, nothing after it counts
+assert st7["done_n"] == 2 and [s["state"] for s in st7["steps"]][4:] == ["locked", "notbuilt", "locked", "locked"], (st7["done_n"], [s["state"] for s in st7["steps"]])  # ONE count rule: locked steps never count as done
 assert disk["H/EP04_All_scenes"]["finished"] and disk["H/EP04_All_scenes"]["done_n"] == 5 and not disk["H/EP02_Voiced"]["finished"]
 assert disk["H/EP05_Stale_clip"]["attn"] and [s["state"] for s in disk["H/EP05_Stale_clip"]["steps"]][1] == "attn"
 print("test_home_consistency OK", sorted(seen))

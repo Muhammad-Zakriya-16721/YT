@@ -23,6 +23,7 @@ for ch, n, t in [("Other channel", 20, long_t), ("Other channel", 21, "Ünïcöd
 S.close_video()
 base = os.path.join(root, "channels")
 os.makedirs(os.path.join(base, "History", "EP90_no_project_json"))                                         # a folder without project.json
+os.makedirs(os.path.join(base, "History", "EP92_json_list")); open(os.path.join(base, "History", "EP92_json_list", "project.json"), "w").write("[]")      # valid JSON that is not an object
 bad = os.path.join(base, "History", "EP91_corrupt"); os.makedirs(bad); open(os.path.join(bad, "project.json"), "w").write('{"title": "Half writ')
 raw_before = open(os.path.join(bad, "project.json")).read()
 vm = [d for d in os.listdir(os.path.join(base, "History")) if d.startswith("EP02_")][0]                      # Pantheon: delete its audio files behind the app's back (missing files)
@@ -33,9 +34,12 @@ check(f"perf: Home list API for {len(st['projects'])} videos cold = {cold:.0f} m
 t0 = time.time(); H.state(S, root); warm = (time.time() - t0) * 1000; check(f"perf: second call is served from the cache ({warm:.1f} ms): no per-row heavy file reads on every poll", warm < 50)
 titles = [p["title"] for p in st["projects"]]
 check("list: 2 channels, unicode/RTL, very long and duplicate titles all listed", long_t in titles and "Ünïcödé — 水道橋 — عنوان عربي" in titles and titles.count("The Pantheon dome") == 3 and len({p["channel"] for p in st["projects"]}) >= 3, str(len(titles)))
-cr = [p for p in st["projects"] if p.get("broken")]
+cr = [p for p in st["projects"] if p.get("broken") and "EP91_corrupt" in p["id"]]
 check("list: corrupted project.json -> an honest 'cannot be read' row, raw file untouched", len(cr) == 1 and cr[0]["status"] == "This project file cannot be read" and open(os.path.join(bad, "project.json")).read() == raw_before)
-check("list: a folder without project.json is NOT listed (GAP: no error row for it)", not any("no_project_json" in p["id"] for p in st["projects"]))
+nj = [p for p in st["projects"] if "no_project_json" in p["id"]]
+check("list: a folder without project.json is a 'No project file' row (user ruling), nothing written there", len(nj) == 1 and nj[0]["status"] == "No project file in this folder" and os.listdir(os.path.join(base, "History", "EP90_no_project_json")) == [])
+jl = [p for p in st["projects"] if "json_list" in p["id"]]
+check("list: project.json = '[]' is a corrupt row (it used to crash the list)", len(jl) == 1 and jl[0]["broken"] and open(os.path.join(base, "History", "EP92_json_list", "project.json")).read() == "[]")
 pm = [p for p in st["projects"] if p["id"].endswith(vm)][0]
 check("missing files: Pantheon with deleted audio is re-derived (Voice no longer done), no crash", pm["steps"][1]["state"] in ("todo", "progress", "attn") and not pm["finished"], pm["status"])
 # kill-test: a separate process edits and is SIGKILLed right after the write returned; a new Session must see the edit
@@ -67,7 +71,12 @@ with sync_playwright() as pw:
     n = pg.evaluate("document.querySelectorAll('.hp-row').length"); check("Home renders a row for every listed video incl. the unreadable one", n == len(st["projects"]), f"{n}/{len(st['projects'])}")
     ov = pg.evaluate("[...document.querySelectorAll('.hp-row')].filter(r => r.scrollWidth > r.clientWidth + 1).length"); check("long and unicode titles do not overflow any row", ov == 0)
     check("unicode / RTL title is shown intact", "Ünïcödé — 水道橋" in pg.inner_text("#hp-l"))
-    check("the unreadable row says so and is not clickable into a crash", "cannot be read" in pg.inner_text("#hp-l"))
+    check("the unreadable row says so", "cannot be read" in pg.inner_text("#hp-l") and "No project file" in pg.inner_text("#hp-l"))
+    for nm_, want_ in (("EP91_corrupt", "cannot be read"), ("EP92_json_list", "cannot be read"), ("EP90_no_project_json", "no project file")):
+        pg.evaluate("document.querySelectorAll('.vs-toast button[aria-label*=lose], .vs-toast__b').forEach(b => b.click())")
+        pg.evaluate("(id) => document.querySelector('.hp-open[data-open=\"' + id + '\"]').click()", "History/" + nm_); time.sleep(1.2)
+        tt = pg.evaluate("[...document.querySelectorAll('.vs-toast')].map(t => t.textContent).join(' | ')")
+        check(f"clicking the {nm_} row shows a human sentence (no raw JSON error) and opens nothing", want_ in tt.lower() and not re.search(r"Expecting|JSON|Traceback|Error:", tt) and pg.evaluate("Studio.view().page") == "home", tt[:140])
     # F5 persistence of filter + sort
     pg.click("#hp-flt [data-value=active]"); time.sleep(0.3); pg.click("#hp-sort .vs-select__btn"); time.sleep(0.3); pg.click(".vs-list:not([hidden]) [data-value=name]"); time.sleep(0.4)
     pg.reload(); pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.ui && Studio.state()"); time.sleep(1.5); go("home"); pg.wait_for_selector(".hp-row")
@@ -101,7 +110,7 @@ with sync_playwright() as pw:
         p3.goto(f"http://127.0.0.1:{PORT + 1 + keep}"); p3.wait_for_selector("#vs-shell"); p3.wait_for_function("window.Studio && Studio.ui && Studio.state()"); time.sleep(2)
         if keep: p3.evaluate("Studio.go('home')"); time.sleep(1); check(f"{label}: one row, Continue card names it", p3.evaluate("document.querySelectorAll('.hp-row').length") == 1 and "Only one" in p3.inner_text(".cont"))
         else:
-            check(f"{label}: the first-run guide shows with a New video button", p3.evaluate("!!document.querySelector('#fr-new')"))
+            check(f"{label}: the first-run guide shows with a New video button and NO time estimates (user rule)", p3.evaluate("!!document.querySelector('#fr-new')") and not re.search(r"\d+\s*(min|minutes|h|hours)\b", p3.inner_text(".fr")), p3.inner_text(".fr")[:60])
             p3.click("#fr-x"); time.sleep(0.8); check(f"{label}: after dismissing the guide Home shows one honest sentence, no blank page", "No videos yet" in p3.inner_text("#hp-l"))
         c3.close()
     check("no page errors in the whole run", not errors, str(errors[:4]))

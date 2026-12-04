@@ -253,6 +253,7 @@ function go(page, step, o) {
     if (P && !P.open && step !== 'script' && !o.force) step = 'script';
   }
   const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true;
+  if (firstDone) { try { sessionStorage.setItem('vs-route', JSON.stringify({page, step: view.step, vid: (P && P.current) || null})); } catch (e) { /* private window */ } }          // F5 returns to this page
   document.body.dataset.page = page; document.body.dataset.step = view.step || ''; document.body.dataset.spMode = step === 'voice' ? 'voice' : 'script';
   document.body.classList.toggle('studio-home', page === 'home');
   const layer = layerFor();
@@ -282,12 +283,12 @@ function wireLayer() { if (Studio.pageWire && $d('vs-layer').querySelector('#hp-
 const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
 let ready = {voices: null};
 function firstRunHtml() {
-  const rows = [['Script', 'Paste the text; each paragraph gets a voice clip', '2 min'], ['Voice', 'Make and hear the clips', '10 min'], ['Look', 'Pick the picture style', '3 min'], ['Scenes', 'Add a picture, clip or card to every beat', '30 min'], ['Subtitles', 'Choose a style and check the words', '5 min'], ['Review', 'AI checks, then you check', '10 min'], ['Render', 'Draft, then final', '15 min'], ['Package', 'Title, description, credits', '5 min']];
+  const rows = [['Script', 'Paste the text; each paragraph gets a voice clip'], ['Voice', 'Make and hear the clips'], ['Look', 'Pick the picture style'], ['Scenes', 'Add a picture, clip or card to every beat'], ['Subtitles', 'Choose a style and check the words'], ['Review', 'AI checks, then you check'], ['Render', 'Draft, then final'], ['Package', 'Title, description, credits']];
   const v = ready.voices;
   const items = [['ok', 'Server connected', conn.state === 'connected' ? 'The studio server is answering' : 'Not reachable right now'], [v === null ? 'off' : v > 0 ? 'ok' : 'warn', v > 0 ? `${v} voice${v === 1 ? '' : 's'} saved` : 'No voice yet', v > 0 ? 'Ready for the Voice step' : 'Add one in Voices (a clean clip of 10 to 30 s)'], ['off', 'Picture search', 'On hold: your own pictures, clips and cards come first']];
   const gl = {ok: xi('done', 16), warn: xi('warn', 16), off: xi('dot', 16)};
   return `<div class="pg fr"><div class="main1"><div class="vs-cap">Welcome</div><h1>Make your first video</h1><p class="lead">Eight steps, one after another. The app tells you what is next at every step, and you can go back any time.</p>
-    <ol>${rows.map((r, i) => `<li><span class="n">${i + 1}</span><span><b>${r[0]}</b><small>${r[1]}</small></span><span class="m">${r[2]}</span></li>`).join('')}</ol>
+    <ol>${rows.map((r, i) => `<li><span class="n">${i + 1}</span><span><b>${r[0]}</b><small>${r[1]}</small></span></li>`).join('')}</ol>
     <div class="go"><button class="vs-btn vs-btn--primary" id="fr-new" type="button">${xi('plus', 14)}<span>New video</span></button>
       <button class="vs-btn vs-btn--secondary" id="fr-demo" type="button" disabled aria-describedby="fr-demo-why">Try the demo script</button><span class="sh-info__n" id="fr-demo-why" style="margin:0">Available after the Script step is built.</span>
       <button class="vs-btn vs-btn--ghost" id="fr-x" type="button" data-vs-offline-ok style="margin-left:auto">Dismiss this guide</button></div>
@@ -348,14 +349,15 @@ function drawRow2() {
   const d = P.steps, open = P.open; $d('step-i').setAttribute('data-vs-info', view.step === 'home' ? 'The overview of this video: the next best action, the 8 steps and what needs attention.' : STEP_INFO[view.step] || ''); $d('step-i').setAttribute('data-doc', view.step === 'home' ? 'video-home' : 'step-' + view.step); $d('vt-t').textContent = open ? P.title : 'New video'; $d('vt-draft').hidden = open;
   d.steps.forEach(s => {
     const b = $d('s-' + s.key), sel = view.step === s.key, lock = !s.unlocked;
-    const label = `${LAB[s.key]}${s.count ? ', ' + s.count : ''}, ${GW[s.state]}`;
+    const label = `${LAB[s.key]}${s.count ? ', ' + s.count : ''}, ${GW[s.state]}${lock ? ', opens a preview' : ''}`;
     const html = `${sg(s.state)}<span>${LAB[s.key]}</span>${s.count ? `<em class="mono">${esc(s.count)}</em>` : ''}`;
     if (b.dataset.k !== html) { b.innerHTML = html; b.dataset.k = html; if (s.state === 'done' && prevStates[s.key] && prevStates[s.key] !== 'done') { const g = b.querySelector('svg.g'); g && g.classList.add('is-new'); } }
     prevStates[s.key] = s.state;
     b.dataset.state = s.state; b.setAttribute('aria-selected', sel); b.setAttribute('aria-label', label); b.tabIndex = sel ? 0 : -1;
-    if (lock) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('data-vs-tip', s.reason || 'Locked'); } else { b.removeAttribute('aria-disabled'); if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', 'Built in a later session. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
+    b.removeAttribute('aria-disabled');          // a locked tab is not disabled: it opens the read-only Preview (its label says so)
+    if (lock) { b.setAttribute('data-vs-tip', (s.reason || 'Locked') + '. Opens a preview.'); } else { if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', 'Built in a later session. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
   });
-  $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b><span class="lg"> of ${d.total} done</span><span class="sm">/${d.total}</span>`; $d('stat').setAttribute('aria-label', `${d.done_n} of ${d.total} steps done`);
+  $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b><span class="lg"> of ${d.total} done</span><span class="sm">/${d.total}</span>`; $d('stat').setAttribute('aria-label', `${d.done_n} of ${d.total} steps done`); if (d.steps.some(x => x.state === 'notbuilt')) $d('stat').setAttribute('data-vs-tip', 'Look, Review and Package are not built yet, so this counter tops out at 5 for now.'); else $d('stat').removeAttribute('data-vs-tip');
   moveInd('st-ind', 'steps', $d('s-' + view.step));
 }
 // ---- hint bar (belongs to the video being shown; absent on offline pages)
@@ -477,7 +479,11 @@ async function refresh(full) {
 }
 let firstDone = false;
 function start() {
-  if (P.open) go('video', P.steps.current, {force: true}); else go('home');
+  let r = null; try { r = JSON.parse(sessionStorage.getItem('vs-route') || 'null'); } catch (e) { r = null; }          // F5 / reconnect: back to the page and step you were on (same video only)
+  const sameVid = !!r && (r.vid || null) === (P.current || null);
+  if (r && r.page !== 'video' && PAGES.some(p => p[0] === r.page)) go(r.page);
+  else if (r && r.page === 'video' && sameVid && (r.step === 'home' ? P.open : STEPKEYS.includes(r.step) && (P.open || r.step === 'script'))) go('video', r.step, {noFocus: true});
+  else if (P.open) go('video', P.steps.current, {force: true}); else go('home');
   act({op: 'voices'}).then(r => { ready.voices = r.n; }).catch(() => { }); loadProjects();
 }
 // ---- the Gradio status textbox (other tabs still write there): each new message becomes a toast

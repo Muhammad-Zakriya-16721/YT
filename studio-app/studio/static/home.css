@@ -134,3 +134,4 @@
 @media (prefers-reduced-motion:reduce){.hp-enter .hp-row,.hp-enter .cont{animation:none}.hp *{transition-duration:.01ms!important}.hp-seg:hover{transform:none}}
 :root[data-vs-motion=reduce] .hp-enter .hp-row,:root[data-vs-motion=reduce] .hp-enter .cont{animation:none}
 :root[data-vs-motion=reduce] .hp *{transition-duration:.01ms!important}
+@media (max-width:1700px){.hp-row{min-height:84px;box-sizing:border-box}}                                  /* rows whose status text wraps must not make a ragged list: one height for all */

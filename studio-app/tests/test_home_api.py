@@ -52,7 +52,7 @@ p = [x for x in H.state(S, root)["projects"] if x["id"].endswith("EP01_First_vid
 assert p["attn"] in (True, False)
 # closed videos are cached until one of their files changes (100 videos cost ~240 ms uncached): same signature = no re-read, a new render file = re-derived
 import os as _os
-calls = []; orig = T.facts_disk; T.facts_disk = lambda d, *a, **k: (calls.append(d), orig(d, *a, **k))[1]
+calls = []; orig = H.facts_closed; H.facts_closed = lambda r, d, *a, **k: (calls.append(d), orig(r, d, *a, **k))[1]
 try:
     H._CACHE.clear(); H.state(S, root); n1 = len(calls); H.state(S, root); assert len(calls) == n1 and n1 >= 1, (n1, len(calls))
     closed = [x for x in H.state(S, root)["projects"] if not x["current"]][0]
@@ -63,11 +63,23 @@ try:
     assert [s["state"] for s in [x for x in H.state(S, root)["projects"] if x["id"] == closed["id"]][0]["steps"]][6] == "locked"          # render still locked (earlier steps not done) but the file counted
     _os.remove(_os.path.join(root, "channels", ch, v, "draft.mp4"))
 finally:
-    T.facts_disk = orig
+    H.facts_closed = orig
 # a broken project file is listed as unreadable, not a crash
 bad = os.path.join(root, "channels", "History", "EP03_Broken"); os.makedirs(bad); open(os.path.join(bad, "project.json"), "w").write("{nope")
 br = [x for x in H.state(S, root)["projects"] if x.get("broken")]
 assert len(br) == 1 and br[0]["status"] == "This project file cannot be read" and br[0]["steps"] == [] and br[0]["attn"]
+# JSON that is valid but not an object ('[]', '5', 'null') is a broken row too (it used to crash the list), and a folder with no project.json is a 'No project file' row; neither is touched
+for nm, txt in (("EP04_List", "[]"), ("EP05_Number", "5"), ("EP06_Null", "null")):
+    dd = os.path.join(root, "channels", "History", nm); os.makedirs(dd); open(os.path.join(dd, "project.json"), "w").write(txt)
+os.makedirs(os.path.join(root, "channels", "History", "EP07_Empty_folder"))
+rows = {x["id"]: x for x in H.state(S, root)["projects"]}
+for nm in ("EP04_List", "EP05_Number", "EP06_Null"):
+    r = rows["History/" + nm]; assert r["broken"] and r["status"] == "This project file cannot be read" and not r["missing"], r
+    res = H.open_project(S, root, "History/" + nm); assert res["ok"] is False and "cannot be read" in res["error"] and "Expecting" not in res["error"] and "JSON" not in res["error"], res
+    assert open(os.path.join(root, "channels", "History", nm, "project.json")).read() in ("[]", "5", "null")
+r = rows["History/EP07_Empty_folder"]; assert r["missing"] and r["status"] == "No project file in this folder" and r["steps"] == [], r
+res = H.open_project(S, root, "History/EP07_Empty_folder"); assert res["ok"] is False and "no project file" in res["error"].lower(), res
+res = H.open_project(S, root, "History/EP03_Broken"); assert res["ok"] is False and "cannot be read" in res["error"] and "Expecting" not in res["error"], res
 # opening: only ids from the list are accepted (no path tricks)
 assert H.open_project(S, root, "../../etc") == {"ok": False, "error": "unknown project"}
 assert H.open_project(S, root, "History/EP01_First_video") == {"ok": True} and S.project["title"] == "First video"

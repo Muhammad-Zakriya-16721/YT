@@ -32,3 +32,18 @@
 | A5 F5 restores same video, step, paragraph | BROKEN-by-design GAP: same video yes, but F5 lands on the video's CURRENT step (verified: on Voice with current=Scenes -> lands on Scenes), paragraph not restored. Needs a stored last-opened step (suggestion 13) |
 | B1 export/import inventory | INVENTORY (code grep, not clicked): episode.wav/.mp3 and words.json/preview.html/subtitles are written into the video folder (no download button found); visual_plan "Download current JSON" (old Scenes page); Inspector preset export/import (browser download); `store.export_project/import_project` exist, reachable only via "Paste JSON". No whole-video zip, no Files list, no copy path, no open-on-Drive: GAPS for MAIN/user. Nothing built here |
 | B2 click-through, B3 round trip | UNVERIFIED (not done: out of the Home paths; no new export built) |
+
+## Fixes after MAIN independent verification (USER approved "fix all"; FEATURE_CHECKLIST_V3, R20, rule 0b). Head: `git log -1`.
+USER answers (AskUserQuestion): keep "n of 8" + note on the counter; show a "No project file" row; Continue always opens the current step.
+| # | Fix | Status + evidence |
+|---|---|---|
+| 1 | Closed-video rows EXACT: `home_api.facts_closed` runs the same `steps.facts_open` on a throw-away read-only Session (inert engine, writes nothing); cache keyed on stat of every file in the folder; file estimate only as flagged fallback ("estimated") | VERIFIED `test_home_consistency` (8 states incl. stale beat, locked-but-done, missing audio; disk == open for state, counts, status, done_n; `approx` false) + browser. Mutation (back to file estimate) killed. Cost: 100 videos cold 554 ms (goal 300 NOT met, warm 5 ms); only changed videos are recomputed |
+| 2 | ONE count rule: `done` = state is really done (locked and not-built never count; Package never auto); counter tooltip "Look, Review and Package are not built yet..." on frame + Video home | VERIFIED test_steps, consistency (S7: 2 not 4), browser; mutated killed |
+| 3 | F5 returns to the page/step you were on (sessionStorage route in `shell.js go()/start()`, same video only; locked -> Preview; Alt+Left/Right still work) | VERIFIED for voices, Voice, Video home, locked Preview, Home. Paragraph position NOT restored. Shell change is 2 small blocks |
+| 4 | Row 2: long title shortened, Advanced + n/8 never clip (`frame.css .vt` max-width) | VERIFIED 1100/1440/1920 (mutation killed at 1440/1920) |
+| 5 | `[]`/`5`/`null` project.json = corrupt row (`store.load_project` raises ValueError); folder without project.json = "No project file" row; clicking either shows a human sentence, nothing opened, files untouched | VERIFIED python + browser toasts |
+| 6 | "1 beat needs"; equal row heights (84 px up to 1700 px); first-run guide has no times | VERIFIED test_steps, browser at 3 widths; shell3 first-run test UPDATED |
+| 7 | Continue: current step (user ruling); card names the blocker; "Open video home" beside it | VERIFIED |
+| 9 | Locked tabs: no aria-disabled, label "..., locked, opens a preview", tooltip "... Opens a preview." | VERIFIED; shell3 tests UPDATED (explained in file) |
+Tests: run_all 66/66, playwright_home 174/174, home_features 40/40, shell3 298/298, inspector 162/162, shell/script/media/qol/qol_import/ui_a/fix/picks_bugs pass. 17 new mutations (7 python, 10 browser) all killed after two weak tests were strengthened (ragged-row test now measures all rows; first-run test needed a real mutant). Screenshots regenerated in studio-app/design_shots/v3-03/ (and viewed).
+STILL OPEN: perf cold 554 ms; switching video mid-generation UNVERIFIED; A3/A4/A6/B2/B3 not run; F5 does not restore the paragraph; no per-video export (GAPS for MAIN).

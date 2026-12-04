@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "design_shots", "v3-03"); os.makedirs(OUT, exist_ok=True)
 PORT = int(os.environ.get("VS_PORT", "7895")); URL = f"http://127.0.0.1:{PORT}"
-root, S = F.build(PORT, extra=95)
+root, S = F.build(PORT, extra=92)
 checks, errors = [], []
 
 
@@ -74,7 +74,7 @@ with sync_playwright() as pw:
     check("R9: every status chip has an svg glyph and a word", pg.evaluate("[...document.querySelectorAll('#hp-root .vs-chip')].every(c => c.querySelector('svg') && c.textContent.trim().length > 2)"))
     check("storage chip slot: every row shows 'Local'", pg.evaluate("[...document.querySelectorAll('.hp-row .sto .vs-chip')].every(c => c.textContent.trim() === 'Local')"))
     # ------------------------------------------------------------------ one derived state: Home counter == frame n of 8 == Video home == strip, for several fixture states
-    for title, vid in [("Aqueducts of Rome", "History/EP01_Aqueducts_of_Rome"), ("The Pantheon dome", None), ("Byzantine fire: what we know", None), ("Short: Concrete that heals", None), ("Roman roads: the 400,000 km myth", None)]:
+    for title, vid in [("Aqueducts of Rome", "History/EP01_Aqueducts_of_Rome"), ("The Pantheon dome", None), ("Byzantine fire: what we know", None), ("Short: Concrete that heals", None), ("Roman roads: the 400,000 km myth", None), ("Stale beat video", None), ("Locked but done flags", None), ("A very long title about aqueducts and arches and more arches and still more arches", None)]:
         go(pg, "home"); pg.wait_for_selector(".hp-row")
         done_home = pg.evaluate("(s) => [...document.querySelectorAll(s + ' .hp-seg')].filter(e => e.dataset.state === 'done').length", ROW(title))
         pg.click(ROW(title) + " .hp-open"); time.sleep(1.6)
@@ -85,6 +85,32 @@ with sync_playwright() as pw:
         row2 = pg.evaluate("[...document.querySelectorAll('#steps [data-step]')].map(e => { const c = e.querySelector('em'); return e.dataset.step + (c ? ' ' + c.textContent : ''); })")
         counts_ok = all(any(r.split()[0].capitalize() == st.split()[0] and (len(r.split()) < 2 or r.split()[1] in st) for st in steps_txt) for r in row2)
         check(f"Video home progress bar == frame n of 8 == Home, and its step counts equal row 2 for {title!r}", nv == n_frame and counts_ok, f"{nv} {steps_txt} {row2}")
+    # fix 1 + 2 (MAIN verification): a CLOSED video's row is exact (same function, same facts as after opening) and ONE count rule (locked / not-built steps never count)
+    go(pg, "home"); pg.wait_for_selector(".hp-row")
+    r6 = pg.evaluate("(t) => { const r = document.querySelector('.hp-row[data-title=\"' + t + '\"]'); return {st: [...r.querySelectorAll('.hp-seg')].map(e => e.dataset.state).join(), txt: r.querySelector('small').textContent}; }", "Stale beat video")
+    check("closed video with a stale beat: Home shows Scenes 'needs attention' and the exact blocker (not 'Scenes done')", r6["st"].split(",")[3] == "attn" and "Scenes:" in r6["txt"] and "estimated" not in r6["txt"], str(r6))
+    r7 = pg.evaluate("(t) => [...document.querySelector('.hp-row[data-title=\"' + t + '\"]').querySelectorAll('.hp-seg')].map(e => e.dataset.state).join()", "Locked but done flags")
+    check("locked steps are never drawn or counted as done (style + render files exist but Scenes is not done)", r7 == "done,done,notbuilt,todo,locked,notbuilt,locked,locked", r7)
+    pg.click(ROW("Stale beat video") + " .hp-open"); time.sleep(1.8)
+    check("row click on the stale-beat video lands on Scenes (the blocked step), counter 2 of 8 as on Home", view(pg)["step"] == "scenes" and stat(pg) == 2, f"{view(pg)} {stat(pg)}")
+    # fix 3: F5 returns to the page and step you were on
+    for pgname, st_ in [("voices", None), ("video", "voice"), ("video", "home"), ("video", "subtitles"), ("home", None)]:
+        go(pg, pgname, st_, 1.0); want = view(pg); pg.reload(); pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.ui && Studio.state()"); time.sleep(2.2)
+        check(f"F5 on {pgname}/{st_} returns to the same page ({want})", view(pg) == want, str(view(pg)))
+    go(pg, "video", "voice"); pg.keyboard.press("Alt+ArrowRight"); time.sleep(0.6); pg.keyboard.press("Alt+ArrowLeft"); time.sleep(0.6); check("Alt Right / Alt Left still work after the route change", view(pg)["step"] == "voice")
+    # fix 6: ragged rows (status text that wraps) and plural copy
+    for w in (1100, 1440, 1920):
+        pg.set_viewport_size({"width": w, "height": 900}); go(pg, "home", None, 0.8)
+        hs = pg.evaluate("[...document.querySelectorAll('.hp-row')].map(r => Math.round(r.getBoundingClientRect().height))")
+        check(f"rows have one height even when the status text wraps @{w} ({sorted(set(hs))})", len(set(hs)) == 1 or (w >= 1700 and max(hs) - min(hs) <= 1), str(hs))
+    pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.4)
+    # fix 4: the long title must not push 'Advanced' and the counter out of row 2
+    pg.evaluate("Studio.openVideo('History/EP08_A_very_long_title_about_aqueducts_and_arches_and_more_arches_and_still_more_arches')"); time.sleep(2.2)
+    for w in (1100, 1440, 1920):
+        pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.6); go(pg, "video", "voice", 0.6)
+        ex = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, q = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect().right : 0; }; return {vw, adv: q('#row2 .adv'), stat: q('#stat'), steps: q('#steps'), title: document.querySelector('#vt-t').scrollWidth > document.querySelector('#vt-t').clientWidth}; }""")
+        check(f"long title @{w}: Advanced and the n/8 counter stay inside the window and the title is shortened with an ellipsis", ex["adv"] <= ex["vw"] and ex["adv"] > 0 and ex["stat"] <= ex["vw"] and ex["title"], str(ex))
+    pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.4); pg.evaluate("Studio.openVideo('History/EP01_Aqueducts_of_Rome')"); time.sleep(2)
     # ------------------------------------------------------------------ Continue card and rows open at the right place
     go(pg, "home"); pg.wait_for_selector(".hp-row")
     ctitle = pg.inner_text(".cont h2").strip(); cb = pg.inner_text("[data-cont]").strip(); rowtxt = pg.get_attribute(ROW(ctitle) + " .hp-open", "aria-label"); cstep = pg.get_attribute("[data-cont]", "data-step")
@@ -137,6 +163,7 @@ with sync_playwright() as pw:
     check("Video home: title click in row 2 opens it; row 2 shown, hint bar and footer hidden (no step)", vis(pg, "#row2") and not vis(pg, "#hintbar") and not vis(pg, "#vs-foot"))
     pg.click("#s-voice"); time.sleep(0.8); pg.click("#vt-t"); time.sleep(0.8); check("clicking the video title opens Video home", view(pg) == {"page": "video", "step": "home"})
     check("Video home lists the 8 steps with real counts and the current one marked", pg.evaluate("document.querySelectorAll('.hp-st').length") == 8 and pg.evaluate("document.querySelectorAll('.hp-st[data-cur]').length") == 1)
+    check("the counter explains why it tops out (user ruling: keep 'n of 8' + a note) on the frame and on Video home", "not built yet" in (pg.get_attribute("#stat", "data-vs-tip") or "") and "not built yet" in (pg.get_attribute(".nba .num", "data-vs-tip") or "") and pg.get_attribute("#stat", "aria-label").endswith("of 8 steps done"))
     check("one primary button on Video home (R10)", pg.evaluate("document.querySelectorAll('#hp-root .vs-btn--primary').length") == 1)
     check("Video home: hints belong to this video (Scenes blocker) and name no other video", "3 beats need a picture" in pg.inner_text(".hints") and not re.search("Pantheon|Byzantine|Roman roads", pg.inner_text("#hp-root")))
     check("Search all missing is disabled with its reason (search on hold)", pg.evaluate("(() => { const b = [...document.querySelectorAll('.nba .vs-btn--secondary')].find(x => x.textContent.includes('Search all missing')); return !!b && b.disabled && /coming later/.test(b.dataset.vsTip); })()"))

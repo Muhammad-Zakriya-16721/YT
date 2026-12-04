@@ -4,20 +4,28 @@ from . import steps as steps_mod, store
 
 
 def list_projects(root):
+    """Every video folder under channels/<channel>/<folder>. Never raises for one bad folder: a project.json that cannot be read (half-written, not JSON, JSON that is not an object) is listed as 'broken',
+    a folder with no project.json at all as 'missing' (user ruling 2026-12-04: show a 'No project file' row). Nothing is read from or written to such folders beyond the file itself."""
     out = []
     base = os.path.join(root, "channels")
     for ch in sorted(os.listdir(base)) if os.path.isdir(base) else []:
         cdir = os.path.join(base, ch)
         for v in sorted(os.listdir(cdir)) if os.path.isdir(cdir) else []:
-            pj = os.path.join(cdir, v, "project.json")
+            vdir = os.path.join(cdir, v)
+            if not os.path.isdir(vdir):
+                continue
+            pj = os.path.join(vdir, "project.json")
             if not os.path.exists(pj):
+                out.append({"id": f"{ch}/{v}", "title": v, "channel": ch, "paras": 0, "mtime": os.path.getmtime(vdir), "missing": True})
                 continue
             try:
                 p = store.load_project(pj)
-            except (OSError, ValueError):
+                if not isinstance(p, dict) or not isinstance(p.get("paragraphs", []), list):
+                    raise ValueError("project.json is not a project object")
+            except (OSError, ValueError, UnicodeDecodeError):
                 out.append({"id": f"{ch}/{v}", "title": v, "channel": ch, "paras": 0, "mtime": os.path.getmtime(pj), "broken": True})
                 continue
-            mt = max([os.path.getmtime(pj)] + [os.path.getmtime(os.path.join(cdir, v, f)) for f in ("sections.json",) if os.path.exists(os.path.join(cdir, v, f))])
+            mt = max([os.path.getmtime(pj)] + [os.path.getmtime(os.path.join(vdir, f)) for f in ("sections.json",) if os.path.exists(os.path.join(vdir, f))])
             out.append({"id": f"{ch}/{v}", "title": p.get("title") or v, "channel": ch, "number": p.get("number"), "paras": len(p.get("paragraphs") or []), "mtime": mt})
     out.sort(key=lambda x: -x["mtime"])
     return out
@@ -51,27 +59,50 @@ def status_line(d):
 
 
 _CACHE = {}
-_WATCH = ("project.json", "sections.json", "script_ui.json") + steps_mod.RENDER_FILES
 
 
 def _sig(d):
-    """What a closed video's derived state depends on: its main files, the render files and the folders that hold audio. Same signature = same facts."""
+    """What a closed video's derived state depends on: stat (name, mtime, size) of every file in the folder and its sub-folders. Same signature = same state."""
     out = []
-    for n in _WATCH + ("", "audio"):
+    stack = [d]
+    while stack:
+        cur = stack.pop()
         try:
-            st = os.stat(os.path.join(d, n))
-            out.append((n, st.st_mtime_ns, st.st_size))
+            with os.scandir(cur) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            stack.append(e.path)
+                        else:
+                            st = e.stat(follow_symlinks=False)
+                            out.append((os.path.relpath(e.path, d), st.st_mtime_ns, st.st_size))
+                    except OSError:
+                        out.append((e.path, 0, 0))
         except OSError:
-            out.append((n, 0, 0))
-    return tuple(out)
+            pass
+    return tuple(sorted(out))
 
 
-def _derived_closed(d_):
+def facts_closed(root, d_):
+    """EXACT facts for a video that is not open: the same steps.facts_open on a throw-away read-only Session (an inert engine: it only scans files, it never generates and writes nothing),
+    so the row on Home is the state the frame will show after opening it. Falls back to the file-only estimate (flagged approx) if anything fails."""
+    try:
+        from .jobs import Engine
+        from .session import Session
+        proj = store.load_project(os.path.join(d_, "project.json"))
+        T = Session(root, lambda pr, dd: Engine(pr, dd, None, None, None))
+        T._attach(d_, proj)
+        return steps_mod.facts_open(T)
+    except Exception:
+        return steps_mod.facts_disk(d_)
+
+
+def _derived_closed(root, d_):
     key = _sig(d_)
     hit = _CACHE.get(d_)
     if hit and hit[0] == key:
         return hit[1], hit[2]
-    f = steps_mod.facts_disk(d_)
+    f = facts_closed(root, d_)
     d = steps_mod.derive(f)
     _CACHE[d_] = (key, d, f.get("approx", False))
     return d, f.get("approx", False)
@@ -84,7 +115,7 @@ def row(S, root, p, cur):
         f = steps_mod.facts_open(S)
         d, approx = steps_mod.derive(f), f.get("approx", False)
     else:
-        d, approx = _derived_closed(d_)                       # a video that is not open is read from its files, cached until a file changes (100 videos = 240 ms uncached)
+        d, approx = _derived_closed(root, d_)                       # a video that is not open: exact (same function as the open one), cached until a file in its folder changes
     st = [{"key": s["key"], "label": s["label"], "state": s["state"], "unlocked": s["unlocked"], "count": s["count"], "reason": s["reason"],
            "line": (s["footer"]["missing"][0]["text"] if s["footer"]["missing"] else s["footer"]["text"])} for s in d["steps"]]
     return {"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "edited": _when(p["mtime"]), "mtime": p["mtime"], "current": is_open,
@@ -96,21 +127,33 @@ def state(S, root):
     cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir and S.project else None
     rows = []
     for p in list_projects(root):
-        if p.get("broken"):
+        if p.get("broken") or p.get("missing"):
+            msg = "This project file cannot be read" if p.get("broken") else "No project file in this folder"
             rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": 0, "edited": _when(p["mtime"]), "mtime": p["mtime"], "current": False, "storage": "local", "broken": True,
-                         "steps": [], "done_n": 0, "total": len(steps_mod.STEPS), "step": "script", "step_label": "Script", "status": "This project file cannot be read", "issues": 1, "finished": False, "attn": True, "approx": False})
+                         "missing": bool(p.get("missing")), "steps": [], "done_n": 0, "total": len(steps_mod.STEPS), "step": "script", "step_label": "Script", "status": msg, "issues": 1, "finished": False,
+                         "attn": True, "approx": False})
             continue
         rows.append(row(S, root, p, cur))
     return {"open": bool(S.dir), "current": cur, "title": (S.project or {}).get("title") if S.dir else None, "projects": rows, "labels": steps_mod.LABELS, "total": len(steps_mod.STEPS)}
 
 
 def open_project(S, root, pid):
-    """pid is 'channel/folder' from list_projects only; anything else is refused."""
-    if pid not in {p["id"] for p in list_projects(root)}:
+    """pid is 'channel/folder' from list_projects only; anything else is refused. A project that cannot be read gets a human sentence (the raw JSON error is not shown)."""
+    found = {p["id"]: p for p in list_projects(root)}
+    if pid not in found:
         return {"ok": False, "error": "unknown project"}
+    if found[pid].get("missing"):
+        return {"ok": False, "error": "This folder has no project file (project.json). Nothing was changed. If it is still being copied from Drive, try again in a minute."}
+    if found[pid].get("broken"):
+        return {"ok": False, "error": "This project file cannot be read (it may be half-written or damaged). The folder was left exactly as it is; nothing was opened."}
     ch, v = pid.split("/", 1)
-    p = store.load_project(os.path.join(root, "channels", ch, v, "project.json"))
-    S.open_video(p["channel"], p["number"], p["title"])
+    try:
+        p = store.load_project(os.path.join(root, "channels", ch, v, "project.json"))
+        S.open_video(p["channel"], p["number"], p["title"])
+    except (ValueError, KeyError, TypeError, OSError) as e:
+        if isinstance(e, ValueError) and ("running" in str(e) or "busy" in str(e)):
+            return {"ok": False, "error": str(e)}
+        return {"ok": False, "error": "This project file cannot be read (it may be half-written or damaged). The folder was left exactly as it is; nothing was opened."}
     return {"ok": True}
 
 
