@@ -143,6 +143,8 @@ with sync_playwright() as pw:
         pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.7)
         r = pg.evaluate(R1_JS, ALLOWED); check(f"{w}: R1 the page never scrolls, only allowed columns (library)", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"] and r["layerOver"] <= 1, str(r))
         c = pg.evaluate(CONTENT_JS, ".lbs"); check(f"{w}: R6 equal margins (library)", abs(c["l"] - c["r"]) <= 1, str(c))
+        m = pg.evaluate("""() => { const col = document.querySelector('.lbm').getBoundingClientRect(), hs = [...document.querySelectorAll('.lbh > *, .lbf > *, .ft2 > *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().width > 2); return {l: Math.min(...hs.map(e => e.getBoundingClientRect().left)) - col.left, r: col.right - Math.max(...hs.map(e => e.getBoundingClientRect().right))}; }""")
+        check(f"{w}: R6 the main column's content has equal left and right padding (library)", abs(m["l"] - m["r"]) <= 1.5, str(m))
         n = pg.evaluate("document.querySelectorAll('#vs-layer .vs-btn--primary').length"); check(f"{w}: R10 exactly one primary in the content area (library)", n == 1, str(n))
     pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
     r2 = pg.evaluate("""(() => { const out = []; for (const sel of ['#lb-add', '#lbd-use', '.lbr [data-use]', '#lbd-set']) { const e = document.querySelector(sel); if (!e) continue; e.style.transition = 'none'; const cs = () => getComputedStyle(e).backgroundColor; const idle = cs(); e.classList.add('is-hover'); const hov = cs(); e.classList.remove('is-hover'); e.style.transition = ''; out.push([sel, idle, hov, getComputedStyle(e.closest('.lbd, .lbm')).backgroundColor]); } return out; })()""")
@@ -247,6 +249,8 @@ with sync_playwright() as pw:
         for w in (1100, 1440, 1920):
             pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.5)
             r = pg.evaluate(R1_JS, ALLOWED); c = pg.evaluate(CONTENT_JS, ".sts .sec"); e = pg.evaluate(EDGE_JS, ".sts")
+            mm = pg.evaluate("() => { const b = document.querySelector('#st-body').getBoundingClientRect(), s = document.querySelector('.sts .sec').getBoundingClientRect(); return {l: s.left - b.left, r: b.right - s.right}; }")
+            check(f"{sec} {w}: R6 the section is centred in its column (left == right)", abs(mm["l"] - mm["r"]) <= 1.5, str(mm))
             check(f"{sec} {w}: R1 no page scroll, R6 equal margins", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"] and r["layerOver"] <= 1 and abs(e["l"] - e["r"]) <= 1 and c["l"] > 0, f"{r} {c} {e}")
         n = pg.evaluate("document.querySelectorAll('#vs-layer .vs-btn--primary').length"); check(f"{sec}: R10 at most one primary in the content area", n <= 1, str(n))
         dis = pg.evaluate("[...document.querySelectorAll('#vs-layer [disabled]')].filter(e => !e.getAttribute('data-vs-tip') && !e.getAttribute('aria-describedby')).map(e => e.id || e.textContent.trim())"); check(f"{sec}: R18 disabled controls say why", not dis, str(dis))

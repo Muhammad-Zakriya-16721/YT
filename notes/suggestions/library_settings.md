@@ -21,3 +21,9 @@ Format: what / why / cost / risk / where. VERIFIED = seen in code or a browser r
 18. **Reserved Storage keys use the model kinds `voice`, `checker`, `aligner` (names from `models.Models` attributes: model, checker, aligner; UNVERIFIED that the Storage session keeps them).** `app_prefs.storage.*` is stored and read-only until then.
 19. **Inspector history of global sections lives in `shared/inspector/history/` (not in the Drive sync queue; shared is Drive already on Colab).** Fine; noted so nobody looks in a video folder.
 20. **Cards and Diagrams chips** are disabled with the reason; when sessions 10 and 11 land they need `library.KINDS` + a `kind` per item (their data is JSON, not a file: probably a different storage, not `library/files`).
+
+## Gaps found by the all-features check (2026-12-04)
+21. **GAP: compile-step credits omit user media.** `Session.compile_visuals` credits (`checks.credit_lines`) read the scene plan only; the Package description now includes Library credits (`credit_entries`) but the compile summary text does not. Cost S; where checks.py/session.py. Session 17 should verify `package_text()` end to end.
+22. **GAP: no Restore button** (only unzip + open is verified). **GAP: no kill -9 test run.** **GAP: 200-row Library UI untested in a browser; 500 MB upload untested.**
+23. **Shell: a stop/reconnect while on Settings can reload the page and land on the video step** (seen with a request abort; with 502 responses it stays). UNVERIFIED cause; Gradio reconnect behaviour.
+24. **Sort select wraps to a 2nd row at 1100 px** (cosmetic).
