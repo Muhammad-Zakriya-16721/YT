@@ -14,7 +14,7 @@ w(v + "cache/clip.mp4", b"cache"); w(v + ".tmp_x.json", "{}")
 w("channels/History/notes.txt", "no project here")                                                     # a loose file in the channel folder: not a video
 w("exports/old.zip", b"Z")                                                                             # never backed up (would grow with every export)
 w("library/index.json", '{"items":[]}', shared); w("library/files/L1_aa.png", b"L" * 700, shared); w("presets/subtitle_style/bold.json", "{}", shared); w("defaults/voice.json", "{}", shared)
-w("pronunciations.json", "{}", shared); w("library/prefs.json", '{"allowed_licences":[]}', shared)
+w("pronunciations.json", "{}", shared); w("library/.trash/L9/item.json", '{"deleted": true}', shared); w("library/prefs.json", '{"allowed_licences":[]}', shared)
 w(v + "settings.json", json.dumps({"wikimedia_contact": SECRET}))                                     # a stray settings.json inside a video folder must still be refused
 w("settings.json", json.dumps({"wikimedia_contact": SECRET}), shared); w("voices/narrator_v2/ref.wav", b"R" * 300, shared); w("ui_prefs.json", "{}", shared); w("cache/cmudict.dict", "x", shared)
 w("settings.json", json.dumps({"wikimedia_contact": SECRET}), root)                                      # also at the root
@@ -46,6 +46,7 @@ for n in names:
     assert not n.endswith("settings.json") and "voices/" not in n and "ui_prefs" not in n and "exports/" not in n and "/cache/" not in n and not n.endswith((".wav", ".mp4")) and "/." not in n, n
 assert {"channels/History/EP01_Aqueducts/project.json", "channels/History/EP01_Aqueducts/media/m1_ab12cd34.png", "shared/library/files/L1_aa.png", "shared/presets/subtitle_style/bold.json", "shared/defaults/voice.json", "shared/pronunciations.json", "shared/library/prefs.json"} <= set(names)
 assert "channels/History/EP01_Aqueducts/inspector/history/voice.json" in names
+assert not any(".trash" in n for n in names), "deleted library items (trash) must not be backed up"
 
 # audio + renders only when ticked; manifest lists them with their category
 s2 = build({"audio": True, "renders": True}); z2 = zipfile.ZipFile(s2["file"]); n2 = z2.namelist(); m2 = json.loads(z2.read("manifest.json"))

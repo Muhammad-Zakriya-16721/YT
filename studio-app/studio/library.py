@@ -36,12 +36,23 @@ def _index_path(shared):
 
 
 def _load(shared):
-    try:
-        with open(_index_path(shared), encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) and isinstance(d.get("items"), list) else {"next": 1, "items": []}
-    except (OSError, ValueError):
+    p = _index_path(shared)
+    if not os.path.exists(p):
         return {"next": 1, "items": []}
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict) and isinstance(d.get("items"), list):
+            return d
+        raise ValueError("not an index")
+    except (OSError, ValueError):
+        keep = p + ".damaged"                                         # never overwrite a damaged index with an empty one: keep the raw file and say so
+        try:
+            if not os.path.exists(keep):
+                shutil.copyfile(p, keep)
+        except OSError:
+            pass
+        raise LibraryError("The library index file is damaged, so the library is not shown. The raw file was kept as library/index.json.damaged; nothing was changed.")
 
 
 def _save(shared, d):

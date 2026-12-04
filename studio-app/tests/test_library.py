@@ -128,4 +128,9 @@ r = act(op="lib_beats"); assert r["ok"] and [b["id"] for b in r["beats"]] == [1,
 S.close_video(); r = act(op="lib_use", id="L3", beat=1); assert r["ok"] is False and "Open a video first" in r["error"]
 r = act(op="lib_list"); assert r["ok"] and r["open"] is False
 shutil.rmtree(up, ignore_errors=True)
+# ---- a damaged index is reported, the raw file is kept, nothing is overwritten (checklist A.2)
+bad_root = tempfile.mkdtemp(); os.makedirs(os.path.join(bad_root, "library")); open(os.path.join(bad_root, "library", "index.json"), "w").write('{"items": [')
+refused(lambda: L.list_items(bad_root, root), "damaged"); refused(lambda: L.add(bad_root, F.png(src, "z.png", s="90x90"), "z.png", ok()), "damaged")
+assert open(os.path.join(bad_root, "library", "index.json")).read() == '{"items": [' and open(os.path.join(bad_root, "library", "index.json.damaged")).read() == '{"items": ['
+r = H.act(S, bad_root, {"op": "lib_list"}) if False else None
 print("test_library OK")
