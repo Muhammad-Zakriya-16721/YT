@@ -76,10 +76,11 @@ function delHtml() {
 function contHtml() {
   if (!H || !H.projects.length) return '';
   const byTime = H.projects.slice().sort((a, b) => b.mtime - a.mtime), lo = H.last_opened && H.projects.find(x => x.id === H.last_opened);
-  const p = lo || byTime.find(x => x.storage !== 'drive' && x.storage !== 'restoring') || byTime[0];       // what you worked on last; a Drive-only stub only when it IS the last one you opened
+  const bad = x => x.broken || x.missing;
+  const p = (lo && !bad(lo) ? lo : null) || byTime.find(x => !bad(x) && x.storage !== 'drive' && x.storage !== 'restoring') || byTime.find(x => !bad(x)) || lo || byTime[0];       // what you worked on last; a Drive-only stub only when it IS the last one you opened
   return `<section class="cont" aria-label="Continue where you left off"><div class="cmain"><div class="vs-cap sec">Continue where you left off ${info('Opens your most recent video at the step you left. The line under the title is the exact next thing to do.', 'home-continue')}</div>
     <h2>${esc(p.title)}</h2><p>${esc(p.status)}</p>${p.broken ? '' : strip(p, true) + `<ol class="hp-lab" aria-hidden="true">${p.steps.map(s => `<li${s.key === p.step ? ' data-cur' : ''}>${esc(s.label)}</li>`).join('')}</ol>`}</div>
-    <div class="cact"><button class="vs-btn vs-btn--primary" type="button" data-cont="${esc(p.id)}" data-step="${p.step}">Continue: ${esc(p.step_label)} ${U().xi('next', 14)}</button><button class="vs-btn vs-btn--ghost" type="button" data-cont-home="${esc(p.id)}">Open video home</button></div></section>`;
+    <div class="cact">${bad(p) ? `<button class="vs-btn vs-btn--primary" type="button" disabled aria-disabled="true" data-vs-tip="${esc(p.status)}" aria-describedby="cont-why">Continue</button><small class="why" id="cont-why">${esc(p.status)}</small>` : `<button class="vs-btn vs-btn--primary" type="button" data-cont="${esc(p.id)}" data-step="${p.step}">Continue: ${esc(p.step_label)} ${U().xi('next', 14)}</button>`}<button class="vs-btn vs-btn--ghost" type="button" data-cont-home="${esc(p.id)}">Open video home</button></div></section>`;
 }
 function connHtml() { const [tone, w] = CONN[(Studio.conn && Studio.conn.state) || 'connected'] || CONN.connected; return `<div class="cn" data-tone="${tone}">${U().xi(tone === 'ok' ? 'done' : 'warn', 16)}<span><b>${w}</b></span></div>`; }
 const nVoices = () => voices == null ? 'Voices' : `${voices} voice${voices === 1 ? '' : 's'} saved`;

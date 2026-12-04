@@ -245,19 +245,24 @@
     }
    },
    "default": {
-    "auto_archive": "off",
+    "auto_archive": "ask",
     "video_idle_minutes": 20,
     "models": {
      "voice": {
-      "idle_minutes": 10
+      "idle_minutes": 10,
+      "policy": "ask"
      },
      "checker": {
-      "idle_minutes": 10
+      "idle_minutes": 10,
+      "policy": "ask"
      },
      "aligner": {
-      "idle_minutes": 10
+      "idle_minutes": 10,
+      "policy": "ask"
      }
-    }
+    },
+    "unload_after_work": false,
+    "backup_reminder": false
    }
   }
  }

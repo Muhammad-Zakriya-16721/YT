@@ -6,6 +6,7 @@ from studio import home_api as H, shell_api, storage, storage_api as A, store
 from studio.jobs import Engine
 from studio.session import Session
 
+storage.ALLOW_SAME_DEVICE = True          # tests: their "Drive" is a temp folder on the same disk
 N = 0
 def check(c, msg):
     global N

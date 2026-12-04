@@ -3,6 +3,8 @@ import json, os, shutil, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from studio import storage, store
 
+storage.ALLOW_SAME_DEVICE = True          # tests: their "Drive" is a temp folder on the same disk
+SUM = {"steps": [{"key": "script", "label": "Script", "state": "done"}], "done_n": 1, "total": 8, "step": "script", "step_label": "Script"}
 N = 0
 def check(c, msg):
     global N
@@ -39,14 +41,14 @@ os.makedirs(local); os.makedirs(drive); storage.mark_drive(drive)
 d = make_video(local); remote = storage.remote_dir_for(local, drive, d)
 
 # ---- manifest
-m = storage.write_manifest(d, summary={"done_n": 2})
+m = storage.write_manifest(d, summary=SUM)
 paths = [f["path"] for f in m["files"]]
 check(paths == ["audio/p0.wav", "media/pic.png", "project.json", "subtitles.srt"], f"manifest files {paths}")
-check(all(len(f["sha256"]) == 64 and f["size"] > 0 for f in m["files"]) and m["title"] == "Rome" and m["thumbnail"] == "media/pic.png" and m["summary"] == {"done_n": 2}, "manifest fields")
+check(all(len(f["sha256"]) == 64 and f["size"] > 0 for f in m["files"]) and m["title"] == "Rome" and m["thumbnail"] == "media/pic.png" and m["summary"] == SUM, "manifest fields")
 check(".hidden" not in paths and "manifest.json" not in paths, "dot files and manifest excluded")
 sha0 = m["files"][0]["sha256"]
 m2 = storage.write_manifest(d)
-check(m2["files"][0]["sha256"] == sha0 and m2["summary"] == {"done_n": 2}, "hash and summary reused")
+check(m2["files"][0]["sha256"] == sha0 and m2["summary"] == SUM, "hash and summary reused")
 open(os.path.join(d, "audio", "p0.wav"), "wb").write(b"RIFF" + b"\1" * 5000)
 check(storage.write_manifest(d)["files"][0]["sha256"] != sha0, "changed content gets a new sha256")
 bad = {"files": [{"path": "../x", "size": 1, "sha256": "a" * 64}]}
@@ -106,10 +108,10 @@ check(e and "exact copy" in e and os.path.isfile(os.path.join(d, "project.json")
 shutil.rmtree(remote, ignore_errors=True)
 
 # ---- archive ok, stub, state
-r = storage.archive_video(local, drive, d, summary={"done_n": 3})
+r = storage.archive_video(local, drive, d, summary=SUM)
 check(r["files"] == 4 and storage.state_of(d) == "drive", "archived: state drive")
 check(sorted(os.listdir(d)) == ["manifest.json"], f"local keeps only the manifest: {os.listdir(d)}")
-mm = storage.read_manifest(d); check(mm["archived"] and mm["summary"] == {"done_n": 3}, "stub keeps summary")
+mm = storage.read_manifest(d); check(mm["archived"] and mm["summary"] == SUM, "stub keeps summary")
 check(not storage.verify_files(remote, storage.read_manifest(remote)), "drive verified")
 check("already" in raises(storage.archive_video, local, drive, d), "archiving twice refused")
 
@@ -168,7 +170,7 @@ check(not os.path.exists(os.path.join(local, "channels", "Hist", os.path.basenam
 check("30 days" in raises(storage.purge, local, sh, vid, "DELETE", now=2000.0), "purge refused before 30 days")
 check("Type DELETE" in raises(storage.purge, local, sh, vid, False, now=1e10) and "Type DELETE" in raises(storage.purge, local, sh, vid, "delete me", now=1e10), "purge needs the typed word")
 storage.undo_delete(local, sh, vid); check(storage.state_of(d) == "local" and not storage.trash_list(sh), "undo puts it back")
-it = storage.soft_delete(local, sh, vid, now=1000.0); storage.purge(local, sh, vid, "DELETE", now=1000.0 + 31 * 86400)
+it = storage.soft_delete(local, sh, vid, now=1000.0); storage.purge(local, sh, vid, "DELETE", now=1000.0 + 31 * 86400, drive_root=drive)
 check(not os.listdir(os.path.join(local, ".trash")) and os.path.isdir(remote) and not storage.trash_list(sh), "purge removes local trash only; Drive folder kept")
 check("not in" in raises(storage.undo_delete, local, sh, vid), "undo of an unknown item refused")
 

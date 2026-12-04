@@ -6,6 +6,7 @@ from studio import home_api as H, settings_api, shell_api, storage, storage_api 
 from studio.jobs import Engine
 from studio.session import Session
 
+storage.ALLOW_SAME_DEVICE = True          # tests: their "Drive" is a temp folder on the same disk
 N = 0
 def check(c, msg):
     global N
@@ -17,6 +18,8 @@ def raises(fn, *a, **k):
         fn(*a, **k)
     except storage.StorageError as e:
         return str(e)
+    except Exception as e:                                       # a crash is a clean assertion failure, not a traceback
+        check(False, f"{getattr(fn, '__name__', fn)} raised {e!r} instead of a plain refusal")
     return None
 
 def new_env():
@@ -139,10 +142,10 @@ for bad in ("../channels/Hist/EP09_Live", "/etc", "..", "a/b", "", None):
     check(snapshot(live) == liveshot and os.path.isdir(live), f"tampered trash 'local'={bad!r}: nothing outside .trash touched ({e or ''}{e2 or ''})")
 idx = storage.trash_list(sh); idx[0]["local"] = it["local"]; storage._trash_save(sh, idx)
 check("Type DELETE" in raises(storage.purge, root, sh, vid1, True, now=1e10) and "Type DELETE" in raises(storage.purge, root, sh, vid1, "", now=1e10), "purge needs the typed word")
-storage.purge(root, sh, vid1, "Keep", now=1000.0 + 31 * 86400)                     # the title is accepted too
+storage.purge(root, sh, vid1, "Keep", now=1000.0 + 31 * 86400, drive_root=drive, only_copy_confirm="DELETE ONLY COPY")                     # the title is accepted too
 check(not os.path.isdir(os.path.join(root, ".trash", it["local"])) and os.path.isdir(remote2), "purge removed the local trash copy only")
 check(vid1 not in [i["id"] for i in storage.deleted_items(root, sh, drive)], "a video that never reached Drive is gone after purge (nothing to list; this is the one irreversible case, behind a typed word)")
-it2 = storage.soft_delete(root, sh, v2, now=1000.0, drive_root=drive); storage.purge(root, sh, v2, "DELETE", now=1000.0 + 31 * 86400)
+it2 = storage.soft_delete(root, sh, v2, now=1000.0, drive_root=drive); storage.purge(root, sh, v2, "DELETE", now=1000.0 + 31 * 86400, drive_root=drive)
 check(v2 in [i["id"] for i in storage.deleted_items(root, sh, drive)] and storage.sync_stubs(root, drive) == [] and storage.deleted_items(root, sh, drive)[0]["local"] is False, "a purged video that is on Drive stays listed as deleted (Restore only), not as 'On Drive only', and is not stubbed")
 shutil.rmtree(T)
 

@@ -45,6 +45,8 @@ def _fault(point):
 
 
 SENTINEL = ".voice_studio_drive"
+ALLOW_SAME_DEVICE = False                       # tests only: their 'Drive' is a temp folder on the same disk
+
 _LOCKS, _LOCKS_GUARD = {}, threading.Lock()
 
 
@@ -58,7 +60,7 @@ def mark_drive(drive_root, mount_point=None):
     p = os.path.join(drive_root, SENTINEL)
     if not os.path.exists(p):
         with open(p, "w", encoding="utf-8") as f:
-            f.write("Voice Studio Drive folder marker. Do not delete.\n")
+            json.dump({"note": "Voice Studio Drive folder marker. Do not delete.", "mount_point": mount_point}, f)
 
 
 def drive_ok(root, drive_root):
@@ -72,6 +74,18 @@ def drive_ok(root, drive_root):
         return False, "The Drive folder is not there (Drive is not mounted). Nothing is copied or removed until it is back."
     if not os.path.isfile(os.path.join(d, SENTINEL)):
         return False, "This folder is not marked as your mounted Drive (marker missing). Nothing is copied or removed until the notebook marks it."
+    try:
+        same_dev = os.stat(d).st_dev == os.stat(r).st_dev
+    except OSError:
+        same_dev = False
+    if same_dev and not ALLOW_SAME_DEVICE:                                # a real Drive mount is another device than the runtime disk; the same device means a plain folder
+        try:
+            with open(os.path.join(d, SENTINEL), encoding="utf-8") as f:
+                mp = (json.load(f) or {}).get("mount_point")
+        except (OSError, ValueError, AttributeError):
+            mp = None
+        if not (isinstance(mp, str) and mp and os.path.ismount(mp) and (d == os.path.realpath(mp) or d.startswith(os.path.realpath(mp) + os.sep))):
+            return False, "The Drive folder is on the same disk as the studio folder, so it is not a separate copy (Drive is not mounted). Nothing is copied or removed."
     return True, None
 
 
@@ -140,15 +154,33 @@ def build_manifest(vdir, prev=None, summary=None, now=None):
             "bytes": sum(f["size"] for f in files)}
 
 
+def _clean_summary(sm):
+    """The step summary a manifest keeps (Home reads it for an archived row). Anything that is not exactly that shape becomes None: a damaged or hand-edited manifest must never crash a list."""
+    if not isinstance(sm, dict):
+        return None
+    steps = sm.get("steps")
+    if not isinstance(steps, list) or not steps or not all(isinstance(x, dict) and isinstance(x.get("key"), str) and isinstance(x.get("label"), str) and isinstance(x.get("state"), str) for x in steps):
+        return None
+    if not isinstance(sm.get("done_n"), int) or not isinstance(sm.get("total"), int) or not isinstance(sm.get("step"), str) or not isinstance(sm.get("step_label"), str):
+        return None
+    return sm
+
+
 def read_manifest(vdir):
-    """The manifest of a folder, or None when missing / damaged / not a manifest. Never raises."""
+    """The manifest of a folder, or None when missing / damaged / not a manifest. Never raises. Text fields are type-checked; a summary of the wrong shape is dropped (not trusted)."""
     try:
         with open(os.path.join(vdir, MANIFEST), encoding="utf-8") as f:
             d = json.load(f)
     except (OSError, ValueError):
         return None
-    if not isinstance(d, dict) or not isinstance(d.get("files"), list) or not isinstance(d.get("title", ""), (str, type(None))):
+    if not isinstance(d, dict) or not isinstance(d.get("files"), list):
         return None
+    for k in ("title", "channel", "folder", "written", "deleted_at"):
+        if d.get(k) is not None and not isinstance(d.get(k), str):
+            return None
+    for k in ("number", "paras", "bytes"):
+        if d.get(k) is not None and (isinstance(d.get(k), bool) or not isinstance(d.get(k), int)):
+            d[k] = None
     good = []
     for f in d["files"]:
         if isinstance(f, dict) and isinstance(f.get("path"), str) and isinstance(f.get("size"), int) and isinstance(f.get("sha256"), str):
@@ -157,8 +189,18 @@ def read_manifest(vdir):
             except ValueError:
                 return None                                     # a manifest naming a path outside the folder is refused as a whole
             good.append(f)
+        else:
+            return None                                         # one malformed entry: the manifest cannot be trusted to verify anything
     d["files"] = good
+    d["summary"] = _clean_summary(d.get("summary"))
     return d
+
+
+def manifest_state(vdir):
+    """'none' (no manifest.json), 'ok', or 'damaged' (a manifest.json that cannot be trusted)."""
+    if not os.path.isfile(os.path.join(vdir, MANIFEST)):
+        return "none"
+    return "ok" if read_manifest(vdir) is not None else "damaged"
 
 
 def write_manifest(vdir, summary=None, extra=None):
@@ -194,13 +236,15 @@ def verify_files(base, manifest, check_sha=True, only=None):
 
 # ------------------------------------------------------------------ state of a video folder
 def state_of(vdir):
-    """local | drive (archived stub) | restoring (interrupted or running restore) | missing."""
+    """local | drive (archived stub) | restoring (interrupted or running restore) | damaged (a stub whose manifest.json cannot be read) | missing."""
     if os.path.exists(os.path.join(vdir, RESTORING)):
         return "restoring"
     if os.path.isfile(os.path.join(vdir, "project.json")):
         return "local"                                              # a crash after the stub was written but before project.json went: still complete, recover() clears the flag
-    m = read_manifest(vdir)
-    return "drive" if m is not None and os.path.isdir(vdir) else "missing"
+    ms = manifest_state(vdir)
+    if ms == "ok":
+        return "drive"
+    return "damaged" if ms == "damaged" else "missing"
 
 
 def remote_dir_for(root, drive_root, vdir):
@@ -210,7 +254,23 @@ def remote_dir_for(root, drive_root, vdir):
     return store.safe_join(drive_root, rel)
 
 
-def _copy_verified(src, dst, copy=shutil.copy2, expect_sha=None):
+def _unchanged(vdir, m):
+    """True when the local folder is still EXACTLY what the manifest describes: same file set, sizes and modification times (nothing created, edited or removed since it was written)."""
+    want = {f["path"]: f for f in m["files"]}
+    have = set(list_files(vdir))
+    if have != set(want):
+        return False
+    for rel, f in want.items():
+        try:
+            st = os.stat(os.path.join(vdir, rel))
+        except OSError:
+            return False
+        if st.st_size != f["size"] or (f.get("mtime_ns") is not None and st.st_mtime_ns != f["mtime_ns"]):
+            return False
+    return True
+
+
+def _copy_verified(src, dst, copy=shutil.copy2, expect_sha=None, aside=None):
     """Copy beside the target, check size and sha256 of what arrived (and, when given, that it is the EXPECTED content), then rename. Raises OSError on any difference: the temp file is
     removed and an existing `dst` is never touched."""
     tmp = os.path.join(os.path.dirname(dst), ".tmp_" + os.path.basename(dst))
@@ -224,6 +284,9 @@ def _copy_verified(src, dst, copy=shutil.copy2, expect_sha=None):
             raise OSError("content mismatch after copy")
         if expect_sha and got != expect_sha:
             raise OSError("the file is not what the manifest lists (changed or damaged)")
+        if aside and os.path.exists(dst):                            # a different local file of that name is moved aside, never overwritten silently
+            os.makedirs(os.path.dirname(aside), exist_ok=True)
+            os.replace(dst, aside)
         os.replace(tmp, dst)
     finally:
         if os.path.exists(tmp):
@@ -275,7 +338,7 @@ def _remove_local(root, vdir):
             _fault("archive:mid_removal")
 
 
-def archive_video(root, drive_root, vdir, busy=None, is_open=False, summary=None, copy=shutil.copy2, progress=None):
+def archive_video(root, drive_root, vdir, busy=None, is_open=False, summary=None, copy=shutil.copy2, progress=None, still_closed=None):
     """Verify every file on Drive (size + sha256 from a fresh manifest), THEN remove the local copy, keeping manifest.json as the stub.
     Refused (nothing removed) when: Drive is not really mounted (sentinel), the video is open, a job runs for it, the video is not local, another archive/restore of it is running,
     a file cannot be copied or does not match. Returns {"files": n, "bytes": freed}."""
@@ -312,12 +375,20 @@ def archive_video(root, drive_root, vdir, busy=None, is_open=False, summary=None
         bad = verify_files(remote, m, check_sha=True)                    # read back from Drive, never trust the copy call
         if bad:
             raise StorageError("Drive does not hold an exact copy yet (" + "; ".join(f"{p}: {w}" for p, w in bad[:4]) + ("…" if len(bad) > 4 else "") + "). Nothing was removed from this runtime.")
-        mine = verify_files(vdir, m, check_sha=False)                     # and the local files still are what the manifest lists (nothing edited since)
-        if mine:
-            raise StorageError("A file changed while archiving (" + ", ".join(p for p, _ in mine[:3]) + "). Nothing was removed; try again.")
+        def guard_unchanged():                                                # run IMMEDIATELY before anything is removed (not once at the start)
+            if still_closed is not None and not still_closed():
+                raise StorageError("This video was opened while it was being archived. Nothing was removed.")
+            if not _unchanged(vdir, m):
+                raise StorageError("The video changed while it was being archived (a file was added, edited or removed). Nothing was removed; archive it again.")
+        guard_unchanged()
         freed = m["bytes"]
         store.atomic_write_json(os.path.join(vdir, MANIFEST), dict(m, archived=True, archived_at=time.strftime("%Y-%m-%dT%H:%M:%S")))
         _fault("archive:after_stub")
+        try:
+            guard_unchanged()
+        except StorageError:
+            store.atomic_write_json(os.path.join(vdir, MANIFEST), m)          # roll the stub flag back: still a complete local video with an honest manifest
+            raise
         _remove_local(root, vdir)
         return {"files": len(m["files"]), "bytes": freed}
     finally:
@@ -382,10 +453,14 @@ def restore_video(root, drive_root, vdir, progress=None, cancel=None, copy=shuti
     if not lk.acquire(blocking=False):
         raise StorageError("This video is already being archived or restored. Wait for that to finish.")
     try:
-        m = read_manifest(remote) or legacy_manifest(remote)
+        ms = manifest_state(remote)
+        if ms == "damaged":
+            raise StorageError("The manifest of this video on Drive is damaged, so a restore cannot be checked file by file. Nothing was changed. Ask for help before trying anything else with this video.")
+        m = read_manifest(remote) if ms == "ok" else legacy_manifest(remote)     # only a video WITHOUT a manifest (made before manifests) is restored by size
         if m is None:
             raise StorageError("Drive has no readable manifest for this video, so a restore cannot be checked. Nothing was changed.")
         m.pop("archived", None)
+        conflicts = []
         os.makedirs(vdir, exist_ok=True)
         store.atomic_write_json(os.path.join(vdir, RESTORING), {"started": time.strftime("%Y-%m-%dT%H:%M:%S")})
         _fault("restore:after_marker")
@@ -402,8 +477,11 @@ def restore_video(root, drive_root, vdir, progress=None, cancel=None, copy=shuti
             if not exact:
                 if not os.path.isfile(src):
                     raise StorageError(f"Drive is missing {rel}. The restore stopped; the files already copied are kept.")
+                aside = os.path.join(vdir, ".restore_conflict", time.strftime("%Y%m%d-%H%M%S"), rel) if os.path.exists(dst) else None
                 try:
-                    _copy_verified(src, dst, copy, expect_sha=f["sha256"] or None)     # the Drive file must match the manifest BEFORE it replaces anything local
+                    _copy_verified(src, dst, copy, expect_sha=f["sha256"] or None, aside=aside)     # the Drive file must match the manifest BEFORE it replaces anything local; a differing local file is kept aside
+                    if aside and os.path.exists(aside):
+                        conflicts.append(rel)
                 except OSError as e:
                     raise StorageError(f"Copying {rel} from Drive failed ({e}). A local file of that name, if there was one, was left as it is. Press Retry to continue.")
             if progress:
@@ -420,7 +498,7 @@ def restore_video(root, drive_root, vdir, progress=None, cancel=None, copy=shuti
             store.atomic_write_json(os.path.join(vdir, MANIFEST), {k: v for k, v in m.items() if k not in ("archived", "archived_at")})
         _fault("restore:after_manifest")
         os.remove(os.path.join(vdir, RESTORING))
-        return {"files": len(files), "bytes": m["bytes"]}
+        return {"files": len(files), "bytes": m["bytes"], "conflicts": conflicts}
     finally:
         lk.release()
 
@@ -491,7 +569,13 @@ def sync_stubs(root, drive_root, skip_ids=()):
             ldir = os.path.join(root, "channels", ch, v)
             if vid in skip_ids or os.path.exists(ldir) or not os.path.isdir(os.path.join(cdir, v)):
                 continue
-            m = _stub_manifest(os.path.join(cdir, v))
+            rd = os.path.join(cdir, v)
+            if manifest_state(rd) == "damaged":                                   # listed honestly ('Manifest damaged'), never silently dropped
+                os.makedirs(ldir, exist_ok=True)
+                store.atomic_write_json(os.path.join(ldir, MANIFEST), {"format": FORMAT, "title": v, "channel": ch, "files": [], "damaged": True, "archived": True, "written": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                made.append(vid)
+                continue
+            m = _stub_manifest(rd)
             if m is None or m.get("deleted_at"):
                 continue
             os.makedirs(ldir, exist_ok=True)
@@ -532,14 +616,26 @@ def _trash_path(shared):
     return os.path.join(shared, TRASH_INDEX)
 
 
+def _num(x):
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and x == x else 0.0
+
+
 def trash_list(shared):
+    """The trash index with every field type-checked; an item of the wrong shape is dropped (the index lives on a disk anyone may edit)."""
     try:
         with open(_trash_path(shared), encoding="utf-8") as f:
             d = json.load(f)
-        items = d.get("items") if isinstance(d, dict) else None
-        return [i for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)] if isinstance(items, list) else []
     except (OSError, ValueError):
         return []
+    items = d.get("items") if isinstance(d, dict) else None
+    out = []
+    for i in items if isinstance(items, list) else []:
+        if not isinstance(i, dict) or not isinstance(i.get("id"), str) or i["id"].count("/") != 1:
+            continue
+        out.append({"id": i["id"], "title": i["title"] if isinstance(i.get("title"), str) else i["id"], "channel": i["channel"] if isinstance(i.get("channel"), str) else i["id"].split("/")[0],
+                    "deleted_at": _num(i.get("deleted_at")), "purge_after": _num(i.get("purge_after")), "local": i.get("local") if isinstance(i.get("local"), str) else "",
+                    "was": i.get("was") if isinstance(i.get("was"), str) else "local"})
+    return out
 
 
 def _trash_save(shared, items):
@@ -670,8 +766,68 @@ def undo_delete(root, shared, vid, drive_root=None):
     return it or {"id": vid}
 
 
-def purge(root, shared, vid, confirm=None, now=None):
-    """Delete the LOCAL trash copy for good. `confirm` must be the typed text DELETE or the video title. Only after the 30 days. The Drive folder stays (and the video stays listed as deleted)."""
+ONLY_COPY = "DELETE ONLY COPY"
+
+
+def purge_report(root, shared, vid, drive_root=None):
+    """What 'Delete for good' would destroy, from reality: how many files of the trashed local copy are verified on Drive (same path, size AND sha256) and which are not."""
+    it = next((i for i in trash_list(shared) if i["id"] == vid), None)
+    if it is None:
+        raise StorageError("That video is not in Recently deleted, or its local copy is already removed.")
+    tdir = _trash_dir(root, it)
+    if tdir is None or not os.path.isdir(tdir):
+        return {"id": vid, "files": 0, "verified": 0, "unverified": [], "drive_ok": drive_ok(root, drive_root)[0], "reason": None, "only_copy": False}
+    ok, why = drive_ok(root, drive_root)
+    files = list_files(tdir) if os.path.isfile(os.path.join(tdir, "project.json")) else []          # a stub (archived before deleting) holds no media: nothing is lost with it
+    ch, v = _split(vid)
+    rdir = store.safe_join(drive_root, "channels", ch, v) if ok else None
+    bad = []
+    for rel in files:
+        good = False
+        if rdir:
+            try:
+                rp = os.path.join(rdir, rel)
+                good = os.path.isfile(rp) and os.path.getsize(rp) == os.path.getsize(os.path.join(tdir, rel)) and sha256_file(rp) == sha256_file(os.path.join(tdir, rel))
+            except OSError:
+                good = False
+        if not good:
+            bad.append(rel)
+    return {"id": vid, "files": len(files), "verified": len(files) - len(bad), "unverified": bad, "drive_ok": ok, "reason": why, "only_copy": bool(bad)}
+
+
+def sync_trash(root, shared, vid, drive_root=None, copy=shutil.copy2):
+    """'Sync to Drive first': copy every file of the trashed local copy to Drive (verified) and keep the Drive manifest marked deleted. Returns the new purge_report."""
+    ok, why = drive_ok(root, drive_root)
+    if not ok:
+        raise StorageError(why)
+    it = next((i for i in trash_list(shared) if i["id"] == vid), None)
+    tdir = _trash_dir(root, it) if it else None
+    if tdir is None or not os.path.isfile(os.path.join(tdir, "project.json")):
+        raise StorageError("There is nothing local to copy for this video.")
+    ch, v = _split(vid)
+    rdir = store.safe_join(drive_root, "channels", ch, v)
+    m = build_manifest(tdir, prev=read_manifest(tdir))
+    try:
+        push_to_drive(tdir, rdir, m, copy)
+        m2 = dict(m); m2.pop("archived", None); m2["deleted_at"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(it.get("deleted_at") or time.time()))
+        store.atomic_write_json(os.path.join(rdir, MANIFEST), m2)
+    except OSError as e:
+        raise StorageError(f"The copy to Drive failed ({e}). The local copy is untouched.")
+    return purge_report(root, shared, vid, drive_root)
+
+
+def export_trash_zip(root, shared, vid, out_path):
+    """'Export a zip first': everything of the trashed local copy (all categories) with its manifest."""
+    it = next((i for i in trash_list(shared) if i["id"] == vid), None)
+    tdir = _trash_dir(root, it) if it else None
+    if tdir is None or not os.path.isfile(os.path.join(tdir, "project.json")):
+        raise StorageError("There is nothing local to export for this video.")
+    return export_zip(tdir, out_path, include=["media", "audio", "renders"])
+
+
+def purge(root, shared, vid, confirm=None, now=None, drive_root=None, only_copy_confirm=None):
+    """Delete the LOCAL trash copy for good. `confirm` must be the typed text DELETE or the video title. Only after the 30 days. If ANY file is not verified on Drive (or Drive cannot be reached) this
+    is the ONLY copy: it is refused unless `only_copy_confirm` is the typed phrase DELETE ONLY COPY. The Drive folder is never touched."""
     items = trash_list(shared)
     it = next((i for i in items if i["id"] == vid), None)
     if it is None:
@@ -683,6 +839,9 @@ def purge(root, shared, vid, confirm=None, now=None):
     tdir = _trash_dir(root, it)
     if tdir is None:
         raise StorageError("The record of this deleted video is damaged; nothing was removed.")
+    rep = purge_report(root, shared, vid, drive_root)
+    if rep["only_copy"] and only_copy_confirm != ONLY_COPY:
+        raise StorageError(f"This is the ONLY copy: {len(rep['unverified'])} of {rep['files']} files are not verified on Drive" + (f" ({rep['reason']})" if rep.get("reason") else "") + f". Sync them to Drive or export a zip first, or type {ONLY_COPY} to destroy it anyway.")
     if os.path.isdir(tdir):
         shutil.rmtree(tdir)
     _trash_save(shared, [i for i in items if i["id"] != vid])

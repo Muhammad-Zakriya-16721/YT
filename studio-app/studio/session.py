@@ -92,9 +92,15 @@ class Session:
     def open_video(self, channel, number, title):
         self._check_idle()
         d = store.video_dir(self.root, channel, number, title)
-        if storage_mod.state_of(d) in ("drive", "restoring"):
-            raise ValueError("this video is on Drive only: restore it first (Home shows a Restore progress)")
-        return self._attach(d, store.load_project(os.path.join(d, "project.json")))
+        lk = storage_mod._vlock(d)
+        if not lk.acquire(blocking=False):                                  # an archive or restore of THIS video is running: opening now could save into a folder that is about to be emptied
+            raise ValueError("this video is being archived or restored right now: try again in a moment")
+        try:
+            if storage_mod.state_of(d) in ("drive", "restoring", "damaged"):
+                raise ValueError("this video is on Drive only: restore it first (Home shows a Restore progress)")
+            return self._attach(d, store.load_project(os.path.join(d, "project.json")))
+        finally:
+            lk.release()
 
     def close_video(self):
         """No video open (a blank 'new video' page). Refused while a job runs, like switching. Nothing on disk changes."""
@@ -131,6 +137,8 @@ class Session:
     def _need(self):
         if not self.dir:
             raise ValueError("no video is open")
+        if storage_mod.state_of(self.dir) != "local":                       # never write into a folder that is a stub or is being restored (R20: the Saved chip then says 'Not saved: <this>')
+            raise ValueError("Not saved: this video is on Drive only or is being archived or restored. Open it again from Home.")
 
     def _enq(self, rel):
         """Queue a file for the Drive copy (only when the engine has a sync queue, i.e. on Colab)."""

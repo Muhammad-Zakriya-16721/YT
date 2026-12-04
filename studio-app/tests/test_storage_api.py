@@ -8,6 +8,8 @@ from studio.jobs import Engine
 from studio.models import Models
 from studio.session import Session
 
+storage.ALLOW_SAME_DEVICE = True          # tests: their "Drive" is a temp folder on the same disk
+SUM = {"steps": [{"key": "script", "label": "Script", "state": "done"}], "done_n": 1, "total": 8, "step": "script", "step_label": "Script"}
 N = 0
 def check(c, msg):
     global N
@@ -142,6 +144,15 @@ fake = Models(loaders={k: (lambda k=k: object()) for k in ("voice", "checker", "
 check(act(op="sto_state")["models"][0]["loaded"], "state lists loaded models")
 r = act(op="sto_unload", kind="checker"); check(r["ok"] and not fake.loaded("checker") and fake.loaded("voice"), "Unload now")
 check(not act(op="sto_unload", kind="nope")["ok"], "unknown model refused")
+for _ in range(100):
+    if not S.restores.running(): break
+    time.sleep(0.05)
+if S._auto: S._auto.join(10)                                     # an automatic archive may still be running (it holds the video's lock: opening is refused meanwhile)
+if storage.state_of(os.path.join(root, "channels", va)) != "local":
+    act(op="open", id=va)
+    for _ in range(100):
+        if storage.state_of(os.path.join(root, "channels", va)) == "local" and not S.restores.running(): break
+        time.sleep(0.05)
 S.open_video("History", 1, "Aqueducts"); S.engine.state = "running"; check(not act(op="sto_unload", kind="voice")["ok"] and fake.loaded("voice"), "unload refused while a job runs")
 S.engine.state = "idle"
 clock[0] += 3600; S._storage_cache = {}; S.idle.last = {}

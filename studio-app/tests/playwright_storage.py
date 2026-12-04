@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 PORT = int(os.environ.get("VS_PORT", "7897")); URL = f"http://127.0.0.1:{PORT}"
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design_shots", "v3-19")
 os.makedirs(SHOTS, exist_ok=True)
+storage.ALLOW_SAME_DEVICE = True          # tests: their "Drive" is a temp folder on the same disk
 T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive); storage.mark_drive(drive)
 SLOW = {"d": 0.0}
 def slow_copy(s, d):
@@ -92,6 +93,13 @@ with sync_playwright() as pw:
     SLOW["d"] = 0.0; pg.click("#sto-rest-r"); time.sleep(3.0)
     check("Retry finishes, the video opens (Video home or step) and is local again", storage.state_of(os.path.join(root, "channels", V1)) == "local" and pg.evaluate("Studio.state().current") == V1, str(pg.evaluate("Studio.state().current")))
     hub.flush(30)
+    # restore progress and the Files panel at 1920 (looked at)
+    act(op="sto_archive", id=V3); pg.set_viewport_size({"width": 1920, "height": 1080}); go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.8); SLOW["d"] = 0.5
+    pg.click(row(pg, V3) + " .hp-open"); time.sleep(1.0); shot(pg, "restore-progress-1920")
+    check("1920: the restore dialog shows n of m files and no Retry while running", re.search(r"\d+ of \d+ files", txt(pg, "#sto-rest")) is not None and not vis(pg, "#sto-rest-r"))
+    pg.click("#sto-rest-x"); time.sleep(1.5); SLOW["d"] = 0.0; pg.click("#sto-rest-r"); time.sleep(3.0); hub.flush(30)
+    check("1920: retry finished and the video is local", storage.state_of(os.path.join(root, "channels", V3)) == "local")
+    S.close_video() if S.dir else None; pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
     # ---------------------------------------------------------------- Duplicate as blank script
     go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.6)
     pg.click(row(pg, V2) + " .mn"); time.sleep(0.3); pg.click("#hp-menu [data-sto=duplicate]"); time.sleep(0.5)
@@ -129,13 +137,29 @@ with sync_playwright() as pw:
     pg.click("label:has(#hp-sd)"); time.sleep(0.8)
     check("Show deleted lists the deleted video with Restore only (no Open)", vis(pg, ".hp-row.del") and "Copy of The Pantheon dome" in txt(pg, ".hp-row.del") and not pg.query_selector_all(".hp-row.del .hp-open"))
     pg.click("label:has(#hp-sd)"); time.sleep(0.5); check("Show deleted OFF hides it again", not vis(pg, ".hp-row.del"))
-    pg.click("#hp-trash"); time.sleep(0.8); pg.click("#sto-trash [data-p]"); time.sleep(0.4)
-    check("Delete for good asks to TYPE the word (not a second click): the button is disabled until DELETE is typed", pg.evaluate("document.getElementById('sto-pc-go').getAttribute('aria-disabled')") == "true" and vis(pg, "#sto-pc"))
-    pg.fill("#sto-pc", "delete me"); time.sleep(0.2); pg.click("#sto-pc-go", force=True); time.sleep(0.5)
-    check("a wrong word does nothing: the local copy is still there", os.path.isdir(os.path.join(root, ".trash", storage.trash_list(S.shared)[0]["local"])))
-    shot(pg, "delete-for-good-typed-1440")
+    pg.click("#hp-trash"); time.sleep(0.8); pg.click("#sto-trash [data-p]"); time.sleep(0.8)
+    check("the copy never reached Drive: the dialog says 'This is the only copy' (computed from the files, in red) and offers Sync / Export first", "only copy" in txt(pg, "#sto-trash .oc") and vis(pg, "#sto-ps") and vis(pg, "#sto-pz") and "NOT verified" in txt(pg, "#sto-trash .oc"), txt(pg, "#sto-trash .pgb")[:200])
+    check("Delete is blocked: the button is disabled until BOTH phrases are typed", pg.evaluate("document.getElementById('sto-pc-go').getAttribute('aria-disabled')") == "true")
+    shot(pg, "purge-only-copy-1440")
+    pg.fill("#sto-pc", "DELETE"); time.sleep(0.2); pg.click("#sto-pc-go", force=True); time.sleep(0.6)
+    check("DELETE alone does NOT destroy the only copy", os.path.isdir(os.path.join(root, ".trash", storage.trash_list(S.shared)[0]["local"])) and pg.evaluate("document.getElementById('sto-pc-go').getAttribute('aria-disabled')") == "true")
+    pg.click("#sto-pc-x"); time.sleep(0.5); pg.click("#sto-trash [data-p]"); time.sleep(0.8)
+    pg.click("#sto-ps"); time.sleep(3.0)
+    check("'Sync to Drive first' copies and verifies: the dialog now says every file is on Drive (no red text)", not vis(pg, "#sto-trash .oc") and "are on Drive" in txt(pg, "#sto-trash .pgb"), txt(pg, "#sto-trash .pgb")[:160])
     pg.fill("#sto-pc", "DELETE"); time.sleep(0.2); pg.click("#sto-pc-go"); time.sleep(1.2)
-    check("typing DELETE removes the LOCAL copy only (Drive folder is not touched)", not storage.trash_list(S.shared) and not os.listdir(os.path.join(root, ".trash")))
+    check("typing DELETE removes the LOCAL copy only (Drive keeps its verified copy, listed as deleted)", not os.listdir(os.path.join(root, ".trash")) and os.path.isdir(os.path.join(drive, "channels", "History", "EP04_Copy_of_The_Pantheon_dome")))
+    pg.keyboard.press("Escape"); time.sleep(0.4)
+    # the override path on a second unsynced copy (typed phrases), and Export first
+    p5 = storage.duplicate_blank(root, V2, "Only copy test"); v5 = "History/" + p5["folder"]; storage.soft_delete(root, S.shared, v5, drive_root=drive)
+    idx = storage.trash_list(S.shared); idx[0]["purge_after"] = time.time() - 5; storage._trash_save(S.shared, idx)
+    pg.evaluate("document.dispatchEvent(new CustomEvent('studio:storage-changed'))"); time.sleep(0.8)
+    pg.click("#hp-trash"); time.sleep(0.8); pg.click("#sto-trash [data-p]"); time.sleep(0.8)
+    with pg.expect_download(timeout=8000) as dz: pg.click("#sto-pz"); time.sleep(1.5); pg.click("#sto-pzl")
+    check("'Export a zip first' offers a real zip download", dz.value.suggested_filename.endswith(".zip") and os.path.getsize(dz.value.path()) > 100)
+    pg.click("#sto-trash summary"); time.sleep(0.3); pg.fill("#sto-pc", "DELETE"); pg.fill("#sto-po", "DELETE ONLY"); time.sleep(0.2)
+    check("a partial second phrase keeps the destroy button disabled", pg.evaluate("document.getElementById('sto-pc-go').getAttribute('aria-disabled')") == "true")
+    pg.fill("#sto-po", "DELETE ONLY COPY"); time.sleep(0.2); pg.click("#sto-pc-go"); time.sleep(1.2)
+    check("both phrases: the only copy is destroyed on purpose", not os.listdir(os.path.join(root, ".trash")) and not storage.trash_list(S.shared))
     pg.keyboard.press("Escape"); time.sleep(0.4)
     # ---------------------------------------------------------------- idle card
     clock[0] += 25 * 60; S._storage_cache = {}; S.idle.last = {}
@@ -178,7 +202,7 @@ with sync_playwright() as pw:
     act(op="open", id=V2); pg.evaluate("Studio.openVideo && Studio.openVideo('%s','home')" % V2); time.sleep(2.0); pg.wait_for_selector("#vh-files .sf-r", timeout=8000); time.sleep(0.5)
     files = pg.evaluate("[...document.querySelectorAll('#vh-files .sf-r:not(.gone) .sf-n')].map(e => e.textContent)")
     check("Files panel lists project.json, audio and more, with a Drive tick for each", "project.json" in files and any(f.startswith("audio/") for f in files) and len(pg.query_selector_all("#vh-files .sf-t")) >= len(files), str(files[:4]))
-    check("Files names are wrapped, never ellipsised (p01 / p02 / p03 differ at every width)", pg.evaluate("[...document.querySelectorAll('#vh-files .sf-n')].every(e => getComputedStyle(e).textOverflow !== 'ellipsis' && getComputedStyle(e).whiteSpace === 'normal')"))
+    check("Files names: long ones are shortened in the MIDDLE (the tail p01.wav stays visible), the full name is in the tooltip", pg.evaluate("[...document.querySelectorAll('#vh-files .sf-n')].every(e => { const t = e.getAttribute('title') || ''; const x = e.textContent; return t.length > 0 && (x === t || (x.includes('…') && t.endsWith(x.slice(x.indexOf('…') + 1)) && t.startsWith(x.slice(0, x.indexOf('…'))))); })"))
     check("every icon in the Files panel is drawn", empty_icons(pg, "#vh-files") == 0, str(empty_icons(pg, "#vh-files")))
     check("files that do not exist yet say why (R18), e.g. subtitles / final render", "final.mp4" in txt(pg, "#vh-files") and "Render step" in txt(pg, "#vh-files"))
     with pg.expect_download(timeout=8000) as dl: pg.click("[data-fdl='project.json']")
@@ -209,7 +233,27 @@ with sync_playwright() as pw:
         r = pg.evaluate("(() => { const q = id => { const e = document.getElementById(id); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }; return {chip: document.getElementById('chip-t').textContent, paste: q('btn-paste'), help: q('btn-help') || q('btn-settings'), w: innerWidth, over: document.scrollingElement.scrollWidth > innerWidth + 1}; })()")
         right = pg.evaluate("[...document.querySelectorAll('#vs-shell header button, #vs-shell .row1 button')].map(b => Math.round(b.getBoundingClientRect().right)).reduce((a, b) => Math.max(a, b), 0)")
         check(f"{w}: header with chip '{r['chip']}' + badge keeps every action inside the window (rightmost {right} <= {w})", right <= w and not r["over"], str(r))
+    for w in (1100, 1280, 1440, 1920):
+        pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.4)
+        for stname, js in (("Saving", "Studio.save('saving')"), ("Not saved (long reason)", "Studio.save('error', null, 'archive refused: the video changed while it was being archived and Drive was not reachable')"), ("Saved", "Studio.save('ok')")):
+            pg.evaluate(js); time.sleep(0.3)
+            right = pg.evaluate("[...document.querySelectorAll('#vs-shell header button, #vs-shell .row1 button')].map(b => Math.round(b.getBoundingClientRect().right)).reduce((a, b) => Math.max(a, b), 0)")
+            check(f"{w}: header state '{stname}' (+ Drive badge) keeps every action inside the window (rightmost {right})", right <= w and not pg.evaluate("document.scrollingElement.scrollWidth > innerWidth + 1"), pg.evaluate("document.getElementById('chip').innerText"))
     hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0); pg.set_viewport_size({"width": 1440, "height": 900})
+    # ---------------------------------------------------------------- an unreadable video with an unbroken 70-character folder name: nothing overflows anywhere (round 3)
+    longn = "EP77_" + "VeryLongUnbrokenFolderNameWithoutAnySpaceOrDash" * 1 + "AndSomeMoreLettersToMakeItReallyLongNow"
+    bd = os.path.join(root, "channels", "History", longn); os.makedirs(bd); open(os.path.join(bd, "project.json"), "w").write("{broken")
+    storage.set_last_opened(S.shared, "History/" + longn)
+    for w in (1100, 1440):
+        pg.set_viewport_size({"width": w, "height": 900}); go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(1.2)
+        over = pg.evaluate("(() => { const hp = document.querySelector('.hpm'); const r = hp.getBoundingClientRect(); return [...document.querySelectorAll('.hpm .cont, .hpm .cont *, .hp-row, .hp-row *')].filter(e => e.getBoundingClientRect().right > r.right + 2).length; })()")
+        check(f"{w}: Home hero + rows with a 70-character unbroken folder name do not overflow", over == 0 and not pg.evaluate("document.scrollingElement.scrollWidth > innerWidth + 1"), str(over))
+        check(f"{w}: Continue for the unreadable last-opened video is DISABLED with the reason", pg.evaluate("(() => { const b = document.querySelector('.cont .cact button'); return !!b && b.disabled && (b.getAttribute('data-vs-tip') || '').length > 10; })()"), txt(pg, ".cont"))
+        go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.8)
+        ov = pg.evaluate("(() => { const c = document.querySelector('#sto-card .stk').getBoundingClientRect(); return [...document.querySelectorAll('#sto-card *')].filter(e => e.getBoundingClientRect().right > c.right + 2 && e.getBoundingClientRect().width > 0).length; })()")
+        check(f"{w}: Settings storage card with that name: nothing sticks out of the card", ov == 0 and not pg.evaluate("document.scrollingElement.scrollWidth > innerWidth + 1"), str(ov))
+        if w == 1100: shot(pg, "settings-longname-1100")
+    shutil.rmtree(bd); storage.set_last_opened(S.shared, V1); pg.set_viewport_size({"width": 1440, "height": 900})
     # ---------------------------------------------------------------- R1 / R6 at 3 widths + screenshots
     for w, h in ((1100, 800), (1440, 900), (1920, 1080)):
         pg.set_viewport_size({"width": w, "height": h}); go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.6)
@@ -221,6 +265,7 @@ with sync_playwright() as pw:
         shot(pg, f"home-{w}")
         pg.evaluate("Studio.openVideo('%s','home')" % V2); time.sleep(1.5); pg.wait_for_selector("#vh-files .sf-r", timeout=8000); time.sleep(0.5)
         check(f"{w}: Video home with Files panel: no page scroll", scroll_ok(pg)); shot(pg, f"video-home-{w}")
+        if w in (1100, 1920): pg.evaluate("document.querySelector('#vh-files').scrollIntoView()"); time.sleep(0.3); shot(pg, f"files-panel-{w}")
     pg.set_viewport_size({"width": 1440, "height": 900})
     # ---------------------------------------------------------------- reduced motion: idle card without animation
     ctx2 = b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce"); p2 = ctx2.new_page(); p2.goto(URL); p2.wait_for_selector("#vs-shell"); time.sleep(1.0)

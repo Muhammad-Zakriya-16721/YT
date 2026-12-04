@@ -128,20 +128,24 @@ def archive(S, root, vid, summary=None):
             summary = home_api.summary_of(dd)
         except Exception:
             summary = None
-    r = storage.archive_video(root, S.drive_root, d, busy=_busy(S, vid), is_open=(vid == _vid(S)), summary=summary)
+    r = storage.archive_video(root, S.drive_root, d, busy=_busy(S, vid), is_open=(vid == _vid(S)), summary=summary, still_closed=lambda: vid != _vid(S))
     S.log_event("ok", f"Archived {vid.split('/')[1]}: Drive holds an exact copy, {r['bytes'] // 1048576} MB freed here.")
     return r
 
 
 def restore_start(S, root, vid):
     d = _vdir(S, root, vid)
-    if storage.state_of(d) not in ("drive", "restoring"):
+    if storage.state_of(d) not in ("drive", "restoring", "damaged"):
         raise storage.StorageError("This video is already on this runtime.")
     drive = S.drive_root
     ok, why = storage.drive_ok(root, drive)
     if not ok:
         raise storage.StorageError(why)
-    S.restores.start(vid, lambda prog, cancel: storage.restore_video(root, drive, d, prog, cancel))
+    def run(prog, cancel):
+        r = storage.restore_video(root, drive, d, prog, cancel)
+        if r.get("conflicts"):
+            S.log_event("warn", f"Restored {vid.split('/')[1]}. {len(r['conflicts'])} local file(s) that differed were kept in .restore_conflict inside the video folder.")
+    S.restores.start(vid, run)
     return S.restores.status(vid)
 
 
@@ -334,14 +338,27 @@ def act(S, root, a):
         if op == "sto_delete":
             items = []
             for vid in a.get("ids") or []:
-                items.append(storage.soft_delete(root, S.shared, vid, is_open=(vid == _vid(S)), busy=_busy(S, vid), drive_root=S.drive_root))
+                it = storage.soft_delete(root, S.shared, vid, is_open=(vid == _vid(S)), busy=_busy(S, vid), drive_root=S.drive_root)
+                try:
+                    it["only_copy"] = storage.purge_report(root, S.shared, vid, S.drive_root)["only_copy"]          # honest text for the toast: is the local copy the ONLY copy?
+                except Exception:
+                    it["only_copy"] = True
+                items.append(it)
             return {"ok": True, "items": items}
         if op == "sto_undo_delete":
             storage.undo_delete(root, S.shared, a.get("id"), drive_root=S.drive_root)
             return {"ok": True}
         if op == "sto_purge":
-            storage.purge(root, S.shared, a.get("id"), a.get("confirm"))
+            storage.purge(root, S.shared, a.get("id"), a.get("confirm"), drive_root=S.drive_root, only_copy_confirm=a.get("only_copy"))
             return {"ok": True}
+        if op == "sto_purge_check":
+            return {"ok": True, **storage.purge_report(root, S.shared, a.get("id"), S.drive_root)}
+        if op == "sto_trash_sync":
+            return {"ok": True, **storage.sync_trash(root, S.shared, a.get("id"), S.drive_root)}
+        if op == "sto_trash_export":
+            out = os.path.join(backup.export_dir(root), f"deleted-{store.slug(a.get('id', '').split('/')[-1]) or 'video'}-{time.strftime('%Y%m%d-%H%M%S')}.zip")
+            r = storage.export_trash_zip(root, S.shared, a.get("id"), out)
+            return {"ok": True, "file": out, "name": os.path.basename(out), **r}
         return {"ok": False, "error": f"unknown action {op!r}"}
     except Exception as e:
         return {"ok": False, "error": str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"}

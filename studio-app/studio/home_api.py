@@ -16,10 +16,12 @@ def list_projects(root):
                 continue
             pj = os.path.join(vdir, "project.json")
             st_ = storage_mod.state_of(vdir)
-            if st_ in ("drive", "restoring") and not os.path.exists(pj):
+            if st_ in ("drive", "restoring", "damaged") and not os.path.exists(pj):
                 m = storage_mod.read_manifest(vdir) or {}
+                if m.get("damaged"):
+                    st_ = "damaged"
                 out.append({"id": f"{ch}/{v}", "title": m.get("title") or v, "channel": ch, "number": m.get("number"), "paras": m.get("paras") or 0, "mtime": storage_mod.written_ts(m, os.path.getmtime(vdir)),
-                            "storage": "restoring" if st_ == "restoring" else "drive", "manifest": m})
+                            "storage": {"restoring": "restoring", "damaged": "damaged"}.get(st_, "drive"), "manifest": m})
                 continue
             if not os.path.exists(pj):
                 out.append({"id": f"{ch}/{v}", "title": v, "channel": ch, "paras": 0, "mtime": os.path.getmtime(vdir), "missing": True})
@@ -133,14 +135,15 @@ def archived_row(p):
     m = p.get("manifest") or {}
     sm = m.get("summary") or {}
     steps = sm.get("steps") or []
+    dmg = p["storage"] == "damaged"
     return {"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "edited": _when(p["mtime"]), "mtime": p["mtime"], "current": False,
-            "storage": p["storage"], "pending": 0, "bytes": m.get("bytes", 0), "steps": steps, "done_n": sm.get("done_n", 0), "total": sm.get("total", len(steps_mod.STEPS)), "step": sm.get("step", "script"),
-            "step_label": sm.get("step_label", "Script"), "status": ("Restoring from Drive…" if p["storage"] == "restoring" else "On Drive only: opening it copies it back") + ("" if steps else " (no step summary stored)"),
+            "storage": p["storage"], "pending": 0, "bytes": m.get("bytes") or 0, "steps": steps, "done_n": sm.get("done_n", 0), "total": sm.get("total", len(steps_mod.STEPS)), "step": sm.get("step", "script"),
+            "step_label": sm.get("step_label", "Script"), "status": ("Manifest damaged: the list of this video's files cannot be read. Open it to try a checked restore from Drive" if dmg else "Restoring from Drive…" if p["storage"] == "restoring" else "On Drive only: opening it copies it back") + ("" if steps or dmg else " (no step summary stored)"),
             "issues": sm.get("issues", 0), "finished": bool(sm.get("finished")), "attn": bool(sm.get("attn")), "approx": False, "no_summary": not steps}
 
 
 def row(S, root, p, cur):
-    if p.get("storage") in ("drive", "restoring"):
+    if p.get("storage") in ("drive", "restoring", "damaged"):
         return archived_row(p)
     d_ = os.path.join(root, "channels", p["id"])
     is_open = p["id"] == cur
@@ -166,7 +169,12 @@ def state(S, root):
                          "missing": bool(p.get("missing")), "steps": [], "done_n": 0, "total": len(steps_mod.STEPS), "step": "script", "step_label": "Script", "status": msg, "issues": 1, "finished": False,
                          "attn": True, "approx": False})
             continue
-        rows.append(row(S, root, p, cur))
+        try:
+            rows.append(row(S, root, p, cur))
+        except Exception:                                                          # one bad folder never takes the whole Home list down
+            rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": 0, "edited": _when(p["mtime"]), "mtime": p["mtime"], "current": False, "storage": "local", "broken": True,
+                         "missing": False, "steps": [], "done_n": 0, "total": len(steps_mod.STEPS), "step": "script", "step_label": "Script", "status": "This video could not be read", "issues": 1, "finished": False,
+                         "attn": True, "approx": False})
     dels = storage_mod.deleted_items(S.root, S.shared, S.drive_root) if S.shared else []
     return {"open": bool(S.dir), "current": cur, "title": (S.project or {}).get("title") if S.dir else None, "projects": rows, "labels": steps_mod.LABELS, "total": len(steps_mod.STEPS),
             "last_opened": storage_mod.get_last_opened(S.shared), "deleted": [{**d, "edited": _when(d["deleted_at"] or 0)} for d in dels]}
@@ -177,7 +185,7 @@ def open_project(S, root, pid):
     found = {p["id"]: p for p in list_projects(root)}
     if pid not in found:
         return {"ok": False, "error": "unknown project"}
-    if found[pid].get("storage") in ("drive", "restoring"):
+    if found[pid].get("storage") in ("drive", "restoring", "damaged"):
         try:
             if not S.drive_root:
                 return {"ok": False, "error": "This video is on Drive only, and no Drive folder is connected to this run, so it cannot be restored."}

@@ -51,7 +51,7 @@ def projects(S, root):
     cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir and S.project else None
     rows = []
     for p in home_api.list_projects(root):
-        if p.get("storage") in ("drive", "restoring"):
+        if p.get("storage") in ("drive", "restoring", "damaged"):
             r = home_api.archived_row(p)
             rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "step": r["step"], "state": "idle", "issues": r["issues"], "done_n": r["done_n"],
                          "label": "On Drive only" if p["storage"] == "drive" else "Restoring", "running": False, "current": False, "approx": False, "storage": p["storage"]})

@@ -48,6 +48,7 @@ for f in os.listdir(os.path.join(S.dir, "audio"))[:1]: os.remove(os.path.join(S.
 S.close_video()
 
 # ---------------- v3-19: ONE count rule across Home / frame switcher / frame (open) / manifest summary / archived row, in 8 states incl. the stale beat
+storage.ALLOW_SAME_DEVICE = True          # tests: their "Drive" is a temp folder on the same disk
 T2 = tempfile.mkdtemp(); drive = os.path.join(T2, "drive"); os.makedirs(drive); storage.mark_drive(drive); S.drive_root = drive
 disk = {p["id"]: p for p in H.state(S, root)["projects"]}
 sw = {p["id"]: p for p in SA.projects(S, root)}
