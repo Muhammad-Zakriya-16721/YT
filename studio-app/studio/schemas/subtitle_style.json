@@ -1,0 +1,307 @@
+{
+ "additionalProperties": false,
+ "description": "How burned-in captions look and how they are cut into cues.",
+ "properties": {
+  "font": {
+   "default": "Inter",
+   "description": "Font family name (letters, digits, space, dot, dash). Must be installed on the render machine; the app lists what is available and falls back to DejaVu Sans.",
+   "pattern": "^[A-Za-z0-9 ._-]{1,60}$",
+   "type": "string",
+   "x-label": "Font",
+   "x-help": "Font family name (letters, digits, space, dot, dash).",
+   "x-group": "Text",
+   "x-example": "Inter"
+  },
+  "size": {
+   "default": 64,
+   "description": "Font size in pixels at 1080p (scaled for other resolutions).",
+   "maximum": 140,
+   "minimum": 24,
+   "type": "integer",
+   "x-label": "Size",
+   "x-help": "Font size in pixels at 1080p (scaled for other resolutions).",
+   "x-group": "Text",
+   "x-example": "64 reads well on phones",
+   "x-widget": "slider",
+   "x-unit": "px at 1080p"
+  },
+  "bold": {
+   "default": true,
+   "description": "Bold text.",
+   "type": "boolean",
+   "x-label": "Bold",
+   "x-help": "Bold text.",
+   "x-group": "Text"
+  },
+  "italic": {
+   "default": false,
+   "description": "Italic text.",
+   "type": "boolean",
+   "x-label": "Italic",
+   "x-help": "Italic text.",
+   "x-group": "Text"
+  },
+  "uppercase": {
+   "default": false,
+   "description": "Show text in capitals. Subtitle files (SRT/VTT) are never affected.",
+   "type": "boolean",
+   "x-label": "Uppercase",
+   "x-help": "Show text in capitals.",
+   "x-group": "Text"
+  },
+  "text_color": {
+   "default": "#FFFFFF",
+   "description": "Colour of words not currently spoken, #RRGGBB.",
+   "type": "string",
+   "x-label": "Text colour",
+   "x-help": "Colour of words not currently spoken, #RRGGBB.",
+   "x-group": "Colour",
+   "x-widget": "colour",
+   "pattern": "^#[0-9a-fA-F]{6}$",
+   "x-example": "#FFFFFF"
+  },
+  "highlight_mode": {
+   "default": "word",
+   "description": "'word' = the spoken word changes to highlight_color as it is said. 'none' = static text.",
+   "enum": [
+    "word",
+    "none"
+   ],
+   "type": "string",
+   "x-label": "Highlight mode",
+   "x-help": "'word' = the spoken word changes to highlight_color as it is said.",
+   "x-group": "Colour",
+   "x-example": "word"
+  },
+  "highlight_color": {
+   "default": "#F2C14E",
+   "description": "Colour of the word being spoken, #RRGGBB. Ignored when highlight_mode is 'none'.",
+   "type": "string",
+   "x-label": "Highlight colour",
+   "x-help": "Colour of the word being spoken, #RRGGBB.",
+   "x-group": "Colour",
+   "x-widget": "colour",
+   "pattern": "^#[0-9a-fA-F]{6}$",
+   "x-example": "#FFFFFF"
+  },
+  "outline_color": {
+   "default": "#000000",
+   "description": "Outline colour, #RRGGBB.",
+   "type": "string",
+   "x-label": "Outline colour",
+   "x-help": "Outline colour, #RRGGBB.",
+   "x-group": "Colour",
+   "x-widget": "colour",
+   "pattern": "^#[0-9a-fA-F]{6}$",
+   "x-example": "#FFFFFF"
+  },
+  "outline_width": {
+   "default": 3.0,
+   "description": "Outline thickness in pixels at 1080p. 0 = none.",
+   "maximum": 10,
+   "minimum": 0,
+   "type": "number",
+   "x-label": "Outline width",
+   "x-help": "Outline thickness in pixels at 1080p.",
+   "x-group": "Colour",
+   "x-unit": "px"
+  },
+  "shadow": {
+   "default": 1.0,
+   "description": "Drop shadow distance in pixels. 0 = none.",
+   "maximum": 8,
+   "minimum": 0,
+   "type": "number",
+   "x-label": "Shadow",
+   "x-help": "Drop shadow distance in pixels.",
+   "x-group": "Colour",
+   "x-unit": "px"
+  },
+  "box": {
+   "additionalProperties": false,
+   "properties": {
+    "enabled": {
+     "default": false,
+     "description": "Draw a filled box behind the text (instead of an outline only).",
+     "type": "boolean",
+     "x-label": "Draw a box",
+     "x-help": "Draw a filled box behind the text (instead of an outline only)."
+    },
+    "color": {
+     "default": "#000000",
+     "description": "Box colour, #RRGGBB.",
+     "type": "string",
+     "x-label": "Box colour",
+     "x-help": "Box colour, #RRGGBB.",
+     "x-widget": "colour",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "x-example": "#FFFFFF"
+    },
+    "opacity": {
+     "default": 0.55,
+     "description": "0 = invisible, 1 = solid.",
+     "maximum": 1,
+     "minimum": 0,
+     "type": "number",
+     "x-label": "Box opacity",
+     "x-help": "0 = invisible, 1 = solid."
+    },
+    "padding": {
+     "default": 10,
+     "description": "Space between text and box edge, in pixels at 1080p.",
+     "maximum": 60,
+     "minimum": 0,
+     "type": "integer",
+     "x-label": "Box padding",
+     "x-help": "Space between text and box edge, in pixels at 1080p.",
+     "x-unit": "px"
+    }
+   },
+   "type": "object",
+   "description": "Optional background box.",
+   "default": {
+    "enabled": false,
+    "color": "#000000",
+    "opacity": 0.55,
+    "padding": 10
+   },
+   "x-label": "Background box",
+   "x-help": "Optional background box.",
+   "x-group": "Box"
+  },
+  "position": {
+   "default": "bottom",
+   "description": "Vertical anchor of the caption block.",
+   "enum": [
+    "bottom",
+    "middle",
+    "top"
+   ],
+   "type": "string",
+   "x-label": "Position",
+   "x-help": "Vertical anchor of the caption block.",
+   "x-group": "Position"
+  },
+  "margin_v": {
+   "default": 70,
+   "description": "Distance from the top/bottom edge in pixels at 1080p. Ignored for 'middle'.",
+   "maximum": 500,
+   "minimum": 0,
+   "type": "integer",
+   "x-label": "Vertical margin",
+   "x-help": "Distance from the top/bottom edge in pixels at 1080p.",
+   "x-group": "Position",
+   "x-unit": "px"
+  },
+  "margin_h": {
+   "default": 120,
+   "description": "Left/right safe margin in pixels at 1080p.",
+   "maximum": 500,
+   "minimum": 0,
+   "type": "integer",
+   "x-label": "Side margin",
+   "x-help": "Left/right safe margin in pixels at 1080p.",
+   "x-group": "Position",
+   "x-unit": "px"
+  },
+  "fade_ms": {
+   "default": 80,
+   "description": "Fade in/out time per cue in milliseconds. 0 = hard cut.",
+   "maximum": 600,
+   "minimum": 0,
+   "type": "integer",
+   "x-label": "Fade",
+   "x-help": "Fade in/out time per cue in milliseconds.",
+   "x-group": "Timing",
+   "x-unit": "ms"
+  },
+  "max_chars": {
+   "default": 42,
+   "description": "Maximum characters per line. 42 is the Netflix English guideline.",
+   "maximum": 70,
+   "minimum": 16,
+   "type": "integer",
+   "x-label": "Line length",
+   "x-help": "Maximum characters per line.",
+   "x-group": "Pacing",
+   "x-unit": "characters"
+  },
+  "max_lines": {
+   "default": 2,
+   "description": "Maximum lines per cue.",
+   "maximum": 3,
+   "minimum": 1,
+   "type": "integer",
+   "x-label": "Lines per cue",
+   "x-help": "Maximum lines per cue.",
+   "x-group": "Pacing"
+  },
+  "max_cps": {
+   "default": 20.0,
+   "description": "Reading-speed ceiling in characters per second; cues are lengthened into silence to respect it.",
+   "maximum": 30,
+   "minimum": 8,
+   "type": "number",
+   "x-label": "Reading speed",
+   "x-help": "Reading-speed ceiling in characters per second; cues are lengthened into silence to respect it.",
+   "x-group": "Pacing",
+   "x-unit": "characters per second"
+  },
+  "min_dur": {
+   "default": 0.8,
+   "description": "Minimum cue length in seconds.",
+   "maximum": 3,
+   "minimum": 0.3,
+   "type": "number",
+   "x-label": "Shortest cue",
+   "x-help": "Minimum cue length in seconds.",
+   "x-group": "Pacing",
+   "x-unit": "s"
+  },
+  "max_dur": {
+   "default": 7.0,
+   "description": "Maximum cue length in seconds.",
+   "maximum": 12,
+   "minimum": 2,
+   "type": "number",
+   "x-label": "Longest cue",
+   "x-help": "Maximum cue length in seconds.",
+   "x-group": "Pacing",
+   "x-unit": "s"
+  },
+  "break_gap": {
+   "default": 0.5,
+   "description": "A pause this long (seconds) always starts a new cue.",
+   "maximum": 2,
+   "minimum": 0.1,
+   "type": "number",
+   "x-label": "Pause that starts a new cue",
+   "x-help": "A pause this long (seconds) always starts a new cue.",
+   "x-group": "Pacing",
+   "x-unit": "s"
+  },
+  "shift": {
+   "default": 0.0,
+   "description": "Show captions this many seconds late (0 to 0.3). 0 is fine for most voices.",
+   "maximum": 0.3,
+   "minimum": 0,
+   "type": "number",
+   "x-label": "Show late by",
+   "x-help": "Show captions this many seconds late (0 to 0.3).",
+   "x-group": "Timing",
+   "x-unit": "s"
+  }
+ },
+ "type": "object",
+ "$id": "subtitle_style",
+ "title": "Subtitle style",
+ "x-owner": "Subtitles",
+ "x-presets": true,
+ "x-scopes": [
+  "video",
+  "default"
+ ],
+ "x-task": "Write the subtitle style for the video \"{video}\". Return only JSON.",
+ "x-doc": "subtitle-style",
+ "x-intro": "How burned-in captions look and how they are cut into cues."
+}

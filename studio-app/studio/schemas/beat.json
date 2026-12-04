@@ -1,0 +1,232 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "beat": {
+   "description": "Beat number from the beats list.",
+   "minimum": 1,
+   "type": "integer",
+   "x-label": "Beat number",
+   "x-help": "Beat number from the beats list.",
+   "x-group": "Beat",
+   "x-readonly": true
+  },
+  "sha": {
+   "description": "The beat's sha, copied exactly. If the script text changed, the sha no longer matches and the record is rejected as stale.",
+   "pattern": "^[0-9a-f]{8}$",
+   "type": "string",
+   "x-label": "Script fingerprint",
+   "x-help": "Set by the app from the beat's text. A changed script makes the record stale.",
+   "x-group": "Beat",
+   "x-readonly": true
+  },
+  "show": {
+   "description": "picture = a real image picked from the search results; diagram = a drawn schematic in 'diagram'; card = a title card in 'card'; media = the user's own uploaded picture, GIF or clip (media_id).",
+   "enum": [
+    "picture",
+    "diagram",
+    "card",
+    "media"
+   ],
+   "type": "string",
+   "x-label": "Shows",
+   "x-help": "picture = a real image picked from the search results; diagram = a drawn schematic in 'diagram'; card = a title card in 'card'; media = the user's own uploaded picture, GIF or clip (media_id).",
+   "x-group": "Beat"
+  },
+  "queries": {
+   "description": "picture only, 1-3 search phrases naming CONCRETE things (a place, an object, a person), each 80 characters at most.",
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 3,
+   "type": "array",
+   "x-label": "Search phrases",
+   "x-help": "picture only, 1-3 search phrases naming CONCRETE things (a place, an object, a person), each 80 characters at most.",
+   "x-group": "Picture",
+   "x-widget": "chips",
+   "x-when": {
+    "show": [
+     "picture"
+    ]
+   }
+  },
+  "picks": {
+   "description": "picture only, filled in after the search: ids like '12.3' = image 3 on the sheet for beat 12. Up to 4; several picks give several scenes spread over the beat.",
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 4,
+   "type": "array",
+   "x-label": "Picked results",
+   "x-help": "picture only, filled in after the search: ids like '12.3' = image 3 on the sheet for beat 12.",
+   "x-group": "Picture",
+   "x-widget": "chips",
+   "x-when": {
+    "show": [
+     "picture"
+    ]
+   }
+  },
+  "diagram": {
+   "additionalProperties": true,
+   "type": "object",
+   "default": null,
+   "description": "show 'diagram' only: the diagram JSON (see the diagram instructions).",
+   "x-nullable": true,
+   "x-label": "Diagram JSON",
+   "x-help": "show 'diagram' only: the diagram JSON (see the diagram instructions).",
+   "x-group": "Diagram",
+   "x-widget": "json",
+   "x-when": {
+    "show": [
+     "diagram"
+    ]
+   }
+  },
+  "card": {
+   "additionalProperties": false,
+   "properties": {
+    "title": {
+     "description": "Big text on the card.",
+     "maxLength": 60,
+     "minLength": 1,
+     "type": "string",
+     "x-label": "Card title",
+     "x-help": "Big text on the card."
+    },
+    "text": {
+     "default": "",
+     "description": "Small line under the title (a date, a place).",
+     "maxLength": 120,
+     "type": "string",
+     "x-label": "Card line",
+     "x-help": "Small line under the title (a date, a place)."
+    }
+   },
+   "required": [
+    "title"
+   ],
+   "type": "object",
+   "default": null,
+   "description": "show 'card' only.",
+   "x-nullable": true,
+   "x-label": "Title card",
+   "x-help": "show 'card' only.",
+   "x-group": "Card",
+   "x-when": {
+    "show": [
+     "card"
+    ]
+   }
+  },
+  "note": {
+   "default": "",
+   "description": "Why this visual / what to look for. Shown in the UI, never rendered.",
+   "maxLength": 300,
+   "type": "string",
+   "x-label": "Note",
+   "x-help": "Why this visual / what to look for.",
+   "x-group": "Beat",
+   "x-widget": "text"
+  },
+  "media_id": {
+   "pattern": "^m\\d+$",
+   "type": "string",
+   "default": null,
+   "description": "show 'media' only: the id the app gave the uploaded file (m1, m2, ...). The app, not the AI, makes these.",
+   "x-nullable": true,
+   "x-label": "Media id",
+   "x-help": "show 'media' only: the id the app gave the uploaded file (m1, m2, ...).",
+   "x-group": "Media",
+   "x-when": {
+    "show": [
+     "media"
+    ]
+   },
+   "x-readonly": true
+  },
+  "media_in_s": {
+   "default": 0.0,
+   "description": "show 'media' only: start the clip this many seconds in.",
+   "maximum": 600,
+   "minimum": 0,
+   "type": "number",
+   "x-label": "Start clip at",
+   "x-help": "show 'media' only: start the clip this many seconds in.",
+   "x-group": "Media",
+   "x-when": {
+    "show": [
+     "media"
+    ]
+   },
+   "x-unit": "s"
+  },
+  "media_mode": {
+   "enum": [
+    "hold",
+    "loop",
+    "slow"
+   ],
+   "type": "string",
+   "default": null,
+   "description": "show 'media' only: what to do when the clip is shorter than the beat (empty = hold for video, loop for a GIF).",
+   "x-nullable": true,
+   "x-label": "If the clip is shorter",
+   "x-help": "show 'media' only: what to do when the clip is shorter than the beat (empty = hold for video, loop for a GIF).",
+   "x-group": "Media",
+   "x-when": {
+    "show": [
+     "media"
+    ]
+   }
+  },
+  "media_fit": {
+   "default": "auto",
+   "description": "show 'media' only: fill the frame, or fit the whole picture over blurred bars (auto decides).",
+   "enum": [
+    "auto",
+    "fit",
+    "fill"
+   ],
+   "type": "string",
+   "x-label": "Fit or fill",
+   "x-help": "show 'media' only: fill the frame, or fit the whole picture over blurred bars (auto decides).",
+   "x-group": "Media",
+   "x-when": {
+    "show": [
+     "media"
+    ]
+   }
+  },
+  "claim": {
+   "enum": [
+    "legend",
+    "disputed",
+    "speculation",
+    "documented"
+   ],
+   "type": "string",
+   "default": null,
+   "description": "How solid the claim behind this visual is. legend / disputed / speculation put a small tag on screen; documented or empty does not. The narration must say aloud when it is a legend or disputed.",
+   "x-nullable": true,
+   "x-label": "On-screen tag",
+   "x-help": "How solid the claim behind this visual is.",
+   "x-group": "Beat"
+  }
+ },
+ "required": [
+  "beat",
+  "sha",
+  "show"
+ ],
+ "type": "object",
+ "$id": "beat",
+ "title": "Beat settings",
+ "x-owner": "Scenes",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-task": "Write the visual record for beat {beat} of the video \"{video}\". Return only JSON.",
+ "x-doc": "beat",
+ "x-intro": "What one beat shows: a picture, a diagram, a title card or your own media. This is one record of the visual plan."
+}

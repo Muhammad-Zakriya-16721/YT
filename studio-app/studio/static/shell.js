@@ -122,7 +122,7 @@ shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
   <div class="vt"><button class="back" id="back-home" type="button" aria-label="Back to Home">${xi('back', 14)}<span>Home</span></button><h2 id="vt-t" tabindex="0" role="link" title="Open this video at its current step">New video</h2><span class="draft" id="vt-draft" hidden>draft</span></div>
   <nav class="steps" id="steps" role="tablist" aria-label="Steps of this video">${STEPKEYS.map(k => `<button type="button" class="s" role="tab" data-step="${k}" id="s-${k}" aria-selected="false" data-state="locked"></button>`).join('')}<i class="ind" id="st-ind"></i></nav>
   <div class="fx"></div><button type="button" id="step-i" data-vs-info="Each step uses the result of the one before. Locked steps open when the step before is done." data-doc="steps" aria-label="About this step"></button><div class="stat" id="stat" role="status"><b>0</b><span class="lg"> of 8 done</span><span class="sm">/8</span></div>
-  <button class="vs-btn vs-btn--secondary vs-btn--sm adv" id="adv" type="button" disabled data-vs-tip="Inspector arrives in build session 2" aria-describedby="adv-why" aria-label="Advanced settings for this step (Alt+.)">${xi('sliders', 14)}<span>Advanced</span><kbd>Alt .</kbd></button><span class="sr-only" id="adv-why">Inspector arrives in build session 2</span>
+  <button class="vs-btn vs-btn--secondary vs-btn--sm adv" id="adv" type="button" disabled data-vs-tip="Open a video step to see its advanced settings" aria-describedby="adv-why" aria-label="Advanced settings for this step (Alt+.)">${xi('sliders', 14)}<span>Advanced</span><kbd>Alt .</kbd></button><span class="sr-only" id="adv-why">Open a video step to see its advanced settings</span>
 </div></div>
 <div class="recon" id="recon" role="status" hidden><div class="in"><span id="recon-i"></span><span id="recon-t"></span><div class="fx"></div><button class="vs-btn vs-btn--secondary vs-btn--sm" id="recon-now" type="button">Try now</button></div></div>
 <div class="hintbar" id="hintbar" hidden><div class="in" style="gap:10px">${xi('info', 14)}<span><b>What is next</b> &nbsp;<span id="hint-t"></span></span><div class="fx"></div><button class="mini" id="why-btn" type="button" data-vs-popover="why-pop" aria-haspopup="dialog" aria-expanded="false" aria-controls="why-pop">Why this order?</button><button class="vs-ibtn" id="hint-x" type="button" aria-label="Hide hints for this video"><span data-vs-icon="close" data-size="14"></span></button></div></div>
@@ -138,7 +138,7 @@ shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
   <div class="act"><a class="vs-btn vs-btn--primary" id="st-colab" href="https://colab.research.google.com/" target="_blank" rel="noopener">${xi('cloud', 16)}<span>Open Colab</span></a><button class="vs-btn vs-btn--secondary" id="st-copy" type="button"><span data-vs-icon="copy" data-size="14"></span><span id="st-copy-l">Copy steps</span></button><button class="vs-btn vs-btn--ghost" id="st-again" type="button">Check again</button></div>
   <div class="meta"><span id="st-m1">last contact -</span><span id="st-m2">checked 0 times</span><span>stopped polling</span></div></div></div>
 <div class="vs-modal" id="help-dlg" hidden><div class="vs-scrim"></div><div class="vs-dialog" aria-labelledby="help-t" style="width:min(560px,94vw)"><h2 id="help-t">Help and shortcuts</h2>
-  <dl class="sh-rows"><div><dt>Ctrl K</dt><dd>Quick actions</dd></div><div><dt>N / Shift N</dt><dd>New video / new short</dd></div><div><dt>Alt Right / Alt Left</dt><dd>Next / previous step</dd></div><div><dt>Alt .</dt><dd>Advanced (arrives in build session 2)</dd></div><div><dt>Esc</dt><dd>Close the top overlay</dd></div><div><dt>?</dt><dd>This list</dd></div></dl>
+  <dl class="sh-rows"><div><dt>Ctrl K</dt><dd>Quick actions</dd></div><div><dt>N / Shift N</dt><dd>New video / new short</dd></div><div><dt>Alt Right / Alt Left</dt><dd>Next / previous step</dd></div><div><dt>Alt .</dt><dd>Advanced settings of this step (the Inspector)</dd></div><div><dt>Esc</dt><dd>Close the top overlay</dd></div><div><dt>?</dt><dd>This list</dd></div></dl>
   <div class="vs-dialog__foot"><button class="vs-btn vs-btn--secondary" id="help-fr" type="button">Show the first-run guide</button><span class="sh-spacer"></span><button class="vs-btn vs-btn--ghost" data-vs-close type="button">Close</button></div></div></div>
 <div class="vs-layer-page" id="vs-layer" hidden></div>
 `;
@@ -387,7 +387,7 @@ $d('ft-back').onclick = () => { const t = $d('ft-back').dataset.target; if (t) g
 // ---- layout: the Gradio content region sits between the rows and the footer
 function fitTop() { const h = shell.getBoundingClientRect().height; document.documentElement.style.setProperty('--vs-top', Math.round(h) + 'px'); document.documentElement.style.setProperty('--vs-bot', (!foot.hidden ? foot.getBoundingClientRect().height : 0) + 'px'); }
 new ResizeObserver(fitTop).observe(shell); __mine.push(() => { });
-function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
+function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); Studio.updateAdv && Studio.updateAdv(); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
 on(window, 'resize', () => { moveInd('gt-ind', 'gt', root.querySelector('#gt [aria-selected=true]'), true); moveInd('st-ind', 'steps', $d('s-' + view.step), true); fitTop(); });
 // ---- global tabs and step tabs (roving focus; locked tabs stay readable by keyboard)
 $d('brand').onclick = () => go('home');
@@ -468,21 +468,7 @@ function drawRnp() {
   const verb = run ? `Rendering the ${r.kind || ''} video` : r.state === 'done' ? 'Render finished' : r.state === 'cancelled' ? 'Render cancelled' : 'Render failed';
   box.className = 'rnp'; box.innerHTML = Studio.motion.genHtml({verb, running: run, fraction: r.progress, seconds: run ? Math.floor((Date.now() - rnStart) / 1000) : (r.seconds || 0), state: r.state, error: r.error});
 }
-Studio.motion = {
-  // design 1: generating (clip, search, render): equaliser + verb + elapsed + sheened fill; on success the equaliser becomes a check that draws in
-  genHtml(o) { const pct = Math.round((o.fraction || 0) * 100), t = Math.floor(o.seconds / 60) + ':' + String(Math.floor(o.seconds % 60)).padStart(2, '0');
-    const lead = o.running ? '<span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : o.state === 'done' ? `<svg class="vs-i vs-gen__ok" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:var(--vs-ok)"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : VS.icon('blocked', 16);
-    return `<div class="vs-gen" role="status"${o.running ? ' data-running' : ''}><div class="vs-gen__row">${lead}<span>${esc(o.verb)}</span><span class="vs-gen__t">${t}${o.running ? ' · ' + pct + '%' : ''}</span></div>
-      <div class="vs-progress" role="progressbar" aria-label="${esc(o.verb)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i class="vs-progress__fill" style="--p:${o.fraction || 0}"></i></div>${o.error ? `<p class="sh-info__n">${esc(o.error)}</p>` : ''}</div>`; },
-  // design 2: playing (head and glow): bars left of the head are clay, right dim, bars within 2 of the head lift by 8 %
-  wave(el, peaks) { el.classList.add('vs-wave'); el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Audio waveform'); el.innerHTML = peaks.map(h => `<i style="--h:${Math.max(8, Math.round(h * 100))}%"></i>`).join('');
-    const bars = [...el.children]; return {set(f) { const k = Math.floor(f * bars.length); bars.forEach((b, i) => { b.toggleAttribute('data-played', i < k); b.toggleAttribute('data-near', Math.abs(i - k) <= 2 && f > 0 && f < 1); }); }}; },
-  // design 3: filling ticks ("n of N have media"): one tick per item, a done tick fills from the bottom, the current one pulses, the numeral counts up (480 ms)
-  ticks(el, n, done) { const first = !el.firstChild; if (first) { el.className = 'vs-ticks'; el.innerHTML = `<div class="vs-ticks__row" role="img"></div><span class="vs-ticks__n vs-num"></span>`; el.querySelector('.vs-ticks__row').innerHTML = '<i></i>'.repeat(n); }
-    const row = el.querySelector('.vs-ticks__row'), ticks = [...row.children]; row.setAttribute('aria-label', `${done} of ${n} done`); ticks.forEach((t, i) => { t.toggleAttribute('data-done', i < done); t.toggleAttribute('data-cur', i === done && done < n); });
-    const num = el.querySelector('.vs-ticks__n'), from = +num.dataset.v || 0; num.dataset.v = done; if (VS.reduced() || from === done) { num.textContent = done; return; }
-    const t0 = performance.now(); (function step(t) { const k = Math.min(1, (t - t0) / 480); num.textContent = Math.round(from + (done - from) * k); if (k < 1) requestAnimationFrame(step); })(t0); }
-};
+Studio.motion = VS.motion;                    // moved to the kit (vs/ui.js, kit 0.4); the shell keeps the old names
 async function refresh(full) {
   try { const r = await act({op: full ? 'state' : 'poll'}); if (r && r.state) { if (full) S = Object.assign(S || {}, r.state); applyState(r.state); if (!firstDone) { firstDone = true; start(); } } } catch (e) { /* the manager shows it */ }
 }
@@ -543,10 +529,8 @@ on(document, 'keydown', e => {
     e.preventDefault(); newVideo(e.shiftKey ? 'short' : undefined); }
 });
 $d('help-fr').onclick = () => { VS.close($d('help-dlg')); store.set('vs-firstrun-off', ''); go('home'); };
-// ---- kit extensions: empty state, skeleton, custom select with (i) help, generating motion
-Studio.empty = (el, text, action) => { el.innerHTML = `<div class="empty"><p>${esc(text)}</p>${action ? `<button class="vs-btn vs-btn--secondary" type="button">${esc(action.label)}</button>` : ''}</div>`; if (action) el.querySelector('button').onclick = action.fn; };
-Studio.skeleton = (el, n) => { el.innerHTML = `<div class="skel-rows" aria-hidden="true">${Array.from({length: n || 3}, (_, i) => `<div class="vs-skel" style="height:30px;width:${92 - i * 7}%"></div>`).join('')}</div>`; };
-Studio.helpSelect = (o) => `<div class="vs-select-wrap"><div class="vs-select" data-vs="select" id="${o.id}" data-placeholder="${esc(o.placeholder || 'Choose')}"><span class="vs-select__label">${esc(o.label)}</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${o.options.map(x => `<div role="option" data-value="${esc(x.v)}"${x.v === o.value ? ' data-selected' : ''} data-label="${esc(x.label)}">${esc(x.label)}</div>`).join('')}</div></div><button class="ihelp" type="button" id="${o.id}-i" data-vs-popover="${o.id}-p" aria-haspopup="dialog" aria-expanded="false" aria-label="What is ${esc(o.label)}?">${xi('info', 14)}</button></div><div class="vs-pop vs-pop--panel" id="${o.id}-p" role="dialog" data-align="start" hidden><p style="margin:0;max-width:300px">${esc(o.help)}</p></div>`;
+// ---- kit extensions (empty state, skeleton, help-select) live in vs/ui.js since kit 0.4
+Studio.empty = VS.empty; Studio.skeleton = VS.skeleton; Studio.helpSelect = VS.helpSelect;
 document.addEventListener('click', e => { const t = e.target.closest('.ihelp'); if (t) VS.init(document.body); }, true);
 // R18: a disabled control says why. Archive search is switched off (coming later); Gradio draws those buttons, so the reason is attached here.
 const WHY = {'vs-search': 'Archive search is coming later', 'vs-search-cancel': 'Archive search is coming later', 'vs-search-again': 'Archive search is coming later', 'vs-manual-search': 'Archive search is coming later'};

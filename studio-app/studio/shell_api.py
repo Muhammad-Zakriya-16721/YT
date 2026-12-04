@@ -1,6 +1,6 @@
 """App header backend (no Gradio): project list/open, session info, paste any section, AI instructions, saved time. One act() with a single JSON argument."""
 import hashlib, json, os, time
-from . import home_api, spec, steps as steps_mod, store, voices
+from . import home_api, inspector_api, spec, steps as steps_mod, store, voices
 
 
 def _saved(S):
@@ -104,6 +104,8 @@ def prefs_set(S, key, value):
 def act(S, root, a):
     op = (a or {}).get("op")
     try:
+        if isinstance(op, str) and op.startswith("insp_"):
+            return inspector_api.act(S, root, a)
         if op == "poll":
             return {"ok": True, "state": poll(S, root)}
         if op == "state":

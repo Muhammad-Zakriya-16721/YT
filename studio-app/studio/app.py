@@ -13,6 +13,7 @@ from .session import Session, split_paragraphs, whole_number
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
 # FRAME_CSS goes in <head>, not in css=: Gradio prefixes every selector inside @media with '.gradio-container .contain', which never matches the body-level frame (found in the browser test).
 FRAME_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "frame.css"), encoding="utf-8").read()
+INSPECTOR_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "inspector.css"), encoding="utf-8").read()
 KIT_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.js"), encoding="utf-8").read()
 CSS = theme_mod.css() + """
 .err{color:#e07a6a}.ok{color:#8fbf8f}.hide{display:none!important}
@@ -269,5 +270,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, **kw):
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
     kw.setdefault("ssr_mode", False)                                   # the Node SSR proxy sits in front of the gate otherwise
     kw["app_kwargs"] = {**(kw.get("app_kwargs") or {}), **gate.app_kwargs(*(login or (None, None)))}
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

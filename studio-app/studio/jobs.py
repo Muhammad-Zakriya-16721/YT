@@ -152,6 +152,13 @@ class Engine:
         """Automatic pronunciations first, then the user's own entries on top (user always wins)."""
         return {**self.p.get("auto_pronunciations", {}), **self.p.get("pronunciations", {})}
 
+    def set_pronunciations(self, mapping):
+        """The user's own respellings for this video (the Inspector's Voice section). Clips whose spoken text changes are queued again."""
+        with self.lock:
+            self.p["pronunciations"] = dict(mapping)
+            self._refresh_stale()
+            self._save()
+
     def set_auto_pronunciations(self, mapping):
         """Store automatically found pronunciations; paragraphs whose spoken text changes are queued again."""
         with self.lock:

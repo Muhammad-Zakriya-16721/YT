@@ -1,0 +1,127 @@
+{
+ "additionalProperties": false,
+ "description": "Final video encode settings.",
+ "properties": {
+  "aspect": {
+   "default": "16:9",
+   "description": "16:9 = normal landscape video. 9:16 = vertical, for Shorts: the frame is turned around (1080p becomes 1080x1920) and landscape pictures fill it with a slow drift.",
+   "enum": [
+    "16:9",
+    "9:16"
+   ],
+   "type": "string",
+   "x-label": "Format",
+   "x-help": "16:9 = normal landscape video.",
+   "x-group": "Picture"
+  },
+  "resolution": {
+   "default": "1080p",
+   "description": "Output height. 480p is the quick draft preview; 1440p is 2560x1440.",
+   "enum": [
+    "480p",
+    "720p",
+    "1080p",
+    "1440p"
+   ],
+   "type": "string",
+   "x-label": "Resolution",
+   "x-help": "Output height.",
+   "x-group": "Picture"
+  },
+  "fps": {
+   "default": 30,
+   "description": "Frames per second.",
+   "enum": [
+    24,
+    25,
+    30
+   ],
+   "type": "integer",
+   "x-label": "Frames per second",
+   "x-help": "Frames per second.",
+   "x-group": "Picture"
+  },
+  "x264_preset": {
+   "default": "medium",
+   "description": "Slower = smaller file for the same quality.",
+   "enum": [
+    "veryfast",
+    "fast",
+    "medium"
+   ],
+   "type": "string",
+   "x-label": "Encoder speed",
+   "x-help": "Slower = smaller file for the same quality.",
+   "x-group": "Quality"
+  },
+  "crf": {
+   "default": 20,
+   "description": "Quality. Lower = better and larger. 18-22 is typical.",
+   "maximum": 28,
+   "minimum": 14,
+   "type": "integer",
+   "x-label": "Quality (CRF)",
+   "x-help": "Quality.",
+   "x-group": "Quality",
+   "x-example": "18 for a final cut",
+   "x-widget": "slider"
+  },
+  "audio_kbps": {
+   "default": 192,
+   "description": "AAC audio bitrate.",
+   "enum": [
+    128,
+    192,
+    256
+   ],
+   "type": "integer",
+   "x-label": "Audio bitrate",
+   "x-help": "AAC audio bitrate.",
+   "x-group": "Audio",
+   "x-unit": "kbps"
+  },
+  "loudness_lufs": {
+   "maximum": -8,
+   "minimum": -30,
+   "type": "number",
+   "default": -14.0,
+   "description": "Normalise the narration to this integrated loudness (LUFS) in the final mix. -14 is the commonly quoted streaming reference; YouTube's exact figure was not confirmed from an official page. null = leave the level as generated.",
+   "x-nullable": true,
+   "x-label": "Loudness target",
+   "x-help": "Normalise the narration to this integrated loudness (LUFS) in the final mix.",
+   "x-group": "Audio",
+   "x-unit": "LUFS"
+  },
+  "outro_s": {
+   "default": 0.0,
+   "description": "Seconds of end card after the last word (the last image stays, no captions, silence). YouTube end screens need the last 5-20 s of the video to be free, so 10-20 is typical if you use them.",
+   "maximum": 30,
+   "minimum": 0,
+   "type": "number",
+   "x-label": "End card",
+   "x-help": "Seconds of end card after the last word (the last image stays, no captions, silence).",
+   "x-group": "Picture",
+   "x-unit": "s"
+  },
+  "burn_captions": {
+   "default": true,
+   "description": "Draw captions into the video. The SRT file is always written separately.",
+   "type": "boolean",
+   "x-label": "Burn captions into the video",
+   "x-help": "Draw captions into the video.",
+   "x-group": "Picture"
+  }
+ },
+ "type": "object",
+ "$id": "render",
+ "title": "Render settings",
+ "x-owner": "Render",
+ "x-presets": true,
+ "x-scopes": [
+  "video",
+  "default"
+ ],
+ "x-task": "Write the render settings for the video \"{video}\". Return only JSON.",
+ "x-doc": "render",
+ "x-intro": "Final video encode settings."
+}
