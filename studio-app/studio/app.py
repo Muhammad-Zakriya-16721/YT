@@ -185,9 +185,9 @@ def build(root, S: Session, models=None):
         v_save.click(_safe(do_vsave), [v_file, v_name, v_consent, v_text, v_played], status).then(v_rows, None, v_list)
 
         def do_suggest(f):
-            if not (models and models.ready):
-                raise ValueError("load the models first (they load on the first Generate, or run the launch cell with preload)")
-            return models.checker(f)
+            if not models:
+                raise ValueError("the speech models are not available in this run")
+            return models.get("checker")(f)                      # reloads the checker when it was unloaded (first call can take a few seconds)
         v_suggest.click(_safe(do_suggest), v_file, v_text)
 
         def section_loader(sec, box):

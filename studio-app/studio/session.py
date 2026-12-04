@@ -10,7 +10,8 @@ import re
 import threading
 import time
 
-from . import assets, ass, finder, media as media_mod, net, package, packets as packets_mod, prompts as prompts_mod, render, spec, store, timeline
+from .idle import IdleMonitor
+from . import assets, ass, finder, storage as storage_mod, media as media_mod, net, package, packets as packets_mod, prompts as prompts_mod, render, spec, store, timeline
 from .subtitles import Word
 from .visual import beats as beats_mod, checks as checks_mod, compile as compile_mod, job as job_mod, search as search_mod, state as state_mod
 
@@ -47,6 +48,17 @@ class Session:
         self._skip_prev = False
         self._sjob = None                                               # the image search job (visual/job.py); one at a time
         self.lock = threading.RLock()
+        # storage session (v3-19): set by app.launch(); all optional so tests and local runs work without Drive
+        self.drive_root, self.hub, self.models = None, None, None
+        self.idle = IdleMonitor()
+        self.restores = storage_mod.RestoreJobs()
+        self.events = []                                                 # automatic actions, newest last: {seq, tone, text}
+        self._seq, self._storage_cache, self._was_busy, self._auto = 0, {}, False, None
+
+    def log_event(self, tone, text):
+        self._seq += 1
+        self.events.append({"seq": self._seq, "tone": tone, "text": text, "t": time.time()})
+        del self.events[:-50]
 
     # ------------------------------------------------------------ video
     def _check_idle(self, what="opening another video"):
@@ -80,21 +92,30 @@ class Session:
     def open_video(self, channel, number, title):
         self._check_idle()
         d = store.video_dir(self.root, channel, number, title)
+        if storage_mod.state_of(d) in ("drive", "restoring"):
+            raise ValueError("this video is on Drive only: restore it first (Home shows a Restore progress)")
         return self._attach(d, store.load_project(os.path.join(d, "project.json")))
 
     def close_video(self):
         """No video open (a blank 'new video' page). Refused while a job runs, like switching. Nothing on disk changes."""
         self._check_idle("starting a new video")
         with self.lock:
+            self._touch_current()
             self.dir, self.project, self.engine = None, None, None
             self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}
             self.sections, self.dropped, self._invalid = {}, [], {}
 
+    def _touch_current(self):
+        if self.dir:
+            self.idle.touch("video:" + os.path.relpath(self.dir, os.path.join(self.root, "channels")).replace(os.sep, "/"))      # leaving a video counts as 'worked on' until now
+
     def _attach(self, d, proj):
         with self.lock:
+            self._touch_current()
             self.dir, self.project = d, proj
             self.render_state = {"state": "idle", "progress": 0.0, "error": None, "out": None, "kind": None, "seconds": None}     # a render belongs to the video it ran for
             self.engine = self.make_engine(proj, d)
+            self.idle.touch("video:" + os.path.relpath(d, os.path.join(self.root, "channels")).replace(os.sep, "/"))
             sp = os.path.join(d, "sections.json")
             self.sections, self.dropped, self._invalid = {}, [], {}
             if os.path.exists(sp):

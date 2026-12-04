@@ -5,15 +5,29 @@ import time
 from . import library, schematools as st, shell_api, store
 
 SERVER_START = time.time()
-STORAGE_DEFAULT = {"auto_archive": "off", "video_idle_minutes": 20, "models": {k: {"idle_minutes": 10} for k in ("voice", "checker", "aligner")}}   # reserved for the Storage session; nothing reads them
+STORAGE_DEFAULT = {"auto_archive": "ask", "video_idle_minutes": 20, "models": {k: {"idle_minutes": 10, "policy": "ask"} for k in ("voice", "checker", "aligner")},
+                   "unload_after_work": False, "backup_reminder": False}              # live since the Storage session (v3-19); defaults: ask, 20 min videos, 10 min models (USER 2026-12-04)
+
+
+def storage_prefs(S):
+    """The `storage` block with every default filled in (an older file with only some keys still works)."""
+    raw = shell_api._prefs_raw(S).get("storage")
+    out = copy.deepcopy(STORAGE_DEFAULT)
+    if isinstance(raw, dict) and not st.check(st.load("app_prefs")["properties"]["storage"], raw):
+        for k, v in raw.items():
+            if k == "models":
+                for mk, mv in v.items():
+                    out["models"][mk].update(mv)
+            else:
+                out[k] = v
+    return out
 
 
 def read(S, section):
     if section == "library":
         return library.settings_get(S.shared)
     v = shell_api.prefs_get(S)
-    raw = shell_api._prefs_raw(S).get("storage")
-    v["storage"] = raw if isinstance(raw, dict) and not st.check(st.load("app_prefs")["properties"]["storage"], raw) else copy.deepcopy(STORAGE_DEFAULT)
+    v["storage"] = storage_prefs(S)
     return v
 
 
@@ -22,13 +36,15 @@ def apply(S, section, value):
         library.settings_set(S.shared, value)
         return
     cur = read(S, "app_prefs")
-    if value.get("storage") != cur["storage"]:
-        raise ValueError("The Storage and memory keys are reserved: they are stored but cannot be changed until the Storage session arrives.")
+    ns = value.get("storage", cur["storage"])
+    errs = st.check(st.load("app_prefs")["properties"]["storage"], ns) if ns != cur["storage"] else []
+    if errs:
+        raise ValueError("Storage and memory: " + "; ".join(f"{e.get('path', '')} {e['msg']}".strip() for e in errs[:3]))
     for k in shell_api.PREF_DEFAULTS:
         if k in value and value[k] != cur[k]:
             shell_api.prefs_set(S, k, value[k])
     raw = shell_api._prefs_raw(S)
-    raw["storage"] = value["storage"]
+    raw["storage"] = ns
     store.atomic_write_json(shell_api._prefs_path(S), raw)
 
 

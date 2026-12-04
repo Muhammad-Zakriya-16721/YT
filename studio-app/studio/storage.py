@@ -456,6 +456,8 @@ def duplicate_blank(root, vid, new_title=None):
     Naming: 'Copy of <title>' unless a title is given. Returns the new project dict. Look/section files are copied (voice and look are kept), media/audio are not."""
     ch, v = _split(vid)
     src = store.safe_join(root, "channels", ch, v)
+    if state_of(src) != "local":
+        raise StorageError("This video is on Drive only. Open it first (it is copied back), then duplicate it.")
     p = store.load_project(os.path.join(src, "project.json"))
     base = os.path.join(root, "channels", ch)
     nums = [store.load_project(os.path.join(base, d, "project.json")).get("number", 0) for d in os.listdir(base) if os.path.isfile(os.path.join(base, d, "project.json"))]

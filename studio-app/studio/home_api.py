@@ -1,6 +1,6 @@
 """Home screen data (no Gradio): the project list with stage progress, and opening a project. Pure functions over the project folder and the Session."""
 import os, time
-from . import steps as steps_mod, store
+from . import steps as steps_mod, storage as storage_mod, store
 
 
 def list_projects(root):
@@ -15,6 +15,12 @@ def list_projects(root):
             if not os.path.isdir(vdir):
                 continue
             pj = os.path.join(vdir, "project.json")
+            st_ = storage_mod.state_of(vdir)
+            if st_ in ("drive", "restoring") and not os.path.exists(pj):
+                m = storage_mod.read_manifest(vdir) or {}
+                out.append({"id": f"{ch}/{v}", "title": m.get("title") or v, "channel": ch, "number": m.get("number"), "paras": m.get("paras") or 0, "mtime": os.path.getmtime(vdir),
+                            "storage": "restoring" if st_ == "restoring" else "drive", "manifest": m})
+                continue
             if not os.path.exists(pj):
                 out.append({"id": f"{ch}/{v}", "title": v, "channel": ch, "paras": 0, "mtime": os.path.getmtime(vdir), "missing": True})
                 continue
@@ -108,7 +114,34 @@ def _derived_closed(root, d_):
     return d, f.get("approx", False)
 
 
+def summary_of(d):
+    """The part of a derived state a manifest keeps, so an archived video's row shows the SAME counts and strip it had when it was archived (one count rule: it is steps.derive's own output)."""
+    return {"steps": [{k: s[k] for k in ("key", "label", "state", "unlocked", "count", "reason")} | {"line": (s["footer"]["missing"][0]["text"] if s["footer"]["missing"] else s["footer"]["text"])} for s in d["steps"]],
+            "done_n": d["done_n"], "total": d["total"], "step": d["current"], "step_label": steps_mod.LABELS[d["current"]], "status": status_line(d), "issues": d["issues"],
+            "finished": finished(d), "attn": any(s["state"] == "attn" for s in d["steps"])}
+
+
+def _storage_of(S, vid, local):
+    """Chip data for a local video: copying n files / on Drive."""
+    if S.drive_root is None:
+        return {"storage": "local", "pending": None}
+    n = S.hub.status()["per_video"].get(vid, 0) if S.hub else 0
+    return {"storage": "local", "pending": n}
+
+
+def archived_row(p):
+    m = p.get("manifest") or {}
+    sm = m.get("summary") or {}
+    steps = sm.get("steps") or []
+    return {"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "edited": _when(p["mtime"]), "mtime": p["mtime"], "current": False,
+            "storage": p["storage"], "pending": 0, "bytes": m.get("bytes", 0), "steps": steps, "done_n": sm.get("done_n", 0), "total": sm.get("total", len(steps_mod.STEPS)), "step": sm.get("step", "script"),
+            "step_label": sm.get("step_label", "Script"), "status": ("Restoring from Drive…" if p["storage"] == "restoring" else "On Drive only: opening it copies it back") + ("" if steps else " (no step summary stored)"),
+            "issues": sm.get("issues", 0), "finished": bool(sm.get("finished")), "attn": bool(sm.get("attn")), "approx": False, "no_summary": not steps}
+
+
 def row(S, root, p, cur):
+    if p.get("storage") in ("drive", "restoring"):
+        return archived_row(p)
     d_ = os.path.join(root, "channels", p["id"])
     is_open = p["id"] == cur
     if is_open:
@@ -119,7 +152,7 @@ def row(S, root, p, cur):
     st = [{"key": s["key"], "label": s["label"], "state": s["state"], "unlocked": s["unlocked"], "count": s["count"], "reason": s["reason"],
            "line": (s["footer"]["missing"][0]["text"] if s["footer"]["missing"] else s["footer"]["text"])} for s in d["steps"]]
     return {"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "edited": _when(p["mtime"]), "mtime": p["mtime"], "current": is_open,
-            "storage": "local", "steps": st, "done_n": d["done_n"], "total": d["total"], "step": d["current"], "step_label": steps_mod.LABELS[d["current"]],
+            **_storage_of(S, p["id"], True), "steps": st, "done_n": d["done_n"], "total": d["total"], "step": d["current"], "step_label": steps_mod.LABELS[d["current"]],
             "status": status_line(d), "issues": d["issues"], "finished": finished(d), "attn": any(s["state"] == "attn" for s in d["steps"]), "approx": approx}
 
 
@@ -142,6 +175,14 @@ def open_project(S, root, pid):
     found = {p["id"]: p for p in list_projects(root)}
     if pid not in found:
         return {"ok": False, "error": "unknown project"}
+    if found[pid].get("storage") in ("drive", "restoring"):
+        try:
+            if not S.drive_root:
+                return {"ok": False, "error": "This video is on Drive only, and no Drive folder is connected to this run, so it cannot be restored."}
+            from . import storage_api
+            return {"ok": False, "restore": storage_api.restore_start(S, root, pid)}
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
     if found[pid].get("missing"):
         return {"ok": False, "error": "This folder has no project file (project.json). Nothing was changed. If it is still being copied from Drive, try again in a minute."}
     if found[pid].get("broken"):
@@ -150,6 +191,7 @@ def open_project(S, root, pid):
     try:
         p = store.load_project(os.path.join(root, "channels", ch, v, "project.json"))
         S.open_video(p["channel"], p["number"], p["title"])
+        storage_mod.set_last_opened(S.shared, pid)
     except (ValueError, KeyError, TypeError, OSError) as e:
         if isinstance(e, ValueError) and ("running" in str(e) or "busy" in str(e)):
             return {"ok": False, "error": str(e)}
