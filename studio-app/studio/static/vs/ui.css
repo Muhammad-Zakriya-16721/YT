@@ -308,3 +308,23 @@ textarea.vs-field__ctl{height:auto;min-height:96px;padding-top:24px;resize:verti
 .vs-info-btn:focus-visible{outline:2px solid var(--vs-clay2);outline-offset:2px}.vs-info-btn .vs-i{width:14px;height:14px}
 .vs-info{width:min(300px,calc(100vw - 24px));padding:12px 14px}.vs-info__t{margin:0 0 10px;color:var(--vs-text);line-height:1.5}
 .vs-info__f{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.vs-info__why{color:var(--vs-faint);font-size:12px}
+
+/* ---------- kit 0.4 (moved from the app frame): help (i), empty state, skeleton rows, the three motion designs ---------- */
+.ihelp{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;color:var(--vs-faint);vertical-align:middle}
+.ihelp:hover{color:var(--vs-text);background:rgba(255,244,228,.06)}
+.ihelp .vs-i{width:14px;height:14px}
+/* empty state + skeleton */
+.empty{display:grid;gap:10px;justify-items:start;padding:28px 4px;max-width:420px}.empty p{margin:0;color:var(--vs-mute)}
+.skel-rows{display:grid;gap:10px;padding:14px 4px}
+/* ---- kit extension: the three motion designs of RULES (transform/opacity only; reduced motion = no loops) ---- */
+.vs-gen{display:grid;gap:8px}.vs-gen__row{display:flex;align-items:center;gap:12px}.vs-gen__t{margin-left:auto;font:12px var(--vs-mono);color:var(--vs-mute)}
+.vs-gen .vs-progress{height:6px}.vs-gen .vs-progress__fill{position:relative;overflow:hidden}
+.vs-gen[data-running] .vs-progress__fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-100%);animation:vsSheen 1.6s var(--vs-ease-io) infinite}
+.vs-gen__ok path{stroke-dasharray:22;stroke-dashoffset:22;animation:vsDraw 300ms var(--vs-ease-out) forwards}
+.vs-wave{display:flex;align-items:center;gap:2px;height:32px}.vs-wave i{display:block;width:3px;height:var(--h,60%);border-radius:2px;background:var(--vs-faint);opacity:.55;transform-origin:center;transition:transform 180ms var(--vs-ease-out),opacity 120ms}
+.vs-wave i[data-played]{background:var(--vs-clay);opacity:1}.vs-wave i[data-near]{transform:scaleY(1.08)}
+.vs-ticks{display:flex;align-items:center;gap:12px}.vs-ticks__row{display:flex;gap:4px}.vs-ticks i{display:block;width:8px;height:18px;border:1px solid var(--vs-line3);border-radius:2px;position:relative;overflow:hidden}
+.vs-ticks i::after{content:"";position:absolute;inset:0;background:var(--vs-clay);transform:scaleY(0);transform-origin:bottom;transition:transform 240ms var(--vs-ease-out)}.vs-ticks i[data-done]::after{transform:scaleY(1)}
+.vs-ticks i[data-cur]{animation:vsPulse 1.2s ease-in-out infinite}.vs-ticks__n{font:500 20px var(--vs-mono)}
+@keyframes vsSheen{to{transform:translateX(100%)}}@keyframes vsDraw{to{stroke-dashoffset:0}}@keyframes vsPulse{50%{opacity:.5}}
+:root[data-vs-motion=reduce] .vs-gen[data-running] .vs-progress__fill::after,:root[data-vs-motion=reduce] .vs-ticks i[data-cur]{animation:none}

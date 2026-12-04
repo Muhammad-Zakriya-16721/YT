@@ -132,12 +132,6 @@ body.vs-layer-on .gradio-container{visibility:hidden}
 .rd{display:grid;gap:0}.rd>div{display:grid;grid-template-columns:20px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--vs-line)}.rd b{font-weight:500}.rd small{display:block;color:var(--vs-mute)}
 .rd .vs-i{margin-top:2px}.rd .ok{color:var(--vs-ok)}.rd .warn{color:var(--vs-warn)}.rd .off{color:var(--vs-faint)}
 /* custom select with (i) help pattern */
-.ihelp{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;color:var(--vs-faint);vertical-align:middle}
-.ihelp:hover{color:var(--vs-text);background:rgba(255,244,228,.06)}
-.ihelp .vs-i{width:14px;height:14px}
-/* empty state + skeleton */
-.empty{display:grid;gap:10px;justify-items:start;padding:28px 4px;max-width:420px}.empty p{margin:0;color:var(--vs-mute)}
-.skel-rows{display:grid;gap:10px;padding:14px 4px}
 /* render progress (R4: animated, says what is working) */
 .rnp{margin:0 0 10px;padding:12px 14px;border:1px solid var(--vs-line2);border-radius:10px;background:var(--vs-raise)}
 .rnp[hidden]{display:none}.rnp .row{display:flex;align-items:center;gap:12px;margin-bottom:8px}
@@ -163,19 +157,6 @@ body[data-sp-mode=script] .sp-os{grid-template-columns:280px minmax(0,1fr)}
 a.vs-btn{text-decoration:none}
 @media(min-width:1500px){.kcmd{width:190px}.sw{width:250px}}
 @media(min-width:1401px) and (max-width:1499px){.kcmd{width:190px}.sw{width:190px}.gt button{padding:0 8px}}
-/* ---- kit extension: the three motion designs of RULES (transform/opacity only; reduced motion = no loops) ---- */
-.vs-gen{display:grid;gap:8px}.vs-gen__row{display:flex;align-items:center;gap:12px}.vs-gen__t{margin-left:auto;font:12px var(--vs-mono);color:var(--vs-mute)}
-.vs-gen .vs-progress{height:6px}.vs-gen .vs-progress__fill{position:relative;overflow:hidden}
-.vs-gen[data-running] .vs-progress__fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-100%);animation:vsSheen 1.6s var(--vs-ease-io) infinite}
-.vs-gen__ok path{stroke-dasharray:22;stroke-dashoffset:22;animation:vsDraw 300ms var(--vs-ease-out) forwards}
-.vs-wave{display:flex;align-items:center;gap:2px;height:32px}.vs-wave i{display:block;width:3px;height:var(--h,60%);border-radius:2px;background:var(--vs-faint);opacity:.55;transform-origin:center;transition:transform 180ms var(--vs-ease-out),opacity 120ms}
-.vs-wave i[data-played]{background:var(--vs-clay);opacity:1}.vs-wave i[data-near]{transform:scaleY(1.08)}
-.vs-ticks{display:flex;align-items:center;gap:12px}.vs-ticks__row{display:flex;gap:4px}.vs-ticks i{display:block;width:8px;height:18px;border:1px solid var(--vs-line3);border-radius:2px;position:relative;overflow:hidden}
-.vs-ticks i::after{content:"";position:absolute;inset:0;background:var(--vs-clay);transform:scaleY(0);transform-origin:bottom;transition:transform 240ms var(--vs-ease-out)}.vs-ticks i[data-done]::after{transform:scaleY(1)}
-.vs-ticks i[data-cur]{animation:vsPulse 1.2s ease-in-out infinite}.vs-ticks__n{font:500 20px var(--vs-mono)}
-@keyframes vsSheen{to{transform:translateX(100%)}}@keyframes vsDraw{to{stroke-dashoffset:0}}@keyframes vsPulse{50%{opacity:.5}}
-@media (prefers-reduced-motion:reduce){.vs-gen[data-running] .vs-progress__fill::after,.vs-ticks i[data-cur]{animation:none}.vs-wave i,.vs-ticks i::after{transition:none}.vs-gen__ok path{animation:none;stroke-dashoffset:0}}
-:root[data-vs-motion=reduce] .vs-gen[data-running] .vs-progress__fill::after,:root[data-vs-motion=reduce] .vs-ticks i[data-cur]{animation:none}
 /* an element with the hidden attribute is really hidden even when a component class sets display */
 .vsh [hidden],.ft [hidden],.vs-layer-page [hidden]{display:none!important}
 /* ---- v3-01 follow-up ---- */
@@ -207,3 +188,6 @@ body[data-page=video][data-step=script] .sp-os,body[data-page=video][data-step=v
 :root[data-vs-motion=reduce] .vs-enter,:root[data-vs-motion=reduce] .g.is-new{animation:none}
 
 .vs-pop.swp{width:min(500px,calc(100vw - 24px))!important}.swl .tx{min-width:110px}.swl .sub button{white-space:nowrap}
+
+/* kit 0.4 note: this reduced-motion rule for the moved .vs-gen/.vs-wave/.vs-ticks stays here (head): Gradio rewrites @media selectors in css=, so in ui.css it would never match (suggestions/shell #1) */
+@media (prefers-reduced-motion:reduce){.vs-gen[data-running] .vs-progress__fill::after,.vs-ticks i[data-cur]{animation:none}.vs-wave i,.vs-ticks i::after{transition:none}.vs-gen__ok path{animation:none;stroke-dashoffset:0}}

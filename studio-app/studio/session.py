@@ -67,6 +67,11 @@ class Session:
         pj = os.path.join(d, "project.json")
         if os.path.exists(pj):
             raise ValueError(f"EP{int(number):02d} '{title}' already exists in channel {channel}. Open it instead.")
+        if settings is None:                                            # a saved channel default for the voice (Inspector, scope Default) is where a new video starts
+            dv = store.load_default(self.shared, "voice")
+            if dv:
+                base = store.new_project(channel, number, title, paragraphs, voice_id, None)["settings"]
+                settings = {**base, **{k: v for k, v in dv.items() if k != "pronunciations"}}
         proj = store.new_project(channel, number, title, paragraphs, voice_id, settings, voice_sig=voice_sig)
         store.atomic_write_json(pj, proj)
         return self._attach(d, proj)
@@ -122,6 +127,12 @@ class Session:
             return spec.validate("script", {"title": self.project["title"], "paragraphs": [q["text"] for q in self.project["paragraphs"]]})
         if section in self.sections:
             return self.sections[section]
+        dflt = store.load_default(self.shared, section) if section in spec.PRESETABLE else None
+        if dflt is not None:                                            # channel default saved from the Inspector
+            try:
+                return spec.validate(section, dflt)
+            except spec.SpecError:
+                pass
         try:
             return spec.SECTIONS[section]()
         except Exception:

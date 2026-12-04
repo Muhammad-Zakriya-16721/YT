@@ -1,0 +1,116 @@
+{
+ "$id": "voice",
+ "title": "Voice settings",
+ "x-owner": "Voice",
+ "x-presets": true,
+ "x-scopes": [
+  "video",
+  "default"
+ ],
+ "x-task": "Write the voice settings for the video \"{video}\". Return only JSON.",
+ "x-doc": "voice",
+ "x-intro": "How the cloned voice is generated for this video, how its captions are timed, and how words are respelled.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "steps": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 50,
+   "default": 10,
+   "x-label": "Quality passes",
+   "x-group": "Generation",
+   "x-help": "How many refinement passes the voice model makes per clip. 10 is the tested default; more is slower for little gain. Changing it does not remake clips by itself.",
+   "description": "How many refinement passes the voice model makes per clip. 10 is the tested default; more is slower for little gain. Changing it does not remake clips by itself.",
+   "x-widget": "slider",
+   "x-unit": "passes",
+   "x-example": "20 only for a final clip, about twice as slow"
+  },
+  "cfg": {
+   "type": "number",
+   "minimum": 0.5,
+   "maximum": 5.0,
+   "default": 2.0,
+   "x-label": "Voice similarity (cfg)",
+   "x-group": "Generation",
+   "x-help": "How strongly the clip follows the sample voice. Higher is closer to the sample but can sound stiff. Changing it makes existing clips stale and queues them again.",
+   "description": "How strongly the clip follows the sample voice. Higher is closer to the sample but can sound stiff. Changing it makes existing clips stale and queues them again.",
+   "x-widget": "slider",
+   "x-example": "1.6 if the voice sounds stiff"
+  },
+  "max_chunk_chars": {
+   "type": "integer",
+   "minimum": 100,
+   "maximum": 1000,
+   "default": 380,
+   "x-label": "Chunk size",
+   "x-group": "Generation",
+   "x-help": "Longest piece of text sent to the model at once, in characters. 380 is the tested middle (about 200 sounded robotic, 560 also fine). Changing it makes existing clips stale.",
+   "description": "Longest piece of text sent to the model at once, in characters. 380 is the tested middle (about 200 sounded robotic, 560 also fine). Changing it makes existing clips stale.",
+   "x-unit": "characters",
+   "x-example": "380"
+  },
+  "pause": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 30,
+   "default": 0.6,
+   "x-label": "Pause after paragraph",
+   "x-group": "Pacing",
+   "x-help": "Silence added at the end of each paragraph, in seconds. Use [pause 1.5] inside the text for a pause in the middle.",
+   "description": "Silence added at the end of each paragraph, in seconds. Use [pause 1.5] inside the text for a pause in the middle.",
+   "x-unit": "s",
+   "x-example": "1.2 for a dramatic read"
+  },
+  "chunk_gap": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 5,
+   "default": 0.12,
+   "x-label": "Gap between chunks",
+   "x-group": "Pacing",
+   "x-help": "Silence between the pieces of one long paragraph, in seconds.",
+   "description": "Silence between the pieces of one long paragraph, in seconds.",
+   "x-unit": "s",
+   "x-example": "0.12"
+  },
+  "sub_shift": {
+   "type": "number",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0.0,
+   "x-label": "Captions earlier by",
+   "x-group": "Caption timing",
+   "x-help": "Moves word starts earlier (positive) or later (negative), in seconds. 0 to 0.3 is the range that looked right; 0 is the default.",
+   "description": "Moves word starts earlier (positive) or later (negative), in seconds. 0 to 0.3 is the range that looked right; 0 is the default.",
+   "x-unit": "s",
+   "x-example": "0.1"
+  },
+  "sub_end_shift": {
+   "type": "number",
+   "minimum": -1,
+   "maximum": 1,
+   "default": 0.0,
+   "x-label": "Caption ends earlier by",
+   "x-group": "Caption timing",
+   "x-help": "Moves word ends earlier (positive) or later (negative), in seconds. Default 0: measured word ends matched.",
+   "description": "Moves word ends earlier (positive) or later (negative), in seconds. Default 0: measured word ends matched.",
+   "x-unit": "s",
+   "x-example": "0"
+  },
+  "pronunciations": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "minLength": 1
+   },
+   "default": {},
+   "x-label": "Pronunciation",
+   "x-group": "Words",
+   "x-widget": "map",
+   "x-help": "Respellings used before synthesis: written form on the left, spoken form on the right.",
+   "description": "Respellings used before synthesis for THIS video. Written form maps to the spoken form. Your entries win over automatic ones. Changing them queues the clips that contain the word again.",
+   "x-example": "Appius -> AP-ee-us"
+  }
+ }
+}

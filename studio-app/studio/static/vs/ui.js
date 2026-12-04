@@ -393,13 +393,14 @@
   /* ---------- init + delegated events ---------- */
   /* ---------- info (i) button: 1-3 plain lines + a "Read docs" button. <button data-vs-info="text" data-doc="id">. VS.docs[id] = url is the ONLY thing the docs session fills in;
      until then Read docs is rendered disabled with its reason ---------- */
-  var DOCS = {}, DOCS_WHY = 'Docs arrive with the Inspector (session 2)', infoPop;
+  var DOCS = {}, DOCS_WHY = 'No documentation page exists for this yet', infoPop;
   function fillInfo(t) {
     if (!infoPop) { infoPop = el('div', 'vs-pop vs-pop--panel vs-info', '<p class="vs-info__t" id="vs-info-t"></p><div class="vs-info__f"></div>'); infoPop.id = 'vs-info-pop'; infoPop.setAttribute('role', 'dialog'); infoPop.setAttribute('aria-labelledby', 'vs-info-t'); infoPop.setAttribute('data-align', 'start'); infoPop.hidden = true; getLayer().appendChild(infoPop); }
     $('.vs-info__t', infoPop).textContent = t.getAttribute('data-vs-info') || '';
-    var id = t.getAttribute('data-doc'), url = id && DOCS[id], f = $('.vs-info__f', infoPop);
-    f.innerHTML = url ? '<a class="vs-btn vs-btn--secondary vs-btn--sm" target="_blank" rel="noopener"></a>' : '<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" disabled aria-describedby="vs-info-why"></button><span class="vs-info__why" id="vs-info-why"></span>';
-    var b = f.firstChild; b.textContent = 'Read docs'; if (url) b.href = url; else $('.vs-info__why', f).textContent = DOCS_WHY;
+    var id = t.getAttribute('data-doc'), url = id && DOCS[id], f = $('.vs-info__f', infoPop), link = typeof url === 'string' && /^https?:/.test(url);
+    /* DOCS[id] = 1 (or any truthy value): the docs reader / Inspector Docs tab opens through VS.onDoc(id). A string starting with http is a plain link. */
+    f.innerHTML = url ? (link ? '<a class="vs-btn vs-btn--secondary vs-btn--sm" target="_blank" rel="noopener"></a>' : '<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-doc-go></button>') : '<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" disabled aria-describedby="vs-info-why"></button><span class="vs-info__why" id="vs-info-why"></span>';
+    var b = f.firstChild; b.textContent = 'Read docs'; if (link) b.href = url; else if (!url) $('.vs-info__why', f).textContent = DOCS_WHY; else b.addEventListener('click', function () { closeInfo(false); if (VS.onDoc) VS.onDoc(id); });
   }
   var infoOpen = null;                      // the info popover is independent of the single kit popover, so an (i) inside a menu or dialog does not close that menu
   function closeInfo(refocus) { if (!infoOpen) return; var o = infoOpen; infoOpen = null; o.off(); o.t.setAttribute('aria-expanded', 'false'); hideEl(infoPop); if (refocus) o.t.focus(); }
@@ -436,12 +437,34 @@
   doc.addEventListener('focusout', hideTip);
   doc.addEventListener('pointerdown', hideTip, true);
 
+
+  /* ---------- kit 0.4: the three motion designs, empty state, skeleton, help-select (moved from the app shell; transform/opacity only) ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  var motion = {
+  // design 1: generating (clip, search, render): equaliser + verb + elapsed + sheened fill; on success the equaliser becomes a check that draws in
+  genHtml(o) { const pct = Math.round((o.fraction || 0) * 100), t = Math.floor(o.seconds / 60) + ':' + String(Math.floor(o.seconds % 60)).padStart(2, '0');
+    const lead = o.running ? '<span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>' : o.state === 'done' ? `<svg class="vs-i vs-gen__ok" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:var(--vs-ok)"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : icon('blocked', 16);
+    return `<div class="vs-gen" role="status"${o.running ? ' data-running' : ''}><div class="vs-gen__row">${lead}<span>${esc(o.verb)}</span><span class="vs-gen__t">${t}${o.running ? ' · ' + pct + '%' : ''}</span></div>
+      <div class="vs-progress" role="progressbar" aria-label="${esc(o.verb)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i class="vs-progress__fill" style="--p:${o.fraction || 0}"></i></div>${o.error ? `<p class="sh-info__n">${esc(o.error)}</p>` : ''}</div>`; },
+  // design 2: playing (head and glow): bars left of the head are clay, right dim, bars within 2 of the head lift by 8 %
+  wave(el, peaks) { el.classList.add('vs-wave'); el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Audio waveform'); el.innerHTML = peaks.map(h => `<i style="--h:${Math.max(8, Math.round(h * 100))}%"></i>`).join('');
+    const bars = [...el.children]; return {set(f) { const k = Math.floor(f * bars.length); bars.forEach((b, i) => { b.toggleAttribute('data-played', i < k); b.toggleAttribute('data-near', Math.abs(i - k) <= 2 && f > 0 && f < 1); }); }}; },
+  // design 3: filling ticks ("n of N have media"): one tick per item, a done tick fills from the bottom, the current one pulses, the numeral counts up (480 ms)
+  ticks(el, n, done) { const first = !el.firstChild; if (first) { el.className = 'vs-ticks'; el.innerHTML = `<div class="vs-ticks__row" role="img"></div><span class="vs-ticks__n vs-num"></span>`; el.querySelector('.vs-ticks__row').innerHTML = '<i></i>'.repeat(n); }
+    const row = el.querySelector('.vs-ticks__row'), ticks = [...row.children]; row.setAttribute('aria-label', `${done} of ${n} done`); ticks.forEach((t, i) => { t.toggleAttribute('data-done', i < done); t.toggleAttribute('data-cur', i === done && done < n); });
+    const num = el.querySelector('.vs-ticks__n'), from = +num.dataset.v || 0; num.dataset.v = done; if (reduced() || from === done) { num.textContent = done; return; }
+    const t0 = performance.now(); (function step(t) { const k = Math.min(1, (t - t0) / 480); num.textContent = Math.round(from + (done - from) * k); if (k < 1) requestAnimationFrame(step); })(t0); }
+};
+  var empty = (el, text, action) => { el.innerHTML = `<div class="empty"><p>${esc(text)}</p>${action ? `<button class="vs-btn vs-btn--secondary" type="button">${esc(action.label)}</button>` : ''}</div>`; if (action) el.querySelector('button').onclick = action.fn; };
+  var skeleton = (el, n) => { el.innerHTML = `<div class="skel-rows" aria-hidden="true">${Array.from({length: n || 3}, (_, i) => `<div class="vs-skel" style="height:30px;width:${92 - i * 7}%"></div>`).join('')}</div>`; };
+  var helpSelect = (o) => `<div class="vs-select-wrap"><div class="vs-select" data-vs="select" id="${o.id}" data-placeholder="${esc(o.placeholder || 'Choose')}"><span class="vs-select__label">${esc(o.label)}</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${o.options.map(x => `<div role="option" data-value="${esc(x.v)}"${x.v === o.value ? ' data-selected' : ''} data-label="${esc(x.label)}">${esc(x.label)}</div>`).join('')}</div></div><button class="ihelp" type="button" id="${o.id}-i" data-vs-popover="${o.id}-p" aria-haspopup="dialog" aria-expanded="false" aria-label="What is ${esc(o.label)}?">${icon('info', 14)}</button></div><div class="vs-pop vs-pop--panel" id="${o.id}-p" role="dialog" data-align="start" hidden><p style="margin:0;max-width:300px">${esc(o.help)}</p></div>`;
+
   function boot() { getLayer(); init(doc); if (window.MutationObserver) { var q; new MutationObserver(function () { cancelAnimationFrame(q); q = requestAnimationFrame(function () { init(doc); }); }).observe(doc.body, { childList: true, subtree: true }); } }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 
   window.VS = {
     init: init, icon: icon, toast: toast, flip: flip, remove: remove, progress: progress, busy: busy, working: working,
-    open: openModal, close: closeModal, reduced: reduced, version: '0.3.0', docs: DOCS, infoBtn: infoBtn,
+    open: openModal, close: closeModal, reduced: reduced, version: '0.4.0', docs: DOCS, motion: motion, empty: empty, skeleton: skeleton, helpSelect: helpSelect, infoBtn: infoBtn,
     setMotion: function (m) { forcedMotion = m === 'reduce' ? true : m === 'full' ? false : null; doc.documentElement.setAttribute('data-vs-motion', m || 'system'); }
   };
 })();

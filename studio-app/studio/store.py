@@ -310,6 +310,35 @@ def list_presets(root, kind):
     return out
 
 
+# ---- channel defaults (Inspector scope "Default"): one file per section, used by videos that have no value of their own
+def default_path(root, section):
+    k = slug(section)
+    if not k:
+        raise ValueError("default needs a section name")
+    return safe_join(root, "defaults", k + ".json")
+
+
+def save_default(root, section, data):
+    atomic_write_json(default_path(root, section), {"schema": SCHEMA, "section": section, "data": data})
+
+
+def load_default(root, section):
+    """The channel default data of a section, or None when none was saved (or the file is unreadable)."""
+    p = default_path(root, section)
+    if not os.path.exists(p):
+        return None
+    try:
+        return load_project(p)["data"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def delete_default(root, section):
+    p = default_path(root, section)
+    if os.path.exists(p):
+        os.unlink(p)
+
+
 def delete_preset(root, kind, name):
     os.unlink(preset_path(root, kind, name))
 
