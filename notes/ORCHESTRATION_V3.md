@@ -79,3 +79,4 @@ User: all-features end-to-end checking is mandatory for every session and verifi
 - Every brief/verifier prompt: cite notes/FEATURE_CHECKLIST_V3.md, R20, rule 0b verbatim, all-features end-to-end, animation/QOL/immersive polish, i-buttons with docs links, no AI slop (R8).
 ## PARKED FOR USER (read at wake-up)
 - (none yet)
+- 19:55 UTC: v3-18b merged (5b0dcc9); v3-03 Home merged to main (c0ee1d9, run_all 69/69, home 175, features 40, shell3, inspector 162, library_settings 179, settings2 35, shell, qol all green; closed-video counts = open = frame in 12 states). MAIN accepted session 3's edit to playwright_library_settings2 (Retry clicked only if present; both paths end Saved; a timing race with the 3 s outage threshold). Next: session 19 Storage.
