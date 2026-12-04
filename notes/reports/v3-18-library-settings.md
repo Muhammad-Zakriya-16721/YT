@@ -34,3 +34,22 @@
 | Reserved Storage card + keys | VERIFIED | card with reason, no live controls; keys storage.auto_archive/video_idle_minutes/models.{voice,checker,aligner}.idle_minutes in JSON, changing them refused ("reserved") |
 | Per-video save/auto-save sections (A) | N/A for these pages (global). Edits -> file: prefs -> shared/ui_prefs.json at click (atomic); library add/delete/edit -> library/index.json + files (atomic); library settings -> library/prefs.json; Inspector history of app_prefs/library -> shared/inspector/history (not queued). Kill -9 test NOT RUN; corrupt prefs/index files tested (defaults / explicit error) |
 | Export/import (B) | N/A except backup (above); no per-video zip, no import: GAP |
+
+## Round 2: MAIN independent verification (8 items + cheap wins), all done on this branch (checklist FEATURE_CHECKLIST_V3, R20, rule 0b)
+| # | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | Library filters wrap at 1100 | FIXED, VERIFIED | chips + 3 selects on one row at 1100/1440/1920 (test: row centres within 3 px, nothing overflows), screenshot library_1100 |
+| 2 | Detail panel at 1100 (chip, (i), 80-char name) | FIXED, VERIFIED | wraps with `overflow-wrap:anywhere`, chip wraps inside the panel, 10 px margin test at 3 widths, shot library_longname_1100/1440/1920 |
+| 3 | Add dialog after a refused file | FIXED, VERIFIED | refusals no longer offer "Retry" of the same file; the drop zone returns with the real error text; "Try again" only for network failures; 0-byte refused in the browser AND by the server; wrong type / hostile header now refused at the upload step (`check_upload` probes) not at Add |
+| 4 | Density no-op on Library | FIXED, VERIFIED | Compact shortens rows (test: height drops > 8 px), thumbnails smaller, Settings rows tighter |
+| 5 | Backup enabled with 0 files | FIXED, VERIFIED | disabled with a visible reason + tooltip (browser test with `channels/` and `library/` moved away) |
+| 6 | Settings fixed 860 px column | FIXED, VERIFIED | section max width 1240, nav grows to 300; test: >= 1100 px at 1920 (appearance, connection, backup) and centred at every width |
+| 7 | Add dialog form visible before a file | FIXED, VERIFIED | `[hidden]` now wins over the grid rule; test asserts no field/select is visible before a file |
+| 8 | Weak test (Own without ai_class) | FIXED | test_library: all six licences use-in-beat -> origin, ai_class, label, no media blocker; mutation "Own without ai_class" DETECTED |
+| w1 | Backup warns on missing audio / corrupt project.json / damaged index | DONE, VERIFIED | `backup.warnings()` + warning box; test_backup + browser (corrupt project.json named before building) |
+| w2 | Damaged library index disables Add/filters | DONE, VERIFIED | browser: disabled with reason, raw file kept, repair re-enables |
+| w3 | Undo after F5 | DOCUMENTED | trash kept one day in library/.trash; stated in docs page library-page.md. No UI to restore after the toast |
+| w4 | Button inside role=option row | FIXED | rows are plain list items with `aria-current` (no listbox/option role) |
+| w5 | 'Other' credit lacks 'not verified' | FIXED, VERIFIED | Package credit/licence note says "(licence not verified)" (test_library, mutation detected) |
+| extra | Found by looking at screenshots: chip stayed "No internet" after reconnect when the last save state was 'ok' (shell.js `drawRow1`) | FIXED, VERIFIED | test: Saved hh:mm after offline and back; mutation DETECTED. Affects every page using Studio.save('ok') (Inspector too) |
+Tests after round 2: see the final numbers in the last message of this session (run_all, playwright_library_settings 178, playwright_library_settings2 35, shell3, inspector and the other suites).

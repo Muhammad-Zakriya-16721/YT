@@ -301,7 +301,7 @@ function drawRow1() {
   $d('mi-import').disabled = !(P && P.open); $d('mi-import').setAttribute('aria-describedby', 'mi-import-s'); $d('mi-import-s').textContent = P && P.open ? 'Applies to the open video' : 'Open or create a video first: pasted JSON is applied to the open video';
   $d('btn-paste').disabled = !(P && P.open) || conn.state !== 'connected'; $d('btn-paste').setAttribute('data-vs-tip', P && P.open ? 'Paste JSON' : 'Open or create a video first');
   const chip = $d('chip'), st = conn.state; chip.dataset.s = st;
-  if (st === 'connected') { if (saveSt === 'saved') $d('chip-t').textContent = P && P.saved ? P.saved : 'Connected'; } else if (saveSt !== 'error') $d('chip-t').textContent = {reconnecting: 'Reconnecting', stopped: 'Server stopped', offline: 'No internet'}[st];
+  if (st === 'connected') { if (saveSt === 'saved' || saveSt === 'ok') $d('chip-t').textContent = P && P.saved ? P.saved : 'Connected'; } else if (saveSt !== 'error') $d('chip-t').textContent = {reconnecting: 'Reconnecting', stopped: 'Server stopped', offline: 'No internet'}[st];
 }
 function drawCp() {
   const d = P || {}, fmt = t => t ? new Date(t).toTimeString().slice(0, 8) : '-', rows = [['Connection', {connected: 'Connected', reconnecting: 'Reconnecting', stopped: 'Stopped', offline: 'No internet'}[conn.state]], ['Last save', (d.saved || '-').replace('Saved ', '')], ['Last contact', fmt(conn.lastOk)], ['Drive copy', d.drive ? d.drive : '-'], ['GPU', 'not reported by this build']];
