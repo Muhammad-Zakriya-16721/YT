@@ -13,7 +13,7 @@ def check(c, msg):
     if not c:
         print("FAIL:", msg); sys.exit(1)
 
-T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive)
+T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive); storage.mark_drive(drive)
 S = Session(root, lambda p, d: Engine(p, d, None, None, None)); S.drive_root = drive
 act = lambda **a: shell_api.act(S, root, a)
 check(H.state(S, root)["projects"] == [] and act(op="sto_state")["ok"], "0 videos: empty list, storage state fine")
@@ -41,18 +41,14 @@ check(not act(op="sto_download", id=v1, path="project.json")["ok"], "download of
 nosum = stub(101, summary=False); row = [p for p in H.state(S, root)["projects"] if p["id"] == nosum][0]
 check(row["no_summary"] and "no step summary" in row["status"] and row["total"] == 8, "a manifest without a summary says so (no invented counts)")
 
-# unreachable Drive
+# unreachable Drive: refused up front with a reason, nothing broken
 S.drive_root = os.path.join(T, "no_such_drive")
 r = act(op="open", id=v1)
-for _ in range(60):
-    s_ = act(op="sto_restore_status", id=v1)["status"]
-    if s_["state"] != "running": break
-    time.sleep(0.05)
-check(s_["state"] == "error" and "manifest" in s_["error"], f"Drive unreachable: restore ends in an honest error: {s_}")
-check(storage.state_of(os.path.join(root, "channels", "Hist", "EP001_V1")) == "restoring" or storage.state_of(os.path.join(root, "channels", "Hist", "EP001_V1")) in ("drive", "restoring"), "the video is still listed, nothing deleted")
+check(not r["ok"] and "not mounted" in r["error"], f"Drive not there: open says so ({r.get('error')})")
+check(storage.state_of(os.path.join(root, "channels", "Hist", "EP001_V1")) == "drive", "the video is still listed, nothing deleted")
 S.drive_root = None
 r = act(op="open", id=v1); check(not r["ok"] and "no Drive folder" in r["error"], "no Drive at all: open says so")
-check(not act(op="sto_archive_many", ids=[])["ok"] is False, "archive many with nothing is fine")
+check(act(op="sto_archive_many", ids=[])["ok"], "archive many with nothing is fine")
 S.drive_root = drive; S.engine = Engine({"paragraphs": [{"text": "x"}]}, root, None, None, None); S.dir = root; S.project = {"channel": "H", "folder": "x", "paragraphs": []}; S.engine.state = "running"
 check(not act(op="sto_archive_many", ids=["Hist/EP002_V2"])["ok"], "Archive all refused while a job runs")
 shutil.rmtree(T)

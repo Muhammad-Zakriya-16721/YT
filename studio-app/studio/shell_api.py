@@ -60,8 +60,11 @@ def projects(S, root):
             rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "step": "script", "state": "attn", "issues": 1, "label": "No project file" if p.get("missing") else "Unreadable", "running": False, "current": False})
             continue
         d_ = os.path.join(root, "channels", p["id"])
-        f = steps_mod.facts_open(S) if p["id"] == cur else steps_mod.facts_disk(d_)
-        d = steps_mod.derive(f)
+        if p["id"] == cur:
+            f = steps_mod.facts_open(S); d = steps_mod.derive(f)
+        else:
+            d, ap = home_api._derived_closed(root, d_)                     # ONE derivation with Home (the exact one), not the file-only estimate
+            f = {"approx": ap}
         st = next(x for x in d["steps"] if x["key"] == d["current"])
         busy = bool(p["id"] == cur and S.engine is not None and (S.engine.state in ("running", "pausing") or (S.render_state or {}).get("state") == "running"))
         rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "step": d["current"], "state": st["state"], "issues": d["issues"], "done_n": d["done_n"],

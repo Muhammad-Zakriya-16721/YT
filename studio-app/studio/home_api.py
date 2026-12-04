@@ -18,7 +18,7 @@ def list_projects(root):
             st_ = storage_mod.state_of(vdir)
             if st_ in ("drive", "restoring") and not os.path.exists(pj):
                 m = storage_mod.read_manifest(vdir) or {}
-                out.append({"id": f"{ch}/{v}", "title": m.get("title") or v, "channel": ch, "number": m.get("number"), "paras": m.get("paras") or 0, "mtime": os.path.getmtime(vdir),
+                out.append({"id": f"{ch}/{v}", "title": m.get("title") or v, "channel": ch, "number": m.get("number"), "paras": m.get("paras") or 0, "mtime": storage_mod.written_ts(m, os.path.getmtime(vdir)),
                             "storage": "restoring" if st_ == "restoring" else "drive", "manifest": m})
                 continue
             if not os.path.exists(pj):
@@ -167,7 +167,9 @@ def state(S, root):
                          "attn": True, "approx": False})
             continue
         rows.append(row(S, root, p, cur))
-    return {"open": bool(S.dir), "current": cur, "title": (S.project or {}).get("title") if S.dir else None, "projects": rows, "labels": steps_mod.LABELS, "total": len(steps_mod.STEPS)}
+    dels = storage_mod.deleted_items(S.root, S.shared, S.drive_root) if S.shared else []
+    return {"open": bool(S.dir), "current": cur, "title": (S.project or {}).get("title") if S.dir else None, "projects": rows, "labels": steps_mod.LABELS, "total": len(steps_mod.STEPS),
+            "last_opened": storage_mod.get_last_opened(S.shared), "deleted": [{**d, "edited": _when(d["deleted_at"] or 0)} for d in dels]}
 
 
 def open_project(S, root, pid):

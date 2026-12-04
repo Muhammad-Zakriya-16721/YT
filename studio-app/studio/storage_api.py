@@ -50,7 +50,7 @@ def _pending(S, vid):
 
 
 def _has_drive(S):
-    return bool(S.drive_root)
+    return storage.drive_ok(S.root, S.drive_root)[0]
 
 
 def video_rows(S, root):
@@ -105,8 +105,8 @@ def state(S, root):
     hub = S.hub.status() if S.hub else {"pending": 0, "per_video": {}, "last_error": None, "failing": 0, "running": False}
     for v in vids:
         v["idle_min"] = int(S.idle.idle_minutes("video:" + v["id"], v["mtime"])) if v["state"] == "local" and not v["open"] else 0
-    return {"ok": True, "prefs": prefs, "videos": vids, "models": _models_info(S), "gpu_mb": gpu, "disk": disk, "drive": {"connected": _has_drive(S), "reason": None if _has_drive(S) else "No Drive folder is connected to this app run, so archiving and restoring are off. Everything stays on this disk.", **hub},
-            "trash": [dict(i) for i in storage.trash_list(S.shared)], "events": list(S.events[-20:]), "busy": job_running(S), "open": _vid(S),
+    return {"ok": True, "prefs": prefs, "videos": vids, "models": _models_info(S), "gpu_mb": gpu, "disk": disk, "drive": {"connected": _has_drive(S), "reason": storage.drive_ok(S.root, S.drive_root)[1], **hub},
+            "trash": storage.deleted_items(S.root, S.shared, S.drive_root), "events": list(S.events[-20:]), "busy": job_running(S), "open": _vid(S),
             "finished": [v["id"] for v in vids if v["state"] == "local" and not v["open"] and _finished(S, root, v["id"])]}
 
 
@@ -138,6 +138,9 @@ def restore_start(S, root, vid):
     if storage.state_of(d) not in ("drive", "restoring"):
         raise storage.StorageError("This video is already on this runtime.")
     drive = S.drive_root
+    ok, why = storage.drive_ok(root, drive)
+    if not ok:
+        raise storage.StorageError(why)
     S.restores.start(vid, lambda prog, cancel: storage.restore_video(root, drive, d, prog, cancel))
     return S.restores.status(vid)
 
@@ -331,13 +334,13 @@ def act(S, root, a):
         if op == "sto_delete":
             items = []
             for vid in a.get("ids") or []:
-                items.append(storage.soft_delete(root, S.shared, vid, is_open=(vid == _vid(S)), busy=_busy(S, vid)))
+                items.append(storage.soft_delete(root, S.shared, vid, is_open=(vid == _vid(S)), busy=_busy(S, vid), drive_root=S.drive_root))
             return {"ok": True, "items": items}
         if op == "sto_undo_delete":
-            storage.undo_delete(root, S.shared, a.get("id"))
+            storage.undo_delete(root, S.shared, a.get("id"), drive_root=S.drive_root)
             return {"ok": True}
         if op == "sto_purge":
-            storage.purge(root, S.shared, a.get("id"), bool(a.get("confirm")))
+            storage.purge(root, S.shared, a.get("id"), a.get("confirm"))
             return {"ok": True}
         return {"ok": False, "error": f"unknown action {op!r}"}
     except Exception as e:

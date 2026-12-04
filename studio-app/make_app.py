@@ -5,7 +5,7 @@ with contextlib.redirect_stdout(io.StringIO()):
 md, code = m.md, m.code
 
 SETUP = code('''
-!pip install -q voxcpm soundfile gradio==6.32.0 pydantic psutil
+!pip install -q voxcpm soundfile gradio==6.32.0 "fastapi<0.140" pydantic psutil
 import os, sys, zipfile, time, json, traceback
 from google.colab import drive
 drive.mount('/content/drive')
@@ -39,6 +39,7 @@ os.makedirs(LOCAL, exist_ok=True)
 # and restores the others when you open them (progress dialog, every file checked). hub = one durable sync queue per video (pending list survives a restart).
 models = M.Models(); t0 = time.time(); models.load(); print(f'models ready in {time.time()-t0:.0f}s')
 from studio import storage
+storage.mark_drive(ROOT, mount_point='/content/drive')     # proves Drive is really mounted (a marker file in the Drive folder); archive and sync refuse without it
 hub = storage.SyncHub(LOCAL, ROOT)
 sync_factory = hub.queue_for
 '''), code('''

@@ -13,13 +13,13 @@ from playwright.sync_api import sync_playwright
 PORT = int(os.environ.get("VS_PORT", "7897")); URL = f"http://127.0.0.1:{PORT}"
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design_shots", "v3-19")
 os.makedirs(SHOTS, exist_ok=True)
-T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive)
+T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive); storage.mark_drive(drive)
 SLOW = {"d": 0.0}
 def slow_copy(s, d):
     time.sleep(SLOW["d"]); shutil.copy2(s, d)
 _real_cv = storage._copy_verified
-def _slow_cv(src, dst, copy=shutil.copy2):
-    time.sleep(SLOW["d"]); _real_cv(src, dst, copy)
+def _slow_cv(src, dst, copy=shutil.copy2, **kw):
+    time.sleep(SLOW["d"]); _real_cv(src, dst, copy, **kw)
 storage._copy_verified = _slow_cv                                   # restore and archive copies are slow too, so progress / cancel can be seen
 hub = storage.SyncHub(root, drive, copy=slow_copy)
 mk = lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner, hub.queue_for(d))

@@ -19,7 +19,7 @@ class FakeTTS:
     def __call__(self, text, steps, cfg, seed, on_iter, should_cancel):
         on_iter(1); n = int(24000 * len(text) / 13.0); return (0.1 * np.sin(np.linspace(0, 400, n))).astype(np.float32), 24000
 
-T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive)
+T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive); storage.mark_drive(drive)
 hub = storage.SyncHub(root, drive)
 S = Session(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, lambda path, words: [WordTime(w, 0.2 + 0.3 * i, 0.45 + 0.3 * i, 0.9) for i, w in enumerate(words)], hub.queue_for(d)))
 S.drive_root, S.hub = drive, hub

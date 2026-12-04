@@ -15,7 +15,7 @@ def check(c, msg):
     if not c:
         print("FAIL:", msg); sys.exit(1)
 
-T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive)
+T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive); storage.mark_drive(drive)
 hub = storage.SyncHub(root, drive)
 S = Session(root, lambda proj, d: Engine(proj, d, None, None, None, hub.queue_for(d)))
 S.drive_root, S.hub = drive, hub
@@ -77,8 +77,8 @@ except ValueError as e:
 S.drive_root = drive
 slow_started = threading.Event()
 real = storage._copy_verified
-def slow(src, dst, copy=shutil.copy2):
-    slow_started.set(); time.sleep(0.15); real(src, dst, copy)
+def slow(src, dst, copy=shutil.copy2, **kw):
+    slow_started.set(); time.sleep(0.15); real(src, dst, copy, **kw)
 storage._copy_verified = slow
 r = act(op="open", id=va); slow_started.wait(2); act(op="sto_restore_cancel", id=va)
 for _ in range(100):

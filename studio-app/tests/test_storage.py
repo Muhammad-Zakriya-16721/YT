@@ -35,7 +35,7 @@ def make_video(root, ch="Hist", n=1, title="Rome", audio=True):
     return d
 
 T = tempfile.mkdtemp(); local, drive = os.path.join(T, "local"), os.path.join(T, "drive")
-os.makedirs(local); os.makedirs(drive)
+os.makedirs(local); os.makedirs(drive); storage.mark_drive(drive)
 d = make_video(local); remote = storage.remote_dir_for(local, drive, d)
 
 # ---- manifest
@@ -97,8 +97,8 @@ def flip(src, dst):                                                             
 e = raises(storage.archive_video, local, drive, d, copy=flip)
 check(e and os.path.isfile(os.path.join(d, "project.json")), f"content mismatch refuses: {e}")
 real = storage._copy_verified
-def lying(src, dst, copy=shutil.copy2):                                         # copy 'succeeds' but Drive ends up different (buffering, bad mount)
-    real(src, dst, copy); b = bytearray(open(dst, "rb").read()); b[0] ^= 1; open(dst, "wb").write(bytes(b))
+def lying(src, dst, copy=shutil.copy2, **kw):                                         # copy 'succeeds' but Drive ends up different (buffering, bad mount)
+    real(src, dst, copy, **kw); b = bytearray(open(dst, "rb").read()); b[0] ^= 1; open(dst, "wb").write(bytes(b))
 storage._copy_verified = lying
 e = raises(storage.archive_video, local, drive, d)
 storage._copy_verified = real
@@ -140,7 +140,7 @@ storage.archive_video(local, drive, d)
 open(os.path.join(remote, "project.json"), "ab").write(b" ")
 e = raises(storage.restore_video, local, drive, d); check(e and "project.json" in e, f"changed Drive file refused: {e}")
 check(not os.path.exists(os.path.join(d, "project.json")), "mismatching file not kept")
-os.remove(os.path.join(remote, "manifest.json")); check("manifest" in raises(storage.restore_video, local, drive, d), "no manifest on Drive: refused")
+os.remove(os.path.join(remote, "manifest.json")); os.remove(os.path.join(remote, "project.json")); check("manifest" in raises(storage.restore_video, local, drive, d), "no manifest and no project.json on Drive: refused")
 shutil.rmtree(remote); shutil.rmtree(d)
 
 # ---- restore job (thread) + stubs after a runtime reset
@@ -165,10 +165,10 @@ it = storage.soft_delete(local, sh, vid, now=1000.0)
 check(not os.path.exists(d) and os.path.isdir(os.path.join(local, ".trash", it["local"])) and os.path.isdir(remote), "local moved to .trash, Drive folder untouched")
 check(storage.trash_list(sh)[0]["purge_after"] == 1000.0 + 30 * 86400, "kept 30 days")
 check(not os.path.exists(os.path.join(local, "channels", "Hist", os.path.basename(d))), "no longer listed")
-check("30 days" in raises(storage.purge, local, sh, vid, True, now=2000.0), "purge refused before 30 days")
-check("Confirm" in raises(storage.purge, local, sh, vid, False, now=1e10), "purge needs confirmation")
+check("30 days" in raises(storage.purge, local, sh, vid, "DELETE", now=2000.0), "purge refused before 30 days")
+check("Type DELETE" in raises(storage.purge, local, sh, vid, False, now=1e10) and "Type DELETE" in raises(storage.purge, local, sh, vid, "delete me", now=1e10), "purge needs the typed word")
 storage.undo_delete(local, sh, vid); check(storage.state_of(d) == "local" and not storage.trash_list(sh), "undo puts it back")
-it = storage.soft_delete(local, sh, vid, now=1000.0); storage.purge(local, sh, vid, True, now=1000.0 + 31 * 86400)
+it = storage.soft_delete(local, sh, vid, now=1000.0); storage.purge(local, sh, vid, "DELETE", now=1000.0 + 31 * 86400)
 check(not os.listdir(os.path.join(local, ".trash")) and os.path.isdir(remote) and not storage.trash_list(sh), "purge removes local trash only; Drive folder kept")
 check("not in" in raises(storage.undo_delete, local, sh, vid), "undo of an unknown item refused")
 

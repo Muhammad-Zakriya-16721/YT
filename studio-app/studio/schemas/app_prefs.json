@@ -108,7 +108,7 @@
    "properties": {
     "auto_archive": {
      "type": "string",
-     "default": "off",
+     "default": "ask",
      "x-label": "Idle videos",
      "x-group": "Storage and memory",
      "x-help": "Manual: never automatic. Ask: a small card offers Archive or Extend. Auto: archive on its own (only after Drive holds an exact copy) and log it in the bell.",

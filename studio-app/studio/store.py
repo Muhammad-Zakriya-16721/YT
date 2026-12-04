@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import wave
 
@@ -192,8 +193,10 @@ class SyncQueue:
     """Copies files from `local_root` to `remote_root` (Drive) one at a time; failures stay queued.
     The pending list is also written to `<local_root>/.sync_pending.json` (atomic), so it survives a restart of the app (storage session)."""
 
-    def __init__(self, local_root, remote_root, copy=shutil.copy2, persist=True, on_idle=None):
+    def __init__(self, local_root, remote_root, copy=shutil.copy2, persist=True, on_idle=None, guard=None, skip=None):
         self.local, self.remote, self._copy = local_root, remote_root, copy
+        self.guard, self.skip = guard, skip                           # guard() -> None when Drive may be written, else a reason; skip(rel) -> True for files that must not be copied (an archived stub's manifest)
+        self._lk, self._ver = threading.RLock(), {}                   # one lock for the pending list (request threads enqueue, the hub thread copies); a version per file catches 'changed while copying'
         self.pending, self.failed, self.done, self.skipped = [], {}, [], []
         self.last_error = None
         self.persist = persist
@@ -255,35 +258,61 @@ class SyncQueue:
 
     def enqueue(self, rel):
         safe_join(self.local, rel)
-        if rel not in self.pending and rel not in self.done:
-            self.pending.append(rel)
-        elif rel in self.done:                                   # changed again after being copied
-            self.done.remove(rel)
-            self.pending.append(rel)
-        if rel != "manifest.json":
-            self._dirty = True                                   # the manifest is rewritten when the queue drains
-        self._save_pending()
+        with self._lk:
+            self._ver[rel] = self._ver.get(rel, 0) + 1                   # every enqueue is a new version: a copy that started earlier does not count as done
+            if rel not in self.pending and rel not in self.done:
+                self.pending.append(rel)
+            elif rel in self.done:                                   # changed again after being copied
+                self.done.remove(rel)
+                self.pending.append(rel)
+            if rel != "manifest.json":
+                self._dirty = True                                   # the manifest is rewritten when the queue drains
+            self._save_pending()
 
     def run_once(self, max_files=None):
         n = 0
+        if self.pending and self.guard:
+            why = self.guard()
+            if why:
+                self.last_error = why                                    # Drive is not there: nothing is copied, nothing is dropped, the files stay queued
+                return 0
         for rel in list(self.pending):
             if max_files is not None and n >= max_files:
                 break
             src, dst = safe_join(self.local, rel), os.path.join(self.remote, rel)
+            if self.skip and self.skip(rel):
+                with self._lk:
+                    self.pending.remove(rel) if rel in self.pending else None
+                    self.skipped.append(rel)
+                continue
             if not os.path.exists(src):                                  # deleted or replaced since it was queued: nothing to copy, do not retry forever
-                self.pending.remove(rel)
-                self.skipped.append(rel)
+                with self._lk:
+                    self.pending.remove(rel) if rel in self.pending else None
+                    self.skipped.append(rel)
                 continue
             tmp = os.path.join(os.path.dirname(dst), ".tmp_" + os.path.basename(dst))
+            with self._lk:
+                ver = self._ver.get(rel, 0)
             try:
+                s0 = os.stat(src)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 self._copy(src, tmp)                                     # copy beside the target, then rename: an interrupted copy never leaves a truncated file
                 if os.path.getsize(tmp) != os.path.getsize(src):
                     raise OSError("size mismatch after copy")
-                os.replace(tmp, dst)
-                self.pending.remove(rel)
-                self.done.append(rel)
-                self.failed.pop(rel, None)
+                s1 = os.stat(src)
+                with self._lk:
+                    changed = (s1.st_size, s1.st_mtime_ns) != (s0.st_size, s0.st_mtime_ns) or self._ver.get(rel, 0) != ver
+                    if changed:                                          # the file was edited while it copied: Drive would be stale. Keep it queued, copy again next round
+                        try:
+                            os.remove(tmp)
+                        except OSError:
+                            pass
+                        n += 1
+                        continue
+                    os.replace(tmp, dst)
+                    self.pending.remove(rel) if rel in self.pending else None
+                    self.done.append(rel)
+                    self.failed.pop(rel, None)
             except Exception as e:                                       # any failure (not only OSError) keeps the file queued and the loop alive
                 self.failed[rel] = self.failed.get(rel, 0) + 1
                 self.last_error = f"{type(e).__name__}: {e}"
@@ -292,9 +321,12 @@ class SyncQueue:
                 except OSError:
                     pass
             n += 1
-        self._save_pending()
-        if not self.pending and self._dirty and self.on_idle:
-            self._dirty = False
+        with self._lk:
+            self._save_pending()
+            idle = not self.pending and self._dirty and self.on_idle
+            if idle:
+                self._dirty = False
+        if idle:
             try:
                 self.on_idle(self.local)                                 # writes manifest.json ...
                 if os.path.isfile(os.path.join(self.local, "manifest.json")):
