@@ -99,7 +99,7 @@
 .sts .soon b{color:var(--vs-text);font-weight:500;display:flex;align-items:center;gap:8px}
 .sts .soon ul{margin:8px 0 0;padding-left:18px}
 .sts .about dt{color:var(--vs-faint)}
-@media (max-width:1280px){.lbs{grid-template-columns:minmax(0,1fr) 320px}.lbd{padding:18px 18px}.lbr{gap:10px}.lbf{flex-wrap:nowrap;gap:5px}.lbf .fx{display:none}.lbf .vs-select{min-width:0;flex:0 1 auto}.lbs .kc{padding:0 7px;flex:none}.lbs .lbm{padding:20px 14px 0}}
+@media (max-width:1280px){.lbs{grid-template-columns:minmax(0,1fr) 320px}.lbd{padding:18px 18px}.lbr{gap:10px}.lbf{flex-wrap:nowrap;gap:5px}.lbf .fx{display:none}.lbf .vs-select{min-width:0;flex:0 1 auto}.lbs .kc{padding:0 7px;flex:none}.lbs .kc:disabled b{display:none}}
 @media (max-width:1180px){.sts{grid-template-columns:190px minmax(0,1fr)}.sts .body{padding:24px 24px 40px}}
 @media (prefers-reduced-motion:reduce){.lbs *,.sts *{transition-duration:.01ms!important}}
 /* R18: a disabled primary keeps a readable label (>= 3:1), it is not just the enabled one at 42 % opacity */
@@ -113,3 +113,4 @@
 :root[data-density=compact] .lbr .sub{display:none}
 :root[data-density=compact] .sts .row{padding:8px 0}
 :root[data-density=compact] .sts .bk label{padding:6px 10px}
+.lbdlg .fwhy{margin:2px 0 0}
