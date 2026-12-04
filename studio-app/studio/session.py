@@ -3,6 +3,7 @@
 Sections (subtitle_style, channel_look, render, scene_plan, package) live in <video>/sections.json; `script` lives in project.json.
 Anything the UI can set can be pasted as JSON through apply_paste(); docs() gives the AI instructions for a section.
 """
+import dataclasses
 import json
 import os
 import re
@@ -220,8 +221,15 @@ class Session:
 
     # ------------------------------------------------------------ visual plan -> scene plan
     def beats(self):
+        """Beats of the open video. split_beats (text preparation) is the costly part and several callers ask in a row (cards, beat states), so the result is kept per (texts, pronunciations)
+        and every caller gets its own copies (Beat is a mutable dataclass)."""
         self._need()
-        return beats_mod.split_beats([q["text"] for q in self.project["paragraphs"]], self.engine._pron())
+        texts, pron = [q["text"] for q in self.project["paragraphs"]], self.engine._pron()
+        key = (tuple(texts), tuple(sorted(pron.items())))
+        hit = getattr(self, "_beats_memo", None)
+        if hit is None or hit[0] != key:
+            hit = self._beats_memo = (key, beats_mod.split_beats(texts, pron))
+        return [dataclasses.replace(b) for b in hit[1]]
 
     def beats_table(self):
         return beats_mod.table(self.beats())
@@ -859,7 +867,15 @@ class Session:
         """Credit lines come from the scene plan itself (always current), not from rights.json (which only exists after a render and goes stale)."""
         plan = self.sections.get("scene_plan")
         keys = ("source", "id", "title", "creator", "licence", "credit", "page_url")
-        return [{k: getattr(sc.asset, k) for k in keys} for sc in (plan.scenes if plan else []) if sc.asset]
+        out = [{k: getattr(sc.asset, k) for k in keys} for sc in (plan.scenes if plan else []) if sc.asset]
+        vp = self.sections.get("visual_plan")
+        used = {r.media_id for r in (vp.beats if vp else []) if r.show == "media" and r.media_id}
+        for e in self.media().items() if self.dir else []:                       # files that came from the Library carry their licence and credit (acceptance: it travels to Package)
+            c = e.get("credit")
+            if c and e["id"] in used:
+                out.append({"source": c.get("source") or "Library", "id": e["id"], "title": c.get("title") or e.get("label") or e["id"], "creator": c.get("author") or "", "licence": c.get("licence") or "",
+                            "credit": "", "page_url": c.get("url") or ""})
+        return out
 
     def package_text(self):
         self._need()

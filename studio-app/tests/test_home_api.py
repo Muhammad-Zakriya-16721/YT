@@ -68,6 +68,16 @@ finally:
 bad = os.path.join(root, "channels", "History", "EP03_Broken"); os.makedirs(bad); open(os.path.join(bad, "project.json"), "w").write("{nope")
 br = [x for x in H.state(S, root)["projects"] if x.get("broken")]
 assert len(br) == 1 and br[0]["status"] == "This project file cannot be read" and br[0]["steps"] == [] and br[0]["attn"]
+# Session.beats() is memoised per (texts, pronunciations): several callers in a row cost one split (Home's exact closed-video rows need it: 100 videos 554 -> ~290 ms), every caller gets its own copies, an edit recomputes
+from studio import session as _sm
+n_split = []; orig_split = _sm.beats_mod.split_beats; _sm.beats_mod.split_beats = lambda *a, **k: (n_split.append(1), orig_split(*a, **k))[1]
+try:
+    H.open_project(S, root, "History/EP01_First_video"); b1 = S.beats(); b2 = S.beats()
+    assert len(n_split) == 1 and b1 == b2 and b1[0] is not b2[0], len(n_split)
+    b1[0].text = "mutated by a caller"; assert S.beats()[0].text != "mutated by a caller"
+    S.project["paragraphs"][0]["text"] = "A different first paragraph."; S.beats(); assert len(n_split) == 2
+finally:
+    _sm.beats_mod.split_beats = orig_split
 # JSON that is valid but not an object ('[]', '5', 'null') is a broken row too (it used to crash the list), and a folder with no project.json is a 'No project file' row; neither is touched
 for nm, txt in (("EP04_List", "[]"), ("EP05_Number", "5"), ("EP06_Null", "null")):
     dd = os.path.join(root, "channels", "History", nm); os.makedirs(dd); open(os.path.join(dd, "project.json"), "w").write(txt)

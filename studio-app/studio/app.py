@@ -13,6 +13,7 @@ from .session import Session, split_paragraphs, whole_number
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
 # FRAME_CSS goes in <head>, not in css=: Gradio prefixes every selector inside @media with '.gradio-container .contain', which never matches the body-level frame (found in the browser test).
 FRAME_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "frame.css"), encoding="utf-8").read()
+LIBSET_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "library_settings.css"), encoding="utf-8").read()
 INSPECTOR_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "inspector.css"), encoding="utf-8").read()
 KIT_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.js"), encoding="utf-8").read()
 CSS = theme_mod.css() + """
@@ -266,9 +267,9 @@ def launch(root, make_engine, models=None, shared=None, login=None, **kw):
     demo.queue()
     # Gradio serves (and moves into its cache) only files under the cwd, the temp dir and allowed_paths. The project folder (Colab: /content/studio_local) is usually none of
     # those, so contact sheets and final.mp4 never showed. Allow the project folder only; anything else on disk stays refused.
-    allowed = [os.path.abspath(root)] + [p for p in (kw.pop("allowed_paths", None) or [])]
+    allowed = [os.path.abspath(root), os.path.abspath(os.path.join(shared or root, "library"))] + [p for p in (kw.pop("allowed_paths", None) or [])]
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
     kw.setdefault("ssr_mode", False)                                   # the Node SSR proxy sits in front of the gate otherwise
     kw["app_kwargs"] = {**(kw.get("app_kwargs") or {}), **gate.app_kwargs(*(login or (None, None)))}
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + home_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + home_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

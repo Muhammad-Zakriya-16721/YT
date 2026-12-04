@@ -47,3 +47,10 @@ USER answers (AskUserQuestion): keep "n of 8" + note on the counter; show a "No 
 | 9 | Locked tabs: no aria-disabled, label "..., locked, opens a preview", tooltip "... Opens a preview." | VERIFIED; shell3 tests UPDATED (explained in file) |
 Tests: run_all 66/66, playwright_home 174/174, home_features 40/40, shell3 298/298, inspector 162/162, shell/script/media/qol/qol_import/ui_a/fix/picks_bugs pass. 17 new mutations (7 python, 10 browser) all killed after two weak tests were strengthened (ragged-row test now measures all rows; first-run test needed a real mutant). Screenshots regenerated in studio-app/design_shots/v3-03/ (and viewed).
 STILL OPEN: perf cold 554 ms; switching video mid-generation UNVERIFIED; A3/A4/A6/B2/B3 not run; F5 does not restore the paragraph; no per-video export (GAPS for MAIN).
+
+## After merging main (v3-18) - leftovers
+- Merge: conflicts in `shell.js` (wireLayer keeps `Studio.pages` AND my `pageWire`), `app.py` (both CSS files), `playwright_shell3.py` (R6 selector has `.hp`, `.lbs`, `.sts`). Offline-layer fix was identical on both sides.
+- 'Search all missing' now states its reason as visible text (R18), mutation-checked.
+- Cold Home list 100 videos: 554 -> ~290 ms by memoising `Session.beats()` per (texts, pronunciations), with per-caller copies (test + 2 mutations killed). Warm 4 ms.
+- `playwright_library_settings2` (v3-18 test) was timing-dependent: if the connection manager noticed the 502 outage (3 s threshold) the settings page auto-flushes on reconnect and `.sh-retry` no longer exists. The test now clicks Retry only if it exists; both paths must end 'Saved'. Same on main would flake the other way.
+- Final run: run_all 69/69, home 175, home_features 40, shell3 298, inspector 162, library_settings pass, library_settings2 35 pass, shell, script, media, qol, qol_import, ui_a, fix, picks_bugs pass.

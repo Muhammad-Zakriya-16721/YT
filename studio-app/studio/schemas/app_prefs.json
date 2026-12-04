@@ -1,0 +1,203 @@
+{
+ "$id": "app_prefs",
+ "title": "App preferences",
+ "x-owner": "Settings",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-task": "Write the app preferences for Voice Studio. Return only JSON.",
+ "x-doc": "app-prefs",
+ "x-intro": "How the studio looks and behaves for you on every video. Saved on Drive with the studio.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "motion": {
+   "type": "string",
+   "default": "system",
+   "x-label": "Motion",
+   "x-group": "Appearance",
+   "x-help": "System follows your computer. Reduce removes movement and keeps essential progress. Full always animates.",
+   "description": "System follows your computer. Reduce removes movement and keeps essential progress. Full always animates.",
+   "enum": [
+    "system",
+    "reduce",
+    "full"
+   ],
+   "x-example": "reduce"
+  },
+  "density": {
+   "type": "string",
+   "default": "comfortable",
+   "x-label": "Density",
+   "x-group": "Appearance",
+   "x-help": "Compact fits more rows on screen.",
+   "description": "Compact fits more rows on screen.",
+   "enum": [
+    "comfortable",
+    "compact"
+   ]
+  },
+  "text_size": {
+   "type": "string",
+   "default": "M",
+   "x-label": "Script text size",
+   "x-group": "Appearance",
+   "x-help": "Size of the script and editor text.",
+   "description": "Size of the script and editor text.",
+   "enum": [
+    "S",
+    "M",
+    "L"
+   ]
+  },
+  "quiet": {
+   "type": "boolean",
+   "default": false,
+   "x-label": "Quiet mode",
+   "x-group": "Notifications",
+   "x-help": "Only errors pop up. The bell history still records everything.",
+   "description": "Only errors pop up. The bell history still records everything."
+  },
+  "chime": {
+   "type": "boolean",
+   "default": false,
+   "x-label": "Completion chime",
+   "x-group": "Notifications",
+   "x-help": "A soft sound when a long job ends. It is generated in the browser; no files.",
+   "description": "A soft sound when a long job ends. It is generated in the browser; no files."
+  },
+  "leave_warn": {
+   "type": "boolean",
+   "default": true,
+   "x-label": "Ask before leaving while a job runs",
+   "x-group": "Notifications",
+   "x-help": "The browser asks before you close or reload the page while a voice clip or render is running.",
+   "description": "The browser asks before you close or reload the page while a voice clip or render is running."
+  },
+  "listen_speed": {
+   "type": "number",
+   "default": 1,
+   "x-label": "Listening speed",
+   "x-group": "Appearance",
+   "x-help": "Playback speed of voice clips in the Voice step.",
+   "description": "Playback speed of voice clips in the Voice step.",
+   "enum": [
+    0.75,
+    1,
+    1.25,
+    1.5,
+    2
+   ]
+  },
+  "storage": {
+   "type": "object",
+   "additionalProperties": false,
+   "x-label": "Storage and memory",
+   "x-group": "Storage and memory",
+   "description": "Reserved for the Storage session. These keys are stored but nothing uses them yet.",
+   "x-help": "Reserved for the Storage session; nothing uses these yet.",
+   "properties": {
+    "auto_archive": {
+     "type": "string",
+     "default": "off",
+     "x-label": "Auto-archive idle videos",
+     "x-group": "Storage and memory",
+     "x-help": "Reserved. off = never, ask = ask first, auto = archive on its own.",
+     "description": "Reserved. off = never, ask = ask first, auto = archive on its own.",
+     "enum": [
+      "off",
+      "ask",
+      "auto"
+     ],
+     "x-readonly": true
+    },
+    "video_idle_minutes": {
+     "type": "integer",
+     "default": 20,
+     "x-label": "Video idle minutes",
+     "x-group": "Storage and memory",
+     "x-help": "Reserved. A video counts as idle after this many minutes.",
+     "description": "Reserved. A video counts as idle after this many minutes.",
+     "minimum": 1,
+     "maximum": 1440,
+     "x-readonly": true
+    },
+    "models": {
+     "type": "object",
+     "additionalProperties": false,
+     "x-label": "Models",
+     "description": "Per model kind.",
+     "properties": {
+      "voice": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "idle_minutes": {
+         "type": "integer",
+         "default": 10,
+         "x-label": "Unload after idle minutes",
+         "x-group": "Storage and memory",
+         "x-help": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "description": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "minimum": 1,
+         "maximum": 240,
+         "x-readonly": true
+        }
+       }
+      },
+      "checker": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "idle_minutes": {
+         "type": "integer",
+         "default": 10,
+         "x-label": "Unload after idle minutes",
+         "x-group": "Storage and memory",
+         "x-help": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "description": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "minimum": 1,
+         "maximum": 240,
+         "x-readonly": true
+        }
+       }
+      },
+      "aligner": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "idle_minutes": {
+         "type": "integer",
+         "default": 10,
+         "x-label": "Unload after idle minutes",
+         "x-group": "Storage and memory",
+         "x-help": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "description": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "minimum": 1,
+         "maximum": 240,
+         "x-readonly": true
+        }
+       }
+      }
+     }
+    }
+   },
+   "default": {
+    "auto_archive": "off",
+    "video_idle_minutes": 20,
+    "models": {
+     "voice": {
+      "idle_minutes": 10
+     },
+     "checker": {
+      "idle_minutes": 10
+     },
+     "aligner": {
+      "idle_minutes": 10
+     }
+    }
+   }
+  }
+ }
+}

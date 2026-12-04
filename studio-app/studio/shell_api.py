@@ -75,8 +75,8 @@ def _rows(S):
     return rows, i
 
 
-PREF_DEFAULTS = {"motion": "system", "text_size": "M", "density": "comfortable", "quiet": False, "listen_speed": 1, "chime": False}
-PREF_ALLOWED = {"motion": ("system", "reduce", "full"), "text_size": ("S", "M", "L"), "density": ("comfortable", "compact"), "quiet": (True, False), "listen_speed": (0.75, 1, 1.25, 1.5, 2), "chime": (True, False)}
+PREF_DEFAULTS = {"motion": "system", "text_size": "M", "density": "comfortable", "quiet": False, "listen_speed": 1, "chime": False, "leave_warn": True}
+PREF_ALLOWED = {"motion": ("system", "reduce", "full"), "text_size": ("S", "M", "L"), "density": ("comfortable", "compact"), "quiet": (True, False), "listen_speed": (0.75, 1, 1.25, 1.5, 2), "chime": (True, False), "leave_warn": (True, False)}
 
 
 def _prefs_path(S):
@@ -92,12 +92,22 @@ def prefs_get(S):
     return {k: (d[k] if k in d and d[k] in PREF_ALLOWED[k] else v) for k, v in PREF_DEFAULTS.items()}
 
 
+def _prefs_raw(S):
+    try:
+        with open(_prefs_path(S), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def prefs_set(S, key, value):
     if key not in PREF_ALLOWED or value not in PREF_ALLOWED[key]:
         raise ValueError(f"unknown setting {key!r}")
+    raw = _prefs_raw(S)                                           # keeps keys this function does not own (the reserved `storage` block)
     d = prefs_get(S); d[key] = value
     os.makedirs(S.shared, exist_ok=True)
-    store.atomic_write_json(_prefs_path(S), d)
+    store.atomic_write_json(_prefs_path(S), {**{k: v for k, v in raw.items() if k not in PREF_DEFAULTS}, **d})
     return d
 
 
@@ -106,6 +116,9 @@ def act(S, root, a):
     try:
         if isinstance(op, str) and op.startswith("insp_"):
             return inspector_api.act(S, root, a)
+        if isinstance(op, str) and op.startswith(("lib_", "set_", "backup_")):
+            from . import library_api
+            return library_api.act(S, root, a)
         if op == "poll":
             return {"ok": True, "state": poll(S, root)}
         if op == "state":
