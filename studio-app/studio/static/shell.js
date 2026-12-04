@@ -227,7 +227,7 @@ Studio.chime = function (force) { if (!Studio.prefs.chime && !force) return; try
 // ---- tab title, save state, leave-page warning
 Studio.title = t => { document.title = t ? `${t} · Voice Studio` : 'Voice Studio'; };
 let saveSt = 'saved', saveRetry = null;
-Studio.save = (st, retry, why) => { saveSt = st; saveRetry = retry || null; const e = $d('chip-t'); if (!e) return; if (st === 'saving') e.textContent = 'Saving…'; else if (st === 'error') { e.innerHTML = `<span class="sh-retry" role="button" tabindex="0">Not saved${why ? ': ' + esc(why) : ''} · Retry</span>`; e.firstChild.onclick = () => saveRetry && saveRetry(); } else { const d = new Date(); e.textContent = `Saved ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
+Studio.save = (st, retry, why) => { saveSt = st; saveRetry = retry || null; const e = $d('chip-t'); if (!e) return; if (st === 'saving') e.textContent = 'Saving…'; else if (st === 'error') { e.innerHTML = `<span class="sh-retry" role="button" tabindex="0">Not saved${why ? ': ' + esc(why) : ''} · Retry</span>`; e.firstChild.onclick = () => saveRetry && saveRetry(); e.title = e.textContent; } else { const d = new Date(); e.textContent = `Saved ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
 Studio.busyLocal = false;
 Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
 Studio.ok = () => { conn.callOk(); };
