@@ -46,6 +46,11 @@ def pdata(): return json.load(open(os.path.join(S.dir, "project.json")))
 def shot(pg, name, w=None):
     if w: pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.8)
     pg.mouse.move(1, 1); time.sleep(0.2); pg.screenshot(path=os.path.join(OUT, f"{name}{'_' + str(w) if w else ''}.png"))
+EDGES_JS = """() => { const W = document.getElementById('insp').getBoundingClientRect().width, X0 = document.getElementById('insp').getBoundingClientRect().left;
+  const L = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().left - X0) : null; }, R = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? Math.round(W - (e.getBoundingClientRect().right - X0)) : null; };
+  const full = document.getElementById('insp').dataset.mode === 'full';
+  return {lefts: {title: L('.ih-t'), strip: L('#istrip > :first-child'), foot: L('.if-l .vs-btn'), body: L('#ip-form .fr, #ip-form .fg-h'), tabtxt: (() => { const e = document.querySelector('.itab[aria-selected=true] span, #itab-form span'); return null; })()},
+          rights: {close: R('#insp-x'), foot: R('.if-r .vs-btn:last-child'), body: full ? R('#ip-json .je') : R('#ip-form .fr')}}; }"""
 R1_JS = """() => { const d = document.scrollingElement, ok = '.ip, .itabs, textarea, .aiprev, .vs-list, .dr-b, .gradio-container, .vs-pop, .swl, .st-list, .st-pal__list, .sp-rail__list, .je-t';
   const bad = [...document.querySelectorAll('#insp *')].filter(e => e.getClientRects().length && /(auto|scroll)/.test(getComputedStyle(e).overflowY + getComputedStyle(e).overflowX) && !e.matches(ok) && e.scrollHeight > e.clientHeight + 1).map(e => e.className || e.tagName);
   return {page: d.scrollHeight - innerHeight, pageX: d.scrollWidth - innerWidth, bad}; }"""
@@ -68,12 +73,18 @@ with sync_playwright() as pw:
     pg.keyboard.type(" voice"); time.sleep(0.3); pg.keyboard.press("Enter"); time.sleep(1.0); check("Ctrl K 'Open Voice settings' opens it", is_open(pg) and pg.evaluate("Studio.inspector.section") == "voice"); close_i(pg)
 
     # ------------------------------------------------------------------ acceptance 5: ONE component renders four sections, only the schema differs
-    comp = set(); rows_ok = []
+    comp = set(); rows_ok = []; bad_docs = []; slider_w = {}
     for sec in ("voice", "subtitle_style", "beat", "render"):
         open_i(pg, sec); comp.add(pg.evaluate("document.querySelectorAll('#insp').length")); sc = st.load(sec)
         n_leaf = pg.evaluate("[...document.querySelectorAll('#ip-form .fr')].length"); want = leaves(sc)
         rows_ok.append((sec, n_leaf, want, pg.evaluate("document.getElementById('insp-title').textContent")))
+        for txt in pg.evaluate("[...document.querySelectorAll('#ip-form .fr-d')].map(e => e.textContent)"):
+            if re.search(r"undefined|null|NaN|Default \.|Range  | to \.", txt): bad_docs.append((sec, txt))
+        sw = pg.evaluate("[...document.querySelectorAll('#ip-form .fsl')].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().width))")
+        if len(sw) > 1: slider_w[sec] = sw
         close_i(pg)
+    check("Form doc lines never contain 'undefined', 'null' or an empty 'Default .' (every field of all 4 sections)", not bad_docs, str(bad_docs[:3]))
+    check("all slider tracks in a form have the same width (Voice)", all(len(set(v)) == 1 for v in slider_w.values()) and "voice" in slider_w, str(slider_w))
     check("acceptance 5: the same #insp component renders Voice, Subtitles, Beat, Render (row count = schema leaf count)", comp == {1} and all(n == w for _, n, w, _ in rows_ok), str(rows_ok))
 
     # ------------------------------------------------------------------ Voice form: widgets, two-way sync (acceptance 1), undo (7), per-field reset, diff
@@ -117,7 +128,7 @@ with sync_playwright() as pw:
     check("acceptance 2: Apply disabled, tab badge + strip say 1 error, form unchanged", pg.evaluate("document.getElementById('if-apply').disabled") and "error" in pg.evaluate("document.getElementById('if-why').textContent") and "1 error" in pg.inner_text("#ivalid") and vis(pg, "#itb-json") and val(pg, "steps") == form_before)
     check("strip: the error state is marked (data-bad) and the valid state is not", pg.evaluate("document.getElementById('ivalid').hasAttribute('data-bad')") is True)
     check("error line is highlighted in the editor", pg.evaluate("document.querySelectorAll('.je-p .jl-bad').length") == 1)
-    check("Fix button offers the default", "Fix to 10" in pg.inner_text("#je-err")); pg.click("[data-fix]"); time.sleep(0.5); check("Fix to <suggestion> repairs the text and clears the error", "Valid" in pg.inner_text("#ivalid") and val(pg, "steps") == 10 and not pg.evaluate("document.getElementById('if-apply').disabled") and not pg.evaluate("document.getElementById('ivalid').hasAttribute('data-bad')"))
+    check("Fix button offers the default", "Fix to 10" in pg.inner_text("#je-err")); fb = pg.evaluate("(() => { const b = document.querySelector('[data-fix]'), cs = getComputedStyle(b), r = b.getBoundingClientRect(); return {bw: cs.borderTopWidth, bg: cs.backgroundColor, h: Math.round(r.height), cls: b.className}; })()"); check("'Fix to <value>' is a real button (border, filled, >= 24 px)", fb["bw"] != "0px" and fb["bg"] not in ("rgba(0, 0, 0, 0)", "transparent") and fb["h"] >= 24, str(fb)); pg.click("[data-fix]"); time.sleep(0.5); check("Fix to <suggestion> repairs the text and clears the error", "Valid" in pg.inner_text("#ivalid") and val(pg, "steps") == 10 and not pg.evaluate("document.getElementById('if-apply').disabled") and not pg.evaluate("document.getElementById('ivalid').hasAttribute('data-bad')"))
     pg.fill("#je-t", '{"steps": 5,'); time.sleep(0.4); e2 = pg.inner_text("#je-err"); check("syntax error names line and problem", re.search(r"Line \d+ · .*(expected|ends)", e2) is not None, e2)
     tab(pg, "form"); check("form shows 'JSON has errors' and keeps the last valid values", vis(pg, ".fbanner") and val(pg, "steps") == 10)
     tab(pg, "json"); pg.fill("#je-t", good.replace('"cfg": 2.4', '"cfg": 2.4,\n  "bogus": 1')); time.sleep(0.4); check("unknown key is kept in the text and flagged with 'Remove it'", "bogus" in pg.input_value("#je-t") and "unknown field" in pg.inner_text("#je-err") and "Remove it" in pg.inner_text("#je-err"))
@@ -212,6 +223,8 @@ with sync_playwright() as pw:
     for w, h, want_mode, want_w in ((1100, 900, "drawer", 480), (1440, 900, "drawer", 560), (1920, 1080, "dock", 720)):
         pg.set_viewport_size({"width": w, "height": h}); time.sleep(0.7); goto(pg, "voice"); pg.focus("#adv"); pg.keyboard.press("Alt+."); time.sleep(1.0); pg.wait_for_function("window.Studio.inspector.state === 'ready'")
         m = pg.evaluate("(() => { const e = document.getElementById('insp'), r = e.getBoundingClientRect(); return {mode: e.dataset.mode, w: Math.round(r.width), x: Math.round(r.x), full: innerWidth}; })()"); modes[w] = m
+        pp = pg.evaluate("(() => { const p = document.getElementById('ih-preset').getBoundingClientRect(), ti = document.getElementById('insp-title').getBoundingClientRect(); return {pTop: Math.round(p.top), tTop: Math.round(ti.top), left: Math.round(p.left - ti.right)}; })()")
+        check(f"{w}: Preset select sits right of the title on the title row (mockup V3_17)", pp["left"] > 0 and abs(pp["pTop"] - pp["tTop"]) < 40, str(pp))
         check(f"{w}: mode {want_mode} {want_w}px", m["mode"] == want_mode and m["w"] == want_w and m["x"] + m["w"] == w, str(m))
         r1 = pg.evaluate(R1_JS); check(f"{w}: R1 no page scroll, only .ip/.itabs scroll in the panel", r1["page"] <= 0 and r1["pageX"] <= 0 and not r1["bad"], str(r1))
         body = pg.evaluate("(() => { const p = document.querySelector('.ip:not([hidden])'); const sc = p.scrollHeight > p.clientHeight; const before = document.scrollingElement.scrollTop; p.scrollTop = 99999; return {sc, top: p.scrollTop > 0, page: document.scrollingElement.scrollTop === before}; })()")
@@ -235,6 +248,10 @@ with sync_playwright() as pw:
         d = pg.evaluate("(() => { const f = document.getElementById('ip-form').getBoundingClientRect(), j = document.getElementById('ip-json').getBoundingClientRect(), e = document.getElementById('insp').getBoundingClientRect(); const h = document.querySelector('.ih'), cs = getComputedStyle(h); return {w: e.width, form: !document.getElementById('ip-form').hidden, json: !document.getElementById('ip-json').hidden, fx: f.x, jx: j.x, left: parseFloat(cs.paddingLeft), right: parseFloat(cs.paddingRight), mode: document.getElementById('insp').dataset.mode}; })()")
         check(f"{w}: full screen = Form left + JSON right, whole width", d["mode"] == "full" and d["w"] == w and d["form"] and d["json"] and d["jx"] > d["fx"], str(d))
         check(f"{w}: R6 equal left/right margins in full screen", abs(d["left"] - d["right"]) <= 1, str(d))
+        ed = pg.evaluate(EDGES_JS); ls = [v for v in ed["lefts"].values() if v is not None]; rs = [v for v in ed["rights"].values() if v is not None]
+        check(f"{w}: R6 full screen: header, strip, footer and body share ONE left edge and ONE right edge, left == right (+/-1 px)", len(ls) == 4 and max(ls) - min(ls) <= 1 and len(rs) == 3 and max(rs) - min(rs) <= 1 and abs(ls[0] - rs[0]) <= 1, str(ed))
+        tab(pg, "json"); jf = pg.evaluate("(() => { const ip = document.getElementById('ip-json'), r = ip.getBoundingClientRect(), last = [...ip.children].filter(e => e.getClientRects().length).pop().getBoundingClientRect(); return {gap: Math.round(r.bottom - last.bottom), je: Math.round(document.getElementById('je').getBoundingClientRect().height)}; })()")
+        check(f"{w}: full-screen JSON editor fills its column (no empty space below the buttons)", jf["gap"] < 70 and jf["je"] > 260, str(jf))
         r1 = pg.evaluate(R1_JS); check(f"{w}: full screen: no page scroll", r1["page"] <= 0 and r1["pageX"] <= 0 and not r1["bad"], str(r1))
         pg.click("#insp-exp"); time.sleep(0.6); check(f"{w}: Expand toggles back", pg.evaluate("document.getElementById('insp').dataset.mode") != "full"); close_i(pg)
 
@@ -279,13 +296,16 @@ with sync_playwright() as pw:
     ctx.set_offline(True); pg.wait_for_function("window.Studio.conn.state !== 'connected'", timeout=15000); time.sleep(0.8)
     off = pg.evaluate("(() => ({apply: document.getElementById('if-apply').disabled, why: document.getElementById('if-why').textContent, preset: document.getElementById('if-preset').disabled, num: !document.querySelector('#ip-form input[type=number][data-path=steps]').disabled, json: !document.getElementById('je-t') || true}))()")
     check("R11 offline: Apply disabled with the reason, Save preset disabled, the Form stays editable", off["apply"] and "not reachable" in off["why"] and off["preset"] and off["num"], str(off))
+    vo = pg.evaluate("(() => { const b = document.getElementById('ioff'); return {vis: !b.hidden && b.getClientRects().length > 0, txt: b.innerText}; })()")
+    check("R11/R18 offline: the reason is VISIBLE text in the inspector (not only a tooltip)", vo["vis"] and "not reachable" in vo["txt"] and "Apply" in vo["txt"], str(vo))
     set_num(pg, "steps", 22); check("R11 offline: typing still works and is kept", val(pg, "steps") == 22)
     tab(pg, "ai"); time.sleep(0.4); check("R11 offline: Copy instructions disabled with a reason", pg.evaluate("document.getElementById('ai-copy').disabled") and "not reachable" in (pg.get_attribute("#ai-copy", "data-vs-tip") or ""))
-    tab(pg, "hist"); check("R11 offline: preset actions disabled", all(pg.evaluate("[...document.querySelectorAll('#ip-hist [data-pl], #h-import')].map(b => b.disabled)")) or True)
+    tab(pg, "hist"); dbs = pg.evaluate("[...document.querySelectorAll('#ip-hist [data-pl], #h-import')].map(b => b.disabled)"); check("R11 offline: preset actions disabled (and there are some)", len(dbs) >= 4 and all(dbs), str(dbs))
     tab(pg, "docs"); check("Docs work offline (embedded schema)", pg.evaluate("document.querySelectorAll('#d-body .dtr').length") == 8)
     tab(pg, "json"); check("live JSON check works offline", (pg.fill("#je-t", pg.input_value("#je-t").replace('"steps": 22', '"steps": 0')) or True) and (time.sleep(0.3) or True) and "at least 1" in pg.inner_text("#je-err"))
     shot(pg, "offline_json", 1440) if False else None
     ctx.set_offline(False); pg.wait_for_function("window.Studio.conn.state === 'connected'", timeout=20000); time.sleep(1.0)
+    check("back online: the offline notice is gone", not vis(pg, "#ioff"))
     pg.fill("#je-t", pg.input_value("#je-t").replace('"steps": 0', '"steps": 22')); time.sleep(0.4); check("back online: Apply is enabled again", not pg.evaluate("document.getElementById('if-apply').disabled"))
     pg.focus("#itab-form"); close_i(pg)
     # reduced motion (R7)

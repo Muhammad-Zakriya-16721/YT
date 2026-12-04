@@ -58,7 +58,7 @@ dl = act(op="insp_preset", section="subtitle_style", action="delete", name="Cool
 assert act(op="insp_preset", section="subtitle_style", action="save", name="Cool", value=dl["removed"]["value"])["ok"], "undo of a delete = save again"
 im = act(op="insp_preset", section="render", action="import", text=json.dumps({"section": "render", "name": "Fast", "data": {"crf": 24}})); assert im["ok"] and im["presets"][0]["name"] == "Fast"
 assert not act(op="insp_preset", section="render", action="import", text=json.dumps({"crf": 99}))["ok"]
-assert not act(op="insp_preset", section="beat", action="save", name="x", value={})["ok"], "beat has no presets"
+bp = act(op="insp_preset", section="beat", action="save", name="x", value=bv); assert not bp["ok"] and "no presets" in bp["error"], "beat has no presets (even with a valid value)"
 assert not act(op="insp_preset", section="render", action="save", name="", value=rd)["ok"]
 
 # ---- beat: stale sha refused, a valid edit changes the record
