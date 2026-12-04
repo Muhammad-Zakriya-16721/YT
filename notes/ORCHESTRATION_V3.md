@@ -51,3 +51,6 @@ Session 8 (Scenes) and any other page: search UI built but disabled ("coming lat
 
 ## START BUILD 2026-12-03 (user): only session 1 now
 User allowed: spawn session 1 (`v3-01-shell`, brief `BUILD_V3_01_SHELL.md`), test child AskUserQuestion, then fresh verifier + own screenshots at 1440/1100/1920, report with images (SendUserFile, all) and questions. NO merge to main and NO session 2 until the user approves. Decisions for session 1 (AskUserQuestion): existing pages re-mounted inside the new frame (Look/Review placeholders); gr.Timer replaced by polled jobs via Studio.conn. Wikimedia email supplied by the user: stored only in the user's chat/gitignored settings, not in repo, not needed for session 1.
+
+## 2026-12-04 session 1 merged
+v3-01-shell (a6b2ee8) merged into main as 0a654c7 after user approval. User rulings: Script green Done stays; locked-step Preview deferred to session 3; 1400 px label collapse accepted; Script/Voice empty band fixed in session 1; (i) info buttons everywhere (docs links wired by session 2). Session 2 brief: BUILD_V3_02_INSPECTOR.md. Real-Colab test after session 1 still owed by user (MAIN rebuilds notebook; launch cell needs login=(user,pw), share=True) -- user chose to start session 2 first.
