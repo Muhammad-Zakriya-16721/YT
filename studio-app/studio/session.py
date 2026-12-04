@@ -137,7 +137,7 @@ class Session:
     def _need(self):
         if not self.dir:
             raise ValueError("no video is open")
-        if storage_mod.state_of(self.dir) != "local":                       # never write into a folder that is a stub or is being restored (R20: the Saved chip then says 'Not saved: <this>')
+        if storage_mod.state_of(self.dir) in ("drive", "restoring", "damaged"):   # never write into a folder that is a stub or is being restored (R20: the Saved chip then says 'Not saved: <this>')
             raise ValueError("Not saved: this video is on Drive only or is being archived or restored. Open it again from Home.")
 
     def _enq(self, rel):
