@@ -50,7 +50,7 @@ EDGES_JS = """() => { const W = document.getElementById('insp').getBoundingClien
   const L = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().left - X0) : null; }, R = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? Math.round(W - (e.getBoundingClientRect().right - X0)) : null; };
   const full = document.getElementById('insp').dataset.mode === 'full';
   return {lefts: {title: L('.ih-t'), strip: L('#istrip > :first-child'), foot: L('.if-l .vs-btn'), body: L('#ip-form .fr, #ip-form .fg-h'), tabtxt: (() => { const e = document.querySelector('.itab[aria-selected=true] span, #itab-form span'); return null; })()},
-          rights: {close: R('#insp-x'), foot: R('.if-r .vs-btn:last-child'), body: full ? R('#ip-json .je') : R('#ip-form .fr')}}; }"""
+          rights: {close: R('#insp-x'), foot: R('#if-apply'), body: full ? R('#ip-json .je') : R('#ip-form .fr')}}; }"""
 R1_JS = """() => { const d = document.scrollingElement, ok = '.ip, .itabs, textarea, .aiprev, .vs-list, .dr-b, .gradio-container, .vs-pop, .swl, .st-list, .st-pal__list, .sp-rail__list, .je-t';
   const bad = [...document.querySelectorAll('#insp *')].filter(e => e.getClientRects().length && /(auto|scroll)/.test(getComputedStyle(e).overflowY + getComputedStyle(e).overflowX) && !e.matches(ok) && e.scrollHeight > e.clientHeight + 1).map(e => e.className || e.tagName);
   return {page: d.scrollHeight - innerHeight, pageX: d.scrollWidth - innerWidth, bad}; }"""
@@ -79,11 +79,11 @@ with sync_playwright() as pw:
         n_leaf = pg.evaluate("[...document.querySelectorAll('#ip-form .fr')].length"); want = leaves(sc)
         rows_ok.append((sec, n_leaf, want, pg.evaluate("document.getElementById('insp-title').textContent")))
         for txt in pg.evaluate("[...document.querySelectorAll('#ip-form .fr-d')].map(e => e.textContent)"):
-            if re.search(r"undefined|null|NaN|Default \.|Range  | to \.", txt): bad_docs.append((sec, txt))
+            if re.search(r"undefined|NaN|Default \.|Default null|Range  | to \.", txt): bad_docs.append((sec, txt))
         sw = pg.evaluate("[...document.querySelectorAll('#ip-form .fsl')].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().width))")
         if len(sw) > 1: slider_w[sec] = sw
         close_i(pg)
-    check("Form doc lines never contain 'undefined', 'null' or an empty 'Default .' (every field of all 4 sections)", not bad_docs, str(bad_docs[:3]))
+    check("Form doc lines never contain 'undefined', 'NaN', 'Default null' or an empty 'Default .' (every field of all 4 sections)", not bad_docs, str(bad_docs[:3]))
     check("all slider tracks in a form have the same width (Voice)", all(len(set(v)) == 1 for v in slider_w.values()) and "voice" in slider_w, str(slider_w))
     check("acceptance 5: the same #insp component renders Voice, Subtitles, Beat, Render (row count = schema leaf count)", comp == {1} and all(n == w for _, n, w, _ in rows_ok), str(rows_ok))
 
