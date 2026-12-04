@@ -176,6 +176,9 @@ with sync_playwright() as pw:
     check("R20: the browser warns before leaving while files are not copied", pg.evaluate(BU) is True)
     hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0)
     check("R20: the warning stops when Drive has everything", pg.evaluate(BU) is False)
+    other = os.path.join(root, "channels", V3); open(os.path.join(other, "other.txt"), "w").write("x"); SLOW["d"] = 2.0; hub.queue_for(other).enqueue("other.txt"); time.sleep(3.0)
+    check("R20: files of ANOTHER (closed) video not on Drive also warn before leaving", pg.evaluate(BU) is True)
+    hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0)
     # ---------------------------------------------------------------- R1 / R6 at 3 widths + screenshots
     for w, h in ((1100, 800), (1440, 900), (1920, 1080)):
         pg.set_viewport_size({"width": w, "height": h}); go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.6)
