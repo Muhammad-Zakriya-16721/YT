@@ -499,7 +499,7 @@ async function apply(quiet) {
     if (!r.ok) { Studio.save && Studio.save('error', () => apply()); toast('bad', 'Not applied', r.error); return false; }
     ID.cache = ID.cache || {}; ID.cache[keyOf(ID.section, ID.ctx)] = r; ID.data = r; ID.draft = jclone(r.scope === 'default' ? ID.draft : r.value); ID.undo = []; ID.redo = []; ID.jerr = null; ID.jraw = null; syncText(); Studio.save && Studio.save('ok');
     paintHeader(); ID.fieldCache = null; paintPanel(ID.tab); if (ID.mode === 'full') paintForm(); paintStrip(); paintFooter();
-    toast('ok', `${ID.sc.title} applied`, ID.scope === 'default' ? 'New videos start from these values.' : 'Saved in this video.');
+    toast('ok', `${ID.sc.title} applied`, ID.scope === 'default' ? 'New videos start from these values.' : (ID.sc['x-owner'] === 'Settings' || ID.sc['x-owner'] === 'Library') ? 'Saved for the whole studio.' : 'Saved in this video.'); document.dispatchEvent(new CustomEvent('studio:applied', {detail: {section: ID.section, value: r.value}}));
     if (ID.scope === 'video') { try { refresh && refresh(true); const rb = document.getElementById('btn-reload'); rb && rb.click(); } catch (e) { /* page refresh is best effort */ } }
     return true;
   } catch (e) { VS.busy(b, false); Studio.fail && Studio.fail(); Studio.save && Studio.save('error', () => apply()); toast('bad', 'Not applied', 'The app did not answer. Your edits are kept here.'); return false; }

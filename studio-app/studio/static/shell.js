@@ -177,7 +177,7 @@ $('#btn-paste').onclick = () => window.studioPaste();
 $d('sh-json-go').onclick = async () => { const b = $d('sh-json-go'); VS.busy(b, true); const h = $d('sh-json-h'); try { const r = await act({op: 'paste', text: $d('sh-json').value}); if (r.ok) { VS.close($d('sh-dlg')); toast('ok', (r.lines || ['Applied.']).join(' · ').slice(0, 240)); const rb = document.querySelector('#btn-reload'); if (rb) rb.click(); document.dispatchEvent(new CustomEvent('studio:changed')); } else { h.textContent = r.error || 'Could not apply.'; h.hidden = false; $d('sh-json').parentNode.setAttribute('data-invalid', ''); } } finally { VS.busy(b, false); } };
 $d('sh-ai-go').onclick = async () => { const r = await act({op: 'ai', section: aiSec}); if (r.ok) copyText(r.text, 'AI instructions'); else toast('bad', r.error); };
 // ================================================================ Studio: shared notifications, prefs, commands, connection, title, save state (used by every page)
-Studio.prefs = Object.assign(Studio.prefs || {}, {motion: 'system', text_size: 'M', density: 'comfortable', quiet: false, listen_speed: 1, chime: false}, Studio.prefs || {});
+Studio.prefs = Object.assign(Studio.prefs || {}, {motion: 'system', text_size: 'M', density: 'comfortable', quiet: false, listen_speed: 1, chime: false, leave_warn: true}, Studio.prefs || {});
 const hist = [], liveT = new Map(); let unread = 0;
 const TONE = {error: 'bad', ok: 'ok', info: 'info', warn: 'warn'}, TIMEOUT = {error: 0, ok: 4000, info: 6000, warn: 8000};
 function anyOverlay() { return !!document.querySelector('.vs-modal:not([hidden]), .vs-pop[data-open]'); }
@@ -231,7 +231,7 @@ Studio.save = (st, retry) => { saveSt = st; saveRetry = retry || null; const e =
 Studio.busyLocal = false;
 Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
 Studio.ok = () => { conn.callOk(); };
-on(window, 'beforeunload', e => { if (Studio.busyLocal || (P && P.busy)) { e.preventDefault(); e.returnValue = ''; } });
+on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy))) { e.preventDefault(); e.returnValue = ''; } });
 // ================================================================ the frame: state, navigation, rows, footer
 let P = null, Q = null, view = {page: 'home', step: null}, blankStart = false, switching = false, pendingShort = false, lastSig = '', lastVid = '__none__';
 const stepOf = k => P && P.steps ? P.steps.steps.find(s => s.key === k) : null;
@@ -269,12 +269,13 @@ function layerFor() {
     const k = view.step, n = STEPKEYS.indexOf(k) + 1, nx = STEPKEYS[n];
     return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
   }
+  if (Studio.pages && Studio.pages[view.page]) return Studio.pages[view.page].html();
   if (PAGE_NOTE[view.page]) return `<div class="ph"><div class="vs-cap">Coming later</div><h1>${LAB_PAGE(view.page)}</h1><p>${PAGE_NOTE[view.page]}</p></div>`;
   if (view.page === 'home' && showFirstRun()) return firstRunHtml();
   return '';
 }
 const LAB_PAGE = k => (PAGES.find(p => p[0] === k) || [0, k])[1];
-function wireLayer() { $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
+function wireLayer() { if (Studio.pages && Studio.pages[view.page]) { Studio.pages[view.page].wire($d('vs-layer')); return; } $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
 // ---- first run (spec palette_firstrun): shown on Home while there are no videos
 const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
 let ready = {voices: null};
@@ -324,9 +325,9 @@ $d('st-again').onclick = () => { const b = $d('st-again'); VS.busy(b, true); con
 $d('st-copy').onclick = async () => { await copyText('1. Open the Colab notebook.\n2. Run the last cell and wait for the new link.\n3. Open the new link.', 'the steps'); $d('st-copy-l').textContent = 'Steps copied'; setTimeout(() => { $d('st-copy-l').textContent = 'Copy steps'; }, 2500); };
 // R11: when the server is not reachable, server-bound controls are really disabled (not just styled); text boxes stay editable (drafts are kept)
 let offObs = null;
-const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider], input[type=checkbox], input[type=radio], input[type=range], input[type=file]';
+const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider], input[type=checkbox]:not([data-vs-offline-ok]), input[type=radio], input[type=range], input[type=file]';
 function offlineApply(scope) {
-  scope.querySelectorAll(OFFSEL).forEach(el => { if (el.closest('#vs-shell,#stopped,.vs-layer,.vs-toasts')) return; if (!el.disabled) { el.disabled = true; el.dataset.vsOff = '1'; if (!el.getAttribute('data-vs-tip')) { el.dataset.vsOffTip = '1'; el.setAttribute('data-vs-tip', 'The server is not reachable'); } } });
+  scope.querySelectorAll(OFFSEL).forEach(el => { if (el.closest('#stopped,.vs-layer,.vs-toasts') || (el.closest('#vs-shell') && !el.closest('#vs-layer'))) return; /* the frame stays usable; page layers (Library, Settings, placeholders) live INSIDE #vs-shell and must be disabled too */ if (!el.disabled) { el.disabled = true; el.dataset.vsOff = '1'; if (!el.getAttribute('data-vs-tip')) { el.dataset.vsOffTip = '1'; el.setAttribute('data-vs-tip', 'The server is not reachable'); } } });
 }
 function applyOffline(off) {
   document.body.classList.toggle('vs-offline', off);

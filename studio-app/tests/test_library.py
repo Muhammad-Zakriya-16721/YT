@@ -1,0 +1,97 @@
+"""Library backend (studio/library.py + library_api.py): licence rules (CC BY needs author/title/link, Other needs source + note and is marked unverified, CC BY-SA and unknown licences refused),
+duplicate detection by sha256 (warns, never blocks), real used-in (computed from the videos), delete of a used file needs confirmation (acceptance 2), credit line + origin mapping,
+use_in_beat as a thin wrapper over the media import, and the library settings that gate licences."""
+import sys, os, json, tempfile, shutil; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import media_fixtures as F
+from studio import library as L, library_api as API, media_api, shell_api as H
+from studio.session import Session
+from studio.jobs import Engine
+
+root = tempfile.mkdtemp(); S = Session(root, lambda proj, d: Engine(proj, d, None, None, None)); src = tempfile.mkdtemp()
+ok = lambda **kw: dict(licence="CC0", source="Wikimedia Commons", **kw)
+
+
+def refused(fn, part):
+    try: fn()
+    except L.LibraryError as e:
+        assert part in str(e), (part, str(e)); return
+    raise AssertionError("accepted: " + part)
+
+
+# ---- licence rules, nothing is written when refused
+p1 = F.png(src, "a.png")
+for bad, part in ((dict(source="x"), "Choose a licence"), (dict(licence="CC BY-SA", source="x"), "CC BY-SA is not accepted"), (dict(licence="cc by sa 4.0", source="x"), "CC BY-SA is not accepted"), (dict(licence="GPL", source="x"), "Unknown licence"),
+                  (dict(licence="CC0"), "where the file comes from"), (dict(licence="CC BY", source="x"), "author, title, source link"), (dict(licence="CC BY", source="x", author="A", title="T", source_url="ftp://x"), "http"),
+                  (dict(licence="Other", source="x"), "licence note"), (dict(licence="Other", licence_note="n"), "where the file comes from"), (dict(licence="AI-made", source="me"), "which tool")):
+    refused(lambda: L.add(S.shared, p1, "a.png", bad), part)
+assert not os.path.exists(os.path.join(root, "library", "index.json")) or not json.load(open(os.path.join(root, "library", "index.json")))["items"]
+assert not [f for f in (os.listdir(os.path.join(root, "library", "files")) if os.path.isdir(os.path.join(root, "library", "files")) else [])], "refused uploads left files behind"
+
+# ---- add each licence; credit line, unverified marker
+a = L.add(S.shared, p1, "a.png", ok(title="Pont du Gard"))
+assert a["id"] == "L1" and a["kind"] == "image" and a["licence"] == "CC0" and a["credit"] == "" and not a["unverified"] and a["w"] == 640 and os.path.exists(L.abs_path(S.shared, a["poster"]))
+b = L.add(S.shared, F.jpg(src, "b.jpg"), "b.jpg", dict(licence="CC BY", source="Flickr", author="Ann Lee", title="Aqueduct", source_url="https://example.org/p/1"))
+assert b["credit"] == '"Aqueduct" by Ann Lee, https://example.org/p/1 (CC BY)' and b["credit_required"]
+c = L.add(S.shared, F.webp(src, "c.webp"), "c.webp", dict(licence="Other", source="A book scan", licence_note="Printed 1890, author died 1920"))
+assert c["unverified"] and "licence not verified" in c["credit"]
+d = L.add(S.shared, F.png(src, "d.png", s="400x300"), "d.png", dict(licence="AI-made", source="My prompt", ai_tool="ai_flow"))
+assert L.origin_fields(L.get(S.shared, d["id"])) == {"origin": "ai_flow", "ai_class": "stylised", "label": "d", "tool_note": "from the Library"}
+assert L.origin_fields(a)["origin"] == "other" and "CC0" in L.origin_fields(a)["licence_note"] and L.origin_fields(b)["licence_note"].startswith('"Aqueduct" by Ann Lee')
+g = L.add(S.shared, F.gif(src, "g.gif"), "g.gif", dict(licence="Own", source="me")); k = L.add(S.shared, F.mp4(src, "k.mp4"), "k.mp4", dict(licence="Own", source="me"))
+assert (g["kind"], k["kind"]) == ("gif", "video") and L.origin_fields(g)["origin"] == "own"
+
+# ---- list: kinds, counts, filters, sort
+r = L.list_items(S.shared, root)
+assert r["counts"] == {"image": 4, "video": 1, "gif": 1} and L.list_items(S.shared, root, "image")["total"] == 4 and L.list_items(S.shared, root, "gif")["total"] == 1
+assert [x["id"] for x in L.list_items(S.shared, root, "image", sort="newest")["rows"]] == ["L4", "L3", "L2", "L1"]
+assert [x["id"] for x in L.list_items(S.shared, root, "image", licence="CC BY")["rows"]] == ["L2"] and L.list_items(S.shared, root, q="pont")["total"] == 1 and L.list_items(S.shared, root, q="book")["total"] == 1
+assert L.list_items(S.shared, root, used="yes")["total"] == 0 and L.list_items(S.shared, root, used="no")["total"] == 6
+
+# ---- duplicates: same bytes warn (never block)
+dup = L.check_upload(S.shared, p1); assert dup["duplicate"]["id"] == "L1" and dup["sha256"] == a["sha256"]
+assert L.check_upload(S.shared, F.png(src, "other.png", s="320x180"))["duplicate"] is None
+again = L.add(S.shared, p1, "a-again.png", ok()); assert again["id"] == "L7"                         # adding the duplicate is allowed
+L.delete(S.shared, root, "L7")
+L.settings_set(S.shared, dict(L.settings_get(S.shared), warn_duplicates=False)); assert L.check_upload(S.shared, p1)["duplicate"] is None
+L.settings_set(S.shared, L.SETTINGS_DEFAULT)
+
+# ---- settings gate licences
+L.settings_set(S.shared, dict(L.SETTINGS_DEFAULT, allowed_licences=["CC0", "Own"]))
+refused(lambda: L.add(S.shared, F.png(src, "e.png", s="100x100"), "e.png", dict(licence="CC BY", source="x", author="a", title="t", source_url="https://x.org")), "switched off")
+L.settings_set(S.shared, L.SETTINGS_DEFAULT)
+
+# ---- use in a beat (thin wrapper over attach_media) + real used-in + delete confirmation
+S.new_video("History", 1, "Aqueducts", ["Rome built aqueducts.", "They carried water."], None)
+assert L.usage(root, a["sha256"][:8]) == []
+e = L.use_in_beat(S, "L1", 1)
+assert e["origin"] == "other" and "CC0" in e["licence_note"] and e["kind"] == "image" and e["sha8"] == a["sha256"][:8]
+use = L.usage(root, a["sha256"][:8]); assert len(use) == 1 and use[0]["title"] == "Aqueducts" and use[0]["beats"] == [1], use
+row = next(x for x in L.list_items(S.shared, root)["rows"] if x["id"] == "L1"); assert row["used_n"] == 1 and "beat 1" in row["used_text"]
+assert L.list_items(S.shared, root, used="yes")["total"] == 1
+refused(lambda: L.delete(S.shared, root, "L1"), "Confirm to delete")                                        # acceptance 2: a used file needs confirmation
+assert L.get(S.shared, "L1")
+res = L.delete(S.shared, root, "L1", confirm=True); assert res["used"] and not os.path.exists(L.abs_path(S.shared, a["file"]))
+assert S.media().get(e["id"]) and os.path.exists(os.path.join(S.dir, e["file"])), "the video keeps its own copy"
+assert L.delete(S.shared, root, "L2")["used"] == []                                                         # an unused file goes without confirm
+refused(lambda: L.get(S.shared, "L2"), "no library item")
+# the CC BY credit travels: used in a beat, origin 'other' + the credit line as the licence note
+c3 = L.use_in_beat(S, "L3", 2); assert "licence not verified" in c3["licence_note"] or "A book scan" in c3["licence_note"]
+
+# ---- update re-validates
+u = L.update(S.shared, "L3", dict(licence="Own")); assert u["licence"] == "Own" and not u["unverified"]
+refused(lambda: L.update(S.shared, "L3", dict(licence="CC BY")), "CC BY needs")
+
+# ---- API dispatcher: uploads only from Gradio's upload folder, errors are texts, nothing raises
+up = os.path.join(media_api.upload_root(), "t18"); os.makedirs(up, exist_ok=True); f = shutil.copy(F.png(src, "up.png", s="200x100"), os.path.join(up, "up.png"))
+act = lambda **x: H.act(S, root, x)
+r = act(op="lib_add", path=f, name="up.png", fields=ok(title="Uploaded")); assert r["ok"] and r["item"]["name"] == "Uploaded", r
+r = act(op="lib_add", path="/etc/passwd", name="x", fields=ok()); assert r["ok"] is False and "upload was not found" in r["error"], r
+r = act(op="lib_add", path=f, name="up.png", fields=dict(licence="CC BY-SA", source="x")); assert r["ok"] is False and "CC BY-SA" in r["error"]
+r = act(op="lib_list", kind="image"); assert r["ok"] and r["open"] and r["shared_prefix"].endswith("library" + os.sep) and r["total"] >= 1
+r = act(op="lib_delete", id="L1"); assert r["ok"] is False and "no library item" in r["error"]
+r = act(op="lib_beats"); assert r["ok"] and [b["id"] for b in r["beats"]] == [1, 2]
+S.close_video(); r = act(op="lib_use", id="L3", beat=1); assert r["ok"] is False and "Open a video first" in r["error"]
+r = act(op="lib_list"); assert r["ok"] and r["open"] is False
+shutil.rmtree(up, ignore_errors=True)
+print("test_library OK")
