@@ -84,5 +84,5 @@
 .stk .stt td:first-child{max-width:320px}
 .sf-o{grid-template-columns:1fr}
 .saved #chip-t{display:inline-block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
-.saved #chip-t{max-width:96px}
+.saved #chip-t{max-width:84px}
 @media (min-width:1700px){.saved #chip-t{max-width:240px}}
