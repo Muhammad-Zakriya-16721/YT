@@ -54,3 +54,6 @@ User allowed: spawn session 1 (`v3-01-shell`, brief `BUILD_V3_01_SHELL.md`), tes
 
 ## 2026-12-04 session 1 merged
 v3-01-shell (a6b2ee8) merged into main as 0a654c7 after user approval. User rulings: Script green Done stays; locked-step Preview deferred to session 3; 1400 px label collapse accepted; Script/Voice empty band fixed in session 1; (i) info buttons everywhere (docs links wired by session 2). Session 2 brief: BUILD_V3_02_INSPECTOR.md. Real-Colab test after session 1 still owed by user (MAIN rebuilds notebook; launch cell needs login=(user,pw), share=True) -- user chose to start session 2 first.
+
+## 2026-12-04 session 2 (Inspector) verification
+Builder head 2dd097b; verifier (v3-02-verify) FIX FIRST: 5 defects + slider widths (see notes/reports/v3-02-verify.md on branch v3-02-verify). USER rulings: fix all now (same branch); keep dock >=1700 px, drawer 560 from 1280/480 below, presets global (no channel level yet), preamble editing in session 9; preambles/docs texts accepted as drafts (to be tested in session 9 / read by user later). Real-Colab test: SKIP until session 5 (Voice) (user choice; session 1 login/connection stays unproven on Colab until then; notebook not rebuilt).
