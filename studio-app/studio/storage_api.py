@@ -183,7 +183,7 @@ def poll_part(S, root):
     c = S._storage_cache
     busy = job_running(S)
     hub = S.hub.status() if S.hub else None
-    out = {"drive": ({"pending": hub["pending"], "failing": hub["failing"], "error": hub["last_error"]} if hub else None), "restoring": S.restores.running(), "events": list(S.events[-5:]),
+    out = {"drive": ({"pending": hub["pending"], "open_pending": hub["per_video"].get(_vid(S) or "", 0), "failing": hub["failing"], "error": hub["last_error"]} if hub else None), "restoring": S.restores.running(), "events": list(S.events[-5:]),
            "loading": ({"kind": S.models.loading, "last_s": S.models.load_s.get(S.models.loading)} if S.models and S.models.loading else None)}
     if c.get("at", 0) + POLL_EVERY_S > now and c.get("busy") == busy:
         out["idle"] = c.get("idle", [])

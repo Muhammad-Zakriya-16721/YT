@@ -150,8 +150,8 @@ with sync_playwright() as pw:
     # ------------------------------------------------------------------ row menu: Open at step (locked disabled with a reason), Archive placeholder disabled with its reason
     pg.click(ROW("Aqueducts of Rome") + " .mn"); time.sleep(0.5)
     mi = pg.evaluate("[...document.querySelectorAll('#hp-menu [role=menuitem]')].map(e => [e.textContent.trim().slice(0, 40), e.getAttribute('aria-disabled'), e.getAttribute('data-vs-tip')])")
-    check("row menu: 8 steps + video home + archive", len(mi) == 10, str(mi))
-    check("locked steps are disabled and say why; Archive is disabled with 'Arrives with the Storage session' (MAIN request)", all(x[1] == "true" and x[2] for x in mi if "Subtitles" in x[0] or "Render" in x[0]) and any(x[0].startswith("Archive video") and x[1] == "true" and x[2] == "Arrives with the Storage session" for x in mi), str(mi))
+    check("row menu: 8 steps + video home + Archive + Duplicate + Delete (UPDATED v3-19: storage items are live)", len(mi) == 12, str(mi))
+    check("locked steps are disabled and say why; Archive video is LIVE now (UPDATED v3-19: was disabled 'Arrives with the Storage session')", all(x[1] == "true" and x[2] for x in mi if "Subtitles" in x[0] or "Render" in x[0]) and any(x[0].startswith("Archive video") and x[1] is None for x in mi), str(mi))
     mb = pg.evaluate("(() => { const m = document.getElementById('hp-menu'), r = m.getBoundingClientRect(), last = [...m.querySelectorAll('[role=menuitem]')].pop().getBoundingClientRect(); return {clipped: m.scrollHeight > m.clientHeight + 1, lastIn: last.bottom <= r.bottom + 1 && last.bottom <= innerHeight, head: (() => { const r = document.createRange(); r.selectNodeContents(m.querySelector('.mh').firstChild); return r.getClientRects().length; })()}; })()")
     check("row menu shows all 10 items without scrolling and its header (i) sits on the caption line", not mb["clipped"] and mb["lastIn"] and mb["head"] == 1, str(mb))
     pg.screenshot(path=os.path.join(OUT, "home_row_menu_1440.png"))

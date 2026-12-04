@@ -1,0 +1,10 @@
+# Suggestions, session 19 Storage (what, why, cost, risk, where). Nothing here is built unless the brief listed it.
+1. Sync Inspector history files to Drive (they are the only per-video files not queued; session 2 suggestion 3). Why: a runtime reset loses undo history. Cost: 1 line in inspector_api after each write (`S._enq("inspector/history/<section>.json")`). Risk: none. Where: inspector_api history writer.
+2. Hash manifest files in a background step only (done: the sync hub writes manifest.json when a video's queue drains). Risk: the FIRST manifest of a 600 MB render hashes it once (seconds to a minute on Colab disk). Suggest a size cap for sha on huge renders only if the user sees slowness.
+3. Per-video "pin / keep loaded" so Auto-archive skips it (spec E says per-item policy; built per KIND only: videos, voice, checker, aligner). Cost: one boolean per video in manifest/sections. Where: storage_api.idle prefs.
+4. Title rename coupled to folder name + manifest + Drive path (brief H: only if designed with the user). NOT built. Needs a decision: rename folder on Drive too (copy+verify+remove old) or keep folder, change title only.
+5. Drive-side "trash": the app never deletes on Drive (Q1 option A). A "Purge Drive copy" button with typed confirmation could be added once the user decides about Drive deletes (Drive API deletes go to Drive Trash only through the UI/API, mount deletes UNVERIFIED).
+6. Show real Drive quota (Drive for desktop / API `about.get` storageQuota) in the card. Needs an OAuth call or the mount's `df`; UNVERIFIED on Colab, so not built.
+7. Remember the last-opened STEP/paragraph per video (Home suggestion 13); the manifest could carry it.
+8. Colab keep-alive facts: no numeric idle timeout is documented for consumer Colab (research/storage_2026.md), so the idle timers here are about disk/GPU, not about Colab shutdown.
+9. A "Storage" line in the bell for each automatic action is built via toasts; a persistent log file per runtime (survives F5) is not.

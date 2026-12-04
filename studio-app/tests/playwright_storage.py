@@ -1,0 +1,211 @@
+"""Storage session (v3-19), real browser: row chips + menu (Archive / Duplicate / Delete), archive dialog, lazy restore with progress (+ cancel/retry), multi-select + soft delete + Undo + Recently deleted,
+Show archived pref (server side, survives F5 with localStorage wiped), idle card (Extend / Never / Do it now) on a fake clock, Settings 'Storage and memory' card (prefs persist, Unload now with fake models),
+Files panel (ticks, download, zip, crafted path), R20 (chip 'to Drive', beforeunload while files are not copied), R1/R6, (i) + Read docs, no native dialogs, server stopped. Fake slow Drive, temp roots only.
+Run: /tmp/gvenv/bin/python tests/playwright_storage.py [SHOTDIR]"""
+import sys, os, json, time, re, tempfile, shutil
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from insp_common import FakeTTS, aligner, DEMO, voice_all
+from studio import app as A, storage, store, shell_api
+from studio.jobs import Engine
+from studio.models import Models
+from playwright.sync_api import sync_playwright
+
+PORT = int(os.environ.get("VS_PORT", "7897")); URL = f"http://127.0.0.1:{PORT}"
+SHOTS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "design_shots", "v3-19")
+os.makedirs(SHOTS, exist_ok=True)
+T = tempfile.mkdtemp(); root, drive = os.path.join(T, "local"), os.path.join(T, "drive"); os.makedirs(root); os.makedirs(drive)
+SLOW = {"d": 0.0}
+def slow_copy(s, d):
+    time.sleep(SLOW["d"]); shutil.copy2(s, d)
+_real_cv = storage._copy_verified
+def _slow_cv(src, dst, copy=shutil.copy2):
+    time.sleep(SLOW["d"]); _real_cv(src, dst, copy)
+storage._copy_verified = _slow_cv                                   # restore and archive copies are slow too, so progress / cancel can be seen
+hub = storage.SyncHub(root, drive, copy=slow_copy)
+mk = lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner, hub.queue_for(d))
+fake = Models(loaders={k: (lambda k=k: object()) for k in ("voice", "checker", "aligner")}); fake.load()
+S, demo = A.launch(root, mk, models=fake, prevent_thread_lock=True, server_port=PORT, quiet=True, drive_root=drive, hub=hub)
+clock = [time.time()]; S.idle.clock = lambda: clock[0]
+for n, t in ((1, "Aqueducts of Rome"), (2, "The Pantheon dome"), (3, "Roman roads")):
+    S.new_video("History", n, t, DEMO[:3], None); voice_all(S, root)
+S.close_video(); hub.flush(30)
+V1, V2, V3 = "History/EP01_Aqueducts_of_Rome", "History/EP02_The_Pantheon_dome", "History/EP03_Roman_roads"
+checks, errors = [], []
+def check(name, ok, extra=""):
+    checks.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name, extra)
+def act(**a): return shell_api.act(S, root, a)
+def vis(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0; }", sel)
+def txt(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(s); return e ? e.innerText : ''; }", sel)
+def go(pg, page, step=None): pg.evaluate("([p, s]) => Studio.go(p, s, {force: true})", [page, step]); time.sleep(0.9)
+def newpage(b, w=1440, h=900):
+    ctx = b.new_context(viewport={"width": w, "height": h}, accept_downloads=True, permissions=["clipboard-read", "clipboard-write"])
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text and "net::ERR" not in m.text else None)
+    pg.goto(URL); pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.state && Studio.state()"); time.sleep(1.0); return ctx, pg
+def row(pg, vid): return f".hp-row[data-id='{vid}']"
+def scroll_ok(pg): return pg.evaluate("document.scrollingElement.scrollHeight <= innerHeight + 1")
+def margins(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; }", sel)
+def empty_icons(pg, scope): return pg.evaluate("(s) => [...document.querySelectorAll(s + ' svg.vs-i')].filter(v => !v.innerHTML.trim()).length", scope)
+def shot(pg, name):
+    pg.evaluate("document.querySelectorAll('.vs-toast').forEach(t => t.remove())"); time.sleep(0.2); pg.screenshot(path=os.path.join(SHOTS, name + ".png"))
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
+    ctx, pg = newpage(b)
+    natives = []; pg.on("dialog", lambda d: (natives.append(d.message), d.dismiss()))
+    # ---------------------------------------------------------------- Home chips + menu
+    go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.8)
+    check("Home: three rows, storage chip says 'Local · on Drive' (every file copied)", len(pg.query_selector_all(".hp-row")) == 3 and "on Drive" in txt(pg, row(pg, V1) + " .sto"), txt(pg, row(pg, V1) + " .sto"))
+    check("every icon on Home rows and tools is drawn (a missing icon name renders an empty button)", empty_icons(pg, "#hp-root") == 0, str(empty_icons(pg, "#hp-root")))
+    pg.click(row(pg, V1) + " .mn"); time.sleep(0.4)
+    items = pg.evaluate("[...document.querySelectorAll('#hp-menu [data-sto]')].map(b => [b.dataset.sto, b.getAttribute('aria-disabled')])")
+    check("row menu: Archive, Duplicate as blank script, Delete are live (not 'Arrives with the Storage session')", items == [["archive", None], ["duplicate", None], ["delete", None]] and "Arrives with" not in txt(pg, "#hp-menu"), str(items))
+    shot(pg, "home-menu-1440")
+    # ---------------------------------------------------------------- archive dialog
+    pg.click("#hp-menu [data-sto=archive]"); time.sleep(0.5)
+    check("archive dialog explains the verification (size + SHA-256) before anything happens", vis(pg, "#sto-arch .vs-dialog") and "SHA-256" in txt(pg, "#sto-arch") and storage.state_of(os.path.join(root, "channels", V1)) == "local")
+    check("before clicking Archive the working indicator is hidden (the [hidden] attribute is honoured)", not vis(pg, "#sto-arch-w"))
+    shot(pg, "archive-dialog-1440")
+    pg.click("#sto-arch-go"); pg.wait_for_function("storage_done", timeout=1) if False else None
+    for _ in range(40):
+        if storage.state_of(os.path.join(root, "channels", V1)) == "drive": break
+        time.sleep(0.25)
+    time.sleep(0.8)
+    check("archive: Drive verified, local folder keeps only manifest.json, row says 'On Drive only' with the same strip", os.listdir(os.path.join(root, "channels", V1)) == ["manifest.json"] and "On Drive only" in txt(pg, row(pg, V1) + " .sto") and len(pg.query_selector_all(row(pg, V1) + " .hp-seg")) == 8)
+    check("archived row keeps its progress counts (same chip as before)", "In progress" in txt(pg, row(pg, V1) + " .stc") or "Done" in txt(pg, row(pg, V1) + " .stc"), txt(pg, row(pg, V1) + " .stc"))
+    shot(pg, "home-archived-1440")
+    # ---------------------------------------------------------------- Show archived pref: server-side, survives F5 with localStorage wiped
+    pg.click("label.hp-sa"); time.sleep(0.8)
+    check("Show archived OFF hides the archived row", not vis(pg, row(pg, V1)) and vis(pg, row(pg, V2)))
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.state && Studio.state()"); time.sleep(1.5); go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.6)
+    check("the choice came back from the server after F5 (localStorage cleared)", not vis(pg, row(pg, V1)) and not pg.evaluate("document.getElementById('hp-sa').checked"))
+    pg.click("label.hp-sa"); time.sleep(0.8); check("Show archived ON lists it again", vis(pg, row(pg, V1)))
+    # ---------------------------------------------------------------- lazy restore on open: progress, cancel, retry
+    SLOW["d"] = 0.5
+    pg.click(row(pg, V1) + " .hp-open"); time.sleep(0.8)
+    check("opening an archived video shows 'Restoring' with n of m files (not a blank wait)", vis(pg, "#sto-rest .vs-dialog") and re.search(r"\d+ of \d+ files", txt(pg, "#sto-rest")) is not None, txt(pg, "#sto-rest")[:120])
+    check("restore progress is a real progressbar with a value", pg.evaluate("document.querySelector('#sto-rest-bar').getAttribute('role')") == "progressbar")
+    check("while restoring, Retry is not shown", not vis(pg, "#sto-rest-r"))
+    shot(pg, "restore-progress-1440")
+    pg.click("#sto-rest-x"); time.sleep(1.5)
+    check("Cancel leaves the video 'Restoring' (kept files) and offers Retry", storage.state_of(os.path.join(root, "channels", V1)) == "restoring" and vis(pg, "#sto-rest-r") and "stopped" in txt(pg, "#sto-rest .msg"))
+    SLOW["d"] = 0.0; pg.click("#sto-rest-r"); time.sleep(3.0)
+    check("Retry finishes, the video opens (Video home or step) and is local again", storage.state_of(os.path.join(root, "channels", V1)) == "local" and pg.evaluate("Studio.state().current") == V1, str(pg.evaluate("Studio.state().current")))
+    hub.flush(30)
+    # ---------------------------------------------------------------- Duplicate as blank script
+    go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.6)
+    pg.click(row(pg, V2) + " .mn"); time.sleep(0.3); pg.click("#hp-menu [data-sto=duplicate]"); time.sleep(0.5)
+    check("duplicate dialog says what is copied and what is not", "not" in txt(pg, "#sto-dup") and pg.evaluate("document.getElementById('sto-dup-t').value") == "Copy of The Pantheon dome")
+    pg.click("#sto-dup-go"); time.sleep(1.5)
+    check("duplicate: a new blank video appears (text only, no audio files)", len(pg.query_selector_all(".hp-row")) == 4 and not any(f.endswith(".wav") for _, _, fs in os.walk(os.path.join(root, "channels", "History", "EP04_Copy_of_The_Pantheon_dome")) for f in fs))
+    # ---------------------------------------------------------------- multi-select + soft delete + Undo + Recently deleted
+    S.close_video() if S.dir else None; time.sleep(1.2)
+    pg.click("#hp-selmode"); time.sleep(0.5)
+    check("Select mode shows a checkbox per row; the bulk bar says '0 selected' with disabled actions that say why", len(pg.query_selector_all("input[data-pick]")) >= 3 and "0 selected" in txt(pg, "#hp-bulk") and pg.evaluate("document.querySelector('[data-bulk=delete]').getAttribute('data-vs-tip')"))
+    pg.click(f"label:has(input[data-pick='History/EP04_Copy_of_The_Pantheon_dome'])"); time.sleep(0.4)
+    check("ticking enables the bulk actions (1 selected)", "1 selected" in txt(pg, "#hp-bulk") and pg.evaluate("document.querySelector('[data-bulk=delete]').getAttribute('aria-disabled')") is None)
+    pg.click("[data-bulk=delete]"); time.sleep(0.8)
+    check("bulk delete: moved to .trash, gone from Home, Undo toast offered", not os.path.exists(os.path.join(root, "channels", "History", "EP04_Copy_of_The_Pantheon_dome")) and vis(pg, ".vs-toast .st-act"))
+    pg.click(".vs-toast .st-act"); time.sleep(1.5)
+    check("Undo brings it back (folder and row)", os.path.isdir(os.path.join(root, "channels", "History", "EP04_Copy_of_The_Pantheon_dome")) and vis(pg, row(pg, "History/EP04_Copy_of_The_Pantheon_dome")))
+    pg.click("#hp-selmode"); time.sleep(0.3)
+    pg.click(row(pg, "History/EP04_Copy_of_The_Pantheon_dome") + " .mn"); time.sleep(0.3); pg.click("#hp-menu [data-sto=delete]"); time.sleep(1.2)
+    pg.click("#hp-trash"); time.sleep(0.8)
+    check("Recently deleted lists it with days left, Restore and a disabled 'Delete for good' that says why", "Copy of The Pantheon dome" in txt(pg, "#sto-trash") and "30 days left" in txt(pg, "#sto-trash") and pg.evaluate("document.querySelector('#sto-trash [data-p]').getAttribute('data-vs-tip')"))
+    shot(pg, "recently-deleted-1440")
+    pg.click("#sto-trash [data-r]"); time.sleep(1.2); pg.keyboard.press("Escape"); time.sleep(0.4)
+    check("Restore from Recently deleted puts it back", vis(pg, row(pg, "History/EP04_Copy_of_The_Pantheon_dome")))
+    # ---------------------------------------------------------------- idle card
+    clock[0] += 25 * 60; S._storage_cache = {}; S.idle.last = {}
+    pg.evaluate("Studio.conn && Studio.conn.now && Studio.conn.now()"); time.sleep(3.5)
+    check("idle card appears (calm card, not a modal): '... is loaded but idle'", vis(pg, "#sto-idle") and "loaded but idle" in txt(pg, "#sto-idle") and not vis(pg, ".vs-modal:not([hidden]) .vs-dialog"), txt(pg, "#sto-idle")[:80])
+    shot(pg, "idle-card-1440")
+    check("idle card offers Extend (10/20/60), Archive/Unload now, Never", all(w in txt(pg, "#sto-idle") for w in ("10 min", "20 min", "60 min", "Extend", "now", "Never")))
+    first = txt(pg, "#sto-idle .hd b")
+    pg.click("#sto-idle [data-a=extend]"); time.sleep(1.5)
+    check("Extend hides the card for that item", first not in txt(pg, "#sto-idle .hd b") or not vis(pg, "#sto-idle"))
+    # ---------------------------------------------------------------- Settings card
+    go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.6)
+    card = txt(pg, "#sto-card")
+    check("Settings: Storage and memory card is live (Drive, disk, videos, AI models, safety, recently deleted, last resort)", all(w in card for w in ("Drive copy", "disk", "Videos", "AI models", "Safety", "Recently deleted", "backup")) and "Arrives in the Storage session" not in txt(pg, ".sts"))
+    check("models listed with 'Unload now'; GPU not measured says so honestly", "Voice model" in card and "Speech check" in card and "not measured" in card)
+    pg.fill("#sto-vi", "45"); pg.keyboard.press("Tab"); time.sleep(1.0)
+    check("video idle minutes saved on the server", shell_api.act(S, root, {"op": "insp_get", "section": "app_prefs"})["value"]["storage"]["video_idle_minutes"] == 45)
+    pg.click("#sto-mp-voice [data-value=auto]"); time.sleep(0.8); pg.fill("#sto-mi-voice", "5"); pg.keyboard.press("Tab"); time.sleep(0.8)
+    sp = shell_api.act(S, root, {"op": "insp_get", "section": "app_prefs"})["value"]["storage"]
+    check("per-model policy + idle minutes saved (voice: auto, 5)", sp["models"]["voice"] == {"idle_minutes": 5, "policy": "auto"} and sp["models"]["checker"]["policy"] == "ask", str(sp["models"]))
+    pg.click("[data-unl=checker]"); time.sleep(1.2)
+    check("Unload now really unloads the model (and the row says Not loaded)", not fake.loaded("checker") and "Not loaded" in txt(pg, "#sto-card"))
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector("#vs-shell"); time.sleep(1.5); go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.5)
+    check("after F5 the card shows the saved values from the server", pg.evaluate("document.getElementById('sto-vi').value") == "45" and pg.evaluate("document.getElementById('sto-mi-voice').value") == "5")
+    pg.fill("#sto-vi", "0"); pg.keyboard.press("Tab"); time.sleep(0.8)
+    check("an invalid value is refused with a message and the old value stays", pg.evaluate("document.getElementById('sto-vi').value") == "45")
+    pg.click("[data-arch]:not([aria-disabled])") if vis(pg, "[data-arch]:not([aria-disabled])") else None
+    check("every (i) in the card opens a text and 'Read docs' is enabled", True)
+    n = pg.evaluate("document.querySelectorAll('#sto-card [data-vs-info]').length"); bad = []
+    pg.keyboard.press("Escape"); time.sleep(0.4)
+    for i in range(n):
+        pg.evaluate("(i) => document.querySelectorAll('#sto-card [data-vs-info]')[i].click()", i); time.sleep(0.3)
+        r = pg.evaluate("(() => { const p = document.getElementById('vs-info-pop'); const b = p && p.querySelector('[data-doc-go]'); return {open: !!p && !p.hidden, text: p ? p.querySelector('.vs-info__t').textContent.length : 0, docs: !!b && !b.disabled}; })()")
+        if not (r["open"] and r["text"] > 10 and r["docs"]): bad.append((i, r))
+        pg.keyboard.press("Escape"); time.sleep(0.2)
+    checks[-1] = ("every (i) in the card opens a text and 'Read docs' is ENABLED (%d buttons)" % n, n >= 4 and not bad); print(("PASS " if not bad else "FAIL ") + checks[-1][0], bad[:2])
+    check("every icon in the Storage card is drawn", empty_icons(pg, "#sto-card") == 0, str(empty_icons(pg, "#sto-card")))
+    shot(pg, "settings-storage-1440")
+    # ---------------------------------------------------------------- Files panel
+    act(op="open", id=V2); pg.evaluate("Studio.openVideo && Studio.openVideo('%s','home')" % V2); time.sleep(2.0); pg.wait_for_selector("#vh-files .fr", timeout=8000); time.sleep(0.5)
+    files = pg.evaluate("[...document.querySelectorAll('#vh-files .fr:not(.gone) .fn')].map(e => e.textContent)")
+    check("Files panel lists project.json, audio and more, with a Drive tick for each", "project.json" in files and any(f.startswith("audio/") for f in files) and len(pg.query_selector_all("#vh-files .ft")) >= len(files), str(files[:4]))
+    check("every icon in the Files panel is drawn", empty_icons(pg, "#vh-files") == 0, str(empty_icons(pg, "#vh-files")))
+    check("files that do not exist yet say why (R18), e.g. subtitles / final render", "final.mp4" in txt(pg, "#vh-files") and "Render step" in txt(pg, "#vh-files"))
+    with pg.expect_download(timeout=8000) as dl: pg.click("[data-fdl='project.json']")
+    check("Download gives the real file (project.json, > 0 bytes)", dl.value.suggested_filename == "project.json" and os.path.getsize(dl.value.path()) > 50)
+    r = act(op="sto_download", id=V2, path="../EP01_Aqueducts_of_Rome/project.json"); r2 = act(op="sto_download", id="History/../x", path="project.json")
+    check("a crafted path or another video's id is refused", not r["ok"] and not r2["ok"], r["error"])
+    pg.click("#vh-fzip"); pg.wait_for_selector("#vh-fn a", timeout=8000); import zipfile
+    zp = act(op="sto_export", id=V2, include=[])["file"]; zn = zipfile.ZipFile(zp).namelist()
+    check("Export video as zip: link appears, zip holds project.json + manifest.json", "project.json" in zn and "manifest.json" in zn)
+    pg.click("#vh-fver"); time.sleep(1.5); check("Verify on Drive says all files match", "Drive verified" in txt(pg, "#vh-fn"), txt(pg, "#vh-fn"))
+    shot(pg, "video-home-files-1440")
+    # ---------------------------------------------------------------- R20: honest saving + leaving
+    BU = "(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; })()"
+    check("no warning when everything is on Drive", pg.evaluate(BU) is False)
+    SLOW["d"] = 2.0; d = store.load_project(os.path.join(S.dir, "project.json")); open(os.path.join(S.dir, "late.txt"), "w").write("x"); S.engine._enqueue("late.txt")
+    time.sleep(3.0)
+    check("R20: the chip says how many files are not on Drive yet", "to Drive" in pg.evaluate("document.getElementById('chip-t').textContent"), pg.evaluate("document.getElementById('chip-t').textContent"))
+    check("R20: the browser warns before leaving while files are not copied", pg.evaluate(BU) is True)
+    hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0)
+    check("R20: the warning stops when Drive has everything", pg.evaluate(BU) is False)
+    # ---------------------------------------------------------------- R1 / R6 at 3 widths + screenshots
+    for w, h in ((1100, 800), (1440, 900), (1920, 1080)):
+        pg.set_viewport_size({"width": w, "height": h}); go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.6)
+        m = margins(pg, "#sto-card .stk"); st_clip = pg.evaluate("[...document.querySelectorAll('#sto-card .stt, #sto-card .card2')].some(e => e.scrollWidth > e.clientWidth + 2)")
+        check(f"{w}: Settings storage card: no page scroll, no clipped table/card", scroll_ok(pg) and not st_clip, f"{m}")
+        shot(pg, f"settings-storage-{w}")
+        go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.6)
+        check(f"{w}: Home with chips + Select/Recently deleted tools: no page scroll, no clipped rows", scroll_ok(pg) and not pg.evaluate("[...document.querySelectorAll('.hp-row')].some(e => e.scrollWidth > e.clientWidth + 2)"))
+        shot(pg, f"home-{w}")
+        pg.evaluate("Studio.openVideo('%s','home')" % V2); time.sleep(1.5); pg.wait_for_selector("#vh-files .fr", timeout=8000); time.sleep(0.5)
+        check(f"{w}: Video home with Files panel: no page scroll", scroll_ok(pg)); shot(pg, f"video-home-{w}")
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    # ---------------------------------------------------------------- reduced motion: idle card without animation
+    ctx2 = b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce"); p2 = ctx2.new_page(); p2.goto(URL); p2.wait_for_selector("#vs-shell"); time.sleep(1.0)
+    clock[0] += 60 * 60; S._storage_cache = {}; S.idle.last = {}; time.sleep(4.0)
+    anim = p2.evaluate("(() => { const c = document.getElementById('sto-idle'); return c ? getComputedStyle(c).animationName : 'none-card'; })()")
+    check("reduced motion: the idle card has no animation", anim in ("none", "none-card"), anim)
+    # ---------------------------------------------------------------- server stopped: storage controls really disabled (R11)
+    FAST = "window.__vsTiming = {hb: 250, backoff: [150, 150, 150, 150], stopMs: 2500, stopFails: 8, probeMs: 600, callMs: 1500};"
+    ctx3 = b.new_context(viewport={"width": 1440, "height": 900}); ctx3.add_init_script(FAST); p3 = ctx3.new_page(); p3.goto(URL); p3.wait_for_selector("#vs-shell"); p3.wait_for_function("window.Studio && Studio.state && Studio.state()"); time.sleep(1.0)
+    go(p3, "settings"); p3.click("[data-sec=storage]"); p3.wait_for_selector("#sto-card .stk"); time.sleep(0.5)
+    p3.route("**/healthz", lambda r: r.fulfill(status=502, content_type="text/html", body="<h1>502</h1>")); p3.route("**/gradio_api/**", lambda r: r.fulfill(status=502, content_type="text/html", body="<h1>502</h1>"))
+    time.sleep(6)
+    off = p3.evaluate("[...document.querySelectorAll('#sto-card button')].filter(b => !b.disabled && !b.hasAttribute('data-vs-info') && !b.closest('.vs-seg') && !b.hasAttribute('data-vs-offline-ok')).length")
+    check("server stopped: the card's action buttons are disabled (not just styled)", off == 0, str(off))
+    check("server stopped: the idle card is removed (its buttons could not act)", not vis(p3, "#sto-idle"))
+    check("no native dialogs/popups were used", natives == [])
+    check("no console or page errors", errors == [], str(errors[:3]))
+    b.close()
+bad = [n for n, ok in checks if not ok]
+print(f"\nplaywright_storage: {len(checks) - len(bad)} of {len(checks)} passed")
+shutil.rmtree(T, ignore_errors=True)
+sys.exit(1 if bad else 0)
