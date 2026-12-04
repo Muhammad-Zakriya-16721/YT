@@ -1,0 +1,69 @@
+{
+ "$id": "library",
+ "title": "Library settings",
+ "x-owner": "Library",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-task": "Write the library settings for Voice Studio. Return only JSON.",
+ "x-doc": "library-settings",
+ "x-intro": "Which licences the Library accepts and how duplicates are handled. The files live in the library folder on Drive.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "allowed_licences": {
+   "type": "array",
+   "default": [
+    "CC0",
+    "Public domain",
+    "CC BY",
+    "Own",
+    "AI-made",
+    "Other"
+   ],
+   "x-label": "Licences you accept",
+   "x-group": "Licence rules",
+   "x-help": "Files with a licence that is not in this list are refused at upload. CC BY-SA is never accepted. An unknown licence always blocks the upload.",
+   "description": "Files with a licence that is not in this list are refused at upload. CC BY-SA is never accepted. An unknown licence always blocks the upload.",
+   "items": {
+    "type": "string",
+    "enum": [
+     "CC0",
+     "Public domain",
+     "CC BY",
+     "Own",
+     "AI-made",
+     "Other"
+    ]
+   },
+   "maxItems": 6,
+   "x-widget": "chips"
+  },
+  "default_licence": {
+   "type": "string",
+   "default": "",
+   "x-label": "Pre-selected licence in Add files",
+   "x-group": "Licence rules",
+   "x-help": "The licence the Add files form starts on. Empty = you must choose.",
+   "description": "The licence the Add files form starts on. Empty = you must choose.",
+   "enum": [
+    "",
+    "CC0",
+    "Public domain",
+    "CC BY",
+    "Own",
+    "AI-made",
+    "Other"
+   ]
+  },
+  "warn_duplicates": {
+   "type": "boolean",
+   "default": true,
+   "x-label": "Warn about duplicate files",
+   "x-group": "Storage",
+   "x-help": "When a file has the same bytes (sha256) as one already in the library, say so and offer the existing one. It never blocks.",
+   "description": "When a file has the same bytes (sha256) as one already in the library, say so and offer the existing one. It never blocks."
+  }
+ }
+}

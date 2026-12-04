@@ -859,7 +859,15 @@ class Session:
         """Credit lines come from the scene plan itself (always current), not from rights.json (which only exists after a render and goes stale)."""
         plan = self.sections.get("scene_plan")
         keys = ("source", "id", "title", "creator", "licence", "credit", "page_url")
-        return [{k: getattr(sc.asset, k) for k in keys} for sc in (plan.scenes if plan else []) if sc.asset]
+        out = [{k: getattr(sc.asset, k) for k in keys} for sc in (plan.scenes if plan else []) if sc.asset]
+        vp = self.sections.get("visual_plan")
+        used = {r.media_id for r in (vp.beats if vp else []) if r.show == "media" and r.media_id}
+        for e in self.media().items() if self.dir else []:                       # files that came from the Library carry their licence and credit (acceptance: it travels to Package)
+            c = e.get("credit")
+            if c and e["id"] in used:
+                out.append({"source": c.get("source") or "Library", "id": e["id"], "title": c.get("title") or e.get("label") or e["id"], "creator": c.get("author") or "", "licence": c.get("licence") or "",
+                            "credit": "", "page_url": c.get("url") or ""})
+        return out
 
     def package_text(self):
         self._need()

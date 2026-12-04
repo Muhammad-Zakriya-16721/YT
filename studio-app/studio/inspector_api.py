@@ -9,6 +9,7 @@ from . import preambles as pre_mod, schematools as st, spec, store
 
 VOICE_KEYS = ("steps", "cfg", "max_chunk_chars", "pause", "chunk_gap", "sub_shift", "sub_end_shift")
 MAX_HISTORY = 20
+GLOBAL_SECTIONS = ("app_prefs", "library")                                 # app-wide, no open video needed (Settings and Library pages); read/apply live in settings_api
 PRESET_SECTIONS = ("voice", "subtitle_style", "render")                  # spec: presets exist where the schema says x-presets; this is the check used server-side too
 
 
@@ -18,7 +19,7 @@ def _key(section, ctx):
 
 
 def _hist_path(S, section, ctx):
-    return os.path.join(S.dir, "inspector", "history", _key(section, ctx) + ".json")
+    return os.path.join(S.shared if section in GLOBAL_SECTIONS else S.dir, "inspector", "history", _key(section, ctx) + ".json")
 
 
 def _applied_path(S):
@@ -45,6 +46,9 @@ def _schema(section):
 # ---------------------------------------------------------------- values
 def read_value(S, section, ctx):
     """(value, extra) of a section for the open video, with schema defaults filled in."""
+    if section in GLOBAL_SECTIONS:
+        from . import settings_api
+        return st.merge_defaults(_schema(section), settings_api.read(S, section)), {}
     _need(S)
     sch = _schema(section)
     if section == "voice":
@@ -134,11 +138,11 @@ def get(S, a):
     sch = _schema(section)
     value, extra = read_value(S, section, ctx)
     cd = channel_default(S, section) if "default" in sch.get("x-scopes", []) else None
-    applied = _read(_applied_path(S), {}).get(section)
+    applied = None if section in GLOBAL_SECTIONS else _read(_applied_path(S), {}).get(section)
     return {"ok": True, "section": section, "value": value, "extra": extra, "schema_default": schema_default(section), "channel_default": cd,
             "overrides_default": bool(cd is not None and _differs(cd, value)), "history": history(S, section, ctx), "presets": preset_list(S, section), "applied_preset": applied,
             "preambles": [{"id": k, **{x: v[x] for x in ("name", "use", "text")}} for k, v in pre_mod.load(S.shared).items()],
-            "video": S.project.get("title", ""), "can_default": "default" in sch.get("x-scopes", [])}
+            "video": (S.project or {}).get("title", "") if S.dir else "", "can_default": "default" in sch.get("x-scopes", [])}
 
 
 def _apply_voice(S, value):
@@ -181,6 +185,11 @@ def apply(S, root, a):
             spec.validate(section, data)                              # the real model must accept it too
         store.save_default(S.shared, section, data)
         return {"ok": True, "scope": "default", **get(S, {"section": section, "ctx": ctx})}
+    if section in GLOBAL_SECTIONS:
+        from . import settings_api
+        settings_api.apply(S, section, value)
+        _push_history(S, section, ctx, value, label)
+        return {"ok": True, "scope": "video", **get(S, {"section": section, "ctx": ctx})}
     _need(S)
     if section == "voice":
         _apply_voice(S, value)
