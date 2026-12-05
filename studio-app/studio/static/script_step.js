@@ -9,7 +9,7 @@ const Studio = window.Studio = window.Studio || {}, VS = window.VS;
 const U = () => Studio.ui;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const layerEl = () => document.getElementById('vs-layer');
-const $ = (s, e) => (e || layerEl() || document).querySelector(s), $$ = (s, e) => [...(e || layerEl() || document).querySelectorAll(s)];
+const $ = (s, e) => e ? e.querySelector(s) : ((layerEl() && layerEl().querySelector(s)) || document.querySelector(s)), $$ = (s, e) => [...(e || layerEl() || document).querySelectorAll(s)];
 const reduced = () => VS && VS.reduced();
 const MAXB = 1048576, LS_DRAFT = 'vs-script-draft';
 const WS = '[\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';          // the same characters as Python's str.isspace, so paragraph counts agree with the server
@@ -74,7 +74,7 @@ function bodyHtml() {
       <div class="vs-help" id="ss-title-h"${open ? '' : ' hidden'}>${open ? 'Renaming is not built yet: the title is part of the video\'s folder name.' : ''}</div>
       <div class="ss-chrow"><div class="ss-ch">${open ? `<span class="vs-cap">Channel</span><b class="ss-ro" id="ss-ch-ro">${esc(M.vchannel)}</b>` : selectHtml('ss-ch', 'Channel', chans, chVal, 'Choose a channel')}
         <div class="vs-field" id="ss-chnew" hidden><input class="vs-field__ctl" id="ss-chnew-in" placeholder=" " autocomplete="off" aria-describedby="ss-ch-h" value="${esc(chVal === '__new' ? M.channel : '')}"><label class="vs-field__label" for="ss-chnew-in">New channel name</label><i class="vs-field__line"></i></div></div>
-        <div class="ss-no"><span class="vs-cap">Number</span>${open ? `<b class="ss-ro" id="ss-no-ro">EP${String(M.vnumber).padStart(2, '0')}</b>` : `<div class="vs-stepper" data-vs="stepper"><button class="vs-stepper__b" type="button" data-dir="-1" aria-label="Previous number"><span data-vs-icon="minus" data-size="14"></span></button><input type="number" id="ss-no" value="${M.number}" min="1" max="999" aria-label="Episode number"><button class="vs-stepper__b" type="button" data-dir="1" aria-label="Next number"><span data-vs-icon="plus" data-size="14"></span></button></div>`}</div></div>
+        <div class="ss-no"><span class="vs-cap">Number</span>${open ? `<b class="ss-ro" id="ss-no-ro">EP${String(M.vnumber).padStart(2, '0')}</b>` : `<div class="vs-stepper" data-vs="stepper"><button class="vs-stepper__b" type="button" data-dir="-1" aria-label="Previous number" data-vs-tip="Previous number. 1 is the lowest."><span data-vs-icon="minus" data-size="14"></span></button><input type="number" id="ss-no" value="${M.number}" min="1" max="999" aria-label="Episode number"><button class="vs-stepper__b" type="button" data-dir="1" aria-label="Next number" data-vs-tip="Next number. 999 is the highest."><span data-vs-icon="plus" data-size="14"></span></button></div>`}</div></div>
       <div class="vs-help" id="ss-ch-h" hidden></div>
       <div class="ss-grp"><div class="vs-cap">Format ${info('16:9 is a normal video. 9:16 is a vertical short (up to 3 minutes). You can change it later in Render.', 'script-format')}</div>${seg('ss-fmt', 'Format', [['16:9', '16:9 video'], ['9:16', '9:16 short']], open ? M.vaspect : M.aspect)}</div>
       <div class="ss-grp">${selectHtml('ss-vo', 'Narrator voice', voices, open ? M.vvoice : M.voice, 'Choose a voice')}<div class="vs-help" id="ss-vo-h"${open ? '' : ' hidden'}>${open ? 'Change the narrator in the Voice step.' : ''}</div></div>
@@ -102,8 +102,9 @@ function renderDoc() {
   mirror.innerHTML = h;
   const spans = mirror.querySelectorAll('span.p'), top0 = document.getElementById('ss-doc').getBoundingClientRect().top, n = spans.length;
   while (numsEl.children.length > n) numsEl.lastChild.remove(), hintsEl.lastChild.remove();
-  while (numsEl.children.length < n) { const li = document.createElement('li'); numsEl.appendChild(li); const hd = document.createElement('div'); hd.className = 'ss-hint'; hintsEl.appendChild(hd); }
-  spans.forEach((sp, i) => { const r = sp.getClientRects()[0]; const y = r ? Math.round(r.top - top0) : 0, li = numsEl.children[i], hd = hintsEl.children[i]; li.style.transform = hd.style.transform = `translateY(${y}px)`; if (li.textContent !== String(i + 1)) li.textContent = i + 1; });
+  const addN = n - numsEl.children.length; if (addN > 0) { const f1 = document.createDocumentFragment(), f2 = document.createDocumentFragment(); for (let i = 0; i < addN; i++) { const li = document.createElement('li'); li.textContent = numsEl.children.length + i + 1; f1.appendChild(li); const hd = document.createElement('div'); hd.className = 'ss-hint'; f2.appendChild(hd); } numsEl.appendChild(f1); hintsEl.appendChild(f2); }
+  const ys = new Array(n); for (let i = 0; i < n; i++) { const r = spans[i].getClientRects()[0]; ys[i] = r ? Math.round(r.top - top0) : 0; }          // read every position first, then write: one layout, not one per paragraph
+  for (let i = 0; i < n; i++) { const li = numsEl.children[i], hd = hintsEl.children[i], t = `translateY(${ys[i]}px)`; if (li.dataset.y !== String(ys[i])) { li.dataset.y = ys[i]; li.style.transform = hd.style.transform = t; } if (!li.firstChild) li.textContent = i + 1; }
   paintHints(); paintCounts(); queueAnalyze(); markCur(); footerSync();
 }
 const schedule = () => { if (!rafId) rafId = requestAnimationFrame(renderDoc); };
@@ -153,7 +154,7 @@ function gotoPara(i) { const p = M.paras[i]; if (!p) return; ta.focus({preventSc
 // ------------------------------------------------------------------ text replacement that keeps the native undo stack
 function setText(t, keepSel) {
   ta.focus({preventScroll: true}); const was = ta.selectionStart;
-  ta.select(); let ok = false; try { ok = t === '' ? document.execCommand('delete') : document.execCommand('insertText', false, t); } catch (e) { ok = false; }
+  ta.select(); let ok = false; if (t.length + ta.value.length < 300000) { try { ok = t === '' ? document.execCommand('delete') : document.execCommand('insertText', false, t); } catch (e) { ok = false; } }          // keeps the native undo stack; far too slow for a huge text, which is set directly
   if (!ok || ta.value !== t) { ta.value = t; }
   if (keepSel) ta.setSelectionRange(Math.min(was, t.length), Math.min(was, t.length));
   onEdit();
@@ -256,21 +257,21 @@ async function doClean() {
   b.setAttribute('data-done', ''); setTimeout(() => b.removeAttribute('data-done'), 1200);
 }
 async function openSplit() {
-  const dlg = $('#ss-dlg-split', document.body); const b = $('#ss-split'); VS.busy(b, true); const text = ta.value; const r = await call({op: 'split', text, max_words: M.maxWords}); VS.busy(b, false);
+  const dlg = document.getElementById('ss-dlg-split'); const b = $('#ss-split'); VS.busy(b, true); const text = ta.value; const r = await call({op: 'split', text, max_words: M.maxWords}); VS.busy(b, false);
   if (!r.ok) { toast('error', 'Could not look for splits', r.error); return; }
   const sug = r.suggestions; M.splitFor = {text, sug};
-  $('#ss-split-d', document.body).textContent = sug.length ? `${sug.length} paragraph${sug.length === 1 ? ' is' : 's are'} longer than ${r.max_words} words. Cuts are suggested at sentence ends only. Untick what you want to keep as it is.` : `No paragraph is longer than ${r.max_words} words, so there is nothing to split. You can change the limit in Script settings.`;
-  $('#ss-splits', document.body).innerHTML = sug.map((s, k) => `<div class="ss-sg"><label class="vs-check"><input type="checkbox" data-k="${k}" ${s.one_sentence ? 'disabled' : 'checked'}><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span><b>Paragraph ${s.index + 1}</b> <span class="vs-num">${s.words} words</span></label>
+  document.getElementById('ss-split-d').textContent = sug.length ? `${sug.length} paragraph${sug.length === 1 ? ' is' : 's are'} longer than ${r.max_words} words. Cuts are suggested at sentence ends only. Untick what you want to keep as it is.` : `No paragraph is longer than ${r.max_words} words, so there is nothing to split. You can change the limit in Script settings.`;
+  document.getElementById('ss-splits').innerHTML = sug.map((s, k) => `<div class="ss-sg"><label class="vs-check"><input type="checkbox" data-k="${k}" ${s.one_sentence ? 'disabled' : 'checked'}><span class="vs-check__box"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-6.5"/></svg></span><b>Paragraph ${s.index + 1}</b> <span class="vs-num">${s.words} words</span></label>
     ${s.one_sentence ? `<p class="ss-note">One very long sentence: there is no safe cut at a sentence end. Shorten it by hand.</p>` : `<ol class="ss-parts">${s.parts.map(p => `<li><span class="vs-num">${wordsOf(p)} words</span>${esc(p.length > 150 ? p.slice(0, 150) + '…' : p)}</li>`).join('')}</ol>`}</div>`).join('');
-  const go = $('#ss-split-go', document.body); go.disabled = !sug.some(s => !s.one_sentence); if (go.disabled) go.setAttribute('data-vs-tip', 'Nothing can be split'); else go.removeAttribute('data-vs-tip');
+  const go = document.getElementById('ss-split-go'); go.disabled = !sug.some(s => !s.one_sentence); if (go.disabled) go.setAttribute('data-vs-tip', 'Nothing can be split'); else go.removeAttribute('data-vs-tip');
   VS.init(dlg); VS.open(dlg, b);
 }
 function applySplit() {
-  const f = M.splitFor; if (!f) return; const boxes = $$('#ss-splits input[type=checkbox]', document.body); const chosen = boxes.filter(c => c.checked).map(c => f.sug[+c.dataset.k]);
-  const cur = ta.value; if (cur !== f.text) { toast('error', 'The text changed meanwhile', 'Open Split long paragraphs again.'); VS.close($('#ss-dlg-split', document.body)); return; }
+  const f = M.splitFor; if (!f) return; const boxes = $$('#ss-splits input[type=checkbox]', document); const chosen = boxes.filter(c => c.checked).map(c => f.sug[+c.dataset.k]);
+  const cur = ta.value; if (cur !== f.text) { toast('error', 'The text changed meanwhile', 'Open Split long paragraphs again.'); VS.close(document.getElementById('ss-dlg-split')); return; }
   const ps = parse(cur); let out = cur, shift = 0, n = 0;
   chosen.forEach(s => { const p = ps[s.index]; if (!p) return; const parts = s.parts.join('\n\n'); out = out.slice(0, p.s + shift) + parts + out.slice(p.e + shift); shift += parts.length - (p.e - p.s); n++; });
-  VS.close($('#ss-dlg-split', document.body)); if (!n) return;
+  VS.close(document.getElementById('ss-dlg-split')); if (!n) return;
   setText(out, true); toast('ok', `Split ${n} paragraph${n === 1 ? '' : 's'}`, 'Undo with Ctrl Z.');
 }
 // ------------------------------------------------------------------ move a paragraph (Alt Up / Alt Down)
@@ -335,11 +336,13 @@ function showErrors(r) {
 }
 // ------------------------------------------------------------------ side panel + fields
 function paintSide() {
-  if (M.mode !== 'new' || !$('#ss-side')) return; const t = $('#ss-title'); if (t && t.value !== M.title) t.value = M.title;
-  const no = $('#ss-no'); if (no) no.value = M.number;
-  const ch = $('#ss-ch'); if (ch) { const opts = $$('[role=option]', ch), has = opts.some(o => o.dataset.value === M.channel); const val = has ? M.channel : (M.channel ? '__new' : ''); const target = opts.find(o => o.dataset.value === val); if (target) target.click(); else if (ch._vs && !val) { /* nothing chosen */ } if (!has && M.channel) { $('#ss-chnew').hidden = false; $('#ss-chnew-in').value = M.channel; } }
-  const vo = $('#ss-vo'); if (vo) { const o = $$('[role=option]', vo).find(x => x.dataset.value === M.voice); if (o && vo.dataset.value !== M.voice) o.click(); }
-  const f = $('#ss-fmt'); if (f) { const b = $$('[role=radio]', f).find(x => x.dataset.value === M.aspect); if (b && b.getAttribute('aria-checked') !== 'true') b.click(); }
+  if (M.mode !== 'new' || !$('#ss-side')) return;
+  const want = {title: M.title, channel: M.channel, number: M.number, voice: M.voice, aspect: M.aspect};     // the controls' own change handlers rewrite M while they are driven below
+  const t = $('#ss-title'); if (t && t.value !== want.title) t.value = want.title;
+  const ch = $('#ss-ch'); if (ch) { const opts = $$('[role=option]', ch), has = opts.some(o => o.dataset.value === want.channel), val = has ? want.channel : (want.channel ? '__new' : ''); const target = opts.find(o => o.dataset.value === val); if (target && ch.dataset.value !== val) target.click(); const chn = $('#ss-chnew'); chn.hidden = val !== '__new'; if (val === '__new') $('#ss-chnew-in').value = want.channel; }
+  const vo = $('#ss-vo'); if (vo) { const o = $$('[role=option]', vo).find(x => x.dataset.value === want.voice); if (o && vo.dataset.value !== want.voice) o.click(); }
+  const f = $('#ss-fmt'); if (f) { const bt = $$('[role=radio]', f).find(x => x.dataset.value === want.aspect); if (bt && bt.getAttribute('aria-checked') !== 'true') bt.click(); }
+  Object.assign(M, want, {numberTouched: true}); const no = $('#ss-no'); if (no) no.value = want.number;
 }
 function wireSide() {
   const T = $('#ss-title'); const open = M.mode === 'open';
@@ -404,7 +407,7 @@ function buildPage(layer) {
   ta.addEventListener('click', () => { markCur(); });
   ta.addEventListener('blur', () => { if (M.dirty) saveNow(); });
   $('#ss-clip').onclick = pasteClip; $('#ss-file').onclick = () => $('#ss-file-in').click(); $('#ss-file-in').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
-  $('#ss-json').onclick = () => { $('#ss-json-h', document.body).hidden = true; VS.open($('#ss-dlg-json', document.body), $('#ss-json')); };
+  $('#ss-json').onclick = () => { document.getElementById('ss-json-h').hidden = true; VS.open(document.getElementById('ss-dlg-json'), $('#ss-json')); };
   $('#ss-clean').onclick = doClean; $('#ss-split').onclick = () => { if (M.mode === 'open') { toast('info', 'Splitting needs a new video', 'The number of paragraphs is fixed once the video exists.'); return; } openSplit(); };
   if (M.mode === 'open') { const sb = $('#ss-split'); sb.disabled = true; sb.setAttribute('data-vs-tip', 'The number of paragraphs is fixed after the video exists'); }
   $('#ss-notice').addEventListener('click', onNotice); $('#ss-hintpop').addEventListener('click', e => { const b = e.target.closest('[data-para]'); if (b) { VS.close && document.querySelector('.vs-pop[data-open]') && document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); gotoPara(+b.dataset.para); } });
@@ -431,10 +434,10 @@ function onNotice(e) {
   showNotice();
 }
 function wireModals() {
-  const d = document.getElementById('ss-modals');
-  d.querySelector('#ss-split-go').onclick = applySplit;
-  d.querySelector('#ss-json-go').onclick = () => { const r = jsonFill(); if (!r) return; VS.close(d.querySelector('#ss-dlg-json')); if (M.mode === 'open') { applyJsonOpen(r.text); return; } offerFill(r.text, 'The pasted JSON', {fields: r.fields}); };
-  d.querySelector('#ss-json-ta').addEventListener('input', () => { const h = d.querySelector('#ss-json-h'); h.hidden = true; });
+  const g = id => document.getElementById(id);                         // the kit moves an opened dialog into its own layer, so look it up by id, never inside #ss-modals
+  g('ss-split-go').onclick = applySplit;
+  g('ss-json-go').onclick = () => { const r = jsonFill(); if (!r) return; VS.close(g('ss-dlg-json')); if (M.mode === 'open') { applyJsonOpen(r.text); return; } offerFill(r.text, 'The pasted JSON', {fields: r.fields}); };
+  g('ss-json-ta').addEventListener('input', () => { const h = g('ss-json-h'); if (h) h.hidden = true; });
 }
 async function applyJsonOpen(text) {
   const ps = text.split(/\n\n/).map(s => s.trim()).filter(Boolean);

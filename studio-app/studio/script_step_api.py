@@ -133,7 +133,8 @@ def _plain(t):
 
 
 def _change(a_words, b_words):
-    s = difflib.SequenceMatcher(None, a_words, b_words, autojunk=False)
+    """Differences between the written words and the spoken words (compared case-insensitively, shown as written)."""
+    s = difflib.SequenceMatcher(None, [w.lower() for w in a_words], [w.lower() for w in b_words], autojunk=False)
     return [(" ".join(a_words[i1:i2]), " ".join(b_words[j1:j2])) for tag, i1, i2, j1, j2 in s.get_opcodes() if tag != "equal"]
 
 
@@ -147,7 +148,7 @@ def _analyse_one(text, pron_key, chunk):
     pause = sum(pt.pause_after for pt in parts) + textprep.lead_pause(text)
     secs = estimate.estimate_audio_seconds(chars, None, pause)
     plain = _plain(text)
-    fw = lambda x: [w for w in re.sub(r"[^\w\s']", " ", x).lower().split() if w]
+    fw = lambda x: [w for w in re.sub(r"[^\w\s']", " ", x).split() if w]
     read = None
     if re.sub(r"[^\w]+", "", plain).lower() != re.sub(r"[^\w]+", "", spoken).lower():
         ch = _change(fw(plain), fw(spoken))
