@@ -24,7 +24,7 @@ def to_tabs(pg):
         pg.evaluate("Studio.newVideo()"); time.sleep(1.0)
     else:
         go_tab(pg, "Script")
-    pg.wait_for_selector("#main-tabs", state="visible")
+    pg.wait_for_selector("#main-tabs", state="attached")          # a blank Script step is the v3 page layer, which covers the tabs until go_tab shows one
 
 
 def new_video(pg):

@@ -241,9 +241,9 @@ with sync_playwright() as pw:
     if sec("saving"):
         ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg)
         pg.fill("#ss-ta", "Draft paragraph one.\n\nDraft paragraph two."); time.sleep(0.3)
-        check("R20: right after typing the chip says Saving... and Studio.unsaved() is true (tab-close warning)", chip(pg).startswith("Saving") and pg.evaluate("Studio.unsaved()") is True, chip(pg))
+        check("R20: right after typing the chip says Saving... and Studio.unsavedHooks.some(f => f()) is true (tab-close warning)", chip(pg).startswith("Saving") and pg.evaluate("Studio.unsavedHooks.some(f => f())") is True, chip(pg))
         check("R20: not 'Saved' before the write", not chip(pg).startswith("Saved"))
-        check("R20: Saved hh:mm appears after the write and the draft file really has the text", wait_saved(pg) and re.match(r"Saved \d\d:\d\d", chip(pg)) and "Draft paragraph two." in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read() and pg.evaluate("Studio.unsaved()") is False, chip(pg))
+        check("R20: Saved hh:mm appears after the write and the draft file really has the text", wait_saved(pg) and re.match(r"Saved \d\d:\d\d", chip(pg)) and "Draft paragraph two." in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read() and pg.evaluate("Studio.unsavedHooks.some(f => f())") is False, chip(pg))
         check("draft autosave: the file is written atomically (no temp file left)", not [f for f in os.listdir(os.path.join(root, "drafts")) if f.startswith(".tmp_")])
         pg.fill("#ss-title", "Draft title"); time.sleep(1.8)
         check("draft: title is saved with the text", json.load(open(os.path.join(root, "drafts", "script_draft.json")))["title"] == "Draft title")
@@ -257,7 +257,7 @@ with sync_playwright() as pw:
         def boom(root_, a): raise SA.Bad("No space left on device")
         SA.draft_put = boom
         pg.fill("#ss-ta", "Edit while the disk is full."); time.sleep(3.0)
-        check("R20: failed write shows 'Not saved: <reason>' with Retry and keeps the text", "Not saved: No space left on device" in chip(pg) and pg.input_value("#ss-ta") == "Edit while the disk is full." and pg.evaluate("Studio.unsaved()") is True, chip(pg))
+        check("R20: failed write shows 'Not saved: <reason>' with Retry and keeps the text", "Not saved: No space left on device" in chip(pg) and pg.input_value("#ss-ta") == "Edit while the disk is full." and pg.evaluate("Studio.unsavedHooks.some(f => f())") is True, chip(pg))
         shot(pg, "not_saved")
         SA.draft_put = real; pg.click("#chip-t .sh-retry"); time.sleep(1.5)
         check("R20: Retry after the failure saves for real", chip(pg).startswith("Saved") and "full." in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read(), chip(pg))
@@ -294,7 +294,7 @@ with sync_playwright() as pw:
         pg.click("#ft-next"); time.sleep(0.15); pg.click("#ft-next", force=True, timeout=500) if False else None
         labels, guard, busy_seen = set(), [], False; end = time.time() + 6
         while time.time() < end and pg.evaluate("Studio.view().step") == "script":
-            labels.add(pg.inner_text("#ft-next-l").strip()); guard.append(pg.evaluate("Studio.unsaved()"))
+            labels.add(pg.inner_text("#ft-next-l").strip()); guard.append(pg.evaluate("Studio.unsavedHooks.some(f => f())"))
             busy_seen = busy_seen or pg.evaluate("document.getElementById('ft-next').getAttribute('aria-busy')") == "true"
             time.sleep(0.1)
         SA.create = real

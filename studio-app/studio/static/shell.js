@@ -231,7 +231,7 @@ Studio.save = (st, retry, why) => { saveSt = st; saveRetry = retry || null; cons
 Studio.busyLocal = false;
 Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
 Studio.ok = () => { conn.callOk(); };
-on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()))) { e.preventDefault(); e.returnValue = ''; } });
+on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()) || (Studio.unsavedHooks || []).some(f => { try { return f(); } catch (e) { return false; } }))) { e.preventDefault(); e.returnValue = ''; } });
 // ================================================================ the frame: state, navigation, rows, footer
 let P = null, Q = null, view = {page: 'home', step: null}, blankStart = false, switching = false, pendingShort = false, lastSig = '', lastVid = '__none__';
 const stepOf = k => P && P.steps ? P.steps.steps.find(s => s.key === k) : null;

@@ -472,7 +472,8 @@ on(document, 'keydown', e => {
 on(window, 'beforeunload', () => { if (M.mode === 'new' && ta && M.dirty) backup(); });
 let __alive = true; __mine.push(() => { __alive = false; });
 Studio.conn && Studio.conn.on && Studio.conn.on(ev => { if (!__alive) return; if (ev === 'online' && ta && document.body.contains(ta) && M.mode === 'new' && M.dirty) saveNow(true); footerSync(); });          // back online: the unsaved text goes to the server by itself
-Studio.unsaved = () => !!(ta && document.body.contains(ta) && (M.starting || M.dirty || M.saving || M.conflict || M.countErr));
+const unsavedHook = () => !!(ta && document.body.contains(ta) && (M.starting || M.dirty || M.saving || M.conflict || M.countErr));          // joins the frame's tab-close guard (settings.js has its own)
+Studio.unsavedHooks = (Studio.unsavedHooks || []).filter(f => !f.__ss); unsavedHook.__ss = 1; Studio.unsavedHooks.push(unsavedHook); __mine.push(() => { Studio.unsavedHooks = (Studio.unsavedHooks || []).filter(f => f !== unsavedHook); });
 Studio.startProcess = () => start();
 Studio.scriptStep = {html, wire, _parse: parse, _state: M};
 Studio.drawHooks = (Studio.drawHooks || []).filter(f => f.__ss !== 1); const hook = () => footerSync(); hook.__ss = 1; Studio.drawHooks.push(hook); __mine.push(() => { Studio.drawHooks = (Studio.drawHooks || []).filter(f => f !== hook); });
