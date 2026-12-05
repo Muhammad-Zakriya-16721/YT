@@ -9,7 +9,7 @@ from . import preambles as pre_mod, schematools as st, spec, store
 
 VOICE_KEYS = ("steps", "cfg", "max_chunk_chars", "pause", "chunk_gap", "sub_shift", "sub_end_shift")
 MAX_HISTORY = 20
-GLOBAL_SECTIONS = ("app_prefs", "library")                                 # app-wide, no open video needed (Settings and Library pages); read/apply live in settings_api
+GLOBAL_SECTIONS = ("app_prefs", "library", "script")                                 # app-wide, no open video needed (Settings and Library pages); read/apply live in settings_api
 PRESET_SECTIONS = ("voice", "subtitle_style", "render")                  # spec: presets exist where the schema says x-presets; this is the check used server-side too
 
 

@@ -1,0 +1,20 @@
+{
+ "title": "Demo: How the Romans moved water",
+ "source": {
+  "work": "The Ten Books on Architecture, book 8, chapter 6 (Aqueducts, wells and cisterns), paragraphs 1, 2, 3, 6 and 7",
+  "author": "Vitruvius",
+  "translator": "Morris Hicky Morgan (published 1914, Harvard University Press)",
+  "url": "https://www.gutenberg.org/ebooks/20239",
+  "text_url": "https://www.gutenberg.org/cache/epub/20239/pg20239.txt",
+  "retrieved": "2026-12-05",
+  "licence": "Public domain in the United States (published 1914, translator deceased; the ancient text is far older). Project Gutenberg eBook #20239.",
+  "edits": "Paragraph numbers and line breaks removed; wording unchanged."
+ },
+ "paragraphs": [
+  "There are three methods of conducting water, in channels through masonry conduits, or in lead pipes, or in pipes of baked clay. If in conduits, let the masonry be as solid as possible, and let the bed of the channel have a gradient of not less than a quarter of an inch for every hundred feet, and let the masonry structure be arched over, so that the sun may not strike the water at all. When it has reached the city, build a reservoir with a distribution tank in three compartments connected with the reservoir to receive the water, and let the reservoir have three pipes, one for each of the connecting tanks, so that when the water runs over from the tanks at the ends, it may run into the one between them.",
+  "From this central tank, pipes will be laid to all the basins and fountains; from the second tank, to baths, so that they may yield an annual income to the state; and from the third, to private houses, so that water for public use will not run short; for people will be unable to divert it if they have only their own supplies from headquarters. This is the reason why I have made these divisions, and also in order that individuals who take water into their houses may by their taxes help to maintain the conducting of the water by the contractors.",
+  "If, however, there are hills between the city and the source of supply, subterranean channels must be dug, and brought to a level at the gradient mentioned above. If the bed is of tufa or other stone, let the channel be cut in it; but if it is of earth or sand, there must be vaulted masonry walls for the channel, and the water should thus be conducted, with shafts built at every two hundred and forty feet.",
+  "But if there is no such venter made in the valleys, nor any substructure built on a level, but merely an elbow, the water will break out, and burst the joints of the pipes. And in the venter, water cushions must be constructed to relieve the pressure of the air. Thus, those who have to conduct water through lead pipes will do it most successfully on these principles, because its descents, circuits, venters, and risings can be managed in this way, when the level of the fall from the sources to the city is once obtained.",
+  "It is also not ineffectual to build reservoirs at intervals of 24,000 feet, so that if a break occurs anywhere, it will not completely ruin the whole work, and the place where it has occurred can easily be found; but such reservoirs should not be built at a descent, nor in the plane of a venter, nor at risings, nor anywhere in valleys, but only where there is an unbroken level."
+ ]
+}
