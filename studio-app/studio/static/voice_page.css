@@ -111,7 +111,8 @@
 .vp[data-off="1"] .vp-prog,.vp[data-off="1"] .vp-queue{border-style:dashed}
 @media (prefers-reduced-motion:reduce){.vp-ring__f,.vp-meter i{transition:none}}
 
-.vp-drawer-host{display:contents}
+.vp-drawer,.vp-confirm{font:13px/1.45 var(--vs-ui);color:var(--vs-text)}.vp-drawer *,.vp-confirm *{box-sizing:border-box}.vp-drawer [hidden],.vp-confirm [hidden]{display:none!important}.vp-drawer .col{min-height:0;overflow:auto}
+.vp-drawer{z-index:90}.vp-confirm{z-index:95}
 
 .vp .vp-play{background:var(--vs-clay);color:var(--vs-clay-ink);border:0;transition:background-color var(--vs-d-1),transform 220ms var(--vs-spring)}
 .vp .vp-play:hover:not(:disabled){background:color-mix(in srgb,var(--vs-clay) 80%,#fff)}

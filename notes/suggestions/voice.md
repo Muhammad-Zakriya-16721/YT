@@ -1,0 +1,14 @@
+# Suggestions: Voice step (v3-05). Nothing here was built unasked. Format: what / why / cost / risk / where.
+
+1. **AudioWorklet for recording.** What: replace `ScriptProcessorNode` in the new-voice drawer. Why: MDN marks the node deprecated; per-browser status in Dec 2026 could not be read (UNVERIFIED). Cost: S (a blob-URL processor, ~40 lines). Risk: needs a secure context, same as the mic itself. Where: `voice_page.js` startRec.
+2. **Per-paragraph pause (and the "Paragraph options" button of the mockup).** Why: the spec's Advanced text mentions it; the engine only has a global pause. Cost: M (project field `pause_after`, `_offsets`, export, docs, schema). Risk: touches Subtitles timing. Where: `jobs.py`, `schemas/voice.json`.
+3. **Voice speed.** Not possible in the model (no argument). If wanted: time-stretch after generation (ffmpeg `atempo`), but that changes quality and the caption timing; a user listening test first.
+4. **Take housekeeping.** "Keep only the current take" per video, and a size line in the Files panel for `audio/takes/`. Why: 3 takes x 100 paragraphs = 300 extra wav files on Drive. Cost: S. Risk: deleting user-chosen takes (confirm first). Where: `takes.py` + Files panel (session 19).
+5. **Compare two takes.** A/B button that plays take N and the current one back to back at the same speed. Cost: S. Where: `voice_page.js` takes list.
+6. **Finish-time hint per queue** is built only after a measured speed (`engine.calib.speed_factor`); suggestion: show the measured seconds per clip in the queue rows ("12 s") after the first finished clip. Cost: XS.
+7. **Peaks for every clip** are computed lazily (selected paragraph + the old take) and cached in `audio/peaks.json`; a tiny mini-waveform in the rail row would need all of them (one read per clip, cached). Cost: S; risk: first open of a big video reads every wav once.
+8. **Shared lock for `script_ui.json`** in `store` (see Q9) and let session 4's edit path use it. Cost: XS.
+9. **Remove the legacy Voice mode of `script_page.js`/`script_page.css`** (now never shown; its poll is switched off by `Studio.voiceStep`). Cost: S; owner: whoever merges 4 (it is the old Script page file). The old CSS in frame.css (`body[data-sp-mode]`) can go with it.
+10. **Kit bug (again, shell suggestion #1):** Gradio rewrites `@media` selectors in `css=`, so the kit's `prefers-reduced-motion` rules never match body-level frame elements. This page restates the equaliser rule in head CSS; the kit itself should move its `@media` blocks into the head style. Cost: S, touches every page.
+11. **Tooltip stuck after its attribute is removed** (kit `data-vs-tip`): the kit hides on `pointerout` only. Voice works around it (`dropTip`); a MutationObserver in the kit would fix it for every page.
+12. **A "Why stale?" line** per stale clip (text changed / voice changed / pronunciation changed) from the engine's fingerprint parts. Cost: S.

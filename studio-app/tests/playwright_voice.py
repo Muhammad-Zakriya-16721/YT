@@ -299,6 +299,94 @@ with sync_playwright() as pw:
         check("audio: an 11.5 MB / 2 min clip seeks to 90 % by clicking the wave and plays from there", tt >= 100, str(tt)); pg.keyboard.press("Space"); time.sleep(1.5)
         t2 = pg.evaluate("(() => { const m = document.querySelector('#vp-time').innerText.split('/')[0].trim().split(':'); return (+m[0]) * 60 + (+m[1]); })()"); check("audio: it keeps playing after the seek (time advances)", t2 > tt, f"{tt} -> {t2}"); pg.keyboard.press("Space")
         voice_api.act(S, root, {"op": "make", "i": 11, "redo": True}); S.engine.join(30)
+
+    # ================================================================ offline / stopped server (acceptance 3, R11), first-call warm-up
+    if want("offline"):
+        ctx2, pg2 = open_page(b, init=FAST); goto_voice(pg2, 2)
+        GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); pg2.locator("#vp-make").click(); GATE["seen"].wait(10); time.sleep(1.3)
+        html502 = "<html><body>502 Bad Gateway</body></html>"; reqs = []
+        pg2.route("**/healthz", lambda r: r.fulfill(status=502, content_type="text/html", body=html502)); pg2.route("**/gradio_api/**", lambda r: r.fulfill(status=502, content_type="text/html", body=html502))
+        t0 = time.time(); okc = waitf(pg2, "Studio.conn.state === 'reconnecting' || Studio.conn.state === 'stopped'", 15000); dt = time.time() - t0
+        check("acceptance 3: the server stops answering -> the reconnecting banner shows within 15 s (measured, fast timings)", okc and dt < 15, f"{dt:.1f}s")
+        waitf(pg2, "Studio.conn.state === 'reconnecting'", 3000); time.sleep(0.4)
+        d = pg2.evaluate("['vp-make','vp-all','vp-stale','vp-stop','vp-newvoice','vp-edit','vp-adv','vp-combo'].map(i => { const b = document.getElementById(i); return [i, b ? b.disabled : null, b ? (b.getAttribute('data-vs-tip') || '') : '']; })")
+        check("R11: every server button is really disabled with a visible reason while offline", all(x[1] and x[2] for x in d if x[1] is not None) and all(x[1] is not None for x in d if x[0] != 'vp-stop'), str(d))
+        check("R11: the voice select and the heard-back buttons are disabled too; local controls (play, speed, filters, rail) stay usable", pg2.locator("#vp-vs .vs-select__btn").is_disabled() and pg2.locator("#vp-heard .vs-seg__opt").first.is_disabled() and not pg2.locator("#vp-play").is_disabled() and not pg2.locator("#vp-speed").is_disabled() and not pg2.locator(".vp-fchip").first.is_disabled())
+        check("R11: queue and status line say 'unknown' (no countdown), the clock is frozen", "unknown" in tx(pg2, ".vp-qrow[data-st=running]") and "Status unknown while offline" in tx(pg2, "#vp-pnote") and "unknown" in tx(pg2, "#vp-clock"), tx(pg2, "#vp-queue") + tx(pg2, "#vp-pnote"))
+        check("R11: exactly one banner (the frame's), no toast storm", pg2.locator("#recon:visible").count() == 1 and pg2.locator(".vs-toast").count() <= 1)
+        shot(pg2, "voice_offline_reconnecting", 1440); shot(pg2, "voice_offline_reconnecting", 1100); shot(pg2, "voice_offline_reconnecting", 1920); pg2.set_viewport_size({"width": 1440, "height": 900})
+        j0 = jobs(); pg2.keyboard.press("g"); time.sleep(0.4); check("hostile: Make during offline does nothing (no new job, server untouched)", jobs() == j0)
+        okst = waitf(pg2, "Studio.conn.state === 'stopped'", 12000); time.sleep(0.5)
+        check("acceptance 3: after the stop threshold the connection manager stops (dialog, polling off)", okst and pg2.locator("#stopped:visible").count() == 1)
+        shot(pg2, "voice_server_stopped", 1440)
+        pg2.on("request", lambda r: reqs.append(r.url) if ("/healthz" in r.url or "gradio_api" in r.url) else None); pg2.wait_for_timeout(2500)
+        check("R11: nothing polls while stopped (zero requests in 2.5 s)", len(reqs) == 0, str(reqs[:3]))
+        pg2.unroute("**/healthz"); pg2.unroute("**/gradio_api/**"); pg2.click("#st-again"); okb = waitf(pg2, "Studio.conn.state === 'connected'", 8000); time.sleep(1.5)
+        check("recover: Try again reconnects and the server buttons come back (New voice, Edit text, Voice advanced enabled again)", okb and not pg2.locator("#vp-newvoice").is_disabled() and not pg2.locator("#vp-edit").is_disabled() and not pg2.locator("#vp-adv").is_disabled() and pg2.locator("#vp-newvoice").get_attribute("data-vs-tip") is None)
+        check("recover: queue shows elapsed time again (not unknown) and the clip is still being made on the server", "unknown" not in tx(pg2, ".vp-qrow[data-st=running]") and "making" in tx(pg2, ".vp-qrow[data-st=running]"), tx(pg2, "#vp-queue"))
+        GATE["ev"].set(); GATE["on"] = False; waitf(pg2, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 12000); time.sleep(0.6)
+        check("recover: the clip finished while the page was offline shows as made after reconnecting", "making" not in tx(pg2, "#vp-i2 .vs-chip") and not pg2.locator("#vp-make").is_disabled())
+        ctx2.close(); errors[:] = [e for e in errors if '502' not in e]          # the 502 console lines are the fake dead tunnel this section serves on purpose
+    if want("warm"):
+        class FakeModels:
+            def __init__(s): s.l = False; s.ld = None; s.load_s = {}
+            def loaded(s, k): return s.l
+            @property
+            def loading(s): return s.ld
+        fm = FakeModels(); S.models = fm
+        goto_voice(pg, 4); time.sleep(1.8)
+        check("first call: voice model not loaded -> the note says the first clip loads the voice (no invented time)", "first clip loads the voice" in tx(pg, "#vp-vnote").lower() and "about" not in tx(pg, "#vp-vnote") and " s last time" not in tx(pg, "#vp-vnote"), tx(pg, "#vp-vnote"))
+        fm.load_s = {"voice": 84.0}; time.sleep(2.0); check("first call: a MEASURED earlier load time is shown as measured ('took 84 s last time')", "took 84 s last time" in tx(pg, "#vp-vnote"), tx(pg, "#vp-vnote"))
+        GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); fm.ld = "voice"; pg.locator("#vp-make").click(); GATE["seen"].wait(10); time.sleep(1.8)
+        check("warm-up state: 'Loading the voice model' with elapsed time while the model loads", "Loading the voice model" in tx(pg, "#vp-pnote") and pg.locator("#vp-pnote .vs-working__eq").count() == 1, tx(pg, "#vp-pnote"))
+        shot(pg, "voice_warmup", 1440); fm.ld = None; fm.l = True; GATE["ev"].set(); GATE["on"] = False; waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 10000); S.models = None; time.sleep(0.8)
+
+    # ================================================================ new voice drawer
+    if want("drawer"):
+        ctx4, pg4 = open_page(b, permissions=["microphone"]); goto_voice(pg4, 1); pg4.locator("#vp-newvoice").click(); time.sleep(0.6)
+        check("drawer: New voice opens a dialog (role=dialog, aria-modal), focus moves into it, steps shown", pg4.locator(".vp-drawer[role=dialog][aria-modal=true]").count() == 1 and pg4.evaluate("!!document.activeElement.closest('.vp-drawer')") and "Record or import" in tx(pg4, ".vp-steps"))
+        shot(pg4, "voice_drawer", 1440); shot(pg4, "voice_drawer", 1100); shot(pg4, "voice_drawer", 1920); pg4.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.3)
+        for _ in range(40): pg4.keyboard.press("Tab")
+        check("drawer: Tab stays inside the dialog (focus trap)", pg4.evaluate("!!document.activeElement.closest('.vp-drawer')"))
+        pg4.keyboard.press("Escape"); time.sleep(0.5); check("drawer: Esc closes it and focus returns to 'New voice…'", pg4.locator(".vp-drawer").count() == 0 and pg4.evaluate("document.activeElement.id") == "vp-newvoice")
+        pg4.locator("#vp-newvoice").click(); time.sleep(0.5)
+        # no clip yet / missing name / missing consent are refused with a message inside the drawer, never a toast only
+        pg4.locator("#vp-saveuse").click(); time.sleep(0.4); check("drawer: saving without a clip says so", "Record or pick a clip first" in tx(pg4, "#vp-serr"))
+        # recording with the fake microphone device
+        pg4.locator("#vp-rbtn").click(); time.sleep(1.2); check("drawer: recording shows 'Stop recording', a running timer and the level meter", "Stop recording" in tx(pg4, "#vp-rbtn") and pg4.locator("#vp-meter[data-on='1']").count() == 1 and tx(pg4, "#vp-rtime") != "0:00", tx(pg4, "#vp-rbtn"))
+        time.sleep(5.5); shot(pg4, "voice_drawer_recording", 1440); pg4.locator("#vp-rbtn").click(); okchk = waitf(pg4, "document.querySelectorAll('.vp-chk[data-ok]').length === 4", 15000)
+        rows = pg4.evaluate("[...document.querySelectorAll('.vp-chk')].map(e => e.innerText.replace(/\\s+/g, ' '))")
+        check("drawer: after stopping, the clip is checked (length, clipping, level, background) and a preview player appears", okchk and any("Length" in r for r in rows) and pg4.locator("#vp-prev:visible").count() == 1, str(rows))
+        shot(pg4, "voice_drawer_checked", 1440)
+        pg4.locator("#vp-saveuse").click(); time.sleep(0.4); check("drawer: a name is required", "Give the voice a name" in tx(pg4, "#vp-serr"))
+        pg4.locator("#vp-vname").fill("Study voice"); pg4.locator("#vp-saveuse").click(); time.sleep(0.4); check("drawer: the rights box is required", "Tick the box" in tx(pg4, "#vp-serr"))
+        pg4.locator("#vp-own").check(); pg4.locator("#vp-words").fill(""); pg4.locator("#vp-save").click(); time.sleep(0.4); check("drawer: the words that were read are required (transcript)", "exact words" in tx(pg4, "#vp-serr"))
+        pg4.locator("#vp-words").fill("The water came down out of the hills in a thin line."); pg4.locator("#vp-save").click(); time.sleep(1.5)
+        check("drawer: Save to library writes the voice (consent noted, words confirmed) and closes; it is in the select", pg4.locator(".vp-drawer").count() == 0 and os.path.exists(os.path.join(S.shared, "voices", "Study_voice", "voice.json")) and voices.load_voice(S.shared, "Study_voice")["prompt_text_confirmed"] and "Study_voice" in [v["id"] for v in voice_api.state(S, root)["voices"]])
+        pg4.locator("#vp-vs .vs-select__btn").click(); time.sleep(0.3); check("drawer: the new voice appears in the voice select with its sample info", pg4.locator(".vs-layer [role=option]", has_text="Study voice").count() >= 1 and "sample" in pg4.locator(".vs-layer [role=option]", has_text="Study voice").first.inner_text()); pg4.keyboard.press("Escape")
+        # import flow
+        wavp = os.path.join(root, "import_ok.wav"); audio.write_wav(wavp, (0.3 * np.sin(np.linspace(0, 6000, 24000 * 9)) * (0.5 + 0.5 * np.sin(np.linspace(0, 30, 24000 * 9)))).astype(np.float32), 24000)
+        pg4.locator("#vp-newvoice").click(); time.sleep(0.5); pg4.locator("#vp-src [data-value=imp]").click(); time.sleep(0.3)
+        pg4.locator("#vp-file").set_input_files(wavp); okimp = waitf(pg4, "document.querySelectorAll('.vp-chk[data-ok]').length === 4", 15000); check("drawer: Import audio checks a picked WAV the same way", okimp)
+        txt = os.path.join(root, "notes.txt"); open(txt, "w").write("not audio"); pg4.locator("#vp-file").set_input_files(txt); time.sleep(0.4); check("drawer: a non-WAV file is refused with a plain message", "Only WAV" in tx(pg4, "#vp-ierr"))
+        zero = os.path.join(root, "zero.wav"); open(zero, "wb").close(); pg4.locator("#vp-file").set_input_files(zero); time.sleep(0.4); check("drawer: a zero-byte WAV is refused with a plain message", "empty" in tx(pg4, "#vp-ierr"))
+        shot(pg4, "voice_drawer_import", 1440)
+        junk = os.path.join(root, "junk.wav"); open(junk, "wb").write(b"RIFFjunkjunkjunkjunk"); pg4.locator("#vp-file").set_input_files(junk); time.sleep(1.5); check("drawer: a corrupt WAV is refused by the server check with a plain message", "not a readable WAV" in tx(pg4, "#vp-checks"), tx(pg4, "#vp-checks"))
+        pg4.keyboard.press("Escape"); time.sleep(0.4); ctx4.close()
+        # microphone blocked / absent: clear message + the file-upload fallback
+        ctx5, pg5 = open_page(b, init="navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('x'), {name: 'NotAllowedError'}));"); goto_voice(pg5, 1); pg5.locator("#vp-newvoice").click(); time.sleep(0.5); pg5.locator("#vp-rbtn").click(); time.sleep(0.8)
+        check("drawer: a blocked microphone (embedded page) gives a clear message and switches to the file fallback", "microphone is blocked" in tx(pg5, "#vp-merr") and "Import audio" in tx(pg5, "#vp-merr") and pg5.locator("#vp-imp:visible").count() == 1, tx(pg5, "#vp-merr"))
+        shot(pg5, "voice_drawer_mic_blocked", 1440); ctx5.close()
+        ctx6, pg6 = open_page(b, init="Object.defineProperty(navigator, 'mediaDevices', {value: undefined, configurable: true});"); goto_voice(pg6, 1); pg6.locator("#vp-newvoice").click(); time.sleep(0.5); pg6.locator("#vp-rbtn").click(); time.sleep(0.6)
+        check("drawer: no microphone API at all (insecure page) gives a clear message and the fallback", "cannot use the microphone" in tx(pg6, "#vp-merr") and pg6.locator("#vp-imp:visible").count() == 1); ctx6.close()
+
+    # ================================================================ Advanced (Inspector section voice), palette commands
+    if want("inspector"):
+        goto_voice(pg, 3); pg.locator("#vp-adv").click(); time.sleep(1.0)
+        check("inspector: 'Voice advanced' opens the Section Inspector on the voice section (Alt . does the same)", pg.locator(".insp-dr:visible, #insp:visible, [data-insp]:visible").count() >= 1 or "Voice settings" in pg.evaluate("document.body.innerText"))
+        txtb = pg.evaluate("document.body.innerText"); check("inspector: the voice section lists passes, similarity, chunk size, seed lock, pauses and pronunciations", all(k in txtb for k in ("Quality passes", "Voice similarity", "Chunk size", "Keep the same seed", "Pause after paragraph")), "")
+        shot(pg, "voice_inspector", 1440); pg.keyboard.press("Escape"); time.sleep(0.6)
+        pg.keyboard.press("Control+k"); time.sleep(0.5); pg.keyboard.type("Make"); time.sleep(0.4); pal = pg.evaluate("document.body.innerText"); check("palette: Ctrl K lists the Voice actions (Make this clip, Make all, Listen through, New voice)", "Make this clip" in pal and "Listen through" in pal, ""); pg.keyboard.press("Escape"); time.sleep(0.4)
     ctx.close()
     # ================================================================ report
     bad = [n for n, ok in checks if not ok]

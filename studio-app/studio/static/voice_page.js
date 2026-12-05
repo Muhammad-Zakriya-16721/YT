@@ -104,7 +104,6 @@ function html() {
     <dl class="vp-facts" id="vp-facts"></dl>
     <button class="vs-btn vs-btn--secondary vs-btn--sm vp-adv" id="vp-adv" type="button" data-need-server>${U().xi('sliders', 14)}<span>Voice advanced (all options)</span></button>
   </aside>
-  <div class="vp-drawer-host" id="vp-dh"></div>
 </div>`;
 }
 
@@ -310,7 +309,7 @@ async function changeVoice(id) {
   confirmDialog({title: 'Change the voice?', body: `${plural(had, 'clip')} made with ${vname(S.video.voice)} will be marked stale. Nothing is deleted: the old clips stay as takes and keep playing until you make the new ones.`, ok: 'Change voice', onok: go_, oncancel: revertVoice});
 }
 function confirmDialog(o) {
-  const dh = $('#vp-dh'), prev = document.activeElement; const d = document.createElement('div'); d.className = 'vp-confirm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', o.title);
+  const dh = document.body, prev = document.activeElement; const d = document.createElement('div'); d.className = 'vp-confirm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', o.title);
   d.innerHTML = `<div class="vp-confirm__b"><h3>${esc(o.title)}</h3><p>${esc(o.body)}</p><div class="vp-confirm__f"><button class="vs-btn vs-btn--ghost" type="button" data-x data-vs-offline-ok>Cancel</button><button class="vs-btn vs-btn--primary" type="button" data-ok data-vs-offline-ok>${esc(o.ok)}</button></div></div>`;
   const close = ok => { d.remove(); document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus(); ok ? o.onok() : o.oncancel && o.oncancel(); };
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } else if (e.key === 'Tab') { const f = $$('button', d); const a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } };
@@ -395,7 +394,7 @@ function drawLT() {
 // ------------------------------------------------------------------ the new voice drawer
 const DR = {open: false};
 function openDrawer() {
-  if (!online()) return; const dh = $('#vp-dh'); if (DR.open) return; DR.open = true; DR.prev = document.activeElement; DR.text = DR.text || 'The water came down out of the hills in a thin line, and the city learned to wait for it. Engineers measured every slope by eye and by hand. They set the channel a little lower at each mile, and the water never needed a pump. Read this at your normal speed, and say it as if you were telling it to a friend.';
+  if (!online()) return; const dh = document.body; if (DR.open) return; DR.open = true; DR.prev = document.activeElement; DR.text = DR.text || 'The water came down out of the hills in a thin line, and the city learned to wait for it. Engineers measured every slope by eye and by hand. They set the channel a little lower at each mile, and the water never needed a pump. Read this at your normal speed, and say it as if you were telling it to a friend.';
   const d = document.createElement('div'); d.className = 'vp-drawer'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'vp-dr-t'); DR.el = d;
   d.innerHTML = `<div class="vp-scrim" data-x></div><section class="vp-dr"><header class="vp-dr__h"><div><div class="vs-cap">Voices · new</div><h2 id="vp-dr-t">New voice</h2></div><button class="vs-ibtn vs-ibtn--outline" type="button" data-x data-vs-offline-ok aria-label="Close">${VS.icon('close', 16)}</button></header>
   <ol class="vp-steps" aria-label="Steps"><li data-s="1" aria-current="step">1 Record or import</li><li data-s="2">2 Check</li><li data-s="3">3 Name and rights</li></ol>
@@ -403,7 +402,7 @@ function openDrawer() {
     <div id="vp-rec" class="vp-dsec"><div class="vs-cap">1 · Record${info('Read the words below out loud in a quiet room. The words must match what you say, because the voice model uses them to copy the style. Aim for 5 to 30 seconds of clean speech.', 'voice-record')}</div>
       <div class="vp-recbox"><div class="vp-meter" id="vp-meter" aria-hidden="true"></div><div class="vp-recrow"><button class="vs-btn vs-btn--secondary" id="vp-rbtn" type="button" data-vs-offline-ok>${U().xi('mic', 14)}<span>Start recording</span></button><span class="vp-rtime vs-num" id="vp-rtime">0:00</span><span class="vp-rlevel" id="vp-rlevel">Mic level: not started</span></div>
         <div class="vs-progress" aria-hidden="true"><i class="vs-progress__fill" id="vp-rfill" style="--p:0"></i></div><div class="vp-raim"><span>0:00</span><span>aim for 5 to 30 s</span></div>
-        <label class="vs-sr" for="vp-words">Words you will read</label><textarea id="vp-words" class="vp-words" rows="5">${esc(DR.text)}</textarea><p class="vp-note">You may read anything you like: edit the words so they match exactly what you say.</p><p class="vp-merr" id="vp-merr" role="alert" hidden></p></div></div>
+        <label class="vs-sr" for="vp-words">Words you will read</label><textarea id="vp-words" class="vp-words" rows="6">${esc(DR.text)}</textarea><p class="vp-note">You may read anything you like: edit the words so they match exactly what you say.</p><p class="vp-merr" id="vp-merr" role="alert" hidden></p></div></div>
     <div id="vp-imp" class="vp-dsec" hidden><div class="vs-cap">1 · Import a clip</div><label class="vp-drop" id="vp-drop"><input type="file" id="vp-file" accept="audio/wav,.wav" class="vs-sr"><span>Pick a WAV file, or drop it here</span><small>A clean 5 to 30 second clip. Other formats: convert to WAV first.</small></label><p class="vp-merr" id="vp-ierr" role="alert" hidden></p>
       <label class="vs-sr" for="vp-iwords">Words in the clip</label><textarea id="vp-iwords" class="vp-words" rows="4" placeholder="Type the exact words spoken in the clip"></textarea></div>
     <div class="vp-dsec"><div class="vs-cap">2 · Checks${info('The same checks the voice library uses: length, clipping, level and background noise. They guide you; a clip with a warning can still be saved.', 'voice-checks')}</div><div class="vp-checks" id="vp-checks"><p class="vp-note">Checked when you stop recording or pick a file.</p></div><audio id="vp-prev" controls hidden></audio></div>
@@ -423,7 +422,7 @@ function closeDrawer() { if (!DR.open) return; stopRec(true); const d = DR.el, p
 const REC = {on: false};
 async function toggleRecord() { if (REC.on) { stopRec(false); return; } await startRec(); }
 async function startRec() {
-  drawerErr('vp-merr', ''); const btn = $('#vp-rbtn', DR.el);
+  drawerErr('vp-merr', ''); drawerErr('vp-serr', ''); const btn = $('#vp-rbtn', DR.el);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micFail('This browser or page cannot use the microphone here.'); return; }
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); } catch (e) { micFail(e && e.name === 'NotAllowedError' ? 'The microphone is blocked for this page.' : e && e.name === 'NotFoundError' ? 'No microphone was found.' : 'The microphone could not be opened.'); return; }
   const A = window.AudioContext || window.webkitAudioContext, ctx = new A(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 512; const proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain(); mute.gain.value = 0;
@@ -480,7 +479,7 @@ function keys(e) {
 
 // ------------------------------------------------------------------ wire (called by the frame each time the layer is drawn)
 function wire(layer) {
-  document.querySelectorAll('[data-vp-list]').forEach(e => e.remove());
+  document.querySelectorAll('[data-vp-list],.vp-drawer,.vp-confirm').forEach(e => e.remove());
   R = {root: layer.querySelector('#vp') || layer, wavein: layer.querySelector('#vp-wavein')}; S = null; selShown = -1; prevStatus = {}; runStart = null; editing = false; lt = null; combo = false; playingTake = null;
   if (!au) { au = new Audio(); auT = new Audio(); au.preload = 'metadata'; auT.preload = 'metadata'; }
   au.pause(); auT.pause(); au.removeAttribute('src'); au.dataset.u = '';
