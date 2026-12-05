@@ -23,7 +23,7 @@ def mk(paras, voice="narr"):
     for vid in ("narr", "other"):
         v = voices.save_voice(S.shared, vid, clip, prompt_text="Hello there this is a test.", consent_note="mine"); voices.set_transcript(S.shared, v["id"], "Hello there this is a test.", True)
     S.new_video("History", 1, "Aqueducts", paras, voice, voice_sig=voices.signature(voices.load_voice(S.shared, voice)))
-    S.engine.on_audio_done = lambda pi: takes.sync(S.dir, pi, S.project["paragraphs"][pi], S.engine.fingerprint(pi), S.project["paragraphs"][pi].get("seed"), S._enq)
+    V.ensure_hook(S)
     return root, S
 def act(S, root, **a): return V.act(S, root, a)
 def st(S, root): return V.state(S, root)
@@ -90,7 +90,7 @@ ok(s["engine"]["state"] == "running" and s["engine"]["current"] == 0 and s["queu
 ok(act(S, root, op="make_all")["error"] == "Clips are already being made." and act(S, root, op="voice", voice="other")["error"].startswith("Clips are being made"))
 r = act(S, root, op="stop"); ok(r["ok"] and r["state"]["engine"]["stopping"] is True)
 GATE["ev"].set(); wait(S); GATE["on"] = False; s = st(S, root)
-ok(s["engine"]["state"] == "idle" and s["counts"]["audio"] == 1 and s["paragraphs"][0]["status"] == "to hear" and s["paragraphs"][1]["status"] in ("no audio", "queued"), (s["engine"]["state"], [p["status"] for p in s["paragraphs"]]))
+ok(s["engine"]["state"] == "idle" and s["counts"]["audio"] == 1 and s["paragraphs"][0]["status"] == "to hear" and s["paragraphs"][1]["status"] in ("no audio", "queued", "stale"), (s["engine"]["state"], [p["status"] for p in s["paragraphs"]]))
 ok(act(S, root, op="stop")["error"] == "Nothing is being made.")
 r = act(S, root, op="make_all"); wait(S); s = st(S, root); ok(s["counts"]["audio"] == 3 and act(S, root, op="make_all")["error"] == "Every paragraph already has audio.")
 ok(act(S, root, op="make_stale")["error"] == "No clip is stale.")

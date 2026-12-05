@@ -75,11 +75,12 @@ function html() {
         <div class="vp-pl__note" id="vp-pnote" role="status"></div>
       </section>
       <div class="vp-acts" id="vp-acts">
-        <button class="vs-btn vs-btn--primary vp-make" id="vp-make" type="button" data-need-server>${VS.icon('play', 14)}<span id="vp-make-l">Make clip</span><kbd>G</kbd></button>
+        <button class="vs-btn vs-btn--primary vp-make" id="vp-make" type="button" data-need-server>${VS.icon('play', 14)}<span class="vs-working__eq vp-make__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="vp-make-l">Make clip</span><kbd>G</kbd></button>
         <button class="vs-btn vs-btn--secondary" id="vp-all" type="button" data-need-server><span id="vp-all-l">Make all that are left</span></button>
         <button class="vs-btn vs-btn--secondary" id="vp-stale" type="button" data-need-server>${VS.icon('retry', 14)}<span>Remake stale</span></button>
         <button class="vs-btn vs-btn--secondary" id="vp-listen" type="button">${U().xi('listen', 14)}<span id="vp-listen-l">Listen through</span><kbd>L</kbd></button>
         <button class="vs-btn vs-btn--ghost" id="vp-stop" type="button" data-need-server hidden><span id="vp-stop-l">Stop queue</span></button>
+        ${info('Make clip makes this paragraph (again, if it has one: the old clip stays as a take). Make all that are left and Remake stale queue many clips; Stop queue finishes the clip in progress and stops. Listen through plays the clips in order and stops at a paragraph that needs attention.', 'voice-actions')}
       </div>
       <div class="vp-ltline" id="vp-ltline" role="status" hidden></div>
       <section class="vp-sec" aria-labelledby="vp-hb"><div class="vs-cap" id="vp-hb">Heard back${info('Mark what you thought when you listened. Sounds right counts as heard. Redo this one flags the clip so listen-through stops here. Changing the text clears the mark.', 'voice-heard-back')}</div>
@@ -95,7 +96,7 @@ function html() {
     <div id="vp-vsel" class="vp-vsel"></div>
     <div class="vp-vlinks"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="vp-newvoice" type="button" data-need-server>${U().xi('mic', 14)}<span>New voice…</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="vp-openlib" type="button">${U().xi('grid', 14)}<span>Open voice library</span></button></div>
     <p class="vp-note" id="vp-vnote">Changing the voice marks all clips stale; you choose when to remake.</p>
-    <div class="vs-cap vp-capgap">Progress</div>
+    <div class="vs-cap vp-capgap">Progress${info('Clips ready counts the paragraphs whose clip exists, is finished and is not stale. It is the same number as in the step row and the footer. Hearing a clip back is optional.', 'voice-progress')}</div>
     <div class="vp-prog" id="vp-prog"><div class="vp-prog__row"><span class="vp-ring" id="vp-ring" aria-hidden="true"></span><div><div class="vp-prog__t" id="vp-pt"></div><div class="vp-prog__s" id="vp-ps"></div></div></div>
       <div class="vs-progress" id="vp-bar" role="progressbar" aria-label="Clips ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="vs-progress__fill" style="--p:0"></i></div></div>
     <div class="vs-cap vp-capgap">Queue${info('The clips being made and the ones that just finished, with how long each took. If the server stops answering the times freeze and say unknown.', 'voice-queue')}</div>
@@ -290,18 +291,22 @@ async function saveEdit() {
 
 // ------------------------------------------------------------------ voice select + side panel
 function drawVoice() {
-  const box = $('#vp-vsel'), cur = S.video.voice; const key = JSON.stringify(S.voices.map(v => [v.id, v.ready])) + '|' + cur + '|' + (online() ? '' : 'x');
-  if (box.dataset.k === key) return; box.dataset.k = key;
-  const opts = S.voices.map(v => `<div role="option" data-value="${esc(v.id)}"${v.id === cur ? ' data-selected' : ''} data-label="${esc(v.name)}">${esc(v.name)}<small>${v.sample_s ? fmt(v.sample_s) + ' sample' : 'sample'} · ${v.consent ? 'consent noted' : 'no consent note'} · ${v.ready ? 'words confirmed' : 'needs transcript'}</small></div>`).join('');
-  box.innerHTML = `<div class="vs-select" data-vs="select" id="vp-vs" data-placeholder="No voice"><span class="vs-select__label">Voice</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${opts}</div></div>`;
-  VS.init(box); const el = $('#vp-vs'); if (cur) { const o = $$('[role=option]', el).find(x => x.dataset.value === cur); if (o) o.click && el.dispatchEvent(new CustomEvent('vs:set', {detail: {value: cur}})); }
-  el.addEventListener('vs:change', e => changeVoice(e.detail.value)); const b = $('.vs-select__btn', el); if (!online()) { b.disabled = true; b.setAttribute('data-vs-tip', NEEDS); }
+  const box = $('#vp-vsel'), cur = S.video.voice, off = !online(); const key = JSON.stringify(S.voices.map(v => [v.id, v.name, v.ready, v.consent, v.sample_s]));
+  if (box.dataset.k !== key) {
+    box.dataset.k = key; if (box._list) box._list.remove();                       // the kit moves a select's list into its layer when it opens: remove the old one when the select is rebuilt
+    const opts = S.voices.map(v => `<div role="option" data-value="${esc(v.id)}"${v.id === cur ? ' data-selected' : ''} data-label="${esc(v.name)}">${esc(v.name)}<small>${v.sample_s ? fmt(v.sample_s) + ' sample' : 'sample'} · ${v.consent ? 'consent noted' : 'no consent note'} · ${v.ready ? 'words confirmed' : 'needs transcript'}</small></div>`).join('');
+    box.innerHTML = `<div class="vs-select" data-vs="select" id="vp-vs" data-placeholder="No voice"><span class="vs-select__label">Voice</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${opts}</div></div>`;
+    VS.init(box); const el = $('#vp-vs'); box._list = $('.vs-list', el); box._list.setAttribute('data-vp-list', '1'); el.addEventListener('vs:change', e => changeVoice(e.detail.value));
+  }
+  const el = $('#vp-vs'); if (el && el.vs && cur && el.vs.get() !== cur) el.vs.set(cur);
+  const b = $('.vs-select__btn', el); if (b) { b.disabled = off; if (off) b.setAttribute('data-vs-tip', NEEDS); else b.removeAttribute('data-vs-tip'); }
 }
+const revertVoice = () => { const el = $('#vp-vs'); if (el && el.vs) el.vs.set(S.video.voice); };
 async function changeVoice(id) {
   if (!id || id === S.video.voice) return; const had = S.paragraphs.filter(p => p.has_audio).length;
-  const go_ = async () => { const r = await save({op: 'voice', voice: id}); if (r.ok === false) { toast('error', 'The voice was not changed', r.error); $('#vp-vsel').dataset.k = ''; drawVoice(); return; } if (r.toast) toast(r.toast.kind, r.toast.text); if (r.state) apply(r.state); };
+  const go_ = async () => { const r = await save({op: 'voice', voice: id}); if (r.ok === false) { toast('error', 'The voice was not changed', r.error); revertVoice(); return; } if (r.toast) toast(r.toast.kind, r.toast.text); if (r.state) apply(r.state); };
   if (!had) { go_(); return; }
-  confirmDialog({title: 'Change the voice?', body: `${plural(had, 'clip')} made with ${vname(S.video.voice)} will be marked stale. Nothing is deleted: the old clips stay as takes and keep playing until you make the new ones.`, ok: 'Change voice', onok: go_, oncancel: () => { $('#vp-vsel').dataset.k = ''; drawVoice(); }});
+  confirmDialog({title: 'Change the voice?', body: `${plural(had, 'clip')} made with ${vname(S.video.voice)} will be marked stale. Nothing is deleted: the old clips stay as takes and keep playing until you make the new ones.`, ok: 'Change voice', onok: go_, oncancel: revertVoice});
 }
 function confirmDialog(o) {
   const dh = $('#vp-dh'), prev = document.activeElement; const d = document.createElement('div'); d.className = 'vp-confirm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', o.title);
@@ -363,6 +368,9 @@ function drawRun() {
 // ------------------------------------------------------------------ listen-through
 function drawCombo() { const b = document.getElementById('vp-combo'); if (!b) return; const rest = S.paragraphs.filter(p => !p.has_audio).length, off = !online(), run = runningNow(); b.querySelector('span').textContent = rest ? 'Make rest, then listen through' : 'Listen through'; need(b, !off && !run && (rest > 0 || S.paragraphs.some(p => p.has_audio)), off ? NEEDS : run ? 'Clips are being made.' : 'Make at least one clip first.'); }
 function mountCombo() { const fx = document.querySelector('#vs-foot .fx'); if (!fx || document.getElementById('vp-combo')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'vp-combo'; b.className = 'vs-btn vs-btn--secondary vp-combo'; b.innerHTML = `${VS.icon('play', 14)}<span>Make rest, then listen through</span>`; b.onclick = () => { if (S.paragraphs.some(p => !p.has_audio)) { combo = true; makeAll(); } else listenStart(); }; fx.after(b); }
+const HELP_KEYS = [['G', 'Make this clip (Voice)'], ['H', 'Mark sounds right'], ['R', 'Mark redo'], ['N', 'Next paragraph that needs attention'], ['Space', 'Play or pause'], ['Left / Right', 'Back or forward 5 seconds'], ['L', 'Listen through'], ['E', 'Edit the text']];
+function mountHelpKeys() { const dl = document.querySelector('#help-dlg .sh-rows'); if (!dl || dl.querySelector('[data-vp-key]')) return; HELP_KEYS.forEach(([k, d]) => { const r = document.createElement('div'); r.dataset.vpKey = '1'; r.innerHTML = `<dt>${esc(k)}</dt><dd>${esc(d)}</dd>`; dl.appendChild(r); }); }
+function unmountHelpKeys() { document.querySelectorAll('#help-dlg [data-vp-key]').forEach(e => e.remove()); }
 function unmountCombo() { const b = document.getElementById('vp-combo'); if (b) b.remove(); }
 function comboCheck() { if (!combo) return; combo = false; if (S.counts.audio === S.counts.n && S.counts.failed === 0) { const i = S.paragraphs.findIndex(p => p.heard !== 'ok'); listenStart(i < 0 ? 0 : i); } else toast('warn', 'Listen-through not started', 'Some clips failed or are missing.'); }
 function ltReason(p) { return !p.has_audio ? (p.status === 'stale' ? 'is stale' : p.status === 'failed' ? 'failed' : 'has no audio') : p.heard === 'redo' ? 'is marked redo' : ''; }
@@ -446,7 +454,7 @@ async function saveVoice(use) {
   drawerErr('vp-serr', ''); const name = $('#vp-vname', DR.el).value.trim(), own = $('#vp-own', DR.el).checked; const words = DR.data && DR.data.source === 'imp' ? $('#vp-iwords', DR.el).value.trim() : $('#vp-words', DR.el).value.trim();
   if (!DR.path) { drawerErr('vp-serr', 'Record or pick a clip first.'); return; } if (!name) { drawerErr('vp-serr', 'Give the voice a name.'); $('#vp-vname', DR.el).focus(); return; } if (!own) { drawerErr('vp-serr', 'Tick the box: this is your own voice, or you have permission to use it.'); return; } if (!words) { drawerErr('vp-serr', 'Type the exact words spoken in the clip.'); return; }
   const r = await save({op: 'save_voice', path: DR.path, name, text: words, confirmed: true, consent: 'My own voice, or I have permission to use it.'}); if (r.ok === false) { drawerErr('vp-serr', r.error); return; }
-  S.voices = r.voices; $('#vp-vsel').dataset.k = ''; drawVoice(); closeDrawer(); toast('ok', 'Voice saved', `${name} is in the library.`);
+  S.voices = r.voices; drawVoice(); closeDrawer(); toast('ok', 'Voice saved', `${name} is in the library.`);
   if (use) changeVoice(r.id);
 }
 
@@ -457,19 +465,21 @@ async function poll() {
     if (st.same && S) { Object.assign(S, {engine: st.engine, queue: st.queue, warm: st.warm, counts: st.counts, _at: Date.now()}); drawRun(); drawSide(); drawActs(); drawPlayerNote(); return; }
     apply(st); } finally { polling = false; }
 }
-function offlineDraw() { if (!alive() || !S || !S.open) return; syncNeeds(); if (!online()) { const v = $('#vp-vs .vs-select__btn'); if (v) { v.disabled = true; v.setAttribute('data-vs-tip', NEEDS); } } else { const v = $('#vp-vs .vs-select__btn'); if (v) { v.disabled = false; v.removeAttribute('data-vs-tip'); } } $('#vp-vsel').dataset.k = ''; drawVoice(); drawActs(); drawPlayerNote(); drawTakes(); drawQueue(); drawCombo(); $('#vp').dataset.off = online() ? '' : '1'; }
+function offlineDraw() { if (!alive() || !S || !S.open) return; syncNeeds(); drawVoice(); drawActs(); drawPlayerNote(); drawTakes(); drawQueue(); drawCombo(); $('#vp').dataset.off = online() ? '' : '1'; }
 function keys(e) {
   if (!alive() || DR.open || document.querySelector('.vp-confirm')) return; const t = e.target; if (t && (t.closest('input,textarea,select,[contenteditable=true]') || t.isContentEditable)) { if (editing && t.id === 'vp-ta' && (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); e.stopPropagation(); e.key === 'Escape' ? cancelEdit() : saveEdit(); } return; }
+  if (editing && e.key === 'Escape' && !document.querySelector('.vs-layer [role=listbox]:not([hidden])')) { e.preventDefault(); e.stopPropagation(); cancelEdit(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (document.querySelector('.vs-layer [role=listbox]:not([hidden]), .vs-modal[open]')) return; if (!S || !S.open) return;
   const k = e.key.toLowerCase(), hit = f => { e.preventDefault(); e.stopPropagation(); f(); };
   if (k === 'g') hit(() => { const b = $('#vp-make'); if (!b.disabled) makeClip(sel); else if (b.dataset.vsTip) toast('info', 'Cannot make this clip now', b.dataset.vsTip); });
   else if (k === 'h') hit(() => heardSet('ok')); else if (k === 'r') hit(() => { const p = para(sel); if (p && p.has_audio) heardSet('redo'); });
   else if (k === 'n') hit(nextAttention); else if (k === 'e') hit(startEdit); else if (k === 'l') hit(() => (lt && lt.on ? ltStop('Listening stopped.') : listenStart()));
-  else if (k === ' ' && !(t && t.closest('button,a,[role=option],[role=radio]'))) hit(togglePlay); else if (k === 'arrowleft' && !(t && t.closest('[role=radio],[role=listbox]'))) hit(() => seek(-5)); else if (k === 'arrowright' && !(t && t.closest('[role=radio],[role=listbox]'))) hit(() => seek(5));
+  else if (k === ' ' && !(t && t.closest('button,a,[role=radio]'))) hit(togglePlay); else if (k === 'arrowleft' && !(t && t.closest('[role=radio]'))) hit(() => seek(-5)); else if (k === 'arrowright' && !(t && t.closest('[role=radio]'))) hit(() => seek(5));
 }
 
 // ------------------------------------------------------------------ wire (called by the frame each time the layer is drawn)
 function wire(layer) {
+  document.querySelectorAll('[data-vp-list]').forEach(e => e.remove());
   R = {root: layer.querySelector('#vp') || layer, wavein: layer.querySelector('#vp-wavein')}; S = null; selShown = -1; prevStatus = {}; runStart = null; editing = false; lt = null; combo = false; playingTake = null;
   if (!au) { au = new Audio(); auT = new Audio(); au.preload = 'metadata'; auT.preload = 'metadata'; }
   au.pause(); auT.pause(); au.removeAttribute('src'); au.dataset.u = '';
@@ -483,7 +493,7 @@ function wire(layer) {
   $('#vp-edit').onclick = startEdit; $('#vp-edit-x').onclick = cancelEdit; $('#vp-edit-ok').onclick = saveEdit; $('#vp-ta').oninput = e => { fit(e.target); $('#vp-edit-n').dataset.err = ''; $('#vp-edit-n').textContent = 'The clip is marked stale when the text changes. Ctrl Enter saves, Esc cancels.'; };
   $('#vp-newvoice').onclick = openDrawer; $('#vp-openlib').onclick = () => Studio.go('voices'); $('#vp-adv').onclick = () => Studio.openInspector && Studio.openInspector('voice', {}, {});
   const why = document.createElement('span'); why.id = 'vp-why'; why.className = 'vs-sr'; why.textContent = 'This control is unavailable right now. Its tooltip says why.'; R.root.appendChild(why);
-  mountCombo(); const lv = () => { if (!alive() || (Studio.view && Studio.view().step !== 'voice')) { unmountCombo(); document.removeEventListener('studio:view', lv); au.pause(); auT.pause(); stopRec(true); Studio.busyLocal = false; } }; document.addEventListener('studio:view', lv);
+  mountCombo(); mountHelpKeys(); const lv = () => { if (!alive() || (Studio.view && Studio.view().step !== 'voice')) { unmountCombo(); unmountHelpKeys(); document.removeEventListener('studio:view', lv); au.pause(); auT.pause(); stopRec(true); Studio.busyLocal = false; } }; document.addEventListener('studio:view', lv);
   VS.init(R.root); load();
 }
 async function load() { const r = await call({op: 'state'}); if (!alive()) return; if (r.ok === false || !r.state) { const sk = $('#vp-skel'); sk.hidden = false; sk.innerHTML = `<p class="vp-note">${esc(r.error || 'The voice step could not be loaded.')} <button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" id="vp-retry">Try again</button></p>`; $('#vp-retry').onclick = () => { sk.innerHTML = ''; load(); }; return; } apply(r.state); }

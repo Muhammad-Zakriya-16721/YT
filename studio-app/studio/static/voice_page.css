@@ -1,5 +1,5 @@
 /* Voice step layout. Colours, type, radii and motion come from the VS kit tokens (static/vs/ui.css); nothing here invents a colour. Only .col scrolls (R1). */
-.vp{display:grid;grid-template-columns:clamp(240px,20vw,320px) minmax(0,1fr) clamp(300px,23vw,380px);height:100%;max-width:1920px;margin:0 auto;color:var(--vs-text);font:13px/1.45 var(--vs-ui);position:relative}
+.vp{display:grid;grid-template-columns:clamp(220px,20vw,320px) minmax(0,1fr) clamp(290px,23vw,380px);height:100%;max-width:1920px;margin:0 auto;color:var(--vs-text);font:13px/1.45 var(--vs-ui);position:relative}
 .vp *{box-sizing:border-box}
 .vp [hidden]{display:none!important}
 .vp .col{min-height:0;overflow:auto}
@@ -21,7 +21,7 @@
 .vp-item .vs-chip{font-size:11px;padding:2px 8px 2px 6px;gap:4px}.vp-chip-g{padding:3px 6px!important}
 .vp-eq{display:inline-flex;height:11px}
 .vp-empty{margin:12px 6px;color:var(--vs-faint);font-size:12px}
-.vp-main{padding:22px 36px 32px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.vp-main{padding:22px clamp(20px,2.5vw,36px) 32px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .vp-body{display:flex;flex-direction:column;gap:14px;min-width:0}
 .vp-skel{display:grid;gap:14px;padding:12px 0}
 .vp-eyeb{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -45,7 +45,7 @@
 .vp-play{width:44px;height:44px;border-radius:50%;flex:none}
 .vp-wave{position:relative;flex:1;min-width:0;height:40px;border-radius:var(--vs-r2);cursor:pointer;touch-action:none;transition:background-color var(--vs-d-1)}
 .vp-wave:not(.is-empty):hover{background:rgba(255,244,228,.04)}
-.vp-wave__in{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between}.vp-wave .vs-wave{width:100%;height:100%;justify-content:space-between;gap:1px}.vp-wave .vs-wave i{width:min(3px,.8%);flex:none}
+.vp-wave__in{position:absolute;inset:0;overflow:hidden}.vp-wave .vs-wave{width:100%;height:100%;gap:2px}.vp-wave .vs-wave i{flex:1 1 0;min-width:1px;max-width:4px;width:auto}
 .vp-wave.is-old .vs-wave{opacity:.55}
 .vp-wave__empty{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:11px var(--vs-mono);color:var(--vs-faint);border:1px dashed var(--vs-line2);border-radius:var(--vs-r2)}
 .vp-wave.is-empty .vp-wave__empty{display:flex}.vp-wave.is-empty{cursor:default}
@@ -56,7 +56,11 @@
 .vp-pl__r{color:var(--vs-faint)}.vp-clock{font-size:12px;color:var(--vs-mute)}.vp-bad{display:inline-flex;gap:6px;align-items:center;color:var(--vs-bad)}.vp-pl__note[data-err="1"] span{color:var(--vs-bad)}
 .vs-working.is-off .vs-working__eq i{animation:none!important;transform:scaleY(.4)}
 .vp-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.vp-make{min-width:150px}.vp-make.is-making{cursor:progress}.vp-make .vs-i{flex:none}
+.vp-make{min-width:150px}.vp-make .vs-i{flex:none}
+.vp-make .vp-make__eq{display:none;height:12px;color:var(--vs-clay-ink)}.vp-make__eq i{background:var(--vs-clay-ink)}
+.vp-make[aria-busy="true"],.vp-make.is-making:disabled{color:var(--vs-clay-ink);cursor:progress;opacity:1}
+.vp-make[aria-busy="true"]::after{display:none}
+.vp-make[aria-busy="true"] .vs-i{display:none}.vp-make[aria-busy="true"] .vp-make__eq{display:inline-flex}
 .vp-ltline{display:flex;align-items:center;gap:10px;color:var(--vs-clay2);font:12px var(--vs-mono);flex-wrap:wrap}.vp-ltline__k{margin-left:auto;color:var(--vs-faint)}.vp-ltline kbd,.vp-keys kbd{font:11px var(--vs-mono);padding:0 6px;border:1px solid var(--vs-line2);border-radius:5px;color:var(--vs-faint);background:transparent}
 .vp-sec{display:grid;gap:10px;margin-top:6px}
 .vp-seg{justify-self:start;max-width:100%}.vp-seg .vs-seg__opt:disabled{opacity:1;color:var(--vs-faint);cursor:not-allowed}
@@ -105,13 +109,12 @@
 #vp-prev{width:100%;height:36px}
 /* ---- offline: the page keeps showing what it has; server controls are really disabled (R11) ---- */
 .vp[data-off="1"] .vp-prog,.vp[data-off="1"] .vp-queue{border-style:dashed}
-/* ---- compact widths: side panel stacks under the main column, the rail becomes a short list ---- */
-@media (max-width:1100px){
-  .vp{grid-template-columns:240px minmax(0,1fr)}
-  .vp-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--vs-line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 24px;align-items:start;max-height:42%;overflow:auto}
-  .vp-side>*{grid-column:auto}.vp-capgap{margin-top:0}
-  .vp{grid-template-rows:minmax(0,1fr) auto}
-  .vp-rail,.vp-main{min-height:0}
-  .vp-main{padding:18px 22px}
-}
 @media (prefers-reduced-motion:reduce){.vp-ring__f,.vp-meter i{transition:none}}
+
+.vp-drawer-host{display:contents}
+
+.vp .vp-play{background:var(--vs-clay);color:var(--vs-clay-ink);border:0;transition:background-color var(--vs-d-1),transform 220ms var(--vs-spring)}
+.vp .vp-play:hover:not(:disabled){background:color-mix(in srgb,var(--vs-clay) 80%,#fff)}
+.vp .vp-play:active:not(:disabled){background:color-mix(in srgb,var(--vs-clay) 78%,#000);transform:scale(.965);transition-duration:var(--vs-d-press)}
+.vp .vp-play:disabled{background:var(--vs-sunk);color:var(--vs-faint);cursor:not-allowed}
+.vp .vp-play:focus-visible{outline:var(--vs-focus);outline-offset:3px}

@@ -87,9 +87,9 @@ def _status(S, i, q, sp, ui):
         if str(i) in ui["stale"]:
             return "stale"
         return "heard" if h == "ok" else ("redo" if h == "redo" else "to hear")
-    if str(i) in ui["stale"]:
-        return "stale"
-    return "queued" if a in ("queued", "off") and q["flags"].get("audio") and S.engine.state in ("running", "pausing") else "no audio"
+    if a in ("queued", "off") and q["flags"].get("audio") and S.engine.state in ("running", "pausing"):
+        return "queued"
+    return "stale" if str(i) in ui["stale"] else "no audio"
 
 
 def _voice_list(S):
@@ -123,9 +123,31 @@ def _queue(S, snap, qs):
     return {"rows": rows, "waiting": waiting}
 
 
+# ---------------------------------------------------------------- the engine hook: a finished clip becomes a take and stops being stale
+def ensure_hook(S):
+    """Installed once per engine (a video that is opened again has a new engine). Runs in the engine thread right after a clip's wav is written."""
+    eng = S.engine
+    if eng is None or getattr(eng, "on_audio_done", None) is not None:
+        return
+
+    def done(pi):
+        q = eng.p["paragraphs"][pi]
+        with eng.lock:
+            fp = eng.fingerprint(pi)
+        takes.sync(S.dir, pi, q, fp, q.get("seed"), S._enq)
+
+        def f(ui):
+            ui["stale"].pop(str(pi), None)
+            ui["heard"].pop(str(pi), None)
+        _txn(S, f)
+    eng.on_audio_done = done
+
+
 # ---------------------------------------------------------------- state
 def state(S, root, a=None):
     a = a or {}
+    if S.dir:
+        ensure_hook(S)
     base = {"open": bool(S.dir), "voices": _voice_list(S), "warm": _warm(S)}
     if not S.dir:
         base["sig"] = hashlib.sha1(json.dumps(base, sort_keys=True).encode()).hexdigest()[:12]
@@ -245,7 +267,7 @@ def make_all(S, a):
     if not todo:
         raise Bad("Every paragraph already has audio.")
     eng.set_flags({i: (not q.get("audio_file")) for i, q in enumerate(S.project["paragraphs"])})
-    _txn(S, lambda ui: [(ui["heard"].pop(str(i), None), ui["stale"].pop(str(i), None), ui.setdefault("errors", {}).pop(str(i), None)) for i in todo])
+    _txn(S, lambda ui: [(ui["heard"].pop(str(i), None), ui.setdefault("errors", {}).pop(str(i), None)) for i in todo])      # stale marks stay until the NEW clip is finished (a stopped queue keeps them)
     eng.start()
     return {"ok": True, "n": len(todo)}
 
@@ -259,7 +281,7 @@ def make_stale(S, a):
     if not todo:
         raise Bad("No clip is stale.")
     eng.set_flags({i: (i in todo) for i in range(len(S.project["paragraphs"]))})
-    _txn(S, lambda ui: [(ui["heard"].pop(str(i), None), ui["stale"].pop(str(i), None)) for i in todo])
+    _txn(S, lambda ui: [ui["heard"].pop(str(i), None) for i in todo])
     eng.start()
     return {"ok": True, "n": len(todo)}
 
@@ -440,6 +462,8 @@ def save_new_voice(S, a):
 def act(S, root, a):
     op = (a or {}).get("op")
     try:
+        if S.dir:
+            ensure_hook(S)
         if op in ("state", "poll"):
             return {"ok": True, "state": state(S, root, a)}
         if op == "voices":
