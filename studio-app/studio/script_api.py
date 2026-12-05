@@ -267,6 +267,7 @@ def edit(S, a):
     had = bool(S.project["paragraphs"][i].get("audio_file"))
     old_dur = S.project["paragraphs"][i].get("duration")
     S.engine.update_text(i, text)
+    S.write_script_txt()
     ui = _ui(S)
     ui["undo"][str(i)] = old
     ui["heard"].pop(str(i), None)
@@ -285,6 +286,7 @@ def undo(S, a):
     cur = S.project["paragraphs"][i]["text"]
     had = bool(S.project["paragraphs"][i].get("audio_file"))
     S.engine.update_text(i, old)
+    S.write_script_txt()
     ui = _ui(S)
     ui["undo"].pop(str(i), None)
     ui["heard"].pop(str(i), None)

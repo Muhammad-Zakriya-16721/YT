@@ -2,7 +2,7 @@
 import copy
 import time
 
-from . import library, schematools as st, shell_api, store
+from . import library, schematools as st, script_settings, shell_api, store
 
 SERVER_START = time.time()
 STORAGE_DEFAULT = {"auto_archive": "ask", "video_idle_minutes": 20, "models": {k: {"idle_minutes": 10, "policy": "ask"} for k in ("voice", "checker", "aligner")},
@@ -26,6 +26,8 @@ def storage_prefs(S):
 def read(S, section):
     if section == "library":
         return library.settings_get(S.shared)
+    if section == "script":
+        return script_settings.read(S.shared)
     v = shell_api.prefs_get(S)
     v["storage"] = storage_prefs(S)
     return v
@@ -34,6 +36,9 @@ def read(S, section):
 def apply(S, section, value):
     if section == "library":
         library.settings_set(S.shared, value)
+        return
+    if section == "script":
+        script_settings.apply(S.shared, value)
         return
     cur = read(S, "app_prefs")
     ns = value.get("storage", cur["storage"])

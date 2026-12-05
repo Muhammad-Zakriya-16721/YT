@@ -65,6 +65,28 @@ def atomic_write_json(path, obj):
         raise
 
 
+def atomic_write_text(path, text):
+    """Same guarantee as atomic_write_json for a plain text file (temp file beside it, fsync, rename): a crash leaves the old file or the new one, never half."""
+    d = os.path.dirname(path)
+    os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp_", suffix=".txt")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def script_text(paragraphs):
+    """The plain script file of a video: paragraphs separated by one blank line, one final newline. Same text the Script step shows."""
+    return "\n\n".join(paragraphs) + "\n"
+
+
 def load_project(path):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)

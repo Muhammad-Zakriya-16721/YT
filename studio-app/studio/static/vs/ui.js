@@ -11,6 +11,9 @@
   function $(s, r) { return (r || doc).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); }
   var forcedMotion = null;
+  var motionMode = 'system';
+  // Gradio rewrites every selector inside an @media block, so the kit's `@media (prefers-reduced-motion)` token rule never matches in the app. In System mode the attribute is therefore set from the media query here.
+  function applyMotion() { doc.documentElement.setAttribute('data-vs-motion', motionMode === 'system' && mq.matches ? 'reduce' : motionMode); }
   function reduced() { return forcedMotion == null ? mq.matches : forcedMotion; }
   function tok(n) { return getComputedStyle(doc.documentElement).getPropertyValue(n).trim(); }
   function ms(s) { s = String(s).trim(); return /ms$/.test(s) ? parseFloat(s) : parseFloat(s) * 1000 || 0; }
@@ -459,12 +462,13 @@
   var skeleton = (el, n) => { el.innerHTML = `<div class="skel-rows" aria-hidden="true">${Array.from({length: n || 3}, (_, i) => `<div class="vs-skel" style="height:30px;width:${92 - i * 7}%"></div>`).join('')}</div>`; };
   var helpSelect = (o) => `<div class="vs-select-wrap"><div class="vs-select" data-vs="select" id="${o.id}" data-placeholder="${esc(o.placeholder || 'Choose')}"><span class="vs-select__label">${esc(o.label)}</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${o.options.map(x => `<div role="option" data-value="${esc(x.v)}"${x.v === o.value ? ' data-selected' : ''} data-label="${esc(x.label)}">${esc(x.label)}</div>`).join('')}</div></div><button class="ihelp" type="button" id="${o.id}-i" data-vs-popover="${o.id}-p" aria-haspopup="dialog" aria-expanded="false" aria-label="What is ${esc(o.label)}?">${icon('info', 14)}</button></div><div class="vs-pop vs-pop--panel" id="${o.id}-p" role="dialog" data-align="start" hidden><p style="margin:0;max-width:300px">${esc(o.help)}</p></div>`;
 
-  function boot() { getLayer(); init(doc); if (window.MutationObserver) { var q; new MutationObserver(function () { cancelAnimationFrame(q); q = requestAnimationFrame(function () { init(doc); }); }).observe(doc.body, { childList: true, subtree: true }); } }
+  if (mq.addEventListener) mq.addEventListener('change', applyMotion);
+  function boot() { applyMotion(); getLayer(); init(doc); if (window.MutationObserver) { var q; new MutationObserver(function () { cancelAnimationFrame(q); q = requestAnimationFrame(function () { init(doc); }); }).observe(doc.body, { childList: true, subtree: true }); } }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 
   window.VS = {
     init: init, icon: icon, toast: toast, flip: flip, remove: remove, progress: progress, busy: busy, working: working,
     open: openModal, close: closeModal, reduced: reduced, version: '0.4.0', docs: DOCS, motion: motion, empty: empty, skeleton: skeleton, helpSelect: helpSelect, infoBtn: infoBtn,
-    setMotion: function (m) { forcedMotion = m === 'reduce' ? true : m === 'full' ? false : null; doc.documentElement.setAttribute('data-vs-motion', m || 'system'); }
+    setMotion: function (m) { motionMode = m || 'system'; forcedMotion = m === 'reduce' ? true : m === 'full' ? false : null; applyMotion(); }
   };
 })();

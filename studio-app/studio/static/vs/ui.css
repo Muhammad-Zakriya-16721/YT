@@ -26,16 +26,16 @@
   --vs-ease-io:cubic-bezier(.4,0,.2,1);          /* moves between two on-screen states */
   --vs-spring:cubic-bezier(.34,1.56,.64,1);      /* small overshoot: switch knob, check, press release only */
   /* motion: durations */
-  --vs-d-press:90ms; --vs-d-1:140ms; --vs-d-2:200ms; --vs-d-3:300ms; --vs-d-4:480ms; --vs-d-exit:130ms;
+  --vs-d-press:90ms; --vs-d-1:140ms; --vs-d-2:200ms; --vs-d-3:300ms; --vs-d-4:480ms; --vs-d-exit:130ms; --vs-d-spring:220ms;
   /* motion: distances (zeroed under reduced motion) */
   --vs-shift:6px; --vs-pop-scale:.96;
   --vs-focus:2px solid var(--vs-clay);
 }
 /* the person can override the system setting (Settings > Motion): same values as the media query below, or the full-motion defaults */
-:root[data-vs-motion="reduce"]{ --vs-shift:0px; --vs-pop-scale:1; --vs-d-press:1ms; --vs-d-1:80ms; --vs-d-2:100ms; --vs-d-3:100ms; --vs-d-4:100ms; --vs-d-exit:80ms }
-:root[data-vs-motion="full"]{ --vs-shift:6px; --vs-pop-scale:.96; --vs-d-press:90ms; --vs-d-1:140ms; --vs-d-2:200ms; --vs-d-3:300ms; --vs-d-4:480ms; --vs-d-exit:130ms }
+:root[data-vs-motion="reduce"]{ --vs-shift:0px; --vs-pop-scale:1; --vs-d-press:1ms; --vs-d-1:80ms; --vs-d-2:100ms; --vs-d-3:100ms; --vs-d-4:100ms; --vs-d-exit:80ms; --vs-d-spring:1ms }
+:root[data-vs-motion="full"]{ --vs-shift:6px; --vs-pop-scale:.96; --vs-d-press:90ms; --vs-d-1:140ms; --vs-d-2:200ms; --vs-d-3:300ms; --vs-d-4:480ms; --vs-d-exit:130ms; --vs-d-spring:220ms }
 @media (prefers-reduced-motion:reduce){
-  :root{ --vs-shift:0px; --vs-pop-scale:1; --vs-d-press:1ms; --vs-d-1:80ms; --vs-d-2:100ms; --vs-d-3:100ms; --vs-d-4:100ms; --vs-d-exit:80ms }
+  :root{ --vs-shift:0px; --vs-pop-scale:1; --vs-d-press:1ms; --vs-d-1:80ms; --vs-d-2:100ms; --vs-d-3:100ms; --vs-d-4:100ms; --vs-d-exit:80ms; --vs-d-spring:1ms }
 }
 
 /* scope reset: only our own elements */
@@ -52,7 +52,7 @@
 .vs-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--vs-s2);height:32px;padding:0 14px;
   border:1px solid var(--vs-line2);border-radius:var(--vs-r3);background:transparent;color:var(--vs-text);
   font:500 13px/1 var(--vs-ui);white-space:nowrap;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
-  transition:transform 220ms var(--vs-spring),background-color var(--vs-d-1),border-color var(--vs-d-1),color var(--vs-d-1)}
+  transition:transform var(--vs-d-spring) var(--vs-spring),background-color var(--vs-d-1),border-color var(--vs-d-1),color var(--vs-d-1)}
 .vs-btn:is(:active,.is-press):not(:disabled){transform:scale(.965);transition-duration:var(--vs-d-press),var(--vs-d-1),var(--vs-d-1),var(--vs-d-1);transition-timing-function:var(--vs-ease-out)}
 .vs-btn--sm{height:26px;padding:0 10px;font-size:12px}
 .vs-btn--primary{background:var(--vs-clay);border-color:var(--vs-clay);color:var(--vs-clay-ink);font-weight:600;overflow:hidden;isolation:isolate}
@@ -76,7 +76,7 @@
 .vs-btn--primary[aria-busy="true"]{--vs-spin:var(--vs-clay-ink)}
 
 .vs-ibtn{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--vs-r3);background:transparent;color:var(--vs-mute);cursor:pointer;
-  transition:transform 220ms var(--vs-spring),background-color var(--vs-d-1),color var(--vs-d-1),border-color var(--vs-d-1)}
+  transition:transform var(--vs-d-spring) var(--vs-spring),background-color var(--vs-d-1),color var(--vs-d-1),border-color var(--vs-d-1)}
 .vs-ibtn--sm{width:26px;height:26px}
 .vs-ibtn--solid{background:var(--vs-text);color:#171614;border-radius:50%;width:40px;height:40px}
 .vs-ibtn--outline{border-color:var(--vs-line2)}

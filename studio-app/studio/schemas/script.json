@@ -1,0 +1,53 @@
+{
+ "$id": "script",
+ "title": "Script settings",
+ "x-owner": "Script",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-task": "Write the Script step settings for Voice Studio. Return only JSON.",
+ "x-doc": "script-settings",
+ "x-intro": "How the Script step helps you write: when it suggests paragraph splits, what Start process does on its own, and which hints it shows. Saved for every video.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "split_max_words": {
+   "type": "integer",
+   "minimum": 40,
+   "maximum": 400,
+   "default": 120,
+   "x-label": "Long paragraph limit",
+   "x-group": "Splitting",
+   "x-help": "A paragraph with more words than this is offered to Split long paragraphs. Splits are only suggested, at sentence ends, and you confirm each one.",
+   "description": "A paragraph with more words than this is offered to Split long paragraphs. Splits are only suggested, at sentence ends, and you confirm each one.",
+   "x-widget": "slider",
+   "x-unit": "words",
+   "x-example": "120"
+  },
+  "clean_on_start": {
+   "type": "boolean",
+   "default": true,
+   "x-label": "Clean when starting",
+   "x-group": "Start process",
+   "x-help": "Start process first normalises smart quotes, odd spaces and zero-width characters, the same as the Clean quotes and spaces button. On by default, as it was before.",
+   "description": "Start process first normalises smart quotes, odd spaces and zero-width characters, the same as the Clean quotes and spaces button. On by default, as it was before."
+  },
+  "split_on_start": {
+   "type": "boolean",
+   "default": false,
+   "x-label": "Offer splits when starting",
+   "x-group": "Start process",
+   "x-help": "When a paragraph is longer than the limit, Start process stops once and shows the suggested splits. Nothing is cut without your confirmation. Off by default.",
+   "description": "When a paragraph is longer than the limit, Start process stops once and shows the suggested splits. Nothing is cut without your confirmation. Off by default."
+  },
+  "show_hints": {
+   "type": "boolean",
+   "default": true,
+   "x-label": "Show writing hints",
+   "x-group": "Hints",
+   "x-help": "Gentle notes under the editor about characters the voice may stumble on, paragraphs longer than one voice chunk and double spaces. They never block anything.",
+   "description": "Gentle notes under the editor about characters the voice may stumble on, paragraphs longer than one voice chunk and double spaces. They never block anything."
+  }
+ }
+}

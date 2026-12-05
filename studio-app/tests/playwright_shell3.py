@@ -66,11 +66,13 @@ def ready(pg, url=URL):
 
 
 def create_ui(pg, title, text):
-    if not pg.evaluate("document.querySelector('#sp-ch').dataset.value"):                       # no channel chosen yet: pick the first existing one, else make 'History'
-        pg.locator("#sp-ch .vs-select__btn").focus(); pg.keyboard.press("Enter"); time.sleep(0.3); pg.keyboard.press("ArrowDown"); pg.keyboard.press("Enter"); time.sleep(0.4)
-    if not pg.evaluate("document.querySelector('#sp-ch').dataset.value"): raise AssertionError("no channel selectable")
-    if pg.evaluate("document.querySelector('#sp-ch').dataset.value") == "__new": pg.locator("#sp-chnew-in").fill("History")
-    pg.locator("#sp-ti").fill(title); pg.locator("#sp-script textarea").fill(text); time.sleep(0.8)
+    """Fills the v3 Script step page (session 4: it replaced the old create form): text, title, first existing channel or a new 'History'."""
+    pg.wait_for_selector("#ss-ta"); pg.fill("#ss-title", title); pg.fill("#ss-ta", text); time.sleep(0.5)
+    have = [h for h in pg.evaluate("[...document.querySelectorAll('#ss-ch [role=option]')].map(o => o.dataset.value)") if h != "__new"]
+    val = have[0] if have else "__new"
+    pg.click("#ss-ch .vs-select__btn"); time.sleep(0.35); pg.locator(f'[role=option][data-value="{val}"]:visible').first.click(); time.sleep(0.4)
+    if val == "__new": pg.fill("#ss-chnew-in", "History")
+    time.sleep(0.6)
 
 
 def view(pg): return pg.evaluate("Studio.view()")
@@ -168,7 +170,7 @@ with sync_playwright() as pw:
     S_title_before = S.project["title"]
     go(pg, "home"); pg.click("#plus-btn"); time.sleep(0.4); pg.click("#mi-video"); time.sleep(1.5)
     check("Home -> New video opens a BLANK flow (the old 'opened Demo 2' bug)", S.dir is None and view(pg) == {"page": "video", "step": "script"}, f"{S.dir} {view(pg)}")
-    check("blank Script step: create form, empty text, row 2 says New video + draft", vis(pg, "#sp-create") and pg.evaluate("document.querySelector('#sp-script textarea').value") == "" and pg.evaluate("document.querySelector('#vt-t').textContent") == "New video" and vis(pg, "#vt-draft"))
+    check("blank Script step: v3 Script page, empty text, row 2 says New video + draft", vis(pg, "#ss-ta") and pg.evaluate("document.querySelector('#ss-ta').value") == "" and pg.evaluate("document.querySelector('#vt-t').textContent") == "New video" and vis(pg, "#vt-draft"))
     check("blank video: every later step is locked, hint bar shows the Script hint", pg.evaluate("[...document.querySelectorAll('#steps .s')].filter(e => /opens a preview/.test(e.getAttribute('aria-label'))).length") == 7 and "Paste the script" in pg.evaluate("document.querySelector('#hint-t').textContent"))
     check("blank: footer primary is Start process", pg.evaluate("document.querySelector('#ft-next-l').textContent") == "Start process")
     shot3(pg, "script_blank")
@@ -227,7 +229,7 @@ with sync_playwright() as pw:
             r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
             check(f"R1 {nm} @{w}: page never scrolls (page {r['page']}, x {r['pageX']}), no stray scrollers {r['bad']}", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"])
             check(f"R6 {nm} @{w}: row gutters equal (L {g['l']:.0f} / R {g['r']:.0f})", abs(g["l"] - g["r"]) <= 2)
-            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .pg > *, #vs-layer .hp > *, #vs-layer .lbs, #vs-layer .sts';
+            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .pg > *, #vs-layer .hp > *, #vs-layer .ss-body, #vs-layer .lbs, #vs-layer .sts';
               const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 40, sp = [...document.querySelectorAll('.sp-os > .sp-rail, .sp-os > .sp-main, .sp-os > .sp-panel')].filter(vis);
               const els = (sp.length && document.body.dataset.page === 'video' && ['script', 'voice'].includes(document.body.dataset.step)) ? sp : [...document.querySelectorAll(sel)].filter(vis);
               return {l: Math.min(...els.map(e => e.getBoundingClientRect().left)), r: vw - Math.max(...els.map(e => e.getBoundingClientRect().right)), n: els.length}; }""")
@@ -263,7 +265,7 @@ with sync_playwright() as pw:
     # R12 sizes, focus ring, tab order
     small = pg.evaluate("[...document.querySelectorAll('#vs-shell button, #vs-foot button')].filter(e => e.getClientRects().length && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 24).map(e => e.id || e.className)"); check("R12 targets >= 24 px in the frame", not small, str(small) + str(pg.evaluate("[...document.querySelectorAll('#vs-shell button, #vs-foot button')].filter(e => e.getClientRects().length).map(e => [e.id, Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]).slice(0, 14)")))
     ibtn = pg.evaluate("[...document.querySelectorAll('#vs-shell .vs-ibtn')].filter(e => e.getClientRects().length && Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < 32).map(e => e.id)"); check("R12 icon buttons are 32 px", not ibtn, str(ibtn))
-    pg.evaluate("document.activeElement && document.activeElement.blur(); document.body.focus()"); order = []
+    pg.mouse.click(2, 2); pg.evaluate("document.activeElement && document.activeElement.blur(); document.body.focus()"); order = []
     for _ in range(14):
         pg.keyboard.press("Tab"); order.append(pg.evaluate("(() => { const a = document.activeElement; const cs = getComputedStyle(a); return [a.id || a.className.toString().slice(0, 18), cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 || cs.boxShadow !== 'none']; })()"))
     ids = [o[0] for o in order]
@@ -325,7 +327,7 @@ with sync_playwright() as pw:
     for nm, js, sl in [("step row", "0", "#step-i"), ("footer", "0", "#ft-i"), ("connection chip", "document.querySelector('#chip').click()", "#cp [data-vs-info]"), ("+ menu", "document.querySelector('#plus-btn').click()", "#plus-pop [data-vs-info]"), ("switcher", "document.querySelector('#sw-btn').click()", ".sw-search [data-vs-info]"), ("palette", "Studio.openPalette()", "#st-pal [data-vs-info]"), ("Voice: heard back", "0", ".sp-sec [data-vs-info]"), ("Voice: paragraphs", "0", ".sp-rail__head [data-vs-info]")]:
         info_check(nm, js, sl)
         pg.evaluate("document.querySelectorAll('.vs-modal:not([hidden]) [data-vs-close]').forEach(b => b.click()); const p = document.querySelector('.vs-pop[data-open]'); if (p) { const t = document.querySelector('[data-vs-popover=\\''+p.id+'\\']'); t && t.click(); }"); pg.keyboard.press("Escape"); time.sleep(0.3)
-    go(pg, "video", "script"); info_check("Script: script text", "document.querySelector('body').click()", ".sp-sec [data-vs-info], .sp-rail__head [data-vs-info]")
+    go(pg, "video", "script"); time.sleep(1.0); info_check("Script: step header (session 4 page)", "document.querySelector('body').click()", "#ss-eye .vs-info-btn")
     go(pg, "home"); info_check("Home: card", "0", "#hp-root [data-vs-info]")   # UPDATED in session 3: the legacy #home-main was replaced by #hp-root
     go(pg, "video", "voice")
     for w_ in (1100, 1440, 1920):
@@ -403,8 +405,8 @@ with sync_playwright() as pw:
     check("empty studio: Home shows the first-run guide, no row 2, no footer", view(pg)["page"] == "home" and vis(pg, "#vs-layer") and "Make your first video" in pg.evaluate("document.querySelector('#vs-layer').innerText") and not vis(pg, "#row2") and not vis(pg, "#vs-foot"))
     # UPDATED in session 3 (user rule: NO time estimates anywhere): the guide lists the 8 steps without minutes
     check("first run lists the 8 steps, no time estimates", pg.evaluate("document.querySelectorAll('#vs-layer .fr li').length") == 8 and not re.search(r"\d+\s*min", pg.evaluate("document.querySelector('#vs-layer .fr').innerText")))
-    demo_b = pg.evaluate("(() => { const b = document.querySelector('#fr-demo'); return {dis: b.disabled, why: document.getElementById(b.getAttribute('aria-describedby')).innerText}; })()")
-    check("demo-script button is DISABLED with the reason 'available after the Script step is built'", demo_b["dis"] and "after the Script step is built" in demo_b["why"], str(demo_b))
+    demo_b = pg.evaluate("(() => { const b = document.querySelector('#fr-demo'); return {dis: b.disabled, why: !!document.getElementById('fr-demo-why')}; })()")
+    check("demo-script button is ENABLED and has no 'not built' reason left (session 4 wired it; the click itself is tested in playwright_script_step.py)", not demo_b["dis"] and not demo_b["why"], str(demo_b))
     check("readiness: server connected, no voice yet, picture search on hold (no Wikimedia contact asked)", all(x in pg.evaluate("document.querySelector('#vs-layer .frs').innerText") for x in ("Server connected", "No voice yet", "Picture search", "On hold")) and "Wikimedia" not in pg.evaluate("document.querySelector('#vs-layer').innerText"))
     for w in (1100, 1440, 1920):
         pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.6); r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
