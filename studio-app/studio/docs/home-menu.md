@@ -1,2 +1,6 @@
 title: Row menu
-The three dots on a row open a menu: Open at step (locked steps are listed but disabled, with the reason), Open video home, and Archive video. Archive arrives with the Storage session and is disabled until then.
+Open the video at a step, or open Video home.
+
+- **Archive video** checks every file on Drive, then frees the disk. Refused while a job runs or the video is open.
+- **Duplicate as blank script** copies the text, voice and look, not the audio, pictures or renders.
+- **Delete** keeps the video 30 days in Recently deleted; an Undo appears for 8 seconds.

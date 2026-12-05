@@ -1,6 +1,6 @@
 """App header backend (no Gradio): project list/open, session info, paste any section, AI instructions, saved time. One act() with a single JSON argument."""
 import hashlib, json, os, time
-from . import home_api, inspector_api, spec, steps as steps_mod, store, voices
+from . import home_api, inspector_api, spec, steps as steps_mod, storage_api, store, voices
 
 
 def _saved(S):
@@ -41,7 +41,7 @@ def poll(S, root):
     busy = bool(S.dir and (S.engine.state in ("running", "pausing") or (S.render_state or {}).get("state") == "running"))
     out = {"open": bool(S.dir), "current": cur, "title": (S.project or {}).get("title") if S.dir else None, "busy": busy, "saved": _saved(S), "steps": d,
            "render": _render_snap(S), "search": _search_snap(S), "engine": (S.engine.state if S.dir else "idle"),
-           "drive": (S.engine.snapshot()["sync"] if S.dir else None)}
+           "drive": (S.engine.snapshot()["sync"] if S.dir else None), "storage": storage_api.poll_part(S, root)}
     out["sig"] = hashlib.sha1(json.dumps(out, sort_keys=True, default=str).encode()).hexdigest()[:12]
     return out
 
@@ -51,12 +51,20 @@ def projects(S, root):
     cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir and S.project else None
     rows = []
     for p in home_api.list_projects(root):
+        if p.get("storage") in ("drive", "restoring", "damaged"):
+            r = home_api.archived_row(p)
+            rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "step": r["step"], "state": "idle", "issues": r["issues"], "done_n": r["done_n"],
+                         "label": "On Drive only" if p["storage"] == "drive" else "Restoring", "running": False, "current": False, "approx": False, "storage": p["storage"]})
+            continue
         if p.get("broken") or p.get("missing"):
             rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "step": "script", "state": "attn", "issues": 1, "label": "No project file" if p.get("missing") else "Unreadable", "running": False, "current": False})
             continue
         d_ = os.path.join(root, "channels", p["id"])
-        f = steps_mod.facts_open(S) if p["id"] == cur else steps_mod.facts_disk(d_)
-        d = steps_mod.derive(f)
+        if p["id"] == cur:
+            f = steps_mod.facts_open(S); d = steps_mod.derive(f)
+        else:
+            d, ap = home_api._derived_closed(root, d_)                     # ONE derivation with Home (the exact one), not the file-only estimate
+            f = {"approx": ap}
         st = next(x for x in d["steps"] if x["key"] == d["current"])
         busy = bool(p["id"] == cur and S.engine is not None and (S.engine.state in ("running", "pausing") or (S.render_state or {}).get("state") == "running"))
         rows.append({"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "step": d["current"], "state": st["state"], "issues": d["issues"], "done_n": d["done_n"],
@@ -75,8 +83,8 @@ def _rows(S):
     return rows, i
 
 
-PREF_DEFAULTS = {"motion": "system", "text_size": "M", "density": "comfortable", "quiet": False, "listen_speed": 1, "chime": False, "leave_warn": True}
-PREF_ALLOWED = {"motion": ("system", "reduce", "full"), "text_size": ("S", "M", "L"), "density": ("comfortable", "compact"), "quiet": (True, False), "listen_speed": (0.75, 1, 1.25, 1.5, 2), "chime": (True, False), "leave_warn": (True, False)}
+PREF_DEFAULTS = {"show_archived": True, "motion": "system", "text_size": "M", "density": "comfortable", "quiet": False, "listen_speed": 1, "chime": False, "leave_warn": True}
+PREF_ALLOWED = {"show_archived": (True, False), "motion": ("system", "reduce", "full"), "text_size": ("S", "M", "L"), "density": ("comfortable", "compact"), "quiet": (True, False), "listen_speed": (0.75, 1, 1.25, 1.5, 2), "chime": (True, False), "leave_warn": (True, False)}
 
 
 def _prefs_path(S):
@@ -116,6 +124,8 @@ def act(S, root, a):
     try:
         if isinstance(op, str) and op.startswith("insp_"):
             return inspector_api.act(S, root, a)
+        if isinstance(op, str) and op.startswith("sto_"):
+            return storage_api.act(S, root, a)
         if isinstance(op, str) and op.startswith(("lib_", "set_", "backup_")):
             from . import library_api
             return library_api.act(S, root, a)

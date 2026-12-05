@@ -1,0 +1,93 @@
+/* Storage session (v3-19). Kit tokens only; transform/opacity motion; reduced motion honoured. */
+.stdlg{max-width:560px;width:calc(100vw - 32px)}
+.stdlg h3{font:500 20px var(--vs-serif);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.stdlg p{margin:0 0 12px;color:var(--vs-mute);font:13.5px/1.5 var(--vs-ui)}
+.stdlg .vs-btn[hidden],.sto-idle .vs-btn[hidden]{display:none}
+.stdlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.stdlg .msg{color:var(--vs-bad);font:13px/1.45 var(--vs-ui);margin:8px 0 0}
+.stdlg .stl{display:flex;justify-content:space-between;gap:12px;margin:8px 0 4px;font:12.5px var(--vs-mono);color:var(--vs-mute)}
+.stdlg .stl #sto-rest-f{color:var(--vs-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.stdlg .vs-working{margin:6px 0}
+.trl{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:6px;max-height:320px;overflow:auto}
+.trl li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--vs-line);border-radius:8px}
+.trl li>span{flex:1;min-width:0}.trl small{display:block;color:var(--vs-faint);font:12px var(--vs-ui)}
+/* idle card: calm, bottom-left, never a modal */
+.sto-idle{position:fixed;right:16px;bottom:16px;z-index:60;width:min(360px,calc(100vw - 32px));background:var(--vs-panel,#241f1b);border:1px solid var(--vs-line3,rgba(255,244,228,.2));border-radius:12px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:grid;gap:8px;animation:sto-in .22s var(--vs-ease-out,ease-out)}
+.sto-idle[data-out]{animation:sto-out .2s var(--vs-ease-io,ease-in) forwards}
+.sto-idle .hd{display:flex;align-items:center;gap:8px}.sto-idle .hd b{flex:1;font:500 14px var(--vs-ui);min-width:0}
+.sto-idle .mo{font:12px var(--vs-mono);color:var(--vs-faint)}
+.sto-idle p{margin:0;color:var(--vs-mute);font:13px/1.45 var(--vs-ui)}
+.sto-idle .acts{display:flex;gap:6px;flex-wrap:wrap}.sto-idle .msg{color:var(--vs-bad);font:12.5px var(--vs-ui);margin:0}
+@keyframes sto-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes sto-out{to{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.sto-idle,.sto-idle[data-out]{animation:none}}
+/* settings card */
+.stk{display:grid;gap:14px;max-width:980px}
+.stk .stt{width:100%;border-collapse:collapse;font:13px var(--vs-ui)}
+.stk .stt th{text-align:left;font:500 11px var(--vs-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--vs-faint);padding:8px 12px;border-bottom:1px solid var(--vs-line)}
+.stk .stt td{padding:8px 12px;border-bottom:1px solid var(--vs-line);vertical-align:middle}.stk .stt tr:last-child td{border-bottom:0}
+.stk .stt td small{display:block;color:var(--vs-faint);font:12px var(--vs-ui)}.stk .stt tbody tr{transition:background-color var(--vs-d-1,.12s)}.stk .stt tbody tr:hover{background:rgba(255,244,228,.03)}
+.stk .hd2{align-items:center}.stk .ctl{display:flex;gap:10px;align-items:center}
+.stk .stn{width:96px;margin:0}.stk .stn .vs-field__ctl{padding-right:34px}
+.stk .dk .tx{display:grid;gap:6px;width:100%}
+.stk .evl{list-style:none;margin:0;padding:0 12px 10px;display:grid;gap:4px;font:13px var(--vs-ui);color:var(--vs-mute)}
+.stk .evl li{padding:4px 0;border-top:1px solid var(--vs-line)}.stk .evl li[data-tone=bad]{color:var(--vs-bad)}
+.stk .vs-btn[aria-disabled=true]{cursor:not-allowed}
+/* Home */
+.hp-sa{display:inline-flex;align-items:center;gap:8px;font:13px var(--vs-ui);color:var(--vs-mute);cursor:pointer}
+.hp-bulk{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--vs-line3);border-radius:10px;animation:sto-in .18s var(--vs-ease-out,ease-out)}
+.hp-bulk b{flex:1;font:500 13px var(--vs-ui)}
+.hp-row.arch .t b{color:var(--vs-mute)}
+.hp-ck{margin-right:6px;align-self:center}
+@media (prefers-reduced-motion:reduce){.hp-bulk{animation:none}}
+/* Files panel */
+.sf-l{display:grid;gap:2px;margin:6px 0}
+.sf-r{display:grid;grid-template-columns:minmax(0,1fr) auto 24px 28px 28px;gap:6px;align-items:center;padding:3px 0;font:12.5px var(--vs-mono)}
+.sf-r .sf-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--vs-text)}.sf-r .sf-s{color:var(--vs-faint)}
+.sf-r.gone{grid-template-columns:auto minmax(0,1fr);opacity:.85;align-items:start}.sf-r.gone .sf-s{font:12px/1.35 var(--vs-ui);text-align:right;white-space:normal}.sf-r.gone .sf-n{color:var(--vs-faint);overflow:visible}
+.sf-r .sf-t{display:inline-grid;place-items:center;color:var(--vs-faint)}.sf-r .sf-t.ok{color:var(--vs-ok)}.sf-r .sf-t.warn{color:var(--vs-warn)}
+.sf-x{display:grid;gap:8px;margin-top:8px}.sf-o{display:flex;flex-wrap:wrap;gap:10px}
+#vh-files .note{margin:6px 0 0;min-height:1.2em}
+/* Home select mode: one extra leading column, the checkbox sits above the row's click overlay */
+.hp-row.sm{grid-template-columns:26px minmax(0,1fr) 150px 124px 124px 92px 32px}
+@media (max-width:1250px){.hp-row.sm{grid-template-columns:26px minmax(0,1fr) 150px 124px 124px 32px}}
+.hp-row .hp-ck{position:relative;z-index:2;margin:0}
+.hp .tools>.hp-sa,.hp .tools>.vs-btn{margin-bottom:2px}
+
+.sto-idle{width:min(380px,calc(100vw - 32px))}
+.stdlg .vs-working[hidden]{display:none}
+.hp-lh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.hp-lh .vs-cap{margin-bottom:0}
+.hp-lt{display:flex;align-items:center;gap:10px}
+/* v3-19 fixes after MAIN verification */
+.saved #chip-t{max-width:168px;overflow:hidden;text-overflow:ellipsis}                 /* the Drive count never pushes the header actions out of the row */
+.hp .cont h2,.hp-row .t b,.hp h1{overflow-wrap:anywhere}                                 /* a long folder name of an unreadable video wraps instead of overflowing */
+.sf-r{align-items:start}
+.sf-r .sf-n{overflow:visible;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}   /* tail of the name stays visible: p01 / p02 / p03 are different at every width */
+.sf-r.gone{grid-template-columns:1fr;gap:1px;opacity:.85}
+.sf-r.gone .sf-s{text-align:left;font:12px/1.35 var(--vs-ui);color:var(--vs-faint)}
+.sf-o{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 12px}
+.hp-row.del{grid-template-columns:minmax(0,1fr) auto auto}
+.stdlg .vs-progress[data-tone=bad] .vs-progress__fill{background:var(--vs-bad)}
+.saved .pd{font:600 10.5px var(--vs-mono);color:var(--vs-warn);border:1px solid color-mix(in srgb,var(--vs-warn) 45%,transparent);border-radius:9px;padding:0 5px;line-height:15px;flex:none}
+.saved .pd::before{content:'';display:inline-block;width:0;height:0}
+/* purge of the only copy (round 3) */
+.trl li.pg{display:block;padding:10px 12px}
+.pg .pgb{display:grid;gap:8px}.pg p{margin:0;color:var(--vs-mute);font:13px/1.45 var(--vs-ui)}
+.pg .oc{border:1px solid var(--vs-bad);border-radius:8px;padding:10px 12px;color:var(--vs-text);font:13px/1.5 var(--vs-ui);background:repeating-linear-gradient(135deg,rgba(214,90,74,.14) 0 4px,transparent 4 8px);overflow-wrap:anywhere}
+.pg .oc b{color:var(--vs-bad)}.pg .oc code{display:block;font:12px var(--vs-mono);color:var(--vs-mute);margin-top:3px;overflow-wrap:anywhere}
+.pg .ovr{border-top:1px solid var(--vs-line);padding-top:8px}.pg .ovr summary{cursor:pointer;color:var(--vs-mute);font:13px var(--vs-ui);padding:4px 0}
+.pg .ovr .vs-field{margin-top:10px}
+.pg .vs-btn--danger{background:var(--vs-bad);color:#fff;border-color:var(--vs-bad)}.pg .vs-btn--danger[aria-disabled=true]{opacity:1;background:transparent;color:var(--vs-faint);border-color:var(--vs-line3)}
+/* names never push a card or dialog wider (round 3) */
+.stk,.stk .card2,.stdlg{min-width:0}
+.stk .stt td,.stk .stt td b,.stk .stt td small,.stdlg b,.stdlg small,.stk .card2 .tx{overflow-wrap:anywhere}
+.stk .stt td.vs-num{white-space:nowrap}
+.stk .stt td:first-child{max-width:320px}
+.sf-o{grid-template-columns:1fr}
+.saved #chip-t{display:inline-block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.saved #chip-t{max-width:84px}
+@media (min-width:1700px){.saved #chip-t{max-width:240px}}
+.trl:has(.pg){max-height:none;overflow:visible}
+.sf-r .sf-t.size{color:var(--vs-mute)}
+.sf-n{white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}
+body[data-idle] #vs-layer{padding-bottom:var(--idle-h,0px)}
+.trl{display:flex;flex-direction:column;gap:6px}.trl>li{flex:none}
