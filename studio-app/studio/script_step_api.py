@@ -28,6 +28,11 @@ class Bad(Exception):
     """A sentence for the person (shown inline)."""
 
 
+class Conflict(Exception):
+    def __init__(self, draft):
+        self.draft = draft
+
+
 # ---------------------------------------------------------------- draft
 def draft_path(root):
     return os.path.join(root, "drafts", DRAFT_FILE)
@@ -58,6 +63,10 @@ def draft_put(root, a):
     except (TypeError, ValueError):
         n = 1
     aspect = a.get("aspect") if a.get("aspect") in ("16:9", "9:16") else "16:9"
+    cur = draft_get(root)
+    base = a.get("base_ts")
+    if cur and not a.get("force") and isinstance(base, (int, float)) and cur.get("saved_ts", 0) > base + 0.001 and cur.get("text") != text:
+        raise Conflict(cur)                                          # another tab wrote a newer draft since this tab last read or wrote it: never overwrite it unseen
     d = {"schema": 1, "text": text, "title": _str(a, "title"), "channel": _str(a, "channel", 80), "number": max(1, min(999, n)), "aspect": aspect, "voice": _str(a, "voice", 120),
          "look": _str(a, "look", 80), "saved_at": time.strftime("%H:%M"), "saved_ts": time.time()}
     try:
@@ -65,6 +74,41 @@ def draft_put(root, a):
     except OSError as e:
         raise Bad(f"{e.strerror or 'disk error'}")
     return d["saved_at"], d["saved_ts"]
+
+
+def draft_stash(root):
+    """New video on top of a non-empty draft: the draft is kept as drafts/script_draft.<time>.json (newest 5 kept) so nothing typed is ever lost silently. -> the stashed draft or None."""
+    cur = draft_get(root)
+    if not cur or not cur["text"].strip():
+        return None
+    name = f"script_draft.{int(time.time() * 1000)}.json"
+    try:
+        os.replace(draft_path(root), os.path.join(root, "drafts", name))
+    except OSError as e:
+        raise Bad(e.strerror or "disk error")
+    old = sorted(f for f in os.listdir(os.path.join(root, "drafts")) if re.fullmatch(r"script_draft\.\d+\.json", f))
+    for f in old[:-5]:
+        try:
+            os.unlink(os.path.join(root, "drafts", f))
+        except OSError:
+            pass
+    return cur
+
+
+def stash_latest(root):
+    try:
+        names = sorted(f for f in os.listdir(os.path.join(root, "drafts")) if re.fullmatch(r"script_draft\.\d+\.json", f))
+    except OSError:
+        return None
+    for n in reversed(names):
+        try:
+            with open(os.path.join(root, "drafts", n), encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, dict) and isinstance(d.get("text"), str):
+                return d
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def draft_clear(root):
@@ -327,8 +371,13 @@ def act(S, root, a):
         if op == "draft_put":
             if S.dir:
                 raise Bad("A video is open: its text is saved in the video, not as a draft.")
-            at, ts = draft_put(root, a)
+            try:
+                at, ts = draft_put(root, a)
+            except Conflict as c:
+                return {"ok": False, "conflict": True, "draft": c.draft, "error": "This draft was changed in another tab."}
             return {"ok": True, "saved_at": at, "saved_ts": ts}
+        if op == "draft_stash":
+            return {"ok": True, "stash": draft_stash(root)}
         if op == "draft_clear":
             draft_clear(root)
             return {"ok": True}
