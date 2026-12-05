@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import wave
 
@@ -185,42 +186,133 @@ def scan_resume(project, project_dir):
     return done
 
 
-class SyncQueue:
-    """Copies files from `local_root` to `remote_root` (Drive) one at a time; failures stay queued."""
+PENDING_FILE = ".sync_pending.json"                              # inside the local video folder; never copied to Drive, never listed in a manifest
 
-    def __init__(self, local_root, remote_root, copy=shutil.copy2):
+
+class SyncQueue:
+    """Copies files from `local_root` to `remote_root` (Drive) one at a time; failures stay queued.
+    The pending list is also written to `<local_root>/.sync_pending.json` (atomic), so it survives a restart of the app (storage session)."""
+
+    def __init__(self, local_root, remote_root, copy=shutil.copy2, persist=True, on_idle=None, guard=None, skip=None):
         self.local, self.remote, self._copy = local_root, remote_root, copy
+        self.guard, self.skip = guard, skip                           # guard() -> None when Drive may be written, else a reason; skip(rel) -> True for files that must not be copied (an archived stub's manifest)
+        self._lk, self._ver = threading.RLock(), {}                   # one lock for the pending list (request threads enqueue, the hub thread copies); a version per file catches 'changed while copying'
         self.pending, self.failed, self.done, self.skipped = [], {}, [], []
         self.last_error = None
+        self.persist = persist
+        self.on_idle = on_idle                                          # called (local_root) once when everything queued is copied: the manifest writer
+        self._dirty = False
+        if persist:
+            self._load_pending()
+
+    # ---- durable pending list
+    def _pending_path(self):
+        return os.path.join(self.local, PENDING_FILE)
+
+    def _load_pending(self):
+        try:
+            with open(self._pending_path(), encoding="utf-8") as f:
+                d = json.load(f)
+            for rel in d.get("pending", []) if isinstance(d, dict) else []:
+                try:
+                    safe_join(self.local, rel)
+                except (ValueError, TypeError):
+                    continue                                            # a tampered entry is dropped, never copied
+                if rel not in self.pending:
+                    self.pending.append(rel)
+        except (OSError, ValueError):
+            pass                                                        # no file or a damaged one: start empty; compare_with_remote() re-finds differences
+
+    def _save_pending(self):
+        if not self.persist or not os.path.isdir(self.local):
+            return
+        try:
+            if self.pending:
+                atomic_write_json(self._pending_path(), {"schema": 1, "pending": list(self.pending)})
+            elif os.path.exists(self._pending_path()):
+                os.unlink(self._pending_path())
+        except OSError:
+            pass                                                        # a full disk must not stop generation; the in-memory list still works
+
+    def compare_with_remote(self, files=None):
+        """Re-queue every local file that is missing on Drive or differs in size (after a restart or a reconnect). `files` = relative paths to check (default: all
+        real files in the folder). Returns the list queued."""
+        queued = []
+        rels = files if files is not None else [r for r in _walk_rel(self.local) if not r.startswith(".")]
+        for rel in rels:
+            if os.path.basename(rel).startswith(".") or rel == PENDING_FILE:
+                continue
+            src, dst = safe_join(self.local, rel), os.path.join(self.remote, rel)
+            if not os.path.isfile(src):
+                continue
+            try:
+                same = os.path.isfile(dst) and os.path.getsize(dst) == os.path.getsize(src)
+            except OSError:
+                same = False
+            if not same and rel not in self.pending:
+                self.pending.append(rel)
+                queued.append(rel)
+        if queued:
+            self._save_pending()
+        return queued
 
     def enqueue(self, rel):
         safe_join(self.local, rel)
-        if rel not in self.pending and rel not in self.done:
-            self.pending.append(rel)
-        elif rel in self.done:                                   # changed again after being copied
-            self.done.remove(rel)
-            self.pending.append(rel)
+        with self._lk:
+            self._ver[rel] = self._ver.get(rel, 0) + 1                   # every enqueue is a new version: a copy that started earlier does not count as done
+            if rel not in self.pending and rel not in self.done:
+                self.pending.append(rel)
+            elif rel in self.done:                                   # changed again after being copied
+                self.done.remove(rel)
+                self.pending.append(rel)
+            if rel != "manifest.json":
+                self._dirty = True                                   # the manifest is rewritten when the queue drains
+            self._save_pending()
 
     def run_once(self, max_files=None):
         n = 0
+        if self.pending and self.guard:
+            why = self.guard()
+            if why:
+                self.last_error = why                                    # Drive is not there: nothing is copied, nothing is dropped, the files stay queued
+                return 0
         for rel in list(self.pending):
             if max_files is not None and n >= max_files:
                 break
             src, dst = safe_join(self.local, rel), os.path.join(self.remote, rel)
+            if self.skip and self.skip(rel):
+                with self._lk:
+                    self.pending.remove(rel) if rel in self.pending else None
+                    self.skipped.append(rel)
+                continue
             if not os.path.exists(src):                                  # deleted or replaced since it was queued: nothing to copy, do not retry forever
-                self.pending.remove(rel)
-                self.skipped.append(rel)
+                with self._lk:
+                    self.pending.remove(rel) if rel in self.pending else None
+                    self.skipped.append(rel)
                 continue
             tmp = os.path.join(os.path.dirname(dst), ".tmp_" + os.path.basename(dst))
+            with self._lk:
+                ver = self._ver.get(rel, 0)
             try:
+                s0 = os.stat(src)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 self._copy(src, tmp)                                     # copy beside the target, then rename: an interrupted copy never leaves a truncated file
                 if os.path.getsize(tmp) != os.path.getsize(src):
                     raise OSError("size mismatch after copy")
-                os.replace(tmp, dst)
-                self.pending.remove(rel)
-                self.done.append(rel)
-                self.failed.pop(rel, None)
+                s1 = os.stat(src)
+                with self._lk:
+                    changed = (s1.st_size, s1.st_mtime_ns) != (s0.st_size, s0.st_mtime_ns) or self._ver.get(rel, 0) != ver
+                    if changed:                                          # the file was edited while it copied: Drive would be stale. Keep it queued, copy again next round
+                        try:
+                            os.remove(tmp)
+                        except OSError:
+                            pass
+                        n += 1
+                        continue
+                    os.replace(tmp, dst)
+                    self.pending.remove(rel) if rel in self.pending else None
+                    self.done.append(rel)
+                    self.failed.pop(rel, None)
             except Exception as e:                                       # any failure (not only OSError) keeps the file queued and the loop alive
                 self.failed[rel] = self.failed.get(rel, 0) + 1
                 self.last_error = f"{type(e).__name__}: {e}"
@@ -229,6 +321,18 @@ class SyncQueue:
                 except OSError:
                     pass
             n += 1
+        with self._lk:
+            self._save_pending()
+            idle = not self.pending and self._dirty and self.on_idle
+            if idle:
+                self._dirty = False
+        if idle:
+            try:
+                self.on_idle(self.local)                                 # writes manifest.json ...
+                if os.path.isfile(os.path.join(self.local, "manifest.json")):
+                    self.enqueue("manifest.json")                        # ... and queues it (its own enqueue does not set _dirty)
+            except Exception as e:
+                self.last_error = f"manifest: {type(e).__name__}: {e}"
         return n
 
     @property
@@ -266,6 +370,13 @@ class SyncQueue:
             self._stop.set()
             self._thread.join(5)
             self._thread = None
+
+
+def _walk_rel(base):
+    for dp, dn, fn in os.walk(base):
+        dn[:] = [d for d in dn if not d.startswith(".")]
+        for f in fn:
+            yield os.path.relpath(os.path.join(dp, f), base).replace(os.sep, "/")
 
 
 def restore_project(remote_dir, local_dir):

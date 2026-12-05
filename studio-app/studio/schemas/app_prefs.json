@@ -12,6 +12,14 @@
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "show_archived": {
+   "type": "boolean",
+   "default": true,
+   "x-label": "Show archived videos on Home",
+   "x-group": "Home",
+   "x-help": "Archived videos live on Drive only. Turn this off to list only the videos on this runtime.",
+   "description": "Show videos that are on Drive only in the Home list."
+  },
   "motion": {
    "type": "string",
    "default": "system",
@@ -95,33 +103,31 @@
    "additionalProperties": false,
    "x-label": "Storage and memory",
    "x-group": "Storage and memory",
-   "description": "Reserved for the Storage session. These keys are stored but nothing uses them yet.",
-   "x-help": "Reserved for the Storage session; nothing uses these yet.",
+   "description": "Automatic clean-up of idle videos and AI models. Nothing is removed while a job runs, while a file is not yet on Drive, or while the video is open.",
+   "x-help": "Automatic clean-up of idle videos and AI models. Nothing is removed while a job runs, while a file is not yet on Drive, or while the video is open.",
    "properties": {
     "auto_archive": {
      "type": "string",
-     "default": "off",
-     "x-label": "Auto-archive idle videos",
+     "default": "ask",
+     "x-label": "Idle videos",
      "x-group": "Storage and memory",
-     "x-help": "Reserved. off = never, ask = ask first, auto = archive on its own.",
-     "description": "Reserved. off = never, ask = ask first, auto = archive on its own.",
+     "x-help": "Manual: never automatic. Ask: a small card offers Archive or Extend. Auto: archive on its own (only after Drive holds an exact copy) and log it in the bell.",
+     "description": "Manual (off), ask first, or archive automatically.",
      "enum": [
       "off",
       "ask",
       "auto"
-     ],
-     "x-readonly": true
+     ]
     },
     "video_idle_minutes": {
      "type": "integer",
      "default": 20,
      "x-label": "Video idle minutes",
      "x-group": "Storage and memory",
-     "x-help": "Reserved. A video counts as idle after this many minutes.",
-     "description": "Reserved. A video counts as idle after this many minutes.",
+     "x-help": "A video counts as idle after this many minutes without being opened or worked on.",
+     "description": "A video counts as idle after this many minutes without being opened or worked on.",
      "minimum": 1,
-     "maximum": 1440,
-     "x-readonly": true
+     "maximum": 1440
     },
     "models": {
      "type": "object",
@@ -138,13 +144,26 @@
          "default": 10,
          "x-label": "Unload after idle minutes",
          "x-group": "Storage and memory",
-         "x-help": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
-         "description": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "x-help": "Unload this model after this many idle minutes. It loads again the next time it is needed.",
+         "description": "Unload this model after this many idle minutes. It loads again the next time it is needed.",
          "minimum": 1,
-         "maximum": 240,
-         "x-readonly": true
+         "maximum": 240
+        },
+        "policy": {
+         "type": "string",
+         "default": "ask",
+         "enum": [
+          "off",
+          "ask",
+          "auto"
+         ],
+         "x-label": "When idle",
+         "x-group": "Storage and memory",
+         "x-help": "Manual (off), ask first, or unload automatically.",
+         "description": "Manual (off), ask first, or unload automatically."
         }
-       }
+       },
+       "x-label": "Voice model"
       },
       "checker": {
        "type": "object",
@@ -155,13 +174,26 @@
          "default": 10,
          "x-label": "Unload after idle minutes",
          "x-group": "Storage and memory",
-         "x-help": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
-         "description": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "x-help": "Unload this model after this many idle minutes. It loads again the next time it is needed.",
+         "description": "Unload this model after this many idle minutes. It loads again the next time it is needed.",
          "minimum": 1,
-         "maximum": 240,
-         "x-readonly": true
+         "maximum": 240
+        },
+        "policy": {
+         "type": "string",
+         "default": "ask",
+         "enum": [
+          "off",
+          "ask",
+          "auto"
+         ],
+         "x-label": "When idle",
+         "x-group": "Storage and memory",
+         "x-help": "Manual (off), ask first, or unload automatically.",
+         "description": "Manual (off), ask first, or unload automatically."
         }
-       }
+       },
+       "x-label": "Speech check"
       },
       "aligner": {
        "type": "object",
@@ -172,31 +204,65 @@
          "default": 10,
          "x-label": "Unload after idle minutes",
          "x-group": "Storage and memory",
-         "x-help": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
-         "description": "Reserved. The Storage session will unload this model after this many idle minutes. Nothing happens yet.",
+         "x-help": "Unload this model after this many idle minutes. It loads again the next time it is needed.",
+         "description": "Unload this model after this many idle minutes. It loads again the next time it is needed.",
          "minimum": 1,
-         "maximum": 240,
-         "x-readonly": true
+         "maximum": 240
+        },
+        "policy": {
+         "type": "string",
+         "default": "ask",
+         "enum": [
+          "off",
+          "ask",
+          "auto"
+         ],
+         "x-label": "When idle",
+         "x-group": "Storage and memory",
+         "x-help": "Manual (off), ask first, or unload automatically.",
+         "description": "Manual (off), ask first, or unload automatically."
         }
-       }
+       },
+       "x-label": "Caption aligner"
       }
      }
+    },
+    "unload_after_work": {
+     "type": "boolean",
+     "default": false,
+     "x-label": "Unload models when the work is done",
+     "x-group": "Storage and memory",
+     "x-help": "Free the models as soon as no job is running, instead of waiting for the idle time. They reload when needed (a few seconds).",
+     "description": "Free the models as soon as no job is running."
+    },
+    "backup_reminder": {
+     "type": "boolean",
+     "default": false,
+     "x-label": "Remind me to download a backup",
+     "x-group": "Storage and memory",
+     "x-help": "A gentle reminder now and then to download a backup zip. Off by default.",
+     "description": "A gentle reminder to download a backup zip."
     }
    },
    "default": {
-    "auto_archive": "off",
+    "auto_archive": "ask",
     "video_idle_minutes": 20,
     "models": {
      "voice": {
-      "idle_minutes": 10
+      "idle_minutes": 10,
+      "policy": "ask"
      },
      "checker": {
-      "idle_minutes": 10
+      "idle_minutes": 10,
+      "policy": "ask"
      },
      "aligner": {
-      "idle_minutes": 10
+      "idle_minutes": 10,
+      "policy": "ask"
      }
-    }
+    },
+    "unload_after_work": false,
+    "backup_reminder": false
    }
   }
  }

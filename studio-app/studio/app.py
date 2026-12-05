@@ -14,6 +14,7 @@ KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"
 # FRAME_CSS goes in <head>, not in css=: Gradio prefixes every selector inside @media with '.gradio-container .contain', which never matches the body-level frame (found in the browser test).
 FRAME_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "frame.css"), encoding="utf-8").read()
 LIBSET_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "library_settings.css"), encoding="utf-8").read()
+STORAGE_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "storage.css"), encoding="utf-8").read()
 INSPECTOR_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "inspector.css"), encoding="utf-8").read()
 KIT_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.js"), encoding="utf-8").read()
 CSS = theme_mod.css() + """
@@ -185,9 +186,9 @@ def build(root, S: Session, models=None):
         v_save.click(_safe(do_vsave), [v_file, v_name, v_consent, v_text, v_played], status).then(v_rows, None, v_list)
 
         def do_suggest(f):
-            if not (models and models.ready):
-                raise ValueError("load the models first (they load on the first Generate, or run the launch cell with preload)")
-            return models.checker(f)
+            if not models:
+                raise ValueError("the speech models are not available in this run")
+            return models.get("checker")(f)                      # reloads the checker when it was unloaded (first call can take a few seconds)
         v_suggest.click(_safe(do_suggest), v_file, v_text)
 
         def section_loader(sec, box):
@@ -260,9 +261,27 @@ def build(root, S: Session, models=None):
     return demo
 
 
-def launch(root, make_engine, models=None, shared=None, login=None, **kw):
+def launch(root, make_engine, models=None, shared=None, login=None, drive_root=None, hub=None, **kw):
     """login = (user, password) turns the own login gate on (gate.py); None = no gate (local runs, tests). /healthz answers either way. share=True is the only working Colab link."""
     S = Session(root, make_engine, shared)
+    # storage session (v3-19): Drive = the shared folder when it is not the local one (Colab: root=/content/studio_local, shared=Drive), or an explicit drive_root; hub = durable per-video sync queues
+    S.drive_root = drive_root if drive_root is not None else (shared if shared and os.path.abspath(shared) != os.path.abspath(root) else None)
+    S.hub, S.models = hub, models
+    if models is not None:
+        models.on_use = lambda k: S.idle.touch("model:" + k)
+    if S.drive_root:
+        from . import storage
+        storage.sync_stubs(root, S.drive_root, skip_ids={i["id"] for i in storage.trash_list(S.shared)})      # Drive videos this runtime does not have: listed from their manifest, not restored
+        if hub is not None:
+            hub.adopt_local()                                                                              # saved pending lists + a comparison with Drive: files lost in a crash are queued again
+            hub.start()
+        last = storage.get_last_opened(S.shared)                                                           # only the last-opened video is copied back at start (the others wait until you open them)
+        if last and storage.state_of(os.path.join(root, "channels", *last.split("/"))) == "drive":
+            from . import storage_api
+            try:
+                storage_api.restore_start(S, root, last)
+            except ValueError:
+                pass
     demo = build(root, S, models)
     demo.queue()
     # Gradio serves (and moves into its cache) only files under the cwd, the temp dir and allowed_paths. The project folder (Colab: /content/studio_local) is usually none of
@@ -271,5 +290,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, **kw):
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
     kw.setdefault("ssr_mode", False)                                   # the Node SSR proxy sits in front of the gate otherwise
     kw["app_kwargs"] = {**(kw.get("app_kwargs") or {}), **gate.app_kwargs(*(login or (None, None)))}
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + home_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

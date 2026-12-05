@@ -5,7 +5,7 @@ with contextlib.redirect_stdout(io.StringIO()):
 md, code = m.md, m.code
 
 SETUP = code('''
-!pip install -q voxcpm soundfile gradio==6.32.0 pydantic psutil
+!pip install -q voxcpm soundfile gradio==6.32.0 "fastapi<0.140" pydantic psutil
 import os, sys, zipfile, time, json, traceback
 from google.colab import drive
 drive.mount('/content/drive')
@@ -35,19 +35,15 @@ from studio import app, store, models as M
 print('GPU:', torch.cuda.get_device_name(0))
 LOCAL = '/content/studio_local'
 os.makedirs(LOCAL, exist_ok=True)
-# bring every video back from Drive when this runtime does not have it (after a reset)
-dch = f'{ROOT}/channels'
-if os.path.isdir(dch):
-    for ch in os.listdir(dch):
-        for v in os.listdir(f'{dch}/{ch}'):
-            if os.path.exists(f'{dch}/{ch}/{v}/project.json') and not os.path.exists(f'{LOCAL}/channels/{ch}/{v}/project.json'):
-                n = store.restore_project(f'{dch}/{ch}/{v}', f'{LOCAL}/channels/{ch}/{v}'); print('restored', ch, v, len(n), 'files')
+# Storage session (v3-19): NOTHING is restored here any more. app.launch lists every Drive video from its manifest.json (On Drive only), copies back only the LAST-OPENED video,
+# and restores the others when you open them (progress dialog, every file checked). hub = one durable sync queue per video (pending list survives a restart).
 models = M.Models(); t0 = time.time(); models.load(); print(f'models ready in {time.time()-t0:.0f}s')
-SYNCS = []
-def sync_factory(d):
-    q = store.SyncQueue(d, os.path.join(ROOT, os.path.relpath(d, LOCAL))); q.start(interval=2.0); SYNCS.append(q); return q
+from studio import storage
+storage.mark_drive(ROOT, mount_point='/content/drive')     # proves Drive is really mounted (a marker file in the Drive folder); archive and sync refuse without it
+hub = storage.SyncHub(LOCAL, ROOT)
+sync_factory = hub.queue_for
 '''), code('''
-S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT,
+S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT, hub=hub, drive_root=ROOT,
                      server_port=7860, share=False, prevent_thread_lock=True, quiet=True)
 from google.colab import output
 from IPython.display import display, HTML
@@ -67,14 +63,14 @@ if SHARE:
     import secrets
     PASSWORD = secrets.token_urlsafe(9)
     demo.close()
-    S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT,
+    S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT, hub=hub, drive_root=ROOT,
                          server_port=7860, share=True, auth=('studio', PASSWORD), prevent_thread_lock=True, quiet=True)
     print('Open this link in a new tab:', getattr(demo, 'share_url', None) or '(no share link was created: tell Claude what this cell printed above)')
     print('Username: studio    Password:', PASSWORD)
     print('Open your video again from the list at the top of the page (this is a new session of the app).')
 '''), code('''
 # run this before closing the tab: finishes copying to Drive
-for q in SYNCS: print(q.flush(300), q.state)
+print('all copied:', hub.flush(300), '| not on Drive yet:', hub.pending_total())
 print('Drive copy finished')
 ''')]
 
