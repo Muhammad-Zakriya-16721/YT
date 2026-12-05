@@ -169,6 +169,13 @@ def facts_disk(d, ui_file="script_ui.json"):
             "beats": nb, "beats_ready": min(ready, nb), "style_applied": "subtitle_style" in secs, "rendered": _rendered(d), "approx": True}
 
 
+def voice_counts(paras, qs, stale, heard):
+    """The ONE Voice count rule (rail, panel, footer, Video home, Home row): a paragraph is 'ready' when its clip exists, is finished and is not stale.
+    paras = engine snapshot paragraphs, qs = project paragraphs, stale/heard = the app-only marks."""
+    ok = sum(1 for i, (p, q) in enumerate(zip(paras, qs)) if p["audio"] == "done" and q.get("audio_file") and str(i) not in stale)
+    return {"n": len(paras), "audio": ok, "heard": sum(1 for v in heard.values() if v == "ok"), "stale": len(stale), "failed": sum(1 for p in paras if p["audio"] == "failed")}
+
+
 def facts_open(S):
     """Facts for the open video: engine state, the app-only UI file, the media cards (media_ctl) and the files on disk."""
     if not S.dir:
@@ -179,7 +186,8 @@ def facts_open(S):
     snap = S.engine.snapshot()
     paras = snap["paragraphs"]
     qs = S.project["paragraphs"]
-    ok = sum(1 for i, (p, q) in enumerate(zip(paras, qs)) if p["audio"] == "done" and q.get("audio_file") and str(i) not in stale)
+    vc = voice_counts(paras, qs, stale, ui.get("heard") or {})
+    ok = vc["audio"]
     cards, err = MC.cards(S)
     ready = sum(1 for c in cards if c["state"] in (MC.READY, MC.WARN))
     blocked = sum(1 for c in cards if c["state"] == MC.BLOCKED)
