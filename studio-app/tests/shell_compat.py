@@ -33,8 +33,23 @@ def to_tabs(pg):
         pg.evaluate("Studio.newVideo()"); time.sleep(1.0)
     else:
         go_tab(pg, "Script")
-    pg.wait_for_selector("#main-tabs", state="visible")
+    pg.wait_for_selector("#main-tabs", state="attached")          # a blank Script step is the v3 page layer, which covers the tabs until go_tab shows one
 
 
 def new_video(pg):
     wait_frame(pg); pg.evaluate("Studio.newVideo()"); time.sleep(1.0)
+
+
+def create_video_ui(pg, channel, title, text, voice=None, wait=20):
+    """Creates a video through the v3 Script step page (session 4), the way a person does: text, title, channel, optional voice, then Start process. Ends on the Voice step."""
+    pg.wait_for_selector("#ss-ta", timeout=15000); time.sleep(0.5)
+    pg.fill("#ss-ta", text); pg.fill("#ss-title", title); time.sleep(0.3)
+    have = pg.evaluate("[...document.querySelectorAll('#ss-ch [role=option]')].map(o => o.dataset.value)")
+    pick = lambda sel, val: (pg.click(f"{sel} .vs-select__btn"), time.sleep(0.35), pg.locator(f'[role=option][data-value="{val}"]:visible').first.click(), time.sleep(0.4))
+    if channel in have:
+        pick("#ss-ch", channel)
+    else:
+        pick("#ss-ch", "__new"); pg.fill("#ss-chnew-in", channel)
+    if voice: pick("#ss-vo", voice)
+    time.sleep(0.5); pg.click("#ft-next")
+    pg.wait_for_function("Studio.view().step === 'voice'", timeout=wait * 1000); time.sleep(0.8)

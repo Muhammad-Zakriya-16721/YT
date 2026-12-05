@@ -227,11 +227,12 @@ Studio.chime = function (force) { if (!Studio.prefs.chime && !force) return; try
 // ---- tab title, save state, leave-page warning
 Studio.title = t => { document.title = t ? `${t} · Voice Studio` : 'Voice Studio'; };
 let saveSt = 'saved', saveRetry = null;
-Studio.save = (st, retry, why) => { saveSt = st; saveRetry = retry || null; const e = $d('chip-t'); if (!e) return; if (st === 'saving') e.textContent = 'Saving…'; else if (st === 'error') { e.innerHTML = `<span class="sh-retry" role="button" tabindex="0">Not saved${why ? ': ' + esc(why) : ''} · Retry</span>`; e.firstChild.onclick = () => saveRetry && saveRetry(); e.title = e.textContent; } else { const d = new Date(); e.textContent = `Saved ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
+Studio.save = (st, retry, why) => { saveSt = st; saveRetry = retry || null; const e = $d('chip-t'); if (!e) return; const ch = $d('chip'); if (ch) ch.dataset.sv = st === 'error' ? 'error' : st === 'saving' ? 'saving' : 'saved'; if (st === 'saving') e.textContent = 'Saving…'; else if (st === 'error') { e.innerHTML = `<span class="sh-retry" role="button" tabindex="0">Not saved${why ? `<em class="why">: ${esc(why)}</em>` : ''}<em class="rt"> · Retry</em></span>`; e.firstChild.onclick = () => saveRetry && saveRetry(); e.title = e.textContent; } else { const d = new Date(); e.textContent = `Saved ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
 Studio.busyLocal = false;
 Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
 Studio.ok = () => { conn.callOk(); };
-on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()) || (Studio.storage && Studio.storage.unsafeToLeave && Studio.storage.unsafeToLeave()))) { e.preventDefault(); e.returnValue = ''; } });
+setTimeout(() => { const t = $d('chip-t'), c = $d('chip'); if (t && c) { const f = () => c.setAttribute('aria-label', 'Save and connection details: ' + t.textContent.trim()); f(); new MutationObserver(f).observe(t, {childList: true, characterData: true, subtree: true}); } }, 0);
+on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()) || (Studio.storage && Studio.storage.unsafeToLeave && Studio.storage.unsafeToLeave()) || (Studio.unsavedHooks || []).some(f => { try { return f(); } catch (e) { return false; } }))) { e.preventDefault(); e.returnValue = ''; } });
 // ================================================================ the frame: state, navigation, rows, footer
 let P = null, Q = null, view = {page: 'home', step: null}, blankStart = false, switching = false, pendingShort = false, lastSig = '', lastVid = '__none__';
 const stepOf = k => P && P.steps ? P.steps.steps.find(s => s.key === k) : null;
@@ -272,6 +273,7 @@ function layerFor() {
     const k = view.step, n = STEPKEYS.indexOf(k) + 1, nx = STEPKEYS[n];
     return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
   }
+  if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) return Studio.scriptStep.html();                     // session 4: the Script step is its own page file (script_step.js)
   if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) return Studio.voiceStep.html();                       // session 5: the Voice step is its own page file (voice_page.js)
   if (Studio.pages && Studio.pages[view.page]) return Studio.pages[view.page].html();
   if (PAGE_NOTE[view.page]) return `<div class="ph"><div class="vs-cap">Coming later</div><h1>${LAB_PAGE(view.page)}</h1><p>${PAGE_NOTE[view.page]}</p></div>`;
@@ -280,7 +282,7 @@ function layerFor() {
   return '';
 }
 const LAB_PAGE = k => (PAGES.find(p => p[0] === k) || [0, k])[1];
-function wireLayer() { if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) { Studio.voiceStep.wire($d('vs-layer')); return; } if (Studio.pages && Studio.pages[view.page]) { Studio.pages[view.page].wire($d('vs-layer')); return; } if (Studio.pageWire && $d('vs-layer').querySelector('#hp-root')) Studio.pageWire($d('vs-layer'), view); $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
+function wireLayer() { if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) { Studio.voiceStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) { Studio.scriptStep.wire($d('vs-layer')); return; } if (Studio.pages && Studio.pages[view.page]) { Studio.pages[view.page].wire($d('vs-layer')); return; } if (Studio.pageWire && $d('vs-layer').querySelector('#hp-root')) Studio.pageWire($d('vs-layer'), view); $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dmo = l.querySelector('#fr-demo'); if (dmo) dmo.onclick = () => { if (Studio.createDemo) Studio.createDemo(dmo); }; const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
 // ---- first run (spec palette_firstrun): shown on Home while there are no videos
 const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
 let ready = {voices: null};
@@ -292,9 +294,9 @@ function firstRunHtml() {
   return `<div class="pg fr"><div class="main1"><div class="vs-cap">Welcome</div><h1>Make your first video</h1><p class="lead">Eight steps, one after another. The app tells you what is next at every step, and you can go back any time.</p>
     <ol>${rows.map((r, i) => `<li><span class="n">${i + 1}</span><span><b>${r[0]}</b><small>${r[1]}</small></span></li>`).join('')}</ol>
     <div class="go"><button class="vs-btn vs-btn--primary" id="fr-new" type="button">${xi('plus', 14)}<span>New video</span></button>
-      <button class="vs-btn vs-btn--secondary" id="fr-demo" type="button" disabled aria-describedby="fr-demo-why">Try the demo script</button><span class="sh-info__n" id="fr-demo-why" style="margin:0">Available after the Script step is built.</span>
+      <button class="vs-btn vs-btn--secondary" id="fr-demo" type="button">Try the demo script</button>
       <button class="vs-btn vs-btn--ghost" id="fr-x" type="button" data-vs-offline-ok style="margin-left:auto">Dismiss this guide</button></div>
-    <p class="fnote">The demo will be a short public-domain text. It creates a normal video you can delete.</p></div>
+    <p class="fnote">The demo is a short public-domain text (Vitruvius, 1914 translation). It creates a normal video you can delete.</p></div>
     <aside class="frs"><div class="vs-cap">Before you start</div><div class="rd">${items.map(([t, a, b]) => `<div class="${t}">${gl[t]}<span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div></aside></div>`;
 }
 // ---- row 1
@@ -390,12 +392,12 @@ function drawFoot() {
   $d('ft-why').hidden = en && bk; $d('ft-why-t').textContent = !en ? why : !bk ? 'This is the first step' : '';
   next.querySelector('kbd').hidden = !en;
 }
-$d('ft-next').onclick = () => { const t = $d('ft-next').dataset.target; if (t === '__create') { const b = document.getElementById('sp-create-go'); if (b) b.click(); else toast('info', 'Paste the script on this page first.'); } else if (t) go('video', t); };
+$d('ft-next').onclick = () => { const t = $d('ft-next').dataset.target; if (t === '__create') { if (Studio.startProcess) Studio.startProcess(); else toast('info', 'Paste the script on this page first.'); } else if (t) go('video', t); };
 $d('ft-back').onclick = () => { const t = $d('ft-back').dataset.target; if (t) go('video', t); };
 // ---- layout: the Gradio content region sits between the rows and the footer
 function fitTop() { const h = shell.getBoundingClientRect().height; document.documentElement.style.setProperty('--vs-top', Math.round(h) + 'px'); document.documentElement.style.setProperty('--vs-bot', (!foot.hidden ? foot.getBoundingClientRect().height : 0) + 'px'); }
 new ResizeObserver(fitTop).observe(shell); __mine.push(() => { });
-function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); Studio.updateAdv && Studio.updateAdv(); Studio.pageDraw && Studio.pageDraw(); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
+function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); Studio.updateAdv && Studio.updateAdv(); Studio.pageDraw && Studio.pageDraw(); (Studio.drawHooks || []).forEach(f => { try { f(); } catch (e) { /* a page that is gone */ } }); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
 on(window, 'resize', () => { moveInd('gt-ind', 'gt', root.querySelector('#gt [aria-selected=true]'), true); moveInd('st-ind', 'steps', $d('s-' + view.step), true); fitTop(); });
 // ---- global tabs and step tabs (roving focus; locked tabs stay readable by keyboard)
 $d('brand').onclick = () => go('home');
@@ -442,11 +444,11 @@ function reloadPages() { const b = document.querySelector('#btn-reload'); if (b)
 async function newVideo(kind) {
   closePops();
   try { const r = await act({op: 'new'}); if (r.ok === false) { toast('bad', r.error || 'Could not start a new video.'); return; }
-    pendingShort = kind === 'short'; blankStart = true; applyState(r.state); reloadPages(); go('video', 'script'); document.dispatchEvent(new CustomEvent('studio:opened'));
+    pendingShort = kind === 'short'; Studio.pendingKind = kind || 'video'; Studio.fresh = true; blankStart = true; applyState(r.state); reloadPages(); go('video', 'script'); document.dispatchEvent(new CustomEvent('studio:opened'));
     if (kind === 'short') toast('info', 'New short: the format is set to 9:16 when the video is created.');
   } catch (e) { toast('bad', 'The server did not answer. Nothing was started.'); }
 }
-Studio.newVideo = newVideo; Studio.go = (p, st, o) => go(p, st, o); Studio.view = () => Object.assign({}, view); Studio.state = () => P;
+Studio.newVideo = newVideo; Studio.refresh = refresh; Studio.reloadPages = reloadPages; Studio.go = (p, st, o) => go(p, st, o); Studio.view = () => Object.assign({}, view); Studio.state = () => P;
 $d('mi-video').onclick = () => newVideo(); $d('mi-short').onclick = () => newVideo('short'); $d('mi-import').onclick = () => { closePops(); window.studioPaste(); };
 // ---- poll: ONE cheap answer drives rows, footer, switcher and every job (render, search, voice). No gr.Timer anywhere.
 function toast2(title, nx) { Studio.toast({kind: 'ok', title, text: `Next: ${nx.label}`, action: {label: `Continue to ${nx.label}`, fn: () => go('video', nx.key)}}); }

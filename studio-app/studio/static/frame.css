@@ -42,10 +42,12 @@ body.vs-layer-on .gradio-container{visibility:hidden}
 .saved[data-s=reconnecting] i{background:var(--vs-warn)}.saved[data-s=reconnecting]{color:var(--vs-warn)}
 .saved[data-s=stopped] i,.saved[data-s=offline] i{background:var(--vs-bad)}.saved[data-s=stopped],.saved[data-s=offline]{color:var(--vs-bad)}
 .saved .vs-i{opacity:.6;width:12px;height:12px}
+.saved[data-sv=saving] i{background:var(--vs-warn)}.saved[data-sv=error] i{background:var(--vs-bad)}.saved[data-sv=error]{color:var(--vs-bad)}
+.saved[data-sv=error] .sh-retry{text-decoration:underline}
 .pj{gap:6px}
 .vsh .badge{position:relative}
 /* measured: with every label the frame needs ~1400 px. Below 1400 the chip text, Paste JSON and Quick actions collapse to icons (still labelled); below 1250 the page labels collapse too */
-@media(max-width:1400px){.saved span,.pj span{display:none}.pj{width:32px;padding:0}.sw{width:210px}.kcmd{width:34px;padding:0;justify-content:center}.kcmd span,.kcmd kbd{display:none}}
+@media(max-width:1400px){.saved span,.pj span{display:none}.saved[data-sv=error] span,.saved[data-sv=saving] span{display:inline}.saved[data-sv=error] .why,.saved[data-sv=error] .rt{display:none}.pj{width:32px;padding:0}.sw{width:210px}.kcmd{width:34px;padding:0;justify-content:center}.kcmd span,.kcmd kbd{display:none}}
 @media(max-width:1250px){.gt button{padding:0 9px}.gt button span{display:none}.brand .bn{display:none}}
 /* row 2 */
 .b2{height:46px;background:var(--vs-rail);border-bottom:1px solid var(--vs-line);position:relative}
@@ -183,7 +185,8 @@ body[data-page=video][data-step=script] .sp-os,body[data-page=video][data-step=v
 .vs-enter{animation:vsEnter var(--vs-d-3) var(--vs-ease-out) both}
 @keyframes vsPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:none}}
 .g.is-new{animation:vsPop 320ms var(--vs-ease-out) both}
-.ft .tt{transition:opacity 150ms}.ft .tt.swap{opacity:0}
+.ft .tt{transition:opacity var(--vs-d-1)}
+:root[data-vs-motion=reduce] *:not(.vs-progress__fill):not(.vs-progress__fill *){transition-duration:.01s!important;transition-delay:0s!important}.ft .tt.swap{opacity:0}
 @media (prefers-reduced-motion:reduce){.vs-enter,.g.is-new{animation:none}}
 :root[data-vs-motion=reduce] .vs-enter,:root[data-vs-motion=reduce] .g.is-new{animation:none}
 

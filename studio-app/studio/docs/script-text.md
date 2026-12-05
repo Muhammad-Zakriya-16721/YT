@@ -1,2 +1,2 @@
 title: Script text
-A blank line starts a new paragraph. [pause 1.5] adds 1.5 seconds of silence at that point. Smart quotes, odd spaces and zero-width characters are cleaned when you paste.
+A blank line starts a new paragraph. [pause 1.5] adds 1.5 seconds of silence at that point. The number at the left is the paragraph number. At the right of each paragraph you see its words and rough length; when the voice will say something different from what is written, such as a year or a number, the hint shows how it will be read, for example 312 BC read as "three twelve B C".

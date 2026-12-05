@@ -7,6 +7,7 @@ import dataclasses
 import json
 import os
 import re
+import shutil
 import threading
 import time
 
@@ -73,10 +74,11 @@ class Session:
         if self._sjob and self._sjob.running():
             raise ValueError(f"busy: an image search is running; cancel it or wait before {what}")
 
-    def new_video(self, channel, number, title, paragraphs, voice_id, settings=None, voice_sig=None):
+    def new_video(self, channel, number, title, paragraphs, voice_id, settings=None, voice_sig=None, aspect=None):
+        """Creates the video all-or-nothing: project.json and script.txt are written into a staging folder OUTSIDE the channel folders and the folder is renamed into place last,
+        so a crash at any moment leaves no half video (the staging folder is removed at the next start). The rename is one atomic step on the same disk."""
         self._check_idle()
         d = store.video_dir(self.root, channel, number, title)
-        os.makedirs(d, exist_ok=True)
         pj = os.path.join(d, "project.json")
         if os.path.exists(pj):
             raise ValueError(f"EP{int(number):02d} '{title}' already exists in channel {channel}. Open it instead.")
@@ -86,8 +88,50 @@ class Session:
                 base = store.new_project(channel, number, title, paragraphs, voice_id, None)["settings"]
                 settings = {**base, **{k: v for k, v in dv.items() if k != "pronunciations"}}
         proj = store.new_project(channel, number, title, paragraphs, voice_id, settings, voice_sig=voice_sig)
-        store.atomic_write_json(pj, proj)
-        return self._attach(d, proj)
+        stage_root = os.path.join(self.root, "drafts", ".creating")
+        self._clean_stage(stage_root)
+        stage = os.path.join(stage_root, f"{int(time.time() * 1000)}_{os.getpid()}")
+        os.makedirs(stage)
+        try:
+            store.atomic_write_text(os.path.join(stage, "script.txt"), store.script_text(paragraphs))
+            if aspect and aspect != "16:9":                              # the format is part of the all-or-nothing creation: written into the staging folder, not set after the rename
+                store.atomic_write_json(os.path.join(stage, "sections.json"), {"render": spec.SECTIONS["render"]().model_copy(update={"aspect": aspect}).model_dump()})
+            store.atomic_write_json(os.path.join(stage, "project.json"), proj)
+            os.makedirs(os.path.dirname(d), exist_ok=True)
+            if os.path.isdir(d):                                        # a leftover folder without a project file (older crash): move our files in, project file last
+                for name in ("script.txt", "project.json"):
+                    os.replace(os.path.join(stage, name), os.path.join(d, name))
+                shutil.rmtree(stage, ignore_errors=True)
+            else:
+                os.rename(stage, d)
+        except BaseException:
+            shutil.rmtree(stage, ignore_errors=True)
+            raise
+        self._attach(d, proj)
+        self._enq("script.txt")
+        self._enq("project.json")
+        return self
+
+    @staticmethod
+    def _clean_stage(stage_root, older_than_s=600):
+        """Staging folders of a creation that was killed (nothing of them was ever visible as a video)."""
+        try:
+            names = os.listdir(stage_root)
+        except OSError:
+            return
+        for n in names:
+            p = os.path.join(stage_root, n)
+            try:
+                if time.time() - os.path.getmtime(p) > older_than_s:
+                    shutil.rmtree(p, ignore_errors=True)
+            except OSError:
+                pass
+
+    def write_script_txt(self):
+        """Keeps script.txt (the plain script) equal to the paragraphs after an edit; atomic, queued for the Drive copy."""
+        self._need()
+        store.atomic_write_text(os.path.join(self.dir, "script.txt"), store.script_text([q["text"] for q in self.project["paragraphs"]]))
+        self._enq("script.txt")
 
     def open_video(self, channel, number, title):
         self._check_idle()
@@ -204,6 +248,7 @@ class Session:
             for i, t in enumerate(model.paragraphs):
                 if t != old[i]["text"]:
                     self.engine.update_text(i, t)
+            self.write_script_txt()
         with self.lock:
             if section == "visual_plan" and "visual_plan" in self.sections and not self._skip_prev:
                 store.atomic_write_json(os.path.join(self.dir, "visual", "visual_plan.prev.json"), self.sections["visual_plan"].model_dump())   # undo depth 1
