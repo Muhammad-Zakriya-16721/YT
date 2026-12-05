@@ -25,7 +25,9 @@ html[data-text-size=S] .ss{--ss-fs:16px}html[data-text-size=L] .ss{--ss-fs:21px}
 /* ---- editor card ---- */
 .ss-card{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:14px;border:1px solid var(--vs-line2);border-radius:var(--vs-r4);background:var(--vs-sunk);overflow:hidden;transition:border-color var(--vs-d-1),box-shadow var(--vs-d-1)}
 .ss-card:focus-within{outline:var(--vs-focus);outline-offset:-1px}
+.ss-card{position:relative}
 .ss-card.is-over{border-color:var(--vs-clay);box-shadow:0 0 0 4px var(--vs-clay-soft)}
+.ss-card.is-over::after{content:"Drop a .txt or .md file to fill the script";position:absolute;inset:0;display:grid;place-items:center;background:rgba(18,17,15,.8);font:500 20px var(--vs-serif);color:var(--vs-text);pointer-events:none;animation:ssFade var(--vs-d-2) var(--vs-ease-out)}
 .ss-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .ss-doc{position:relative;min-height:100%;display:grid;grid-template-columns:var(--ss-num) minmax(0,1fr) var(--ss-hint)}
 .ss-edit{grid-column:2;display:grid;min-width:0}
@@ -39,8 +41,8 @@ html[data-text-size=S] .ss{--ss-fs:16px}html[data-text-size=L] .ss{--ss-fs:21px}
 .ss-nums li{position:absolute;left:0;right:14px;top:0;height:calc(var(--ss-fs)*var(--ss-lh));display:flex;align-items:center;justify-content:flex-end;font:12px var(--vs-mono);color:var(--vs-faint);transition:color var(--vs-d-1)}
 .ss-nums li[data-cur]{color:var(--vs-clay2)}
 .ss-hints{position:absolute;right:0;top:0;width:var(--ss-hint);pointer-events:none}
-.ss-hint{position:absolute;left:0;right:16px;top:0;height:calc(var(--ss-fs)*var(--ss-lh));display:flex;align-items:center;justify-content:flex-end;gap:6px;font:11.5px var(--vs-mono);color:var(--vs-faint);white-space:nowrap;pointer-events:auto;animation:ssFade var(--vs-d-3) var(--vs-ease-out) both}
-.ss-hint>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ss-hint{position:absolute;left:0;right:16px;top:0;min-height:calc(var(--ss-fs)*var(--ss-lh));display:flex;align-items:flex-start;padding-top:4px;justify-content:flex-end;gap:6px;font:11.5px var(--vs-mono);color:var(--vs-faint);pointer-events:auto;animation:ssFade var(--vs-d-3) var(--vs-ease-out) both}
+.ss-hint>span{min-width:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere;text-align:right;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.3}
 .ss-hint.is-read{color:var(--vs-warn)}.ss-hint.is-warn{color:var(--vs-warn)}.ss-hint.is-bad{color:var(--vs-bad)}
 .ss-hint .vs-i{flex:none}
 @keyframes ssFade{from{opacity:0}}

@@ -24,6 +24,14 @@ _lock = threading.Lock()                      # one create at a time; a second S
 _done = {}                                    # nonce -> the answer of a finished create (a double click or a retry never makes a second video)
 
 
+def os_reason(e):
+    """A plain sentence for a failed write (never a raw errno text like 'File exists')."""
+    import errno
+    m = {errno.ENOSPC: "the disk is full", errno.EROFS: "the disk is read-only", errno.EACCES: "no permission to write there", errno.EPERM: "no permission to write there",
+         errno.EEXIST: "a file with this name is in the way; try again", errno.ENAMETOOLONG: "a file or folder name is too long", errno.EDQUOT: "the storage quota is used up"}
+    return m.get(getattr(e, "errno", None)) or (e.strerror or "the disk could not be written").lower()
+
+
 class Bad(Exception):
     """A sentence for the person (shown inline)."""
 
@@ -63,6 +71,9 @@ def queue_draft(S, root):
         return
     q = hub.queue_for(os.path.join(root, "drafts"))
     q.on_idle = None                                                 # a drafts folder is not a video: no manifest is written for it
+    for rel in list(q.pending):                                      # entries for stash files that were trimmed away are not "to copy"
+        if not os.path.exists(os.path.join(root, "drafts", rel)):
+            q.pending.remove(rel)
     for f in os.listdir(os.path.join(root, "drafts")):
         if re.fullmatch(r"script_draft(\.\d+)?\.json", f):
             q.enqueue(f)
@@ -88,7 +99,7 @@ def draft_put(root, a, S=None):
     try:
         store.atomic_write_json(draft_path(root), d)
     except OSError as e:
-        raise Bad(f"{e.strerror or 'disk error'}")
+        raise Bad(os_reason(e))
     if S is not None:
         try:
             queue_draft(S, root)
@@ -106,7 +117,7 @@ def draft_stash(root):
     try:
         os.replace(draft_path(root), os.path.join(root, "drafts", name))
     except OSError as e:
-        raise Bad(e.strerror or "disk error")
+        raise Bad(os_reason(e))
     old = sorted(f for f in os.listdir(os.path.join(root, "drafts")) if re.fullmatch(r"script_draft\.\d+\.json", f))
     for f in old[:-5]:
         try:
@@ -258,10 +269,14 @@ def _check_new(S, root, a):
     try:
         from .session import whole_number
         n = whole_number(a.get("number"), "Number", 1, 999)
-    except ValueError as e:
-        errs["number"] = str(e)
+    except (ValueError, TypeError, OverflowError):
+        errs["number"] = "The number must be a whole number from 1 to 999."
     if not title:
         errs["title"] = "Give the video a title."
+    elif len(store.slug(title)) > 90:
+        errs["title"] = "The title is too long for the video's folder name: at most about 90 letters and digits count. Shorten it."
+    if ch and not errs.get("channel") and len(store.slug(ch)) > 60:
+        errs["channel"] = "The channel name is too long for a folder name (at most about 60 letters and digits)."
     if "text" not in errs:
         if not paras:
             errs["text"] = "Paste the script: a blank line starts a new paragraph."
@@ -306,16 +321,10 @@ def create(S, root, a):
         if errs:
             return {"ok": False, "errors": errs}
         try:
-            S.new_video(ch, n, title, paras, vid, voice_sig=voices.signature(voice) if voice else None)
+            S.new_video(ch, n, title, paras, vid, voice_sig=voices.signature(voice) if voice else None, aspect=aspect)
         except ValueError as e:
             return {"ok": False, "errors": {"title": str(e)}}
         note = None
-        if aspect != "16:9":
-            try:
-                rs = S.get("render")
-                S.set_section("render", rs.model_copy(update={"aspect": aspect}))
-            except Exception as e:                                           # the video exists; only the format is missing
-                note = f"The video was created, but the format could not be set: {e}"
         try:
             draft_clear(root)
         except Bad:
@@ -462,6 +471,6 @@ def act(S, root, a):
     except ValueError as e:                                      # engine and session messages are written for people
         return {"ok": False, "error": str(e)}
     except OSError as e:
-        return {"ok": False, "error": f"Not saved: {e.strerror or 'disk error'}"}
+        return {"ok": False, "error": f"Not saved: {os_reason(e)}"}
     except Exception as e:                                       # shown in the page, never a blank screen
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}

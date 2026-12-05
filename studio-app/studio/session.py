@@ -74,7 +74,7 @@ class Session:
         if self._sjob and self._sjob.running():
             raise ValueError(f"busy: an image search is running; cancel it or wait before {what}")
 
-    def new_video(self, channel, number, title, paragraphs, voice_id, settings=None, voice_sig=None):
+    def new_video(self, channel, number, title, paragraphs, voice_id, settings=None, voice_sig=None, aspect=None):
         """Creates the video all-or-nothing: project.json and script.txt are written into a staging folder OUTSIDE the channel folders and the folder is renamed into place last,
         so a crash at any moment leaves no half video (the staging folder is removed at the next start). The rename is one atomic step on the same disk."""
         self._check_idle()
@@ -94,6 +94,8 @@ class Session:
         os.makedirs(stage)
         try:
             store.atomic_write_text(os.path.join(stage, "script.txt"), store.script_text(paragraphs))
+            if aspect and aspect != "16:9":                              # the format is part of the all-or-nothing creation: written into the staging folder, not set after the rename
+                store.atomic_write_json(os.path.join(stage, "sections.json"), {"render": spec.SECTIONS["render"]().model_copy(update={"aspect": aspect}).model_dump()})
             store.atomic_write_json(os.path.join(stage, "project.json"), proj)
             os.makedirs(os.path.dirname(d), exist_ok=True)
             if os.path.isdir(d):                                        # a leftover folder without a project file (older crash): move our files in, project file last

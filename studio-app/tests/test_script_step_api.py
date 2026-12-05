@@ -41,7 +41,7 @@ else:                                                                           
     def boom(*a, **k): raise OSError(28, "No space left on device")
     store.atomic_write_json = boom
     try:
-        r = act(op="draft_put", text="lost?"); assert r["ok"] is False and "No space left" in r["error"], r
+        r = act(op="draft_put", text="lost?"); assert r["ok"] is False and "disk is full" in r["error"], r
         assert act(op="init")["draft"]["text"] == "keep me"
     finally:
         store.atomic_write_json = real
@@ -180,6 +180,15 @@ assert A.act(S7, r7, {"op": "draft_put", "text": "x" * 10, "caret": -5, "scroll"
 S7.new_video("Stub", 1, "Gone", ["A.", "B."], None); open(os.path.join(S7.dir, storage.RESTORING), "w").write("x")          # a restore is running for this video
 r = A.act(S7, r7, {"op": "edit", "changes": [{"i": 0, "text": "nope"}]}); assert r["ok"] is False and "Not saved" in r["error"], r
 assert store.load_project(os.path.join(S7.dir, "project.json"))["paragraphs"][0]["text"] == "A."
+# ---- verifier round: plain reasons, long names, atomic format, pending count
+import errno
+assert A.os_reason(OSError(errno.EEXIST, "File exists")) == "a file with this name is in the way; try again" and A.os_reason(OSError(errno.ENAMETOOLONG, "File name too long")).startswith("a file or folder name is too long") and A.os_reason(OSError(errno.EROFS, "x")) == "the disk is read-only"
+r = A.act(S7, r7, {"op": "check", "channel": "C", "number": "abc", "title": "t", "text": "a"}); assert r["errors"]["number"] == "The number must be a whole number from 1 to 999.", r
+r = A.act(S7, r7, {"op": "check", "channel": "C", "number": 1, "title": "word " * 60, "text": "a"}); assert "too long for the video's folder name" in r["errors"]["title"], r
+r = A.act(S7, r7, {"op": "check", "channel": "c" * 100, "number": 1, "title": "t", "text": "a"}); assert "channel name is too long" in r["errors"]["channel"], r
+S7.close_video(); r = A.create(S7, r7, {"channel": "Fmt", "number": 1, "title": "Vertical", "text": "A.\n\nB.", "aspect": "9:16", "nonce": "fmt1"}); assert r["ok"] and S7.get("render").aspect == "9:16"
+assert json.load(open(os.path.join(S7.dir, "sections.json")))["render"]["aspect"] == "9:16", "the format is written with the video, not after it"
+q7 = S7.hub.queue_for(os.path.join(r7, "drafts")); q7.pending.append("script_draft.999.json"); A.queue_draft(S7, r7); assert "script_draft.999.json" not in q7.pending, "a deleted stash file is not 'to copy'"
 # ---- Script settings: Inspector section `script` (app-wide), defaults, validation, round trip, bad file -> defaults
 root2 = tempfile.mkdtemp(); S2 = Session(root2, lambda proj, d: Engine(proj, d, None, None, None)); a2 = lambda **a: shell_api.act(S2, root2, a)
 g = a2(op="insp_get", section="script"); assert g["ok"] and g["value"] == {"split_max_words": 120, "clean_on_start": True, "split_on_start": False, "show_hints": True} and g["video"] == "", g

@@ -18,12 +18,14 @@ const PAUSE = /\[\s*pause[^\]]*\]/gi;
 const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } }, del: k => { try { localStorage.removeItem(k); } catch (e) { /* private window */ } }};
 const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const bytes = t => new Blob([t]).size;
+const inlineErr = msg => { M.importErr = msg; showNotice(); };
 const toast = (kind, title, text, extra) => Studio.toast && Studio.toast(Object.assign({kind, title, text: text || ''}, extra || {}));
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
 
 // ------------------------------------------------------------------ state
 const M = {mode: 'new', loaded: false, I: null, failed: false, text: '', title: '', channel: '', number: 1, aspect: '16:9', voice: '', look: '', saved: [], vtitle: '', vchannel: '', vnumber: 1, audio: [], paras: [],
   ana: new Map(), anaT: 0, saveT: 0, saving: false, dirty: false, lastTs: 0, starting: false, phase: 0, nonce: '', cleanUndo: null, cleanTimer: 0, confirm: null, countErr: '', stash: null, conflict: null, startErr: '', pendingImport: null, hintsOn: true, maxWords: 120, curPara: 0};
+const curText = () => (ta && document.body.contains(ta)) ? ta.value : M.text;
 let ta = null, mirror = null, scroller = null, numsEl = null, hintsEl = null, rafId = 0, enterAnim = true;
 
 async function call(a) {
@@ -123,8 +125,11 @@ function renderDoc() {
   mirror.innerHTML = h; prevText = text; spanEls = [...mirror.querySelectorAll('span.p')];
   finishRender(spanEls);
 }
+let ro = null;
+function remeasure() { if (!ta || !document.body.contains(ta)) return; if (spanEls.length === M.paras.length && spanEls.length && spanEls[0].isConnected) finishRender(spanEls); else schedule(); }
 function finishRender(spans) {
-  const top0 = document.getElementById('ss-doc').getBoundingClientRect().top, n = spans.length;
+  const docEl = document.getElementById('ss-doc'); if (!docEl) return;                       // a frame callback that outlived its page
+  const top0 = docEl.getBoundingClientRect().top, n = spans.length;
   while (numsEl.children.length > n) numsEl.lastChild.remove(), hintsEl.lastChild.remove();
   const addN = n - numsEl.children.length; if (addN > 0) { const f1 = document.createDocumentFragment(), f2 = document.createDocumentFragment(); for (let i = 0; i < addN; i++) { const li = document.createElement('li'); li.textContent = numsEl.children.length + i + 1; f1.appendChild(li); const hd = document.createElement('div'); hd.className = 'ss-hint'; f2.appendChild(hd); } numsEl.appendChild(f1); hintsEl.appendChild(f2); }
   const ys = new Array(n); for (let i = 0; i < n; i++) { const r = spans[i].getClientRects()[0]; ys[i] = r ? Math.round(r.top - top0) : 0; }          // read every position first, then write: one layout, not one per paragraph
@@ -187,11 +192,11 @@ function setText(t, keepSel) {
 const setSave = (st, retry, why) => Studio.save && Studio.save(st, retry, why);
 function backup() { store.set(LS_DRAFT, JSON.stringify({text: ta.value, title: M.title, channel: M.channel, number: M.number, aspect: M.aspect, voice: M.voice, look: M.look, ts: Date.now() / 1000, base: M.lastTs})); }
 function onEdit() {
-  M.saveErr = '';
+  M.saveErr = ''; if (M.importErr) { M.importErr = ''; showNotice(); }
   M.text = ta.value; if (M.mode === 'new') backup();
   const tooBig = bytes(M.text) > MAXB; M.tooBig = tooBig;
   M.dirty = true; clearTimeout(M.saveT); M.saveT = setTimeout(saveNow, 2000); setSave('saving');
-  if (M.mode === 'open') openCountCheck();
+  if (M.mode === 'open') { openCountCheck(); try { localStorage.setItem('vs-script-open:' + posKey(), JSON.stringify({text: ta.value, ts: Date.now() / 1000})); } catch (e) { /* private window */ } }
   schedule(); caretVisible();
 }
 function dirtyFields() { M.dirty = true; clearTimeout(M.saveT); M.saveT = setTimeout(saveNow, M.mode === 'new' ? 800 : 0); if (M.mode === 'new') { backup(); setSave('saving'); } footerSync(); }
@@ -206,6 +211,7 @@ function showNotice() {
   else if (M.countErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>Not saved.</b> ${esc(M.countErr)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="restore">Restore the saved text</button></span>`; }
   else if (M.stash) { h = `<span>${ico('info', 14)}<b>A draft from ${esc(M.stash.saved_at)} is stored</b> (${parse(M.stash.text).length} paragraph${parse(M.stash.text).length === 1 ? '' : 's'}). New video started empty.</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="restore-stash">Restore that draft</button><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-stash">Dismiss</button></span>`; }
   else if (M.saveErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>Not saved.</b> ${esc(M.saveErr)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="retry-save">Try again</button></span>`; }
+  else if (M.importErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>Not imported.</b> ${esc(M.importErr)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-import">Dismiss</button></span>`; }
   else if (M.startErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>${esc(M.startErr)}</b></span><span class="ss-act"><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-err">Dismiss</button></span>`; }
   const was = el.hidden; if (el.dataset.h === h) return; el.dataset.h = h; el.dataset.tone = tone; el.innerHTML = h; el.hidden = !h;
   if (h && was && !reduced() && el.animate) el.animate([{opacity: 0, transform: 'translateY(-4px)'}, {opacity: 1, transform: 'none'}], {duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)'});
@@ -214,12 +220,12 @@ async function saveNow(force) {
   clearTimeout(M.saveT); if (!M.dirty && !force) return; if (M.saving) { M.again = true; return; }
   if (M.mode === 'new') {
     if (M.conflict) return;
-    M.saving = true; setSave('saving'); const sent = ta.value; M.dirty = false;
-    const r = await call({op: 'draft_put', caret: ta.selectionStart, scroll: Math.round(scroller.scrollTop), text: sent, title: M.title, channel: M.channel, number: M.number, aspect: M.aspect, voice: M.voice, look: M.look, base_ts: M.lastTs, force: force === 'mine'});
+    M.saving = true; setSave('saving'); const sent = curText(); M.dirty = false; const live = ta && document.body.contains(ta);
+    const r = await call({op: 'draft_put', caret: live ? ta.selectionStart : 0, scroll: live ? Math.round(scroller.scrollTop) : 0, text: sent, title: M.title, channel: M.channel, number: M.number, aspect: M.aspect, voice: M.voice, look: M.look, base_ts: M.lastTs, force: force === 'mine'});
     M.saving = false;
     if (r.conflict) { M.conflict = r.draft; M.dirty = true; setSave('error', () => saveNow(), 'changed in another tab'); showNotice(); return; }
     if (!r.ok) { M.dirty = true; setSave('error', () => saveNow(true), r.offline ? 'the server is not reachable' : r.error); }
-    else { M.lastTs = r.saved_ts; if (!M.again && ta.value === sent) setSave('saved'); else M.dirty = true; }
+    else { M.lastTs = r.saved_ts; if (!M.again && curText() === sent) setSave('saved'); else M.dirty = true; }
     footerSync();
   } else {
     if (M.countErr) { setSave('error', null, 'the number of paragraphs changed'); return; }
@@ -228,35 +234,36 @@ async function saveNow(force) {
     M.saving = true; M.dirty = false; setSave('saving');
     const r = await call({op: 'edit', changes}); M.saving = false;
     if (!r.ok) { M.dirty = true; const w = r.offline ? 'the server is not reachable' : (r.error || '').replace(/^Not saved:\s*/, ''); setSave('error', () => saveNow(true), w); M.saveErr = r.offline ? '' : (r.error || ''); showNotice(); }
-    else { r.video.paragraphs.forEach((t, i) => { M.saved[i] = t; }); M.audio = r.video.audio; setSave('saved'); M.countErr = ''; M.saveErr = ''; showNotice(); if (ta.value !== r.video.paragraphs.join('\n\n') && parse(ta.value).every((p, i) => p.t === M.saved[i])) { /* only blank-line spacing differs: fine */ } paintHints(); }
+    else { r.video.paragraphs.forEach((t, i) => { M.saved[i] = t; }); M.audio = r.video.audio; setSave('saved'); if (parse(curText()).every((q, i) => q.t === M.saved[i])) store.del('vs-script-open:' + posKey()); M.countErr = ''; M.saveErr = ''; showNotice(); if (ta.value !== r.video.paragraphs.join('\n\n') && parse(ta.value).every((p, i) => p.t === M.saved[i])) { /* only blank-line spacing differs: fine */ } paintHints(); }
   }
   if (M.again) { M.again = false; M.dirty = true; saveNow(); }
 }
 // ------------------------------------------------------------------ import: clipboard, file, drop, JSON (never overwrites silently)
 function offerFill(text, label, o) {
   o = o || {};
-  if (bytes(text) > MAXB) { toast('error', 'That is over 1 MB', `${label}: the limit is 1 MB of text. Nothing was changed.`); return; }
-  if (!text.trim()) { toast('error', 'Nothing to import', `${label} is empty. Nothing was changed.`); return; }
+  M.importErr = '';
+  if (bytes(text) > MAXB) return inlineErr(`${label} is ${Math.round(bytes(text) / 1024).toLocaleString('en')} KB; the limit is 1 MB (1,024 KB). Nothing was changed.`);
+  if (!text.trim()) return inlineErr(`${label} is empty. Nothing was changed.`);
   const cur = ta.value.trim();
   if (!cur) return fillNow(text, o);
   const n = parse(ta.value).length, m = parse(text).length;
   M.confirm = {text, title: `Replace ${n} paragraph${n === 1 ? '' : 's'}?`, body: `${label} has ${m} paragraph${m === 1 ? '' : 's'}. You can undo with Ctrl Z.`, open: M.mode === 'open', o};
   showNotice();
 }
-function fillNow(text, o) { M.confirm = null; showNotice(); setText(text.replace(/\r\n?/g, '\n')); if (o && o.fields) applyFields(o.fields); ta.setSelectionRange(0, 0); scroller.scrollTop = 0; }
+async function fillNow(text, o) { M.confirm = null; showNotice(); if (o && o.stashFirst && M.mode === 'new' && curText().trim()) { M.again = false; await saveNow(true); const st = await call({op: 'draft_stash'}); if (st.ok && st.stash) toast('info', 'Your current text was kept as a stored draft', 'You can bring it back with Restore that draft.'); } setText(text.replace(/\r\n?/g, '\n')); if (o && o.fields) applyFields(o.fields); ta.setSelectionRange(0, 0); scroller.scrollTop = 0; }
 function applyFields(f) { ['title', 'channel', 'number', 'aspect', 'voice'].forEach(k => { if (f[k] != null) M[k] = f[k]; }); paintSide(); dirtyFields(); }
 function readFile(f) {
   return new Promise((res, rej) => {
     if (!/\.(txt|md)$/i.test(f.name)) return rej(new Error('Only .txt or .md files can be imported.'));
-    if (f.size > MAXB) return rej(new Error(`That file is ${(f.size / 1048576).toFixed(1)} MB; the limit is 1 MB.`));
+    if (f.size > MAXB) return rej(new Error(`That file is ${Math.round(f.size / 1024).toLocaleString('en')} KB; the limit is 1 MB (1,024 KB).`));
     if (!f.size) return rej(new Error('That file is empty.'));
     f.arrayBuffer().then(b => { try { res(new TextDecoder('utf-8', {fatal: true}).decode(b)); } catch (e) { rej(new Error('That file is not valid UTF-8 text (a binary or differently encoded file).')); } }, () => rej(new Error('The file could not be read.')));
   });
 }
-async function importFile(f) { try { offerFill(await readFile(f), f.name); } catch (e) { toast('error', e.message); } }
+async function importFile(f) { try { offerFill(await readFile(f), f.name); } catch (e) { inlineErr(e.message + ' Nothing was changed.'); } }
 async function pasteClip() {
   try { const t = await navigator.clipboard.readText(); offerFill(t, 'The clipboard'); }
-  catch (e) { toast('info', 'The browser blocked reading the clipboard', 'Click in the text box and press Ctrl V instead, or allow clipboard access for this page.'); ta.focus(); }
+  catch (e) { inlineErr('The browser blocked reading the clipboard. Click in the text box and press Ctrl V instead, or allow clipboard access for this page.'); ta.focus(); }
 }
 function jsonFill() {
   const h = $('#ss-json-h'), raw = $('#ss-json-ta').value; const bad = m => { h.textContent = m; h.hidden = false; h.setAttribute('data-err', ''); return null; };
@@ -278,7 +285,7 @@ async function doClean() {
   if (!r.ok) { toast('error', 'Could not clean the text', r.error); return; }
   if (!r.changed) { toast('info', 'Nothing to clean', 'No smart quotes, odd spaces or hidden characters found.'); return; }
   setText(r.text, true);
-  const what = r.changes.map(c => `${c.n} ${c.label}`).join(', ');
+  const what = r.changes.map(c => `${c.n} ${c.n === 1 ? c.label.replace(/s$/, '') : c.label}`).join(', ');
   toast('ok', 'Cleaned the text', what, {action: {label: 'Undo', fn: () => { setText(before, true); }}});
   b.setAttribute('data-done', ''); setTimeout(() => b.removeAttribute('data-done'), 1200);
 }
@@ -320,6 +327,7 @@ function problem() {
   if (!M.channel.trim()) return 'Choose a channel';
   if (!online()) return 'The server is not reachable';
   if (M.conflict) return 'Resolve the draft conflict above first';
+  if (M.confirm) return 'Answer the question above first (Replace, Add at the end or Cancel)';
   return null;
 }
 function startReason() { /* the footer shows it */ footerSync(); }
@@ -388,11 +396,14 @@ function wireSide() {
 }
 function clearInv(w, h) { if (w) { const e = $(w); e && e.removeAttribute('data-invalid'); } if (h) { const e = $(h); if (e && !e.dataset.keep && M.mode === 'new') { e.hidden = true; e.removeAttribute('data-err'); } } }
 // ------------------------------------------------------------------ wiring of the whole page
+function ensureModals() { if (document.getElementById('ss-modals')) return; const d = document.createElement('div'); d.id = 'ss-modals'; d.innerHTML = modalsHtml(); document.body.appendChild(d); __mine.push(() => d.remove()); VS.init(d); wireModals(); }          // also at load: the drop overlay is needed on Home, before this page was ever opened
 async function wire(layer) {
   M.mode = Studio.state && Studio.state() && Studio.state().open ? 'open' : 'new';
   const fresh = !!Studio.fresh; Studio.fresh = false; M.freshNow = fresh;
+  clearTimeout(M.saveT);
+  if (M.mode === 'new' && M.loaded) { for (let i = 0; i < 80 && M.saving; i++) await new Promise(r => setTimeout(r, 50)); if (M.dirty && M.text) { M.again = false; await saveNow(true); } }          // a write that the blur started is awaited too          // the typed text is on the server BEFORE it is stashed or cleared
   if (!layer.querySelector('#ss')) return;
-  if (!document.getElementById('ss-modals')) { const d = document.createElement('div'); d.id = 'ss-modals'; d.innerHTML = modalsHtml(); document.body.appendChild(d); __mine.push(() => d.remove()); VS.init(d); wireModals(); }
+  ensureModals();
   const same = M.loaded && M.modeLoaded === M.mode && !fresh && M.mode === 'new' && ta !== null;
   if (!same) {
     const r = await call({op: 'init'});
@@ -404,8 +415,10 @@ async function wire(layer) {
     } else { M.I = r; M.offlineInit = false; }
     M.maxWords = (M.I.settings && M.I.settings.split_max_words) || 120; M.hintsOn = !(M.I.settings && M.I.settings.show_hints === false);
     M.conflict = null; M.confirm = null; M.stash = null; M.startErr = ''; M.countErr = ''; M.saveErr = ''; M.nonce = '';
-    if (M.mode === 'open' && M.I.video) { const v = M.I.video; Object.assign(M, {vtitle: v.title, vchannel: v.channel, vnumber: v.number, vaspect: v.aspect, vvoice: v.voice, saved: v.paragraphs.slice(), audio: v.audio}); M.text = v.paragraphs.join('\n\n'); }
+    M.openRestored = false;
+    if (M.mode === 'open' && M.I.video) { const v = M.I.video; Object.assign(M, {vtitle: v.title, vchannel: v.channel, vnumber: v.number, vaspect: v.aspect, vvoice: v.voice, saved: v.paragraphs.slice(), audio: v.audio}); M.text = v.paragraphs.join('\n\n'); try { const pend = JSON.parse(store.get('vs-script-open:' + posKey()) || 'null'); if (pend && typeof pend.text === 'string' && pend.text !== M.text && parse(pend.text).length === v.paragraphs.length) { M.text = pend.text; M.openRestored = true; } else store.del('vs-script-open:' + posKey()); } catch (e) { /* ignore a broken copy */ } }
     else {
+      M.lastTs = 0; M.conflict = null; M.dirty = false;
       if (fresh && M.I.draft && M.I.draft.text.trim()) { const s = await call({op: 'draft_stash'}); if (s.ok && s.stash) M.stash = s.stash; M.I.draft = null; store.del(LS_DRAFT); }
       const d = M.I.draft, loc = readBackup(); let use = d;
       if (loc && !fresh && (!d || (loc.ts > (d.saved_ts || 0) + 0.5 && loc.text !== d.text))) { use = Object.assign({}, loc, {fromLocal: true}); }
@@ -433,6 +446,7 @@ function buildPage(layer) {
   const body = layer.querySelector('#ss-body'), skel = layer.querySelector('#ss-skel'); body.innerHTML = bodyHtml(); VS.init(body);
   ta = $('#ss-ta'); mirror = $('#ss-mirror'); scroller = $('#ss-scroll'); numsEl = $('#ss-nums'); hintsEl = $('#ss-hints');
   ta.value = M.text; skel.hidden = true; body.hidden = false;
+  if (ro) ro.disconnect(); if (window.ResizeObserver) { let w0 = 0, rq = 0; ro = new ResizeObserver(() => { const w = mirror.clientWidth; if (w === w0) return; w0 = w; cancelAnimationFrame(rq); rq = requestAnimationFrame(remeasure); }); ro.observe(mirror); __mine.push(() => ro && ro.disconnect()); }
   if (enterAnim && !reduced()) { body.animate([{opacity: 0, transform: 'translateY(6px)'}, {opacity: 1, transform: 'none'}], {duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
   if (M.mode === 'open') { const vb = $('#ss-vo .vs-select__btn'); if (vb) { vb.disabled = true; vb.setAttribute('aria-describedby', 'ss-vo-h'); } }
   const lk = $('#ss-look .vs-select__btn'); if (lk) { lk.disabled = true; lk.setAttribute('aria-describedby', 'ss-look-why'); }
@@ -452,6 +466,7 @@ function buildPage(layer) {
   card.addEventListener('drop', e => { card.classList.remove('is-over'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); importFile(f); } });
   if (M.pendingImport) { const pi = M.pendingImport; M.pendingImport = null; offerFill(pi.text, pi.name); }
   showNotice(); renderDoc(); restorePos(fresh0); M.hintsOn = !(M.I.settings && M.I.settings.show_hints === false); setTimeout(() => { scroller && ta && ta.focus({preventScroll: true}); }, 0);
+  if (M.openRestored) { M.openRestored = false; M.dirty = true; toast('info', 'Restored your last edits', 'They had not reached the server when the page was closed. Saving them now.'); saveNow(true); }
   if (M.mode === 'new' && M.pendingLocal) { M.pendingLocal = false; M.dirty = true; saveNow(true); }
   footerSync();
 }
@@ -463,8 +478,9 @@ function onNotice(e) {
   else if (a === 'c-append') { const c = M.confirm; M.confirm = null; showNotice(); setText(ta.value.replace(/\s+$/, '') + '\n\n' + c.text.replace(/\r\n?/g, '\n')); return; }
   else if (a === 'restore') { M.countErr = ''; setText(M.saved.join('\n\n')); M.dirty = false; setSave('saved'); }
   else if (a === 'dismiss-stash') { M.stash = null; }
-  else if (a === 'restore-stash') { const d = M.stash; M.stash = null; showNotice(); if (d) { Object.assign(M, {title: d.title || M.title, channel: d.channel || M.channel, number: d.number || M.number, aspect: d.aspect || M.aspect, voice: d.voice || ''}); setText(d.text); paintSide(); dirtyFields(); } return; }
+  else if (a === 'restore-stash') { const d = M.stash; M.stash = null; showNotice(); if (d) offerFill(d.text, 'The stored draft', {fields: {title: d.title || M.title, channel: d.channel || M.channel, number: d.number || M.number, aspect: d.aspect || M.aspect, voice: d.voice || ''}, stashFirst: true}); return; }
   else if (a === 'dismiss-err') { M.startErr = ''; }
+  else if (a === 'dismiss-import') { M.importErr = ''; }
   else if (a === 'retry-save') { M.saveErr = ''; showNotice(); saveNow(true); return; }
   else if (a === 'take-theirs') { const d = M.conflict; M.conflict = null; M.lastTs = d.saved_ts || 0; Object.assign(M, {title: d.title || '', channel: d.channel || '', number: d.number || 1, aspect: d.aspect || '16:9', voice: d.voice || ''}); setText(d.text); paintSide(); M.dirty = false; setSave('saved'); }
   else if (a === 'keep-mine') { M.conflict = null; saveNow('mine'); }
@@ -492,10 +508,13 @@ on(document, 'dragleave', e => { if (isFile(e) && dropAllowed()) { dragDepth = M
 on(document, 'drop', async e => {
   const o = document.getElementById('ss-drop'); if (o) o.hidden = true; dragDepth = 0; if (!isFile(e) || !dropAllowed()) return; e.preventDefault();
   const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
-  try { const text = await readFile(f); M.pendingImport = {text, name: f.name}; M.loaded = false; if (Studio.newVideo) await Studio.newVideo(); } catch (err) { toast('error', err.message); }
+  try { const text = await readFile(f); M.pendingImport = {text, name: f.name}; M.loaded = false; if (Studio.newVideo) await Studio.newVideo(); } catch (err) { toast('error', 'Not imported', err.message + ' Nothing was changed.'); }
 });
 // ------------------------------------------------------------------ keys, frame hooks
 function active() { const v = Studio.view ? Studio.view() : {}; return v.page === 'video' && v.step === 'script' && !!ta && document.body.contains(ta); }
+on(document, 'keydown', e => {          // Escape closes the inline question / error first (capture phase: the frame handles Esc too)
+  if (e.key === 'Escape' && active() && (M.confirm || M.importErr || M.startErr) && !document.querySelector('.vs-modal:not([hidden]), .vs-pop[data-open]')) { M.confirm = null; M.importErr = ''; M.startErr = ''; showNotice(); footerSync(); e.preventDefault(); e.stopPropagation(); }
+}, true);
 on(document, 'keydown', e => {
   if (!active() || document.querySelector('.vs-modal:not([hidden])')) return;
   if (e.ctrlKey && !e.shiftKey && e.key === 'Enter') { e.preventDefault(); start(); }
@@ -503,11 +522,14 @@ on(document, 'keydown', e => {
   else if (e.ctrlKey && e.shiftKey && (e.key === 'V' || e.key === 'v')) { e.preventDefault(); if (document.activeElement === ta) { navigator.clipboard.readText().then(t => { ta.setRangeText ? 0 : 0; const s = ta.selectionStart, en = ta.selectionEnd; if (bytes(ta.value) - (en - s) + bytes(t) > MAXB) { toast('error', 'That would make the script over 1 MB'); return; } document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n')); onEdit(); }, () => toast('info', 'The browser blocked reading the clipboard', 'Press Ctrl V instead.')); } else pasteClip(); }
 });
 on(window, 'beforeunload', () => { if (M.mode === 'new' && ta && M.dirty) backup(); });
+const flushNow = () => { if (ta && document.body.contains(ta) && M.dirty && !M.saving) saveNow(true); };
+on(window, 'pagehide', flushNow); on(document, 'visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
 let __alive = true; __mine.push(() => { __alive = false; });
 Studio.conn && Studio.conn.on && Studio.conn.on(ev => { if (!__alive) return; if (ev === 'online' && ta && document.body.contains(ta) && M.mode === 'new' && M.dirty) saveNow(true); footerSync(); });          // back online: the unsaved text goes to the server by itself
 const unsavedHook = () => !!(ta && document.body.contains(ta) && (M.starting || M.dirty || M.saving || M.conflict || M.countErr));          // joins the frame's tab-close guard (settings.js has its own)
 Studio.unsavedHooks = (Studio.unsavedHooks || []).filter(f => !f.__ss); unsavedHook.__ss = 1; Studio.unsavedHooks.push(unsavedHook); __mine.push(() => { Studio.unsavedHooks = (Studio.unsavedHooks || []).filter(f => f !== unsavedHook); });
 Studio.startProcess = () => start();
+ensureModals();
 Studio.scriptStep = {html, wire, _parse: parse, _state: M};
 Studio.drawHooks = (Studio.drawHooks || []).filter(f => f.__ss !== 1); const hook = () => footerSync(); hook.__ss = 1; Studio.drawHooks.push(hook); __mine.push(() => { Studio.drawHooks = (Studio.drawHooks || []).filter(f => f !== hook); });
 // the page keys appear in the frame's shortcuts overlay (the frame does not know page keys)

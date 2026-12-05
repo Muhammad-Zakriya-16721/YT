@@ -33,3 +33,21 @@
 - Tests added: hub/draft/stub (python), position restore, incremental-node identity, 2000-paragraph key speed, reduced-motion kit tokens (OS reduce -> 100ms, no preference -> 300ms). Mutations killed: incremental disabled, position restore off, draft not queued.
 - Covered in `playwright_script_step`: drag-drop .txt on Home (new blank video with the text), drop on the editor (confirm before replacing), wrong file type refused, first-run demo button (enabled, click creates the Vitruvius video, opens Voice, Script step works).
 - Final regression: see message to MAIN (all suites run sequentially).
+
+## Round 3 (verifier items 1-13 on f8cecd4; each has a test in `playwright_script_step` section `verifier` or in `test_script_step_api`)
+| # | Fix | Evidence |
+|---|---|---|
+| 1 HIGH | Save chip keeps its state below 1400 px: "Saving…" and "Not saved · Retry" stay visible (reason hidden, full text in the tooltip/aria), red/amber dot, `aria-label` = "Save and connection details: <state>" (shell.js, frame.css) | tests at 1100: failed save, saving, saved (aria), offline (dot + aria); mutation killed |
+| 2 | ResizeObserver on the mirror re-measures numbers and hints (window resize, Inspector docking, text size) | 1920->1100->1920 and Inspector open/close stay aligned; mutation killed |
+| 3 | A pending or in-flight draft write is awaited before New video stashes and clears; no false conflict | typing then New video at once: stash has text A, "Restore that draft" offered, no conflict; mutation killed |
+| 4 | Restore that draft over typed text asks (Replace / Add / Cancel) and stashes the current text first | test; mutation killed |
+| 5 | kit `--vs-d-spring` token (220 ms -> 1 ms when reduced) replaces the hard-coded 220 ms; frame tooltip uses a token; reduced mode forces transitions to ~0 except progress fills | test enumerates every element: none > 100 ms; mutation killed |
+| 6 | Import errors (empty, binary, too big, clipboard blocked) show inline in the notice until dismissed/Esc | tests |
+| 7 | Plain copy: KB + limit, "1 double space", reasons for errno (full disk, read-only, name in the way, name too long), number/title/channel limits named | python + browser tests |
+| 8 | Hints wrap (up to 3 lines) instead of ellipsis | no clipped hint at 1100 |
+| 9 | Esc closes the inline question/error (capture phase); Start disabled while a question is open, with the reason | tests; mutation killed |
+| 10 | Format is written into the staging folder (sections.json) before the rename: creation is atomic including 9:16 | python test |
+| 11 | Pending count drops stash files that were trimmed away | python test |
+| 12 | Edits less than 2 s before a real reload: browser copy per video restored and saved; flush on pagehide/visibilitychange | real reload test |
+| 13 | Escape closes the Inspector: NOT a regression of my merge (test passes on this branch) | test |
+Also: the drop overlay element is created at load (it did not exist on Home before the Script page was visited: real bug), label shown on Home and inside the editor card (tests); demo video: deleting the OPEN demo is refused with a plain reason, after New video it is deleted from its Home row (tests). Also fixed: a late frame callback from a replaced page threw in the console.
