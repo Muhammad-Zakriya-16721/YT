@@ -27,9 +27,10 @@ def _txn(S, fn):
         return r
 
 
-def _peaks_for(S, i, q):
-    """Amplitude envelope of the paragraph's clip, cached by file + mtime (one read, no ML). None when there is no readable clip."""
-    rel = q.get("audio_file")
+def _peaks_for(S, i, q, rel=None, key=None):
+    """Amplitude envelope of the paragraph's clip (or of the take `rel`), cached by file + mtime (one read, no ML). None when there is no readable clip."""
+    rel = rel or q.get("audio_file")
+    key = key or str(i)
     if not rel:
         return None
     try:
@@ -43,7 +44,7 @@ def _peaks_for(S, i, q):
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    hit = cache.get(str(i))
+    hit = cache.get(key)
     if hit and hit.get("f") == rel and hit.get("m") == m:
         return hit["p"]
     try:
@@ -57,7 +58,7 @@ def _peaks_for(S, i, q):
     p = [float(np.abs(x[a:b]).max()) if b > a else 0.0 for a, b in zip(edges[:-1], edges[1:])]
     top = max(p) or 1.0
     p = [round(v / top, 3) for v in p]
-    cache[str(i)] = {"f": rel, "m": m, "p": p}
+    cache[key] = {"f": rel, "m": m, "p": p}
     try:
         store.atomic_write_json(pf, cache)
         S._enq(PEAKS_FILE)
@@ -217,7 +218,7 @@ def detail(S, root, i, qs=None, fps=None, paras=None, ui=None):
     audio_url = _file_url(S, q["audio_file"]) if q.get("audio_file") and eng.st[i]["audio"] == "done" else None
     old = None
     if not audio_url and tl:                                                          # no current clip (being remade, or made from older text): the newest take still plays
-        old = {"take": tl[-1]["id"], "url": tl[-1]["url"], "duration": tl[-1]["duration"], "same_text": bool(tl[-1]["usable"])}
+        old = {"take": tl[-1]["id"], "url": tl[-1]["url"], "duration": tl[-1]["duration"], "same_text": bool(tl[-1]["usable"]), "peaks": _peaks_for(S, i, q, rel=tl[-1]["url"]["rel"], key=f"old{i}") if tl[-1]["url"] else None}
     ex = max(0, len(q["text"]) - 12000)
     return {"i": i, "spoken": spoken, "hints": hints, "takes": tl, "peaks": _peaks_for(S, i, q) if audio_url else None, "audio": audio_url, "old": old,
             "pause": S.project["settings"].get("pause", 0.6), "truncated": ex > 0}

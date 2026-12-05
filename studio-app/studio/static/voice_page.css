@@ -118,3 +118,9 @@
 .vp .vp-play:active:not(:disabled){background:color-mix(in srgb,var(--vs-clay) 78%,#000);transform:scale(.965);transition-duration:var(--vs-d-press)}
 .vp .vp-play:disabled{background:var(--vs-sunk);color:var(--vs-faint);cursor:not-allowed}
 .vp .vp-play:focus-visible{outline:var(--vs-focus);outline-offset:3px}
+
+.vp .vp-make[aria-busy="true"],.vp .vp-make.is-making:disabled{background:color-mix(in srgb,var(--vs-clay) 82%,var(--vs-raise));color:var(--vs-clay-ink)}
+
+/* Gradio rewrites @media selectors in css= (kit CSS), so the frame-level reduced-motion rules for the equaliser never match here: restated in head CSS (also for the Settings override) */
+@media (prefers-reduced-motion:reduce){.vp .vs-working__eq i,.vp-eq i,.vp-make__eq i{animation:none;transform:scaleY(.6);opacity:.8}.vp *{scroll-behavior:auto}}
+:root[data-vs-motion="reduce"] .vp .vs-working__eq i,:root[data-vs-motion="reduce"] .vp-eq i{animation:none;transform:scaleY(.6);opacity:.8}

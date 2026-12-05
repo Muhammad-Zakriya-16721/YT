@@ -330,7 +330,7 @@ $d('st-again').onclick = () => { const b = $d('st-again'); VS.busy(b, true); con
 $d('st-copy').onclick = async () => { await copyText('1. Open the Colab notebook.\n2. Run the last cell and wait for the new link.\n3. Open the new link.', 'the steps'); $d('st-copy-l').textContent = 'Steps copied'; setTimeout(() => { $d('st-copy-l').textContent = 'Copy steps'; }, 2500); };
 // R11: when the server is not reachable, server-bound controls are really disabled (not just styled); text boxes stay editable (drafts are kept)
 let offObs = null;
-const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider], input[type=checkbox]:not([data-vs-offline-ok]), input[type=radio], input[type=range], input[type=file]';
+const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider]:not([data-vs-offline-ok]), input[type=checkbox]:not([data-vs-offline-ok]), input[type=radio], input[type=range], input[type=file]';
 function offlineApply(scope) {
   scope.querySelectorAll(OFFSEL).forEach(el => { if (el.closest('#stopped,.vs-layer,.vs-toasts') || (el.closest('#vs-shell') && !el.closest('#vs-layer'))) return; /* the frame stays usable; page layers (Library, Settings, placeholders) live INSIDE #vs-shell and must be disabled too */ if (!el.disabled) { el.disabled = true; el.dataset.vsOff = '1'; if (!el.getAttribute('data-vs-tip')) { el.dataset.vsOffTip = '1'; el.setAttribute('data-vs-tip', 'The server is not reachable'); } } });
 }

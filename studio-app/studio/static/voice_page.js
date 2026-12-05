@@ -69,16 +69,16 @@ function html() {
         <div class="vp-editor__row"><span class="vp-hint" id="vp-edit-n">The clip is marked stale when the text changes. Ctrl Enter saves, Esc cancels.</span><span class="vp-editor__btns"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="vp-edit-x" type="button">Cancel</button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="vp-edit-ok" type="button" data-need-server>Save text</button></span></div></div>
       <ul class="vp-hints" id="vp-hints" hidden></ul>
       <section class="vp-player" id="vp-player" aria-label="Playback">
-        <div class="vp-pl__row"><button class="vs-ibtn vs-ibtn--solid vp-play" id="vp-play" type="button" aria-label="Play"><span class="vs-swap" data-state="play">${VS.icon('play', 18)}${VS.icon('pause', 18)}</span></button>
-          <div class="vp-wave" id="vp-wave" role="slider" tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="vp-wave__in" id="vp-wavein"></div><span class="vp-wave__empty" id="vp-wave-e"></span></div>
-          <span class="vp-time vs-num" id="vp-time" aria-label="Time">0:00 / 0:00</span><button class="vp-speed" id="vp-speed" type="button" aria-label="Playback speed" data-vs-tip="Playback speed (remembered)">1×</button></div>
+        <div class="vp-pl__row"><button class="vs-ibtn vs-ibtn--solid vp-play" id="vp-play" type="button" aria-label="Play" data-vs-offline-ok><span class="vs-swap" data-state="play">${VS.icon('play', 18)}${VS.icon('pause', 18)}</span></button>
+          <div class="vp-wave" id="vp-wave" role="slider" data-vs-offline-ok tabindex="0" aria-label="Position in the clip" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="vp-wave__in" id="vp-wavein"></div><span class="vp-wave__empty" id="vp-wave-e"></span></div>
+          <span class="vp-time vs-num" id="vp-time" aria-label="Time">0:00 / 0:00</span><button class="vp-speed" id="vp-speed" type="button" data-vs-offline-ok aria-label="Playback speed" data-vs-tip="Playback speed (remembered)">1×</button></div>
         <div class="vp-pl__note" id="vp-pnote" role="status"></div>
       </section>
       <div class="vp-acts" id="vp-acts">
         <button class="vs-btn vs-btn--primary vp-make" id="vp-make" type="button" data-need-server>${VS.icon('play', 14)}<span class="vs-working__eq vp-make__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="vp-make-l">Make clip</span><kbd>G</kbd></button>
         <button class="vs-btn vs-btn--secondary" id="vp-all" type="button" data-need-server><span id="vp-all-l">Make all that are left</span></button>
         <button class="vs-btn vs-btn--secondary" id="vp-stale" type="button" data-need-server>${VS.icon('retry', 14)}<span>Remake stale</span></button>
-        <button class="vs-btn vs-btn--secondary" id="vp-listen" type="button">${U().xi('listen', 14)}<span id="vp-listen-l">Listen through</span><kbd>L</kbd></button>
+        <button class="vs-btn vs-btn--secondary" id="vp-listen" type="button" data-vs-offline-ok>${U().xi('listen', 14)}<span id="vp-listen-l">Listen through</span><kbd>L</kbd></button>
         <button class="vs-btn vs-btn--ghost" id="vp-stop" type="button" data-need-server hidden><span id="vp-stop-l">Stop queue</span></button>
         ${info('Make clip makes this paragraph (again, if it has one: the old clip stays as a take). Make all that are left and Remake stale queue many clips; Stop queue finishes the clip in progress and stops. Listen through plays the clips in order and stops at a paragraph that needs attention.', 'voice-actions')}
       </div>
@@ -94,7 +94,7 @@ function html() {
   <aside class="vp-side col" id="vp-side" aria-label="Voice settings and progress">
     <div class="vs-cap">Voice for this video${info('The voice that reads every clip of this video. Changing it marks all clips stale: nothing is thrown away, and you choose when to make them again.', 'voice-select')}</div>
     <div id="vp-vsel" class="vp-vsel"></div>
-    <div class="vp-vlinks"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="vp-newvoice" type="button" data-need-server>${U().xi('mic', 14)}<span>New voice…</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="vp-openlib" type="button">${U().xi('grid', 14)}<span>Open voice library</span></button></div>
+    <div class="vp-vlinks"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="vp-newvoice" type="button" data-need-server>${U().xi('mic', 14)}<span>New voice…</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="vp-openlib" type="button" data-vs-offline-ok>${U().xi('grid', 14)}<span>Open voice library</span></button></div>
     <p class="vp-note" id="vp-vnote">Changing the voice marks all clips stale; you choose when to remake.</p>
     <div class="vs-cap vp-capgap">Progress${info('Clips ready counts the paragraphs whose clip exists, is finished and is not stale. It is the same number as in the step row and the footer. Hearing a clip back is optional.', 'voice-progress')}</div>
     <div class="vp-prog" id="vp-prog"><div class="vp-prog__row"><span class="vp-ring" id="vp-ring" aria-hidden="true"></span><div><div class="vp-prog__t" id="vp-pt"></div><div class="vp-prog__s" id="vp-ps"></div></div></div>
@@ -114,7 +114,8 @@ const label = p => p.text.replace(PAUSE, ' ').replace(/\s+/g, ' ').trim();
 const vname = id => { const v = S && S.voices.find(x => x.id === id); return v ? v.name : (id || 'the voice'); };
 function anim(el, kf, o) { if (!el || reduced() || !el.animate) return; el.animate(kf, Object.assign({duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)'}, o || {})); }
 function setSeg(id, val) { const seg = $('#' + id); if (!seg) return; const opts = $$('.vs-seg__opt', seg); opts.forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(val == null ? '' : val)))); const on = opts.find(b => b.dataset.value === String(val == null ? '' : val)); if (on) { seg.dataset.value = on.dataset.value; const th = $('.vs-seg__thumb', seg); if (th && on.offsetWidth) { th.style.width = on.offsetWidth + 'px'; th.style.transform = `translateX(${on.offsetLeft - 3}px)`; } } }
-function need(btn, ok, why) { if (!btn) return; btn.disabled = !ok; if (!ok && why) { btn.setAttribute('data-vs-tip', why); btn.setAttribute('aria-describedby', 'vp-why'); } else { btn.removeAttribute('data-vs-tip'); btn.removeAttribute('aria-describedby'); } }
+function dropTip(btn) { if (btn.hasAttribute('data-vs-tip')) { try { btn.dispatchEvent(new PointerEvent('pointerout', {bubbles: true, relatedTarget: document.body})); } catch (e) { /* no PointerEvent */ } btn.removeAttribute('data-vs-tip'); } }        // the kit hides a tooltip on pointerout of its element: send it BEFORE the attribute goes, or the tip stays on screen (stuck tooltip)
+function need(btn, ok, why) { if (!btn) return; btn.disabled = !ok; if (!ok && why) { if (btn.getAttribute('data-vs-tip') !== why) btn.setAttribute('data-vs-tip', why); btn.setAttribute('aria-describedby', 'vp-why'); } else { dropTip(btn); btn.removeAttribute('aria-describedby'); } }
 
 // ------------------------------------------------------------------ rail
 const FILTERS = [['all', 'All'], ['no audio', 'No audio'], ['stale', 'Stale'], ['to hear', 'To hear']];
@@ -124,25 +125,25 @@ function drawFilters() {
   const counts = Object.fromEntries(FILTERS.map(([k]) => [k, S.paragraphs.filter(p => inFilter(p, k)).length]));
   const key = FILTERS.map(([k]) => counts[k]).join(',') + '|' + filter;
   if (box.dataset.k === key) return; box.dataset.k = key;
-  box.innerHTML = FILTERS.map(([k, l]) => `<button class="vp-fchip" type="button" aria-pressed="${k === filter}" data-f="${k}"${counts[k] ? '' : ' data-zero'}>${l}<span class="vs-num">${counts[k]}</span></button>`).join('');
+  box.innerHTML = FILTERS.map(([k, l]) => `<button class="vp-fchip" type="button" data-vs-offline-ok aria-pressed="${k === filter}" data-f="${k}"${counts[k] ? '' : ' data-zero'}>${l}<span class="vs-num">${counts[k]}</span></button>`).join('');
   $$('.vp-fchip', box).forEach(b => b.onclick = () => { filter = b.dataset.f; save2({op: 'filter', filter}); box.dataset.k = ''; drawFilters(); applyFilter(); });
 }
 const save2 = a => call(a).then(() => { });
-function applyFilter() { const list = $('#vp-list'); if (!list) return; let shown = 0; S.paragraphs.forEach(p => { const li = $('#vp-i' + p.i); if (!li) return; const vis = inFilter(p, filter) || p.i === sel; li.hidden = !vis; if (vis) shown++; }); const e = $('#vp-empty'); if (e) e.remove(); if (!S.paragraphs.some(p => inFilter(p, filter))) { list.insertAdjacentHTML('beforeend', `<p class="vp-empty" id="vp-empty">No paragraph matches this filter. <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="vp-fall">Show all</button></p>`); $('#vp-fall').onclick = () => { filter = 'all'; save2({op: 'filter', filter}); $('#vp-f').dataset.k = ''; drawFilters(); applyFilter(); }; } }
+function applyFilter() { const list = $('#vp-list'); if (!list) return; let shown = 0; S.paragraphs.forEach(p => { const li = $('#vp-i' + p.i); if (!li) return; const vis = inFilter(p, filter) || p.i === sel; li.hidden = !vis; if (vis) shown++; }); const e = $('#vp-empty'); if (e) e.remove(); if (!S.paragraphs.some(p => inFilter(p, filter))) { list.insertAdjacentHTML('beforeend', `<p class="vp-empty" id="vp-empty">No paragraph matches this filter. <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="vp-fall" data-vs-offline-ok>Show all</button></p>`); $('#vp-fall').onclick = () => { filter = 'all'; save2({op: 'filter', filter}); $('#vp-f').dataset.k = ''; drawFilters(); applyFilter(); }; } }
 function drawRail() {
   const list = $('#vp-list'), n = S.paragraphs.length;
   if (list.dataset.n !== String(n) || list.dataset.v !== S.video.path) {
     list.dataset.n = String(n); list.dataset.v = S.video.path;
     list.innerHTML = S.paragraphs.map(p => `<div class="vp-item" id="vp-i${p.i}" role="option" tabindex="-1" aria-selected="false" data-i="${p.i}"><span class="vp-item__n vs-num">${p.i + 1}</span><span class="vp-item__t"></span><span class="vp-chipw"></span></div>`).join('');
     $$('.vp-item', list).forEach(li => { li.onclick = () => select(+li.dataset.i, {focus: false}); });
-    list.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); select(Math.max(0, Math.min(n - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))), {focus: true}); } };
+    list.onkeydown = e => { const k = e.key; if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'Home' && k !== 'End') return; e.preventDefault(); let j = k === 'Home' ? 0 : k === 'End' ? n - 1 : sel + (k === 'ArrowDown' ? 1 : -1); const dir = k === 'ArrowUp' ? -1 : 1; while (j >= 0 && j < n && $('#vp-i' + j).hidden) j += dir; if (j < 0 || j >= n) return; select(j, {focus: true}); };
   }
   S.paragraphs.forEach(p => {
     const li = $('#vp-i' + p.i); if (!li) return; const t = label(p).split(' ').slice(0, 16).join(' '), tt = $('.vp-item__t', li);
     if (tt.textContent !== t) { tt.textContent = t; li.title = `${p.i + 1}. ${label(p)}`.slice(0, 300); }
     const w = $('.vp-chipw', li), k = p.status + (p.heard || '');
     if (w.dataset.st !== k) { const was = w.dataset.st; w.dataset.st = k; w.innerHTML = chip(p.status); li.setAttribute('aria-label', `Paragraph ${p.i + 1}: ${WORD[p.status]}. ${li.title}`); if (was != null && was !== '') anim(w, [{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 200}); }
-    li.setAttribute('aria-selected', String(p.i === sel));
+    li.setAttribute('aria-selected', String(p.i === sel)); li.tabIndex = p.i === sel ? 0 : -1;
   });
   $('#vp-rn').textContent = `${S.counts.audio} of ${n}`;
   drawFilters(); applyFilter();
@@ -151,7 +152,7 @@ function select(i, o) {
   o = o || {}; if (!S || i < 0 || i >= S.paragraphs.length) return;
   if (editing && i !== sel) cancelEdit();
   const first = sel !== i; sel = i; if (first) call({op: 'select', i}).then(() => { });
-  S.selected = i; drawRail(); showPara(first); const li = $('#vp-i' + i); if (li) { li.scrollIntoView({block: 'nearest'}); if (o.focus) { const l = $('#vp-list'); l.focus({preventScroll: true}); } }
+  S.selected = i; drawRail(); showPara(first); const li = $('#vp-i' + i); if (li) { li.scrollIntoView({block: 'nearest'}); if (o.focus) li.focus({preventScroll: true}); }
   if (first) detailLoad(i);
 }
 async function detailLoad(i) { const r = await call({op: 'state'}); if (r.state && alive()) { const keep = lt; apply(r.state, true); lt = keep; } }
@@ -176,12 +177,12 @@ function loadAudio() {
 }
 function drawWave() {
   const d = S.detail && S.detail.i === sel ? S.detail : null, p = para(sel), box = $('#vp-wave'), inn = $('#vp-wavein'), e = $('#vp-wave-e');
-  const peaks = d && d.audio ? d.peaks : null; const have = !!(d && (d.audio || d.old));
+  const peaks = d && d.audio ? d.peaks : (d && d.old ? d.old.peaks : null); const have = !!(d && (d.audio || d.old));
   const key = peaks ? 'p' + peaks.length + ':' + peaks.slice(0, 8).join(',') : have ? 'flat' : 'none';
   if (inn.dataset.k !== key) { inn.dataset.k = key; inn.innerHTML = ''; wave = null; if (peaks) wave = VS.motion.wave(inn, peaks); else if (have) wave = VS.motion.wave(inn, Array.from({length: 96}, (_, i) => 0.25 + 0.2 * Math.abs(Math.sin(i / 5)))); }
   box.classList.toggle('is-empty', !have); box.classList.toggle('is-old', !!(d && !d.audio && d.old)); box.setAttribute('aria-disabled', String(!have));
   e.textContent = p && p.status === 'generating' ? 'Making this clip…' : p && p.status === 'failed' ? 'No audio: it failed' : 'No audio yet · Make clip';
-  const off = !have; $('#vp-play').disabled = off; if (off) { $('#vp-play').setAttribute('data-vs-tip', 'Make this clip first'); $('#vp-play').setAttribute('aria-describedby', 'vp-why'); } else { $('#vp-play').removeAttribute('data-vs-tip'); $('#vp-play').removeAttribute('aria-describedby'); }
+  const off = !have; $('#vp-play').disabled = off; if (off) { $('#vp-play').setAttribute('data-vs-tip', 'Make this clip first'); $('#vp-play').setAttribute('aria-describedby', 'vp-why'); } else { dropTip($('#vp-play')); $('#vp-play').removeAttribute('aria-describedby'); }
   timeLabel();
 }
 const speed = () => { const v = +(Studio.prefs && Studio.prefs.listen_speed) || 1; return SPEEDS.includes(v) ? v : 1; };
@@ -234,7 +235,7 @@ function drawActs() {
   const st = $('#vp-stale'); need(st, !off && !run && stale > 0, off ? NEEDS : run ? 'Clips are being made.' : 'No clip is stale.'); $('span', st).textContent = stale ? `Remake stale (${stale})` : 'Remake stale';
   const ls = $('#vp-listen'); const nAud = S.paragraphs.filter(x => x.has_audio).length; need(ls, nAud > 0, 'Make at least one clip first.'); $('#vp-listen-l').textContent = lt && lt.on ? 'Stop listening' : 'Listen through';
   const sp = $('#vp-stop'); sp.hidden = !run; if (run) { $('#vp-stop-l').textContent = eng.stopping ? 'Stop now' : 'Stop queue'; need(sp, !off, NEEDS); }
-  const heard = $('#vp-heard'); $$('.vs-seg__opt', heard).forEach(b => { b.disabled = !p.has_audio && b.dataset.value !== ''; if (b.disabled) { b.setAttribute('data-vs-tip', 'Make the clip first, then mark it.'); } else b.removeAttribute('data-vs-tip'); b.classList.toggle('is-dis', b.disabled); });
+  const heard = $('#vp-heard'); $$('.vs-seg__opt', heard).forEach(b => { b.disabled = !p.has_audio && b.dataset.value !== ''; if (b.disabled) { b.setAttribute('data-vs-tip', 'Make the clip first, then mark it.'); } else dropTip(b); b.classList.toggle('is-dis', b.disabled); });
   drawCombo();
   syncNeeds();
 }
@@ -248,7 +249,7 @@ function drawTakes() {
   if (box.dataset.k === key) return; box.dataset.k = key;
   if (!tl.length) { box.innerHTML = `<p class="vp-note">No takes yet. Each clip you make is kept here (up to 3).</p>`; return; }
   box.innerHTML = tl.slice().reverse().map(t => `<div class="vp-take" data-cur="${t.current ? 1 : ''}" data-id="${t.id}"><span class="vp-take__g" aria-hidden="true">${t.current ? VS.icon('check', 14) : '<i></i>'}</span><span class="vp-take__t">Take ${t.id}${t.current ? ' · current' : ''}</span><span class="vp-take__m vs-num">seed ${t.seed == null ? '–' : t.seed} · ${fmt1(t.duration)}${t.usable ? '' : ' · other text or voice'}</span>
-    <span class="vp-take__b"><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="play" aria-label="Play take ${t.id}">${playingTake === t.id ? 'Pause' : 'Play'}</button>${t.current ? '' : `<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="use" data-need-server>Use this</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="del" data-need-server aria-label="Delete take ${t.id}">Delete</button>`}</span></div>`).join('');
+    <span class="vp-take__b"><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="play" data-vs-offline-ok aria-label="Play take ${t.id}">${playingTake === t.id ? 'Pause' : 'Play'}</button>${t.current ? '' : `<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="use" data-need-server>Use this</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="del" data-need-server aria-label="Delete take ${t.id}">Delete</button>`}</span></div>`).join('');
   $$('.vp-take', box).forEach(row => { const id = +row.dataset.id, t = tl.find(x => x.id === id);
     $('[data-a=play]', row).onclick = () => playTake(t);
     const u = $('[data-a=use]', row); if (u) { u.onclick = () => useTake(t); if (!t.usable) need(u, false, 'This take was made from earlier text or another voice.'); else if (runningNow()) need(u, false, 'A clip is being made.'); }
@@ -299,7 +300,7 @@ function drawVoice() {
     VS.init(box); const el = $('#vp-vs'); box._list = $('.vs-list', el); box._list.setAttribute('data-vp-list', '1'); el.addEventListener('vs:change', e => changeVoice(e.detail.value));
   }
   const el = $('#vp-vs'); if (el && el.vs && cur && el.vs.get() !== cur) el.vs.set(cur);
-  const b = $('.vs-select__btn', el); if (b) { b.disabled = off; if (off) b.setAttribute('data-vs-tip', NEEDS); else b.removeAttribute('data-vs-tip'); }
+  const b = $('.vs-select__btn', el); if (b) { b.disabled = off; if (off) b.setAttribute('data-vs-tip', NEEDS); else dropTip(b); }
 }
 const revertVoice = () => { const el = $('#vp-vs'); if (el && el.vs) el.vs.set(S.video.voice); };
 async function changeVoice(id) {
@@ -310,7 +311,7 @@ async function changeVoice(id) {
 }
 function confirmDialog(o) {
   const dh = $('#vp-dh'), prev = document.activeElement; const d = document.createElement('div'); d.className = 'vp-confirm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', o.title);
-  d.innerHTML = `<div class="vp-confirm__b"><h3>${esc(o.title)}</h3><p>${esc(o.body)}</p><div class="vp-confirm__f"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" type="button" data-ok>${esc(o.ok)}</button></div></div>`;
+  d.innerHTML = `<div class="vp-confirm__b"><h3>${esc(o.title)}</h3><p>${esc(o.body)}</p><div class="vp-confirm__f"><button class="vs-btn vs-btn--ghost" type="button" data-x data-vs-offline-ok>Cancel</button><button class="vs-btn vs-btn--primary" type="button" data-ok data-vs-offline-ok>${esc(o.ok)}</button></div></div>`;
   const close = ok => { d.remove(); document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus(); ok ? o.onok() : o.oncancel && o.oncancel(); };
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } else if (e.key === 'Tab') { const f = $$('button', d); const a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } };
   document.addEventListener('keydown', key, true); dh.appendChild(d); $('[data-x]', d).onclick = () => close(false); $('[data-ok]', d).onclick = () => close(true); $('[data-ok]', d).focus(); anim(d, [{opacity: 0}, {opacity: 1}], {duration: 160});
@@ -388,7 +389,7 @@ function ltNext() {
 function drawLT() {
   const l = $('#vp-ltline'); if (!l) return; if (!lt) { l.hidden = true; return; } l.hidden = false;
   if (lt.on) { const rest = S.paragraphs.slice(sel + 1).reduce((a, p) => a + (p.has_audio ? p.duration || 0 : 0), 0) + Math.max(0, ((isFinite(au.duration) ? au.duration : para(sel).duration || 0) - au.currentTime)); l.dataset.k = 'on'; l.innerHTML = `${U().xi('listen', 14)}<span>Listening · paragraph ${sel + 1} of ${S.paragraphs.length} · ${fmt(rest / speed())} left at ${speed()}×</span><span class="vp-ltline__k"><kbd>H</kbd> heard <kbd>R</kbd> redo <kbd>L</kbd> stop</span>`; }
-  else { l.dataset.k = 'off'; l.innerHTML = `${VS.icon(lt.done ? 'check' : 'info', 14)}<span>${esc(lt.msg || '')}</span><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="vp-ltx">Dismiss</button>`; $('#vp-ltx').onclick = () => { lt = null; drawLT(); }; }
+  else { l.dataset.k = 'off'; l.innerHTML = `${VS.icon(lt.done ? 'check' : 'info', 14)}<span>${esc(lt.msg || '')}</span><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="vp-ltx" data-vs-offline-ok>Dismiss</button>`; $('#vp-ltx').onclick = () => { lt = null; drawLT(); }; }
 }
 
 // ------------------------------------------------------------------ the new voice drawer
@@ -396,11 +397,11 @@ const DR = {open: false};
 function openDrawer() {
   if (!online()) return; const dh = $('#vp-dh'); if (DR.open) return; DR.open = true; DR.prev = document.activeElement; DR.text = DR.text || 'The water came down out of the hills in a thin line, and the city learned to wait for it. Engineers measured every slope by eye and by hand. They set the channel a little lower at each mile, and the water never needed a pump. Read this at your normal speed, and say it as if you were telling it to a friend.';
   const d = document.createElement('div'); d.className = 'vp-drawer'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'vp-dr-t'); DR.el = d;
-  d.innerHTML = `<div class="vp-scrim" data-x></div><section class="vp-dr"><header class="vp-dr__h"><div><div class="vs-cap">Voices · new</div><h2 id="vp-dr-t">New voice</h2></div><button class="vs-ibtn vs-ibtn--outline" type="button" data-x aria-label="Close">${VS.icon('close', 16)}</button></header>
+  d.innerHTML = `<div class="vp-scrim" data-x></div><section class="vp-dr"><header class="vp-dr__h"><div><div class="vs-cap">Voices · new</div><h2 id="vp-dr-t">New voice</h2></div><button class="vs-ibtn vs-ibtn--outline" type="button" data-x data-vs-offline-ok aria-label="Close">${VS.icon('close', 16)}</button></header>
   <ol class="vp-steps" aria-label="Steps"><li data-s="1" aria-current="step">1 Record or import</li><li data-s="2">2 Check</li><li data-s="3">3 Name and rights</li></ol>
-  <div class="vp-dr__b col"><div class="vs-seg vp-seg" data-vs="seg" role="radiogroup" aria-label="Source" id="vp-src"><i class="vs-seg__thumb"></i><button class="vs-seg__opt" type="button" role="radio" data-value="rec" aria-checked="true">Record</button><button class="vs-seg__opt" type="button" role="radio" data-value="imp" aria-checked="false">Import audio</button></div>
+  <div class="vp-dr__b col"><div class="vs-seg vp-seg" data-vs="seg" role="radiogroup" aria-label="Source" id="vp-src"><i class="vs-seg__thumb"></i><button class="vs-seg__opt" type="button" role="radio" data-vs-offline-ok data-value="rec" aria-checked="true">Record</button><button class="vs-seg__opt" type="button" role="radio" data-vs-offline-ok data-value="imp" aria-checked="false">Import audio</button></div>
     <div id="vp-rec" class="vp-dsec"><div class="vs-cap">1 · Record${info('Read the words below out loud in a quiet room. The words must match what you say, because the voice model uses them to copy the style. Aim for 5 to 30 seconds of clean speech.', 'voice-record')}</div>
-      <div class="vp-recbox"><div class="vp-meter" id="vp-meter" aria-hidden="true"></div><div class="vp-recrow"><button class="vs-btn vs-btn--secondary" id="vp-rbtn" type="button">${U().xi('mic', 14)}<span>Start recording</span></button><span class="vp-rtime vs-num" id="vp-rtime">0:00</span><span class="vp-rlevel" id="vp-rlevel">Mic level: not started</span></div>
+      <div class="vp-recbox"><div class="vp-meter" id="vp-meter" aria-hidden="true"></div><div class="vp-recrow"><button class="vs-btn vs-btn--secondary" id="vp-rbtn" type="button" data-vs-offline-ok>${U().xi('mic', 14)}<span>Start recording</span></button><span class="vp-rtime vs-num" id="vp-rtime">0:00</span><span class="vp-rlevel" id="vp-rlevel">Mic level: not started</span></div>
         <div class="vs-progress" aria-hidden="true"><i class="vs-progress__fill" id="vp-rfill" style="--p:0"></i></div><div class="vp-raim"><span>0:00</span><span>aim for 5 to 30 s</span></div>
         <label class="vs-sr" for="vp-words">Words you will read</label><textarea id="vp-words" class="vp-words" rows="5">${esc(DR.text)}</textarea><p class="vp-note">You may read anything you like: edit the words so they match exactly what you say.</p><p class="vp-merr" id="vp-merr" role="alert" hidden></p></div></div>
     <div id="vp-imp" class="vp-dsec" hidden><div class="vs-cap">1 · Import a clip</div><label class="vp-drop" id="vp-drop"><input type="file" id="vp-file" accept="audio/wav,.wav" class="vs-sr"><span>Pick a WAV file, or drop it here</span><small>A clean 5 to 30 second clip. Other formats: convert to WAV first.</small></label><p class="vp-merr" id="vp-ierr" role="alert" hidden></p>
@@ -408,7 +409,7 @@ function openDrawer() {
     <div class="vp-dsec"><div class="vs-cap">2 · Checks${info('The same checks the voice library uses: length, clipping, level and background noise. They guide you; a clip with a warning can still be saved.', 'voice-checks')}</div><div class="vp-checks" id="vp-checks"><p class="vp-note">Checked when you stop recording or pick a file.</p></div><audio id="vp-prev" controls hidden></audio></div>
     <div class="vp-dsec"><div class="vs-cap">3 · Name and rights</div><label class="vp-fld"><span>Voice name</span><input id="vp-vname" type="text" autocomplete="off" maxlength="60" placeholder="Narrator v3 (study)"></label>
       <label class="vs-check vp-own"><input type="checkbox" id="vp-own"><span class="vs-check__box"></span><span>This is my own voice, or I have permission to use it</span></label><p class="vp-merr" id="vp-serr" role="alert" hidden></p></div></div>
-  <footer class="vp-dr__f"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><span class="vp-fx"></span><button class="vs-btn vs-btn--secondary" id="vp-save" type="button" data-need-server>Save to library</button><button class="vs-btn vs-btn--primary" id="vp-saveuse" type="button" data-need-server>Save and use here</button></footer></section>`;
+  <footer class="vp-dr__f"><button class="vs-btn vs-btn--ghost" type="button" data-x data-vs-offline-ok>Cancel</button><span class="vp-fx"></span><button class="vs-btn vs-btn--secondary" id="vp-save" type="button" data-need-server>Save to library</button><button class="vs-btn vs-btn--primary" id="vp-saveuse" type="button" data-need-server>Save and use here</button></footer></section>`;
   dh.appendChild(d); VS.init(d); anim($('.vp-dr', d), [{transform: 'translateX(24px)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 260}); anim($('.vp-scrim', d), [{opacity: 0}, {opacity: 1}], {duration: 200});
   $$('[data-x]', d).forEach(b => b.onclick = closeDrawer); $('#vp-rbtn', d).onclick = toggleRecord; $('#vp-src', d).addEventListener('vs:change', e => { const rec = e.detail.value === 'rec'; $('#vp-rec', d).hidden = !rec; $('#vp-imp', d).hidden = rec; });
   const file = $('#vp-file', d), drop = $('#vp-drop', d); file.onchange = () => file.files[0] && importFile(file.files[0]); drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over'); drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]); };
@@ -496,7 +497,7 @@ function wire(layer) {
   mountCombo(); mountHelpKeys(); const lv = () => { if (!alive() || (Studio.view && Studio.view().step !== 'voice')) { unmountCombo(); unmountHelpKeys(); document.removeEventListener('studio:view', lv); au.pause(); auT.pause(); stopRec(true); Studio.busyLocal = false; } }; document.addEventListener('studio:view', lv);
   VS.init(R.root); load();
 }
-async function load() { const r = await call({op: 'state'}); if (!alive()) return; if (r.ok === false || !r.state) { const sk = $('#vp-skel'); sk.hidden = false; sk.innerHTML = `<p class="vp-note">${esc(r.error || 'The voice step could not be loaded.')} <button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" id="vp-retry">Try again</button></p>`; $('#vp-retry').onclick = () => { sk.innerHTML = ''; load(); }; return; } apply(r.state); }
+async function load() { const r = await call({op: 'state'}); if (!alive()) return; if (r.ok === false || !r.state) { const sk = $('#vp-skel'); sk.hidden = false; sk.innerHTML = `<p class="vp-note">${esc(r.error || 'The voice step could not be loaded.')} <button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" id="vp-retry" data-vs-offline-ok>Try again</button></p>`; $('#vp-retry').onclick = () => { sk.innerHTML = ''; load(); }; return; } apply(r.state); }
 on(window, 'keydown', keys, true);
 if (Studio.conn) { Studio.conn.every('voice', poll, 1500, 1500); Studio.conn.on(() => { if (alive()) offlineDraw(); }); }
 on(document, 'studio:prefs', () => { if (!alive()) return; $('#vp-speed').textContent = speed() + '×'; if (au) au.playbackRate = speed(); });

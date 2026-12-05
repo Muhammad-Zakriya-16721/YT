@@ -217,6 +217,88 @@ with sync_playwright() as pw:
         voice_api.act(S, root, {"op": "voice", "voice": "narrator_v2"}); voice_api.act(S, root, {"op": "make_all"}); S.engine.join(60)
         for i in (0, 1, 2, 3, 4, 5, 7, 10, 11): voice_api.act(S, root, {"op": "heard", "i": i, "mark": "ok"})
 
+
+    # ================================================================ help overlay, focus ring / tab order, reduced motion
+    if want("keys"):
+        goto_voice(pg, 3); pg.keyboard.press("Shift+/"); time.sleep(0.5)
+        helptxt = pg.evaluate("document.querySelector('#help-dlg').innerText")
+        check("D: '?' overlay lists the Voice page keys (G H R N Space Left/Right L E) next to the frame keys", all(k in helptxt for k in ("Make this clip", "Mark sounds right", "Mark redo", "Next paragraph that needs attention", "Play or pause", "Listen through", "Edit the text")) and "Quick actions" in helptxt, helptxt[:300])
+        pg.keyboard.press("Escape"); time.sleep(0.4); check("D: Esc closes the top overlay (help)", pg.locator("#help-dlg:visible").count() == 0)
+        pg.locator("#vp-f .vp-fchip").first.focus(); seq = []
+        for _ in range(34):
+            pg.keyboard.press("Tab"); time.sleep(0.04)
+            seq.append(pg.evaluate("""(() => { const e = document.activeElement; if (!e || e === document.body) return null; const cs = getComputedStyle(e); const r = e.getBoundingClientRect(); return {id: e.id || e.className.toString().slice(0, 24), outline: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 || cs.boxShadow !== 'none', w: r.width, h: r.height, inpage: !!e.closest('#vp, #vs-foot')}; })()"""))
+        inpage = [x for x in seq if x and x["inpage"]]
+        check("R12: every focused control in the page shows a focus ring (>= 2 px outline or ring)", len(inpage) >= 15 and all(x["outline"] for x in inpage), str([x["id"] for x in inpage if not x["outline"]]))
+        check("R12: keyboard reaches rail, filters, play, wave, speed, actions, heard back, takes, voice select (tab order)", all(any(x["id"].startswith(k) or k in x["id"] for x in inpage) for k in ("vp-fchip", "vp-i", "vp-play", "vp-wave", "vp-speed", "vp-make", "vp-listen", "vs-select__btn", "vs-seg__opt")), str([x["id"] for x in inpage]))
+    if want("reduced"):
+        ctxr, pgr = open_page(b, reduced=True); goto_voice(pgr, 6)
+        GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); pgr.locator("#vp-make").click(); GATE["seen"].wait(10); time.sleep(1.5)
+        anims = pgr.evaluate("""document.getAnimations().filter(a => a.playState === 'running' && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.pl, .vs-progress'))).map(a => { const t = a.effect && a.effect.target; const d = a.effect && a.effect.getTiming().duration; return [(t && t.className ? t.className.toString().slice(0, 40) : (t && t.tagName) || '') + ':' + (a.animationName || a.transitionProperty || ''), d, a.effect.getTiming().iterations]; }).filter(x => (x[1] > 100 || x[2] === Infinity) )""")
+        det = pgr.evaluate("""document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.getTiming().duration > 100).map(a => { const t = a.effect.target; return t ? t.outerHTML.slice(0, 120) + ' | parent ' + (t.parentElement ? t.parentElement.className : '') + ' | ' + getComputedStyle(t).transitionDuration : 'none'; })""")
+        check("R7: reduced motion: no running animation longer than 100 ms (loops stopped) except the progress fill", all('progress' in a[0] or 'sheen' in a[0] for a in anims), str(anims) + str(det))
+        shot(pgr, "voice_making_reduced", 1440); GATE["ev"].set(); GATE["on"] = False; waitf(pgr, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 10000); ctxr.close()
+        S.engine.join(30)
+
+    # ================================================================ saving honesty (R20): disk full, Retry; two tabs; reload mid-generation
+    if want("saving"):
+        goto_voice(pg, 9); orig = store.atomic_write_json
+        def boom(path, obj):
+            if path.endswith("script_ui.json"): raise OSError(28, "No space left on device")
+            return orig(path, obj)
+        store.atomic_write_json = boom
+        pg.locator("#vp-heard [data-value=ok]").click(); time.sleep(0.9)
+        chip = tx(pg, "#chip-t"); check("R20: a failed write shows 'Not saved: <reason>' with Retry, never 'Saved'", "Not saved" in chip and "space" in chip.lower() and "Retry" in chip, chip)
+        shot(pg, "voice_not_saved", 1440)
+        store.atomic_write_json = orig; pg.locator("#chip-t .sh-retry").click(); time.sleep(1.0)
+        check("R20: Retry succeeds, chip returns to 'Saved hh:mm'", tx(pg, "#chip-t").startswith("Saved") and voice_api.state(S, root)["paragraphs"][9]["heard"] == "ok", tx(pg, "#chip-t"))
+        voice_api.act(S, root, {"op": "heard", "i": 9, "mark": None})
+    if want("tabs"):
+        ctxb, pgb = open_page(b); goto_voice(pgb, 8); goto_voice(pg, 8)
+        pg.locator("#vp-heard [data-value=redo]").click(); time.sleep(0.5); okb = waitf(pgb, "document.querySelector('#vp-i8 .vs-chip').getAttribute('data-st') === 'redo'", 6000)
+        check("two tabs: a mark made in tab A appears in tab B within a few seconds (no lost update)", okb and "redo" in tx(pgb, "#vp-i8 .vs-chip"))
+        pgb.locator("#vp-heard [data-value=ok]").click(); time.sleep(0.5); pg.locator("#vp-heard [data-value=ok]").click(); time.sleep(1.0)
+        d = voice_api.state(S, root); json.load(open(os.path.join(S.dir, "script_ui.json"))); check("two tabs: simultaneous clicks leave a consistent file and the counts agree in both tabs", tx(pg, "#vp-rn") == tx(pgb, "#vp-rn") and d["counts"]["audio"] == 12)
+        ctxb.close()
+        pg.locator("#vp-heard [data-value='']").click(); time.sleep(0.4)
+    if want("reload"):
+        goto_voice(pg, 6); GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); pg.locator("#vp-make").click(); GATE["seen"].wait(10); time.sleep(0.6)
+        pg.reload(); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); okp = waitf(pg, "!!document.querySelector('#vp-body:not([hidden])')", 15000); time.sleep(1.0)
+        check("reload mid-generation (F5): same video, same step, same paragraph; the clip is still being made and the page says so", okp and "paragraph 7 of 12" in tx(pg, "#vp-eye").lower() and "making" in tx(pg, "#vp-i6 .vs-chip") and pg.locator("#vp-make").get_attribute("aria-busy") == "true", tx(pg, "#vp-eye"))
+        GATE["ev"].set(); GATE["on"] = False; waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 10000); time.sleep(0.5)
+        check("reload: the clip that finished while the page was reloaded is there (no lost work)", "to hear" in tx(pg, "#vp-i6 .vs-chip") or "heard" in tx(pg, "#vp-i6 .vs-chip"))
+
+    # ================================================================ hostile files and long text
+    if want("hostile"):
+        goto_voice(pg, 9); path = os.path.join(S.dir, "audio", "p10.wav"); keep = open(path, "rb").read(); open(path, "wb").close()
+        pg.evaluate("Studio.voiceStep && 0"); goto_voice(pg, 9); pg.locator("#vp-i8").click(); time.sleep(0.3); pg.locator("#vp-i9").click(); time.sleep(0.8)
+        check("hostile: a zero-byte clip does not crash the page (flat wave, no peaks), Play is offered", pg.locator("#vp-body:not([hidden])").count() == 1 and pg.locator("#vp-wavein i").count() == 96)
+        n_err = len(errors); pg.locator("#vp-play").click(); time.sleep(1.5)
+        check("hostile: playing a zero-byte clip says it cannot be played and offers a remake (no stuck 'playing')", "cannot be played" in tx(pg, "#vp-pnote") and pg.locator("#vp-play").get_attribute("aria-label") == "Play", tx(pg, "#vp-pnote"))
+        time.sleep(0.5); del errors[n_err:]; errors[:] = [e for e in errors if '416' not in e]          # the browser asks a zero-byte file for a Range and gets 416: expected for this hostile file only
+        open(path, "wb").write(b"RIFF\x00\x00\x00\x00WAVEjunk"); pg.locator("#vp-i10").click(); time.sleep(0.3); pg.locator("#vp-i9").click(); time.sleep(0.8); check("hostile: a corrupt wav header never breaks state or the layout", pg.locator("#vp-body:not([hidden])").count() == 1 and pg.evaluate("document.scrollingElement.scrollHeight <= innerHeight"))
+        open(path, "wb").write(keep)
+        audio.write_wav(os.path.join(S.dir, "audio", "p11.wav"), (0.1 * np.sin(np.linspace(0, 300, 8000 * 4))).astype(np.float32), 8000); pg.locator("#vp-i9").click(); time.sleep(0.3); pg.locator("#vp-i10").click(); time.sleep(0.8)
+        check("hostile: a wav with another sample rate (8 kHz) shows its real length and plays", "0:04" in tx(pg, "#vp-eye") or "0:04" in tx(pg, "#vp-time"), tx(pg, "#vp-eye") + tx(pg, "#vp-time"))
+        voice_api.act(S, root, {"op": "make", "i": 10, "redo": True}); S.engine.join(30)
+        # a 10 000-character paragraph (set by the engine, not through the 4000 limit of the editor): layout holds, the text column scrolls, no page scroll
+        S.engine.update_text(2, ("Long paragraph test sentence number one. " * 250).strip()); goto_voice(pg, 2); time.sleep(0.6)
+        m = pg.evaluate("""() => ({page: document.scrollingElement.scrollHeight <= innerHeight, main: document.querySelector('#vp-main').scrollHeight > document.querySelector('#vp-main').clientHeight, hints: document.querySelector('#vp-hints').innerText.slice(0, 80), chars: document.querySelector('#vp-text').innerText.length})""")
+        check("hostile: a 10 000-character paragraph: no page scroll, only the text column scrolls, the long-paragraph hint shows", m["page"] and m["main"] and m["chars"] > 9000 and "Long paragraph" in m["hints"], str(m))
+        shot(pg, "voice_long_paragraph", 1440)
+        S.engine.update_text(2, PARAS[2]); S.engine.set_flag(None, "audio", True); voice_api.act(S, root, {"op": "make_all"}); S.engine.join(60)
+    # ================================================================ audio serving: headers, Range, big file seek
+    if want("audio"):
+        big = os.path.join(S.dir, "audio", "p12.wav"); audio.write_wav(big, (0.1 * np.sin(np.linspace(0, 40000, 48000 * 120))).astype(np.float32), 48000); S.engine.p["paragraphs"][11]["duration"] = 120.0
+        goto_voice(pg, 11); time.sleep(0.8)
+        r = pg.evaluate("""async () => { const a = document.createElement('a'); const d = window.__vpUrl = (() => { const u = [...performance.getEntriesByType('resource')].map(e => e.name).filter(n => n.includes('/gradio_api/file=') && n.includes('p12.wav')); return u[u.length - 1]; })(); const o = {}; for (const h of [null, 'bytes=0-99', 'bytes=6000000-6000099']) { const r = await fetch(d, {headers: h ? {Range: h} : {}}); const b = await r.arrayBuffer(); o[h || 'full'] = [r.status, r.headers.get('content-type'), r.headers.get('content-range'), r.headers.get('accept-ranges'), r.headers.get('cache-control'), b.byteLength]; } return o; }""")
+        check("audio: full file 200 audio/wav with Cache-Control and Accept-Ranges", r["full"][0] == 200 and r["full"][1] == "audio/wav" and r["full"][4] and r["full"][3] == "bytes" and r["full"][5] > 11_000_000, str(r["full"]))
+        check("audio: Range requests answer 206 with Content-Range and only the bytes asked", r["bytes=0-99"][0] == 206 and r["bytes=0-99"][5] == 100 and r["bytes=6000000-6000099"][2].startswith("bytes 6000000-6000099/") and r["bytes=6000000-6000099"][5] == 100, str(r))
+        pg.mouse.click(*(lambda bb: (bb["x"] + bb["width"] * 0.9, bb["y"] + bb["height"] / 2))(pg.locator("#vp-wave").bounding_box())); time.sleep(1.2)
+        tt = pg.evaluate("(() => { const m = document.querySelector('#vp-time').innerText.split('/')[0].trim().split(':'); return (+m[0]) * 60 + (+m[1]); })()")
+        check("audio: an 11.5 MB / 2 min clip seeks to 90 % by clicking the wave and plays from there", tt >= 100, str(tt)); pg.keyboard.press("Space"); time.sleep(1.5)
+        t2 = pg.evaluate("(() => { const m = document.querySelector('#vp-time').innerText.split('/')[0].trim().split(':'); return (+m[0]) * 60 + (+m[1]); })()"); check("audio: it keeps playing after the seek (time advances)", t2 > tt, f"{tt} -> {t2}"); pg.keyboard.press("Space")
+        voice_api.act(S, root, {"op": "make", "i": 11, "redo": True}); S.engine.join(30)
     ctx.close()
     # ================================================================ report
     bad = [n for n, ok in checks if not ok]
