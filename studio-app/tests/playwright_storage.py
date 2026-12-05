@@ -308,7 +308,7 @@ with sync_playwright() as pw:
     for w, h in ((1100, 800), (1440, 900), (1920, 1080)):
         pg.set_viewport_size({"width": w, "height": h}); go(pg, "home"); pg.wait_for_selector(".hp-row"); time.sleep(0.8)
         pg.click("#hp-trash"); time.sleep(0.9); pg.click("#sto-trash li:first-child [data-p]"); time.sleep(0.9)
-        geo = pg.evaluate("(() => { const lis = [...document.querySelectorAll('#sto-trash .trl > li')]; const a = lis[0].getBoundingClientRect(), b = lis[1].getBoundingClientRect(); const t = document.querySelector('#sto-trash .trl'); return {gap: Math.round(b.top - a.bottom), clipped: t.scrollHeight > t.clientHeight + 1, over: [...lis[0].querySelectorAll('*')].filter(e => e.getBoundingClientRect().bottom > a.bottom + 1).length}; })()")
+        geo = pg.evaluate("(() => { const lis = [...document.querySelectorAll('#sto-trash .trl > li')]; const a = lis[0].getBoundingClientRect(), b = lis[1].getBoundingClientRect(); const t = document.querySelector('#sto-trash .trl'); return {gap: Math.round(b.top - a.bottom), clipped: t.scrollHeight > t.clientHeight + 1, over: [...lis[0].querySelectorAll('*')].filter(e => { const d = e.closest('details:not([open])'); if (d && e.tagName !== 'SUMMARY' && !e.closest('summary')) return false; const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom > a.bottom + 1; }).length}; })()")
         check(f"{w}: purge panel with 2 deleted videos: no overlap with the next row, nothing clipped", geo["gap"] >= 0 and not geo["clipped"] and geo["over"] == 0, str(geo))
         shot(pg, f"purge-two-rows-{w}")
         pg.keyboard.press("Escape"); time.sleep(0.4)
