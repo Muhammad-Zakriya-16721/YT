@@ -18,10 +18,11 @@ def list_projects(root):
             st_ = storage_mod.state_of(vdir)
             if st_ in ("drive", "restoring", "damaged") and not os.path.exists(pj):
                 m = storage_mod.read_manifest(vdir) or {}
-                if m.get("damaged"):
+                fatal = storage_mod.fatal_text(vdir) if st_ == "restoring" else None
+                if m.get("damaged") or fatal:
                     st_ = "damaged"
                 out.append({"id": f"{ch}/{v}", "title": m.get("title") or v, "channel": ch, "number": m.get("number"), "paras": m.get("paras") or 0, "mtime": storage_mod.written_ts(m, os.path.getmtime(vdir)),
-                            "storage": {"restoring": "restoring", "damaged": "damaged"}.get(st_, "drive"), "manifest": m})
+                            "storage": {"restoring": "restoring", "damaged": "damaged"}.get(st_, "drive"), "manifest": m, "fatal": fatal})
                 continue
             if not os.path.exists(pj):
                 out.append({"id": f"{ch}/{v}", "title": v, "channel": ch, "paras": 0, "mtime": os.path.getmtime(vdir), "missing": True})
@@ -138,7 +139,7 @@ def archived_row(p):
     dmg = p["storage"] == "damaged"
     return {"id": p["id"], "title": p["title"], "channel": p["channel"], "paras": p["paras"], "edited": _when(p["mtime"]), "mtime": p["mtime"], "current": False,
             "storage": p["storage"], "pending": 0, "bytes": m.get("bytes") or 0, "steps": steps, "done_n": sm.get("done_n", 0), "total": sm.get("total", len(steps_mod.STEPS)), "step": sm.get("step", "script"),
-            "step_label": sm.get("step_label", "Script"), "status": ("Manifest damaged: the list of this video's files cannot be read. Open it to try a checked restore from Drive" if dmg else "Restoring from Drive…" if p["storage"] == "restoring" else "On Drive only: opening it copies it back") + ("" if steps or dmg else " (no step summary stored)"),
+            "step_label": sm.get("step_label", "Script"), "fatal": bool(p.get("fatal")), "status": ((p.get("fatal") or "Drive copy damaged") if p.get("fatal") else "Manifest damaged: the list of this video's files cannot be read. Open it to try a checked restore from Drive" if dmg else "Restoring from Drive…" if p["storage"] == "restoring" else "On Drive only: opening it copies it back") + ("" if steps or dmg else " (no step summary stored)"),
             "issues": sm.get("issues", 0), "finished": bool(sm.get("finished")), "attn": bool(sm.get("attn")), "approx": False, "no_summary": not steps}
 
 

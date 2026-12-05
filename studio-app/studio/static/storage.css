@@ -87,3 +87,6 @@
 .saved #chip-t{max-width:84px}
 @media (min-width:1700px){.saved #chip-t{max-width:240px}}
 .trl:has(.pg){max-height:none;overflow:visible}
+.sf-r .sf-t.size{color:var(--vs-mute)}
+.sf-n{white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}
+body[data-idle] #vs-layer{padding-bottom:var(--idle-h,0px)}

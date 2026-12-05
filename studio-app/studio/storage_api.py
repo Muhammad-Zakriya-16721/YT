@@ -80,8 +80,16 @@ def video_rows(S, root):
             except OSError:
                 mt = time.time()
             out.append({"id": vid, "title": title, "state": st, "size": _size(d) if st == "local" else (m or {}).get("bytes", 0), "mtime": mt, "open": vid == cur,
-                        "pending": _pending(S, vid) if st == "local" else 0})
+                        "pending": _pending(S, vid) if st == "local" else 0, "broken": bool(st == "local" and title == v and _unreadable(d))})
     return out
+
+
+def _unreadable(d):
+    try:
+        store.load_project(os.path.join(d, "project.json"))
+        return False
+    except (OSError, ValueError):
+        return True
 
 
 def _models_info(S):
@@ -332,7 +340,7 @@ def act(S, root, a):
         if op == "sto_verify":
             return files(S, root, a.get("id"), True)
         if op == "sto_duplicate":
-            p = storage.duplicate_blank(root, a.get("id"), a.get("title"))
+            p = storage.duplicate_blank(root, a.get("id"), a.get("title"), S.shared)
             S.log_event("ok", f"Created {p['title']} (EP{int(p['number']):02d}) from a blank copy.")
             return {"ok": True, "id": f"{p['channel']}/{p['folder']}", "title": p["title"]}
         if op == "sto_delete":

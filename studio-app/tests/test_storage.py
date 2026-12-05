@@ -26,19 +26,20 @@ def raises_os(fn, *a):
         return True
     return False
 
-def make_video(root, ch="Hist", n=1, title="Rome", audio=True):
+def make_video(root, ch="Hist", n=1, title="Rome", audio=True, hidden=False):
     d = store.video_dir(root, ch, n, title)
     os.makedirs(os.path.join(d, "audio")); os.makedirs(os.path.join(d, "media"))
     store.atomic_write_json(os.path.join(d, "project.json"), store.new_project(ch, n, title, ["One.", "Two."], "v1"))
     open(os.path.join(d, "audio", "p0.wav"), "wb").write(b"RIFF" + b"\0" * 5000)
     open(os.path.join(d, "media", "pic.png"), "wb").write(b"\x89PNG" + b"x" * 300)
     open(os.path.join(d, "subtitles.srt"), "w").write("1\n00:00:00,000 --> 00:00:01,000\nHi\n")
-    open(os.path.join(d, ".hidden"), "w").write("x")
+    if hidden:
+        open(os.path.join(d, ".hidden"), "w").write("x")
     return d
 
 T = tempfile.mkdtemp(); local, drive = os.path.join(T, "local"), os.path.join(T, "drive")
 os.makedirs(local); os.makedirs(drive); storage.mark_drive(drive)
-d = make_video(local); remote = storage.remote_dir_for(local, drive, d)
+d = make_video(local, hidden=True); remote = storage.remote_dir_for(local, drive, d)
 
 # ---- manifest
 m = storage.write_manifest(d, summary=SUM)
@@ -56,6 +57,7 @@ json.dump(bad, open(os.path.join(d, "manifest.json"), "w")); check(storage.read_
 open(os.path.join(d, "manifest.json"), "w").write("{not json"); check(storage.read_manifest(d) is None, "damaged manifest = None, no crash")
 storage.write_manifest(d)
 
+os.remove(os.path.join(d, ".hidden"))                                  # a dot file is not part of the video: archive would refuse to delete it (test_storage_safety3), so the rest of this file archives a clean folder
 # ---- durable pending list
 q = store.SyncQueue(d, remote, copy=lambda s, t: (_ for _ in ()).throw(OSError("drive down")))
 q.enqueue("project.json"); q.enqueue("subtitles.srt")

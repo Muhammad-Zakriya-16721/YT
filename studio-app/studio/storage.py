@@ -32,6 +32,10 @@ class StorageError(ValueError):
     """Message is written for a person (shown in a dialog or toast)."""
 
 
+class StorageDamaged(StorageError):
+    """A final state: the Drive copy does not match its manifest. Retry cannot help (the UI shows no Retry)."""
+
+
 class Crash(BaseException):
     """Test hook only: simulates the process being killed at a named step (BaseException so no `except Exception` swallows it)."""
 
@@ -122,6 +126,35 @@ def list_files(vdir):
             if not _skip(rel) and not os.path.islink(full):          # a symlink could point at another video or at a system file: never listed, hashed, exported or served
                 out.append(rel)
     return sorted(out)
+
+
+def _is_noise(rel):
+    """Files this app itself makes and may delete without a second thought: the pending list and half-finished temp copies."""
+    base = os.path.basename(rel)
+    return base == store.PENDING_FILE or base.startswith(".tmp_")
+
+
+def all_files(vdir):
+    """EVERY real file under a folder (dot files, dot folders, .part, .restore_conflict included; symlinks and our own noise excluded; the folder-level manifest.json and .restoring marker excluded).
+    list_files() is what a video IS; all_files() is what could be LOST."""
+    out = []
+    for dp, dn, fn in os.walk(vdir):
+        dn.sort()
+        for f in sorted(fn):
+            full = os.path.join(dp, f)
+            rel = os.path.relpath(full, vdir).replace(os.sep, "/")
+            if os.path.islink(full) or _is_noise(rel) or rel in (MANIFEST, RESTORING):
+                continue
+            out.append(rel)
+    return sorted(out)
+
+
+def _plain_project(vdir):
+    """The project of a video folder, or a plain-language StorageError (never a raw JSON error)."""
+    try:
+        return store.load_project(os.path.join(vdir, "project.json"))
+    except (OSError, ValueError):
+        raise StorageError("This video's project file cannot be read, so it cannot be handled safely. Nothing was changed. Open the folder in Drive or restore a backup.")
 
 
 def thumbnail_of(files):
@@ -318,24 +351,38 @@ def push_to_drive(vdir, remote, manifest, copy=shutil.copy2, progress=None):
 
 # ------------------------------------------------------------------ archive
 def _remove_local(root, vdir):
-    """Remove everything of the video except manifest.json. project.json goes FIRST: from that moment state_of() says 'drive', so a kill during the rest leaves harmless leftovers
-    (verified copies of files that are on Drive) and never a 'local' video with half its files."""
+    """Remove the files of the video that its manifest lists (they were read back from Drive) plus our own noise, keeping manifest.json as the stub. project.json goes FIRST: from that moment
+    state_of() says 'drive', so a kill during the rest leaves harmless leftovers, never a 'local' video with half its files. A file that is NOT in the manifest (a dot file, a .part, a
+    .restore_conflict) is NEVER deleted here: it is on no Drive."""
     root_real = os.path.realpath(root)
     if not os.path.realpath(vdir).startswith(root_real + os.sep):
         raise StorageError("Refusing to remove a folder outside the studio folder.")
+    m = read_manifest(vdir)
+    if m is None:
+        raise StorageError("No readable manifest: nothing is removed.")
+    known = {f["path"] for f in m["files"]}
     pj = os.path.join(vdir, "project.json")
-    if os.path.exists(pj):
+    if "project.json" in known and os.path.exists(pj):
         os.remove(pj)
     _fault("archive:after_project_removed")
     first = True
-    for name in sorted(os.listdir(vdir)):
-        if name == MANIFEST:
-            continue
-        p = os.path.join(vdir, name)
-        shutil.rmtree(p) if os.path.isdir(p) and not os.path.islink(p) else os.remove(p)
-        if first:
-            first = False
-            _fault("archive:mid_removal")
+    for dp, dn, fn in os.walk(vdir):
+        for f in fn:
+            full = os.path.join(dp, f)
+            rel = os.path.relpath(full, vdir).replace(os.sep, "/")
+            if rel == MANIFEST or rel == RESTORING:
+                continue
+            if rel in known and not os.path.islink(full) or _is_noise(rel):
+                os.remove(full)
+                if first:
+                    first = False
+                    _fault("archive:mid_removal")
+    for dp, dn, fn in sorted(os.walk(vdir, topdown=False), key=lambda x: -len(x[0])):      # empty folders go, folders that still hold something stay
+        if dp != vdir:
+            try:
+                os.rmdir(dp)
+            except OSError:
+                pass
 
 
 def archive_video(root, drive_root, vdir, busy=None, is_open=False, summary=None, copy=shutil.copy2, progress=None, still_closed=None):
@@ -358,6 +405,12 @@ def archive_video(root, drive_root, vdir, busy=None, is_open=False, summary=None
         if st != "local":
             raise StorageError({"drive": "This video is already on Drive only.", "restoring": "This video is being restored; finish that first.", "missing": "There is no local copy to archive."}[st])
         remote = remote_dir_for(root, drive_root, vdir)
+        _plain_project(vdir)
+        known_now = set(list_files(vdir))
+        unknown = [r for r in all_files(vdir) if r not in known_now]
+        if unknown:
+            raise StorageError("These files are in the video folder but are not part of the video, so they are not on Drive: " + ", ".join(unknown[:4]) + ("…" if len(unknown) > 4 else "") +
+                               ". Archiving would delete them. Move them out of the folder (or delete them yourself), then archive. Nothing was removed.")
         m = write_manifest(vdir, summary=summary)
         m.pop("archived", None)
         try:
@@ -378,7 +431,7 @@ def archive_video(root, drive_root, vdir, busy=None, is_open=False, summary=None
         def guard_unchanged():                                                # run IMMEDIATELY before anything is removed (not once at the start)
             if still_closed is not None and not still_closed():
                 raise StorageError("This video was opened while it was being archived. Nothing was removed.")
-            if not _unchanged(vdir, m):
+            if not _unchanged(vdir, m) or [r for r in all_files(vdir) if r not in {f["path"] for f in m["files"]}]:
                 raise StorageError("The video changed while it was being archived (a file was added, edited or removed). Nothing was removed; archive it again.")
         guard_unchanged()
         freed = m["bytes"]
@@ -483,6 +536,11 @@ def restore_video(root, drive_root, vdir, progress=None, cancel=None, copy=shuti
                     if aside and os.path.exists(aside):
                         conflicts.append(rel)
                 except OSError as e:
+                    if "not what the manifest lists" in str(e):
+                        msg = (f"The Drive copy of {rel} does not match its manifest (it was changed or is damaged), so this video cannot be restored with a check. Drive was not touched; "
+                               "the files already copied are kept. If you repair the file in Drive, open the video again to check once more.")
+                        store.atomic_write_json(os.path.join(vdir, RESTORING), {"started": time.strftime("%Y-%m-%dT%H:%M:%S"), "fatal": msg})
+                        raise StorageDamaged(msg)
                     raise StorageError(f"Copying {rel} from Drive failed ({e}). A local file of that name, if there was one, was left as it is. Press Retry to continue.")
             if progress:
                 progress(i + 1, len(files), rel)
@@ -515,7 +573,7 @@ class RestoreJobs:
             if j and j["state"] == "running":
                 return j
             cancel = threading.Event()
-            j = {"state": "running", "i": 0, "n": 0, "file": None, "error": None, "cancel": cancel, "t0": time.time()}
+            j = {"state": "running", "i": 0, "n": 0, "file": None, "error": None, "fatal": False, "cancel": cancel, "t0": time.time()}
             self.jobs[key] = j
 
         def run():
@@ -526,6 +584,8 @@ class RestoreJobs:
                 j["state"] = "done"
             except RestoreCancelled:
                 j["state"] = "cancelled"
+            except StorageDamaged as e:
+                j["state"], j["error"], j["fatal"] = "error", str(e), True
             except Exception as e:
                 j["state"], j["error"] = "error", str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"
         threading.Thread(target=run, daemon=True).start()
@@ -582,6 +642,16 @@ def sync_stubs(root, drive_root, skip_ids=()):
             store.atomic_write_json(os.path.join(ldir, MANIFEST), dict(m, archived=True))
             made.append(vid)
     return made
+
+
+def fatal_text(vdir):
+    """The 'Drive copy is damaged' sentence a failed restore left in its marker, or None."""
+    try:
+        with open(os.path.join(vdir, RESTORING), encoding="utf-8") as f:
+            t = (json.load(f) or {}).get("fatal")
+        return t if isinstance(t, str) else None
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def written_ts(m, fallback):
@@ -778,7 +848,7 @@ def purge_report(root, shared, vid, drive_root=None):
     if tdir is None or not os.path.isdir(tdir):
         return {"id": vid, "files": 0, "verified": 0, "unverified": [], "drive_ok": drive_ok(root, drive_root)[0], "reason": None, "only_copy": False}
     ok, why = drive_ok(root, drive_root)
-    files = list_files(tdir) if os.path.isfile(os.path.join(tdir, "project.json")) else []          # a stub (archived before deleting) holds no media: nothing is lost with it
+    files = all_files(tdir)                                          # EVERY real file (not only a project): a stub holds none, a half-restored or half-archived folder holds some
     ch, v = _split(vid)
     rdir = store.safe_join(drive_root, "channels", ch, v) if ok else None
     bad = []
@@ -796,33 +866,52 @@ def purge_report(root, shared, vid, drive_root=None):
 
 
 def sync_trash(root, shared, vid, drive_root=None, copy=shutil.copy2):
-    """'Sync to Drive first': copy every file of the trashed local copy to Drive (verified) and keep the Drive manifest marked deleted. Returns the new purge_report."""
+    """'Sync to Drive first': copy every file of the trashed local copy that belongs to a video (verified) and keep the Drive manifest marked deleted. Files that are not part of a video (dot files,
+    .part) cannot be synced: they stay 'not verified' and need an export. Returns the new purge_report."""
     ok, why = drive_ok(root, drive_root)
     if not ok:
         raise StorageError(why)
     it = next((i for i in trash_list(shared) if i["id"] == vid), None)
     tdir = _trash_dir(root, it) if it else None
-    if tdir is None or not os.path.isfile(os.path.join(tdir, "project.json")):
+    if tdir is None or not os.path.isdir(tdir) or not all_files(tdir):
         raise StorageError("There is nothing local to copy for this video.")
     ch, v = _split(vid)
     rdir = store.safe_join(drive_root, "channels", ch, v)
-    m = build_manifest(tdir, prev=read_manifest(tdir))
+    has_project = os.path.isfile(os.path.join(tdir, "project.json"))
     try:
+        if has_project:
+            m = build_manifest(tdir, prev=read_manifest(tdir))
+        else:
+            m = {"files": [{"path": r, "size": os.path.getsize(os.path.join(tdir, r)), "sha256": sha256_file(os.path.join(tdir, r))} for r in list_files(tdir)]}
         push_to_drive(tdir, rdir, m, copy)
-        m2 = dict(m); m2.pop("archived", None); m2["deleted_at"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(it.get("deleted_at") or time.time()))
-        store.atomic_write_json(os.path.join(rdir, MANIFEST), m2)
+        if has_project:
+            m2 = dict(m); m2.pop("archived", None); m2["deleted_at"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(it.get("deleted_at") or time.time()))
+            store.atomic_write_json(os.path.join(rdir, MANIFEST), m2)
     except OSError as e:
         raise StorageError(f"The copy to Drive failed ({e}). The local copy is untouched.")
     return purge_report(root, shared, vid, drive_root)
 
 
 def export_trash_zip(root, shared, vid, out_path):
-    """'Export a zip first': everything of the trashed local copy (all categories) with its manifest."""
+    """'Export a zip first': EVERYTHING in the trashed local copy (dot files and strays included) with a manifest.json of exactly what is inside."""
+    import zipfile
     it = next((i for i in trash_list(shared) if i["id"] == vid), None)
     tdir = _trash_dir(root, it) if it else None
-    if tdir is None or not os.path.isfile(os.path.join(tdir, "project.json")):
+    files = all_files(tdir) if tdir and os.path.isdir(tdir) else []
+    if not files:
         raise StorageError("There is nothing local to export for this video.")
-    return export_zip(tdir, out_path, include=["media", "audio", "renders"])
+    tmp = out_path + ".part"
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    mani = []
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in files:
+            p = os.path.join(tdir, rel)
+            z.write(p, rel)
+            mani.append({"path": rel, "size": os.path.getsize(p), "sha256": sha256_file(p)})
+        z.writestr(MANIFEST, json.dumps({"format": FORMAT, "app": "Voice Studio", "app_version": APP_VERSION, "kind": "video-export", "title": (it or {}).get("title"),
+                                         "written": time.strftime("%Y-%m-%dT%H:%M:%S"), "files": mani}, ensure_ascii=False, indent=2))
+    os.replace(tmp, out_path)
+    return {"files": len(files), "bytes": os.path.getsize(out_path)}
 
 
 def purge(root, shared, vid, confirm=None, now=None, drive_root=None, only_copy_confirm=None):
@@ -857,18 +946,34 @@ def _split(vid):
 
 
 # ------------------------------------------------------------------ duplicate as blank script
-def duplicate_blank(root, vid, new_title=None):
-    """Copies title, voice, settings, pronunciations, paragraphs' TEXT (no audio, no media) into a new video folder with the next free episode number.
-    Naming: 'Copy of <title>' unless a title is given. Returns the new project dict. Look/section files are copied (voice and look are kept), media/audio are not."""
+def duplicate_blank(root, vid, new_title=None, shared=None):
+    """Copies title, voice, settings, pronunciations, paragraphs' TEXT (no audio, no media) into a new video folder with the next free episode number (free against the folders AND the trash, so an
+    Undo of a delete never clashes). Look/caption/render settings are kept. Returns the new project dict."""
     ch, v = _split(vid)
     src = store.safe_join(root, "channels", ch, v)
     if state_of(src) != "local":
         raise StorageError("This video is on Drive only. Open it first (it is copied back), then duplicate it.")
-    p = store.load_project(os.path.join(src, "project.json"))
+    p = _plain_project(src)
     base = os.path.join(root, "channels", ch)
-    nums = [store.load_project(os.path.join(base, d, "project.json")).get("number", 0) for d in os.listdir(base) if os.path.isfile(os.path.join(base, d, "project.json"))]
+    nums = []
+    for d in os.listdir(base):
+        try:
+            nums.append(int(store.load_project(os.path.join(base, d, "project.json")).get("number", 0)))
+        except (OSError, ValueError, TypeError):
+            pass
+    taken = set(os.listdir(base))
+    for i in trash_list(shared) if shared else []:
+        c, _, f = i["id"].partition("/")
+        if c == ch:
+            taken.add(f)
+            try:
+                nums.append(int(f[2:].split("_", 1)[0]))
+            except (ValueError, IndexError):
+                pass
     number = max([n for n in nums if isinstance(n, int)] + [0]) + 1
     title = (new_title or f"Copy of {p.get('title') or v}").strip()
+    while store.folder_name(number, title) in taken:
+        number += 1
     ndir = store.video_dir(root, p["channel"], number, title)
     if os.path.exists(ndir):
         raise StorageError("A video with that title and number exists already.")
@@ -913,6 +1018,7 @@ def file_rows(vdir, remote=None, check_sha=False):
         except OSError:
             ok = False
         r["on_drive"] = bool(ok)
+        r["verified"] = bool(ok and check_sha)                          # True only when the CONTENT was compared; otherwise 'on_drive' means same size
     return rows
 
 

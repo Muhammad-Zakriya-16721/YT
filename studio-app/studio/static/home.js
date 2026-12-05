@@ -76,7 +76,7 @@ function delHtml() {
 function contHtml() {
   if (!H || !H.projects.length) return '';
   const byTime = H.projects.slice().sort((a, b) => b.mtime - a.mtime), lo = H.last_opened && H.projects.find(x => x.id === H.last_opened);
-  const bad = x => x.broken || x.missing;
+  const bad = x => x.broken || x.missing || x.storage === 'damaged' || x.storage === 'restoring';
   const p = (lo && !bad(lo) ? lo : null) || byTime.find(x => !bad(x) && x.storage !== 'drive' && x.storage !== 'restoring') || byTime.find(x => !bad(x)) || lo || byTime[0];       // what you worked on last; a Drive-only stub only when it IS the last one you opened
   return `<section class="cont" aria-label="Continue where you left off"><div class="cmain"><div class="vs-cap sec">Continue where you left off ${info('Opens your most recent video at the step you left. The line under the title is the exact next thing to do.', 'home-continue')}</div>
     <h2>${esc(p.title)}</h2><p>${esc(p.status)}</p>${p.broken ? '' : strip(p, true) + `<ol class="hp-lab" aria-hidden="true">${p.steps.map(s => `<li${s.key === p.step ? ' data-cur' : ''}>${esc(s.label)}</li>`).join('')}</ol>`}</div>

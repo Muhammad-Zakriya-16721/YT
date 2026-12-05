@@ -17,13 +17,13 @@ ST.chip = p => {
   if (p.storage === 'damaged') return chipH('Manifest damaged', 'bad', 'warn', 'The list of this video\'s files cannot be read. Opening it tries a checked restore from Drive.');
   if (p.storage === 'restoring') return chipH('Restoring…', 'warn', 'stosync', 'Copying back from Drive. Open it to see the progress or retry.');
   if (p.pending > 0) return chipH(`Local · ${p.pending} to copy`, 'warn', 'stosync', `${p.pending} file${p.pending === 1 ? ' is' : 's are'} not on Drive yet. They copy in the background.`);
-  if (p.pending === 0) return chipH('Local · on Drive', 'ok', 'cloud', 'Every file of this video is copied to Drive.');
+  if (p.pending === 0) return chipH('Local · copied', 'ok', 'cloud', 'Every file was copied to Drive (size checked). Archive compares the content before it frees any disk.');
   return chipH('Local', 'neutral', 'stodisk', 'This run has no Drive folder, so nothing is copied.');
 };
 ST.menuHtml = p => {
-  const dr = p.storage === 'drive' || p.storage === 'restoring' || p.storage === 'damaged';
-  return `<hr><button type="button" role="menuitem" data-sto="archive"${dr ? ' aria-disabled="true" data-vs-tip="Already on Drive only"' : ''}>${xi('cloud', 16)}<span>Archive video</span><small>${dr ? 'On Drive only' : 'Verify on Drive, free disk'}</small></button>
-    <button type="button" role="menuitem" data-sto="duplicate"${dr ? ' aria-disabled="true" data-vs-tip="Open it first (it is copied back), then duplicate"' : ''}>${xi('copy', 16)}<span>Duplicate as blank script</span><small>${dr ? 'Open it first' : 'Text, voice, look; no media'}</small></button>
+  const dr = p.storage === 'drive' || p.storage === 'restoring' || p.storage === 'damaged', bad = !!(p.broken || p.missing), off = dr || bad;
+  return `<hr><button type="button" role="menuitem" data-sto="archive"${bad ? ' aria-disabled="true" data-vs-tip="The project file cannot be read"' : dr ? ' aria-disabled="true" data-vs-tip="Already on Drive only"' : ''}>${xi('cloud', 16)}<span>Archive video</span><small>${bad ? 'Unreadable' : dr ? 'On Drive only' : 'Verify on Drive, free disk'}</small></button>
+    <button type="button" role="menuitem" data-sto="duplicate"${bad ? ' aria-disabled="true" data-vs-tip="The project file cannot be read"' : dr ? ' aria-disabled="true" data-vs-tip="Open it first (it is copied back), then duplicate"' : ''}>${xi('copy', 16)}<span>Duplicate as blank script</span><small>${bad ? 'Unreadable' : dr ? 'Open it first' : 'Text, voice, look; no media'}</small></button>
     <button type="button" role="menuitem" data-sto="delete" class="dng">${xi('trash', 16)}<span>Delete</span><small>Kept 30 days</small></button>`;
 };
 
@@ -108,7 +108,7 @@ ST.restore = (id, then) => {
   const title = () => ((window.Studio.homeTitle && Studio.homeTitle(id)) || id.split('/')[1].replace(/_/g, ' '));
   m.querySelector('#sto-rest-h').textContent = `Restoring ${title()}…`;
   let lastFrac = 0;
-  const fail = t => { VS.progress(bar, lastFrac); bar.dataset.tone = 'bad'; m.querySelector('#sto-rest-f').textContent = ''; note(m, t, 1); m.querySelector('#sto-rest-r').hidden = false; m.querySelector('#sto-rest-x').textContent = 'Close'; };
+  const fail = (t, final) => { VS.progress(bar, lastFrac); bar.dataset.tone = 'bad'; m.querySelector('#sto-rest-f').textContent = ''; note(m, t, 1); m.querySelector('#sto-rest-r').hidden = !!final; m.querySelector('#sto-rest-x').textContent = 'Close'; };
   const tick = async () => {
     if (stop) return; if (!up()) { note(m, 'The server is not reachable. The restore keeps running there; this window checks again when you are connected.', 1); setTimeout(tick, 2500); return; }
     const r = await act({op: 'sto_restore_status', id}).catch(() => null); if (stop) return;
@@ -118,7 +118,7 @@ ST.restore = (id, then) => {
     if (s.state === 'running') { if (s.n) { lastFrac = s.i / s.n; VS.progress(bar, lastFrac); m.querySelector('#sto-rest-n').textContent = `${s.i} of ${s.n} files · ${Math.round(s.seconds)} s`; m.querySelector('#sto-rest-f').textContent = s.file || ''; } setTimeout(tick, 600); }
     else if (s.state === 'done') { VS.progress(bar, 1); bar.dataset.tone = 'ok'; stop = true; m.querySelector('#sto-rest-n').textContent = `${s.n} of ${s.n} files · checked`; setTimeout(() => { VS.close(m); then && then(); }, 350); }
     else if (s.state === 'cancelled') fail('Restore stopped. The files copied so far are kept; Retry continues where it stopped.');
-    else { if (s.n) { lastFrac = s.i / s.n; m.querySelector('#sto-rest-n').textContent = `${s.i} of ${s.n} files copied before it stopped`; } fail(s.error || 'The restore failed.'); }
+    else { if (s.n) { lastFrac = s.i / s.n; m.querySelector('#sto-rest-n').textContent = `${s.i} of ${s.n} files copied before it stopped`; } fail(s.error || 'The restore failed.', s.fatal); }
   };
   m.querySelector('#sto-rest-x').onclick = async () => { const b = m.querySelector('#sto-rest-x'); if (b.textContent === 'Close') { stop = true; VS.close(m); return; } b.disabled = true; await act({op: 'sto_restore_cancel', id}).catch(() => { }); b.disabled = false; };
   m.querySelector('#sto-rest-r').onclick = async () => { m.querySelector('#sto-rest-r').hidden = true; m.querySelector('#sto-rest-x').textContent = 'Cancel'; note(m, ''); VS.progress(bar, null); stop = false; const r = await act({op: 'sto_restore', id}).catch(() => ({ok: false, error: 'The app did not answer.'})); if (r.ok === false) { fail(r.error); return; } tick(); };
@@ -130,7 +130,7 @@ let idleShown = '', idleDismissed = {};
 function idleCard(list) {
   let c = document.getElementById('sto-idle');
   const it = (list || []).find(x => !idleDismissed[x.key]);
-  if (!it) { if (c) { c.dataset.out = '1'; setTimeout(() => { c && c.remove(); }, 220); } idleShown = ''; return; }
+  if (!it) { if (c) { c.dataset.out = '1'; setTimeout(() => { c && c.remove(); }, 220); } idleShown = ''; delete document.body.dataset.idle; return; }
   if (c && idleShown === it.key) { const n = c.querySelector('[data-more]'); if (n) n.textContent = list.length > 1 ? `+${list.length - 1} more` : ''; return; }
   idleShown = it.key; if (c) c.remove();
   const v = it.kind === 'video', verb = v ? 'Archive' : 'Unload', what = v ? `"${esc(it.label)}" is loaded but idle` : `${esc(it.label)} is loaded but idle`;
@@ -139,7 +139,7 @@ function idleCard(list) {
     <p>Not used for ${it.idle_min} min${v ? `. ${verb === 'Archive' ? 'Archiving checks the copy on Drive first, then frees ' + esc(size(it.size)) + '.' : ''}` : `. Unloading frees GPU memory; it loads again when needed (a few seconds).`} ${VS.infoBtn(v ? 'Idle videos can be archived: Drive is checked first, then the local copy is removed. Extend keeps it for longer.' : 'Idle AI models can be unloaded to free GPU memory. They load again on demand.', 'idle-card')}</p>
     <div class="vs-seg" data-vs="seg" role="radiogroup" aria-label="Extend by" id="sto-ext" style="--vs-seg-min:52px"><i class="vs-seg__thumb"></i>${[10, 20, 60].map((n, i) => `<button class="vs-seg__opt" type="button" role="radio" data-value="${n}" aria-checked="${i === 1}">${n} min</button>`).join('')}</div>
     <div class="acts"><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-a="extend">Extend</button><button class="vs-btn vs-btn--primary vs-btn--sm" type="button" data-a="now">${verb} now</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="never">Never for ${v ? 'videos' : 'this model'}</button></div><p class="msg" role="alert" hidden></p>`;
-  document.body.appendChild(c); VS.init(c);
+  document.body.appendChild(c); VS.init(c); document.body.style.setProperty('--idle-h', (c.offsetHeight + 28) + 'px'); document.body.dataset.idle = '1';          // the page keeps room under its last row: the card never covers a row's chip or menu
   c.querySelector('[data-x]').onclick = () => { idleDismissed[it.key] = 1; idleCard(list); };
   c.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const a = b.dataset.a, mins = +((c.querySelector('#sto-ext .vs-seg__opt[aria-checked=true]') || {dataset: {value: 20}}).dataset.value);
@@ -179,7 +179,7 @@ ST.settingsPaint = () => {
   const local = d.videos.filter(v => v.state === 'local'), arch = d.videos.filter(v => v.state !== 'local');
   const dis = !dr.connected, why = dr.reason || '';
   const vrow = v => `<tr><td><b>${esc(v.title)}</b><small>${esc(v.id.split('/')[0])}</small></td><td>${v.state === 'local' ? chipH(v.open ? 'Open' : 'Loaded', v.open ? 'ok' : 'neutral', 'stodisk') : chipH(v.state === 'drive' ? 'On Drive only' : v.state === 'damaged' ? 'Manifest damaged' : 'Restoring', v.state === 'drive' ? 'info' : v.state === 'damaged' ? 'bad' : 'warn', v.state === 'drive' ? 'cloud' : v.state === 'damaged' ? 'warn' : 'stosync')}</td><td class="vs-num">${size(v.size)}</td><td class="vs-num">${v.state === 'local' && !v.open ? v.idle_min + ' min' : v.open ? 'in use' : ''}</td>
-    <td>${v.state === 'local' ? `<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-arch="${esc(v.id)}"${v.open || dis || d.busy && v.open ? ` aria-disabled="true" data-vs-tip="${esc(v.open ? 'This video is open. Open another one first.' : why)}"` : ''}>Archive</button>` : ''}</td></tr>`;
+    <td>${v.state === 'local' ? `<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-arch="${esc(v.id)}"${v.open || dis || v.broken || d.busy && v.open ? ` aria-disabled="true" data-vs-tip="${esc(v.open ? 'This video is open. Open another one first.' : v.broken ? 'The project file cannot be read.' : why)}"` : ''}>Archive</button>` : ''}</td></tr>`;
   const mrow = m => { const cfg = p.models[m.kind]; return `<tr><td><b>${esc(m.label)}</b><small>${m.loaded ? (m.mb != null ? `${Math.round(m.mb)} MB of GPU memory` : 'GPU memory not measured on this run') : 'Not loaded. Loads when needed.'}${m.load_s != null ? ` · loaded in ${m.load_s} s` : ''}</small></td><td>${m.loading ? chipH('Loading…', 'warn', 'stosync') : m.loaded ? chipH('Loaded', 'ok', 'check') : chipH('Not loaded', 'neutral', 'stodisk')}</td>
     <td>${num('sto-mi-' + m.kind, cfg.idle_minutes, m.label + ' idle minutes', 240)}</td><td>${seg3('sto-mp-' + m.kind, m.label + ' policy', cfg.policy, POL)}</td><td><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-unl="${m.kind}"${!m.loaded || d.busy ? ` aria-disabled="true" data-vs-tip="${esc(!m.loaded ? 'Already unloaded' : 'A job is running. Unload after it finishes.')}"` : ''}>Unload now</button></td></tr>`; };
   c.innerHTML = `<div class="stk">
@@ -225,7 +225,7 @@ function wireCard(c) {
   const bk = c.querySelector('#sto-bk'); bk && (bk.onclick = () => { try { localStorage.setItem('vs-settings-sec', 'backup'); } catch (e) { /* no storage */ } Studio.go('settings'); });
 }
 document.addEventListener('studio:storage-changed', () => { if (document.getElementById('sto-card')) ST.settingsLoad(); });
-document.addEventListener('studio:conn', () => { if (!up()) { const c = document.getElementById('sto-idle'); if (c) c.remove(); idleShown = ''; } });          // R11: the server cannot act while it is away, so the card is not left up with dead buttons
+document.addEventListener('studio:conn', () => { if (!up()) { const c = document.getElementById('sto-idle'); if (c) c.remove(); idleShown = ''; delete document.body.dataset.idle; } });          // R11: the server cannot act while it is away, so the card is not left up with dead buttons
 
 // ------------------------------------------------------------------ Files panel (Video home)
 const MISS = [['audio/', 'Audio is made on the Voice step.'], ['subtitles.srt', 'Subtitles are made after the audio check.'], ['final.mp4', 'The final render is made on the Render step.'], ['draft.mp4', 'No draft render yet.']];
@@ -234,17 +234,17 @@ ST.filesHtml = () => `<div class="grp" id="vh-files"><div class="vs-cap sec">Fil
 ST.filesMount = async (root, force) => {
   const b = root && root.querySelector('#vh-files-b'); if (!b) return;
   const cur = Studio.state && Studio.state(), vid = cur && cur.current;
-  if (!force && F.t && F.vid === vid && Date.now() - F.t < 5000 && F.html) { b.innerHTML = F.html; VS.init(b); wireFiles(b, root); const nn = b.querySelector('#vh-fn'); if (nn && F.note) nn.innerHTML = F.note; return; }       // a state poll must not hit Drive every second
+  if (!force && F.t && F.vid === vid && Date.now() - F.t < 5000 && F.html) { b.innerHTML = F.html; VS.init(b); wireFiles(b, root); fitNames(b); const nn = b.querySelector('#vh-fn'); if (nn && F.note) nn.innerHTML = F.note; return; }       // a state poll must not hit Drive every second
   F.t = Date.now(); F.vid = vid;
   try { const r = await act({op: 'sto_files'}); if (!r.ok) throw new Error(r.error); F.d = r; F.id = r.id; } catch (e) { b.innerHTML = `<p class="note">The file list could not be loaded. <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-fretry>Try again</button></p>`; const t = b.querySelector('[data-fretry]'); t && (t.onclick = () => ST.filesMount(root)); return; }
   const d = F.d, drv = d.drive, local = d.state === 'local';
   const have = new Set(d.files.map(f => f.path)), miss = local ? MISS.filter(([k]) => ![...have].some(h => h === k || h.startsWith(k))) : [];
-  F.html = `<div class="sf-l">${d.files.map(f => `<div class="sf-r"><span class="sf-n vs-num" title="${esc(f.path)}">${esc(mid(f.path, 34))}</span><span class="sf-s vs-num">${size(f.size)}</span>${f.on_drive == null ? `<span class="sf-t" data-vs-tip="No Drive folder is connected to this run">${xi('cloud', 14)}</span>` : f.on_drive ? `<span class="sf-t ok" data-vs-tip="On Drive (same size)" aria-label="On Drive">${xi('check', 14)}</span>` : `<span class="sf-t warn" data-vs-tip="Not on Drive yet. It copies in the background." aria-label="Not on Drive yet">${xi('stosync', 14)}</span>`}
+  F.html = `<div class="sf-l">${d.files.map(f => `<div class="sf-r"><span class="sf-n vs-num" title="${esc(f.path)}">${esc(f.path)}</span><span class="sf-s vs-num">${size(f.size)}</span>${f.on_drive == null ? `<span class="sf-t" data-vs-tip="No Drive folder is connected to this run">${xi('cloud', 14)}</span>` : f.on_drive ? `<span class="sf-t ${f.verified ? 'ok' : 'size'}" data-vs-tip="${f.verified ? 'Verified on Drive: size and content match' : 'Same size on Drive. Press Verify on Drive to compare the content.'}" aria-label="${f.verified ? 'Verified on Drive' : 'Same size on Drive, content not checked'}">${xi('check', 14)}</span>` : `<span class="sf-t warn" data-vs-tip="Not on Drive yet. It copies in the background." aria-label="Not on Drive yet">${xi('stosync', 14)}</span>`}
       <button class="vs-ibtn vs-ibtn--sm" type="button" data-fcopy="${esc(f.path)}" aria-label="Copy path of ${esc(f.path)}" data-vs-tip="Copy path">${xi('copy', 14)}</button><button class="vs-ibtn vs-ibtn--sm" type="button" data-fdl="${esc(f.path)}" aria-label="Download ${esc(f.path)}"${local ? ' data-vs-tip="Download"' : ' aria-disabled="true" data-vs-tip="On Drive only: open the video to copy it back first"'}>${xi('download', 14)}</button></div>`).join('') || '<p class="note">No files yet.</p>'}
     ${miss.map(([k, why]) => `<div class="sf-r gone"><span class="sf-n vs-num" title="${esc(k)}">${esc(k)}</span><span class="sf-s">${esc(why)}</span></div>`).join('')}</div>
     <div class="sf-x"><div class="sf-o" role="group" aria-label="Extras for the zip">${[['media', 'Pictures and clips'], ['audio', 'Audio'], ['renders', 'Rendered videos']].map(([k, t]) => `<label class="vs-check"><input type="checkbox" data-fo="${k}" ${F.opts[k] ? 'checked' : ''}><span class="vs-check__box"></span><span>${t}</span></label>`).join('')}</div>
       <button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" id="vh-fzip"${local ? '' : ' aria-disabled="true" data-vs-tip="On Drive only: open the video first"'}>${xi('download', 14)}<span>Export video as zip</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="vh-fver"${drv ? '' : ' aria-disabled="true" data-vs-tip="No Drive folder is connected to this run"'}>${xi('shield', 14)}<span>Verify on Drive</span></button></div><p class="note" id="vh-fn" role="status" aria-live="polite"></p>`;
-  b.innerHTML = F.html; VS.init(b); wireFiles(b, root);
+  b.innerHTML = F.html; VS.init(b); wireFiles(b, root); fitNames(b);
 };
 function wireFiles(b, root) {
   const n = b.querySelector('#vh-fn'), dis = e => e.getAttribute('aria-disabled') === 'true'; if (n) new MutationObserver(() => { F.note = n.innerHTML; }).observe(n, {childList: true, characterData: true, subtree: true});
@@ -254,5 +254,11 @@ function wireFiles(b, root) {
   const z = b.querySelector('#vh-fzip'); z.onclick = async () => { if (dis(z)) return; VS.busy(z, true); n.textContent = 'Making the zip…'; const r = await act({op: 'sto_export', id: F.id, include: Object.keys(F.opts).filter(k => F.opts[k])}).catch(() => ({ok: false, error: 'The app did not answer.'})); VS.busy(z, false); if (!r.ok) { n.textContent = r.error; return; } n.innerHTML = `Zip ready: ${esc(r.name)} · ${size(r.bytes)} · ${r.files} files. <a class="vs-btn vs-btn--secondary vs-btn--sm" href="${fileURL(r.file)}" download="${esc(r.name)}" style="text-decoration:none;margin-left:6px">Download</a>`; };
   const v = b.querySelector('#vh-fver'); v.onclick = async () => { if (dis(v)) return; VS.busy(v, true); n.textContent = 'Reading the files back from Drive…'; const r = await act({op: 'sto_verify', id: F.id}).catch(() => ({ok: false, error: 'The app did not answer.'})); VS.busy(v, false); if (!r.ok) { n.textContent = r.error; return; } const bad = r.files.filter(f => !f.on_drive); n.textContent = bad.length ? `${bad.length} file${bad.length === 1 ? '' : 's'} not on Drive yet or different: ${bad.slice(0, 3).map(f => f.path).join(', ')}.` : `Drive verified: all ${r.files.length} files match (size and content).`; F.d = r; };
 }
+function fitNames(b) {                                                  // shorten each name in the MIDDLE only as far as the column needs, so the tail (p01.wav) always stays
+  b.querySelectorAll('.sf-n').forEach(el => { const full = el.getAttribute('title') || el.textContent; el.textContent = full; if (el.scrollWidth <= el.clientWidth + 1) return;
+    let lo = 4, hi = full.length; while (lo < hi - 1) { const mid_ = (lo + hi) >> 1; el.textContent = mid(full, mid_); if (el.scrollWidth <= el.clientWidth + 1) lo = mid_; else hi = mid_; } el.textContent = mid(full, lo); });
+}
+ST.fitNames = fitNames;
+window.addEventListener('resize', () => { const b = document.getElementById('vh-files-b'); if (b) fitNames(b); });
 Studio.homeTitle = Studio.homeTitle || null;
 })();
