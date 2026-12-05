@@ -90,7 +90,7 @@ ok(s["engine"]["state"] == "running" and s["engine"]["current"] == 0 and s["queu
 ok(act(S, root, op="make_all")["error"] == "Clips are already being made." and act(S, root, op="voice", voice="other")["error"].startswith("Clips are being made"))
 r = act(S, root, op="stop"); ok(r["ok"] and r["state"]["engine"]["stopping"] is True)
 GATE["ev"].set(); wait(S); GATE["on"] = False; s = st(S, root)
-ok(s["engine"]["state"] == "idle" and s["counts"]["audio"] == 1 and s["paragraphs"][0]["status"] == "to hear" and s["paragraphs"][1]["status"] in ("no audio", "queued", "stale"), (s["engine"]["state"], [p["status"] for p in s["paragraphs"]]))
+ok(s["engine"]["state"] == "idle" and s["counts"]["audio"] == 1 and s["paragraphs"][0]["status"] == "to hear" and s["paragraphs"][1]["status"] == "stale" and s["counts"]["stale"] == 1, (s["engine"]["state"], [p["status"] for p in s["paragraphs"]]))
 ok(act(S, root, op="stop")["error"] == "Nothing is being made.")
 r = act(S, root, op="make_all"); wait(S); s = st(S, root); ok(s["counts"]["audio"] == 3 and act(S, root, op="make_all")["error"] == "Every paragraph already has audio.")
 ok(act(S, root, op="make_stale")["error"] == "No clip is stale.")
@@ -137,6 +137,11 @@ t0 = time.time(); r = act(S4, root4, op="make", i=5); dt = time.time() - t0; ok(
 t0 = time.time(); s4 = V.state(S4, root4); dt = time.time() - t0; ok(dt < 1.0 and len(s4["paragraphs"]) == 300, f"state took {dt:.2f}s"); ok(V.detail(S4, root4, 7)["hints"])
 GATE["ev"].set(); wait(S4); GATE["on"] = False
 t0 = time.time(); r = act(S4, root4, op="make_all"); dt = time.time() - t0; ok(r["ok"] and dt < 1.0, f"300 paragraphs: make_all took {dt:.2f}s"); S4.engine.request_stop("now"); wait(S4)
+# --- 2000 paragraphs (the limit): state and a single make stay fast
+root5, S5 = mk(["Paragraph number %d of the very long script, with a few more words in it." % i for i in range(2000)])
+t0 = time.time(); V.state(S5, root5); first = time.time() - t0; t0 = time.time(); V.state(S5, root5); again = time.time() - t0
+GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); t0 = time.time(); r = act(S5, root5, op="make", i=1000); dt = time.time() - t0
+ok(r["ok"] and dt < 1.5, f"2000 paragraphs: make + state took {dt:.2f}s (first state {first:.2f}s, next {again:.2f}s)"); GATE["ev"].set(); wait(S5); GATE["on"] = False
 # --- poll with the same sig is cheap (no paragraphs in the answer)
 s = V.state(S3, root3); r = act(S3, root3, op="poll", sig=s["sig"], slim=True)["state"]; ok(r.get("same") is True and "paragraphs" not in r and "queue" in r)
 # --- the new-voice drawer: clip check rows, save needs name + consent + words, WAV only

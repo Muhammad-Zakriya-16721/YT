@@ -63,6 +63,7 @@ def newpage(b, w=1440, h=900, fast=False, track=False, reduced=False, ctx_kw=Non
 
 def ready(pg, url=URL):
     pg.goto(url); pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.state && Studio.state()"); time.sleep(0.8)
+    from shell_compat import legacy_voice; legacy_voice(pg)           # v3-05: this suite tests the frame against the legacy Script/Voice page; the new Voice page is tested in playwright_voice.py
 
 
 def create_ui(pg, title, text):

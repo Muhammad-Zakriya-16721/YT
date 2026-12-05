@@ -171,7 +171,7 @@ with sync_playwright() as pw:
     pg.locator("#btn-paste").click(); time.sleep(0.5); pg.locator("#sh-json").fill("{nope"); pg.locator("#sh-json-go").click(); time.sleep(0.8)
     check("Paste JSON: error stays in the dialog", pg.locator("#sh-json-h").is_visible()); pg.keyboard.press("Escape"); time.sleep(0.4)
     # ------------------------------------------------ reload keeps selection and statuses
-    pg.locator("#sp-i4").click(); time.sleep(0.8); pg.reload(); pg.wait_for_selector("#vs-shell"); time.sleep(1.5); go_tab(pg, "Script"); pg.wait_for_selector(".sp-item", timeout=20000)
+    pg.locator("#sp-i4").click(); time.sleep(0.8); pg.reload(); wait_frame(pg); go_tab(pg, "Script")   # v3-05: wait_frame switches the new Voice page off again after the reload (see shell_compat); pg.wait_for_selector(".sp-item", timeout=20000)
     check("reload keeps video, selected paragraph and statuses", pg.locator("#sp-i4").get_attribute("aria-current") == "true" and st(0) == "to hear" and "Water pressure" in pg.locator("#sp-cur textarea").input_value())
     b.close()
 errors = [e for e in errors if "AbortError" not in e and "Connection errored out" not in e]       # Gradio logs these when the page is reloaded on purpose

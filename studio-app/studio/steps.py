@@ -29,6 +29,7 @@ def derive(f):
     f = {**BLANK, **(f or {})}
     n = f["paras"]
     done, count, missing, text, state_hint = {}, {}, {k: [] for k in STEPS}, {}, {}
+    optional = {k: [] for k in STEPS}
     done["script"] = bool(f["exists"])
     text["script"] = f"{_plural(n, 'paragraph')} ready" if f["exists"] else "Nothing is created yet"
     if f["exists"] and n:
@@ -42,6 +43,8 @@ def derive(f):
             missing["voice"].append({"text": f"{_plural(n - ok, 'clip')} without current audio" + (f" ({f['audio_stale']} stale)" if f["audio_stale"] else ""), "step": "voice"})
         if f["audio_failed"]:
             missing["voice"].append({"text": f"{_plural(f['audio_failed'], 'clip')} failed", "step": "voice"})
+        if ok == n and not f["audio_running"] and f["heard"] < n:          # hearing back is optional but warned (spec voice.md): an OPTIONAL note in the footer; never in `missing` (Home and Video home use missing for the step line and the hints)
+            optional["voice"].append({"text": f"{n - f['heard']} not heard yet (optional)", "step": "voice"})
     else:
         done["voice"] = False
         text["voice"] = "No clips yet"
@@ -112,7 +115,7 @@ def derive(f):
             nx = {"key": nxt["key"], "label": nxt["label"], "enabled": False, "reason": nxt["reason"]}
         else:
             nx = {"key": nxt["key"], "label": nxt["label"], "enabled": True, "reason": ""}
-        s["footer"] = {"tone": tone, "lead": lead, "text": text[k], "missing": missing[k] if s["state"] not in ("locked", "notbuilt") else [],
+        s["footer"] = {"tone": tone, "lead": lead, "text": text[k], "missing": missing[k] if s["state"] not in ("locked", "notbuilt") else [], "optional": optional[k] if s["state"] not in ("locked", "notbuilt") else [],
                        "note": s["reason"] if s["state"] == "locked" else ("" if s["state"] != "notbuilt" else "This step has no page yet. It never blocks the next one.")}
         s["next"] = nx
     done_n = sum(1 for s in steps if s["done"])

@@ -373,6 +373,7 @@ class Engine:
             self.st[pi]["audio"], self.gen[pi] = "done", 1.0
             self._say(f"Paragraph {pi + 1} audio ready ({len(wav) / sr:.1f} s)")
             self._job_end(job, "done")
+            self._save()                                          # the finished clip is durable at once (not only after the Whisper check): a kill right now loses nothing
         self._enqueue(rel)
         if self.on_audio_done:
             try:

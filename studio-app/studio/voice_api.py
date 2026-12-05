@@ -12,6 +12,14 @@ import time
 from . import audio, estimate, script_api as SA, steps, store, takes, textprep, voices
 
 Bad = SA.Bad
+
+
+def human_error(raw):
+    """A sentence for the failure. A full or read-only disk is not the model's fault (the generic text blamed the model); everything else keeps the shared wording."""
+    r = (raw or "").lower()
+    if any(k in r for k in ("no space left", "disk full", "read-only file system", "errno 28", "errno 30", "permission denied")):
+        return "The clip could not be saved: the disk is full or not writable. Free some space, then retry. Nothing else was changed."
+    return SA.human_error(raw)
 UI_LK = threading.RLock()                                   # one writer at a time for script_ui.json (a poll writing peaks must not undo a heard mark)
 PEAKS_FILE = "audio/peaks.json"
 PEAKS = 96
@@ -158,7 +166,6 @@ def state(S, root, a=None):
     with eng.lock:
         qs = [dict(q, flags=dict(q["flags"])) for q in eng.p["paragraphs"]]
         exp = [eng._expected_audio(q) for q in eng.p["paragraphs"]]
-        fps = [eng.fingerprint(i) for i in range(len(qs))]
     with UI_LK:
         ui = SA._ui(S)
         changed = False
@@ -169,7 +176,7 @@ def state(S, root, a=None):
             if st == "failed":
                 if str(i) not in errs:                                           # the engine error is global: attach it to the paragraph that failed
                     raw = snap["error"] or "unknown error"
-                    errs[str(i)] = {"raw": raw, "msg": SA.human_error(raw)}
+                    errs[str(i)] = {"raw": raw, "msg": human_error(raw)}
                     changed = True
             elif errs.pop(str(i), None) is not None:
                 changed = True
@@ -191,14 +198,14 @@ def state(S, root, a=None):
            "queue": _queue(S, snap, qs), "counts": counts,
            "estimates": {"script_s": round(sum(p["duration"] or p["est_s"] for p in paras), 1), "remaining_n": len(remaining), "remaining_audio_s": round(sum(p["est_s"] for p in remaining), 1)},
            "settings": {"lock_seed": bool(S.project["settings"].get("lock_seed")), "pause": S.project["settings"].get("pause", 0.6), "steps": S.project["settings"].get("steps"), "cfg": S.project["settings"].get("cfg")}}
-    out["detail"] = detail(S, root, sel, qs, fps, paras, ui)
+    out["detail"] = detail(S, root, sel)
     out["sig"] = hashlib.sha1(json.dumps({k: v for k, v in out.items() if k != "queue"} | {"q": [(r["id"], r["state"]) for r in out["queue"]["rows"]]}, sort_keys=True, default=str).encode()).hexdigest()[:12]
     if a.get("sig") and a.get("sig") == out["sig"] and a.get("slim"):
         return {"same": True, "sig": out["sig"], "engine": out["engine"], "queue": out["queue"], "warm": out["warm"], "counts": counts}
     return out
 
 
-def detail(S, root, i, qs=None, fps=None, paras=None, ui=None):
+def detail(S, root, i):
     """The selected paragraph: peaks, how it will be read, hints, takes with URLs, the old clip that keeps playing while a new one is made."""
     eng = S.engine
     with eng.lock:

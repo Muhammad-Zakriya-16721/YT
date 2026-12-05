@@ -78,4 +78,14 @@ assert m1 == ["1 beat needs a picture, clip or card"] and m3 == ["3 beats need a
 # ONE count rule: only a step that is really done counts; a locked step with 'done' facts and the not-built steps never do
 d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 3, "beats_ready": 1, "style_applied": True, "rendered": True})
 assert d["done_n"] == 2 and [s["done"] for s in d["steps"]] == [True, True, False, False, False, False, False, False], [s["done"] for s in d["steps"]]
+
+# v3-05: hearing back is optional but warned in the footer; it never blocks Next
+d = T.derive({"exists": True, "paras": 12, "audio_ok": 12, "heard": 9})
+v = next(s for s in d["steps"] if s["key"] == "voice")
+assert v["done"] and v["next"]["enabled"] and any("3 not heard yet (optional)" in m["text"] for m in v["footer"]["optional"]) and not v["footer"]["missing"] and v["footer"]["tone"] == "ok", v["footer"]
+d = T.derive({"exists": True, "paras": 12, "audio_ok": 12, "heard": 12}); v = next(s for s in d["steps"] if s["key"] == "voice")
+assert v["done"] and not v["footer"]["optional"] and v["footer"]["tone"] == "ok", v["footer"]
+d = T.derive({"exists": True, "paras": 12, "audio_ok": 11, "heard": 5}); v = next(s for s in d["steps"] if s["key"] == "voice")
+assert not v["footer"]["optional"], "the heard warning only appears once every clip is made"
 print("test_steps OK")
+

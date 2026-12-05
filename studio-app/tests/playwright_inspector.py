@@ -139,7 +139,7 @@ with sync_playwright() as pw:
     pg.click("#if-undo"); time.sleep(0.3); check("a paste is one undo step", val(pg, "steps") == cur)
     pg.click("#j-copy"); time.sleep(0.3); check("Copy JSON puts the JSON on the clipboard", json.loads(pg.evaluate("navigator.clipboard.readText()"))["steps"] == cur, pg.evaluate("navigator.clipboard.readText()")[:80])
     # ------------------------------------------------------------------ docs tab + (i)
-    tab(pg, "docs"); check("Docs: table of fields with type/range/default/effect, search", pg.evaluate("document.querySelectorAll('#d-body .dtr').length") == 8)
+    tab(pg, "docs"); check("Docs: table of fields with type/range/default/effect, search", pg.evaluate("document.querySelectorAll('#d-body .dtr').length") == 9)   # v3-05: the voice section gained 'Keep the same seed' (lock_seed)
     pg.fill("#dq", "pause"); time.sleep(0.3); check("Docs search filters rows", pg.evaluate("document.querySelectorAll('#d-body .dtr').length") == 1); pg.fill("#dq", "")
     pg.click("#d-copy"); time.sleep(0.2); check("Copy docs as text", "# Section: voice" in pg.evaluate("navigator.clipboard.readText()"))
     tab(pg, "form"); pg.click('.fr[data-path=cfg] .ihelp'); time.sleep(0.4); rd = pg.evaluate("(() => { const b = document.querySelector('#vs-info-pop [data-doc-go]'); return b ? !b.disabled : null; })()")
@@ -301,7 +301,7 @@ with sync_playwright() as pw:
     set_num(pg, "steps", 22); check("R11 offline: typing still works and is kept", val(pg, "steps") == 22)
     tab(pg, "ai"); time.sleep(0.4); check("R11 offline: Copy instructions disabled with a reason", pg.evaluate("document.getElementById('ai-copy').disabled") and "not reachable" in (pg.get_attribute("#ai-copy", "data-vs-tip") or ""))
     tab(pg, "hist"); dbs = pg.evaluate("[...document.querySelectorAll('#ip-hist [data-pl], #h-import')].map(b => b.disabled)"); check("R11 offline: preset actions disabled (and there are some)", len(dbs) >= 4 and all(dbs), str(dbs))
-    tab(pg, "docs"); check("Docs work offline (embedded schema)", pg.evaluate("document.querySelectorAll('#d-body .dtr').length") == 8)
+    tab(pg, "docs"); check("Docs work offline (embedded schema)", pg.evaluate("document.querySelectorAll('#d-body .dtr').length") == 9)
     tab(pg, "json"); check("live JSON check works offline", (pg.fill("#je-t", pg.input_value("#je-t").replace('"steps": 22', '"steps": 0')) or True) and (time.sleep(0.3) or True) and "at least 1" in pg.inner_text("#je-err"))
     shot(pg, "offline_json", 1440) if False else None
     ctx.set_offline(False); pg.wait_for_function("window.Studio.conn.state === 'connected'", timeout=20000); time.sleep(1.0)

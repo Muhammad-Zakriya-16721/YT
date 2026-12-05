@@ -10,6 +10,15 @@ TABS = {"Script": ("video", "voice"),          # the old Script tab held the who
 
 def wait_frame(pg):
     pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.state && Studio.state()"); time.sleep(0.8)
+    legacy_voice(pg)
+
+
+def legacy_voice(pg):
+    """v3-05: the Voice step is now its own page (voice_page.js, tested by playwright_voice.py). These older suites test the LEGACY audio panel of the old Script page (script_page.js, kept in the repository
+    until the Script session removes it): switching Studio.voiceStep off makes go('video', 'voice') open that legacy page exactly as before. The override also ignores the page script running again
+    after Gradio re-mounts it (it does that when the connection drops)."""
+    pg.wait_for_function("window.Studio && Studio.voiceStep !== undefined && (Studio.voiceStep === null || Studio.voiceStep)", timeout=20000)
+    pg.evaluate("if (Studio.voiceStep) Object.defineProperty(Studio, 'voiceStep', {get: () => null, set: () => {}, configurable: true})")
 
 
 def go_tab(pg, name, wait=0.6):

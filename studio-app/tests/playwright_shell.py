@@ -35,7 +35,7 @@ def tab(pg, n): go_tab(pg, n, 0.5)
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": 1440, "height": 900}); pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto("http://127.0.0.1:7894"); pg.wait_for_selector("#topbar"); time.sleep(1.5)
+    pg.goto("http://127.0.0.1:7894"); pg.wait_for_selector("#topbar"); time.sleep(1.5); __import__("shell_compat").legacy_voice(pg)           # v3-05: this suite tests the legacy Script page, see shell_compat.legacy_voice
     # empty Status strip must not take space
     check("empty status strip is collapsed", pg.evaluate("(() => { const e = document.querySelector('#status-strip'); return !e || e.offsetHeight === 0 })()"))
     # Home: a video is already open on the server, so the page starts on the tabs; the brand opens Home

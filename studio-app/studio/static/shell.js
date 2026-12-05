@@ -376,7 +376,8 @@ function drawFoot() {
   const gl = {ok: sg('done'), warn: sg('attn'), info: VS.icon('info', 16)}[f.tone]; $d('ft-g').innerHTML = gl;
   $d('ft-1').innerHTML = `<b class="tone-${f.tone}">${esc(f.lead)}</b> ${esc(f.text)}`;
   const miss = f.missing.map(m => `<button type="button" data-go-step="${m.step}">${esc(m.text)}</button>`).join('. ');
-  $d('ft-2').innerHTML = miss ? `<b>Missing</b> ${miss}` : f.note ? `<b>Note</b> ${esc(f.note)}` : (s.next.enabled ? `<b>Next</b> Continue to ${esc(s.next.label)}` : (s.next.reason ? `<b>Next</b> ${esc(s.next.reason)}` : ''));
+  const opt = (f.optional || []).map(o => esc(o.text)).join('. ');                           // optional notes (v3-05: 'n not heard yet (optional)'): never in Missing, never blocking
+  $d('ft-2').innerHTML = miss ? `<b>Missing</b> ${miss}` + (opt ? `. ${opt}` : '') : f.note ? `<b>Note</b> ${esc(f.note)}` : (opt ? `<b>Optional</b> ${opt}. ` : '') + (s.next.enabled ? `<b>Next</b> Continue to ${esc(s.next.label)}` : (s.next.reason ? `<b>Next</b> ${esc(s.next.reason)}` : ''));
   $d('ft-2').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => go('video', b.dataset.goStep));
   const blank = !P.open && view.step === 'script', next = $d('ft-next'), back = $d('ft-back'), off = conn.state !== 'connected';
   let label = nx.key ? `Next: ${nx.label}` : 'Last step', en = nx.enabled, why = nx.enabled ? '' : (nx.reason || '');

@@ -124,12 +124,15 @@ with sync_playwright() as pw:
         check("make: Make button keeps its label ('Making…') with the equaliser, is disabled with a reason", "Making" in tx(pg, "#vp-make-l") and pg.locator("#vp-make").is_disabled() and pg.locator("#vp-make").get_attribute("data-vs-tip"))
         check("make: tab title 'Making audio 1/1', Next is blocked while a clip is made", "Making audio 1/1" in pg.title() and pg.locator("#ft-next").is_disabled() and "being made" in tx(pg, "#ft-2"), pg.title())
         check("queue panel: running row with elapsed time", pg.locator(".vp-qrow[data-st=running]").count() == 1 and "making" in tx(pg, ".vp-qrow[data-st=running]"))
+        check("R20: while a clip is made the browser warns before the tab closes (Studio.busyLocal)", pg.evaluate("Studio.busyLocal === true"))
         shot(pg, "voice_making", 1440); shot(pg, "voice_making", 1100); shot(pg, "voice_making", 1920); pg.set_viewport_size({"width": 1440, "height": 900})
         pg.locator("#vp-i6").click(); time.sleep(0.3); check("make: clip of ANOTHER paragraph stays playable while one is being made", not pg.locator("#vp-play").is_disabled() and pg.locator("#vp-make").is_disabled()); pg.locator("#vp-i4").click(); time.sleep(0.2)
         GATE["ev"].set(); GATE["on"] = False; ok_ = waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.8)
         d = voice_api.state(S, root)
         check("make: finished -> chip 'to hear', a second take appears (current), counts 12 of 12", ok_ and "to hear" in tx(pg, "#vp-i4 .vs-chip") and pg.locator(".vp-take").count() == 2 and pg.locator(".vp-take[data-cur='1']").count() == 1 and tx(pg, "#vp-rn") == "12 of 12" and d["counts"]["audio"] == 12, str(d["counts"]))
         check("make: tab title cleared/Audio ready, Next unlocks", "Making" not in pg.title() and not pg.locator("#ft-next").is_disabled(), pg.title())
+        check("make: no tooltip is left on screen after the button became enabled (stuck-tooltip regression)", pg.locator(".vs-tip[data-open]:visible").count() == 0)
+        check("footer: 'Done' with the optional warning '4 not heard yet (optional)' (never blocks Next)", "Done" in tx(pg, "#ft-1") and "not heard yet (optional)" in tx(pg, "#ft-2") and not pg.locator("#ft-next").is_disabled(), tx(pg, "#ft-1") + " | " + tx(pg, "#ft-2"))
         # two more remakes -> still 3 takes (cap), oldest dropped
         for _ in range(2):
             pg.locator("#vp-make").click(); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') === 'true'", 3000); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.5)
