@@ -54,7 +54,7 @@ def goto_voice(pg, i=0):
 def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
     ctx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce" if reduced else "no-preference", **kw)
     if init: ctx.add_init_script(init)
-    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e) + " | " + str(getattr(e, "stack", ""))[:400])); pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
     pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
 def status_of(i): return voice_api.state(S, root)["paragraphs"][i]["status"]
 
@@ -78,8 +78,8 @@ with sync_playwright() as pw:
         check("counts: Home/Video-home use the same derivation (voice 11/12 in the project list)", "11/12" in home, home)
         for w in (1100, 1440, 1920):
             shot(pg, "voice_idle", w)
-            m = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, vh = innerHeight; const bad = [...document.querySelectorAll('#vp *')].filter(e => { const cs = getComputedStyle(e); return /(auto|scroll)/.test(cs.overflowY + cs.overflowX) && e.scrollHeight > e.clientHeight + 1 && !e.classList.contains('col'); }).map(e => e.className.toString().slice(0, 30));
-              const r = document.querySelector('#vp').getBoundingClientRect(); const horizontal = document.documentElement.scrollWidth > vw; return {page: document.scrollingElement.scrollHeight <= vh, bad, l: r.left, r: vw - r.right, horizontal}; }""")
+            m = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, vh = innerHeight; const L = document.getElementById('vs-layer'); const bad = [...document.querySelectorAll('#vp *')].filter(e => { const cs = getComputedStyle(e); return /(auto|scroll)/.test(cs.overflowY + cs.overflowX) && e.scrollHeight > e.clientHeight + 1 && !e.classList.contains('col'); }).map(e => e.className.toString().slice(0, 30));
+              const r = document.querySelector('#vp').getBoundingClientRect(); const horizontal = document.documentElement.scrollWidth > vw; return {page: document.scrollingElement.scrollHeight <= vh && L.scrollHeight <= L.clientHeight + 1, bad, l: r.left, r: vw - r.right, horizontal}; }""")
             check(f"R1 @{w}: the page does not scroll, only .col columns may", m["page"] and not m["bad"] and not m["horizontal"], str(m))
             check(f"R6 @{w}: equal side margins (L {m['l']:.0f} / R {m['r']:.0f})", abs(m["l"] - m["r"]) <= 1.5)
             clip_ = pg.evaluate("""() => [...document.querySelectorAll('#vp .vs-btn, #vp .vp-speed, #vp .vp-fchip, #vp .vp-take, #vp .vp-qrow')].filter(e => e.offsetParent).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible'; }).map(e => e.id || e.className.toString().slice(0, 30))""")
@@ -98,7 +98,10 @@ with sync_playwright() as pw:
         def bg(): return pg.evaluate("getComputedStyle(document.querySelector('#vp-play')).backgroundColor")
         idle = bg(); play.hover(); time.sleep(0.4); hov = bg(); pg.mouse.down(); time.sleep(0.3); prs = bg(); pg.mouse.up(); pg.mouse.move(5, 5)
         panel = pg.evaluate("getComputedStyle(document.querySelector('#vp-player')).backgroundColor"); page_bg = pg.evaluate("getComputedStyle(document.body).backgroundColor")
-        check("R2: play button hover and pressed differ from idle and from the panel behind it", len({idle, hov, prs}) == 3 and hov != panel and prs != panel and hov != page_bg, f"idle {idle} hover {hov} pressed {prs} panel {panel}")
+        def rgb(c):          # computed colours come as rgb(...) or, for color-mix results, color(srgb r g b) with 0..1 channels
+            body = c[c.index("(") + 1:c.index(")")].replace("/", " ").replace(",", " ").split()
+            return [round(float(x) * 255) for x in body[1:4]] if c.startswith("color(") else [int(float(x)) for x in body[:3]]
+        check("R2: play button hover and pressed differ from idle and from the panel behind it, and hover is a lighter CLAY (never white)", len({idle, hov, prs}) == 3 and hov != panel and prs != panel and hov != page_bg and min(rgb(hov)) < 215 and rgb(hov)[0] > rgb(hov)[2] + 30, f"idle {idle} hover {hov} pressed {prs} panel {panel}")
         check("R12: icon buttons and chips are >= 24 px, the play button 44", all(pg.evaluate(f"(() => {{ const r = document.querySelector('{s}').getBoundingClientRect(); return r.width >= 24 && r.height >= 24; }})()") for s in ("#vp-play", "#vp-speed", ".vp-fchip", "#vp-make")))
         # R3: select chevron keeps its centre while it rotates (opening the voice select)
         cx = lambda: pg.evaluate("(() => { const r = document.querySelector('#vp-vs .vs-select__chev').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
@@ -124,7 +127,7 @@ with sync_playwright() as pw:
         check("make: Make button keeps its label ('Making…') with the equaliser, is disabled with a reason", "Making" in tx(pg, "#vp-make-l") and pg.locator("#vp-make").is_disabled() and pg.locator("#vp-make").get_attribute("data-vs-tip"))
         check("make: tab title 'Making audio 1/1', Next is blocked while a clip is made", "Making audio 1/1" in pg.title() and pg.locator("#ft-next").is_disabled() and "being made" in tx(pg, "#ft-2"), pg.title())
         check("queue panel: running row with elapsed time", pg.locator(".vp-qrow[data-st=running]").count() == 1 and "making" in tx(pg, ".vp-qrow[data-st=running]"))
-        check("R20: while a clip is made the browser warns before the tab closes (Studio.busyLocal)", pg.evaluate("Studio.busyLocal === true"))
+        check("R20: while a clip is made the browser warns before the tab closes (Studio.busyLocal) and the page is marked running", pg.evaluate("Studio.busyLocal === true") and pg.evaluate("document.querySelector('#vp').dataset.run") == "1")
         shot(pg, "voice_making", 1440); shot(pg, "voice_making", 1100); shot(pg, "voice_making", 1920); pg.set_viewport_size({"width": 1440, "height": 900})
         pg.locator("#vp-i6").click(); time.sleep(0.3); check("make: clip of ANOTHER paragraph stays playable while one is being made", not pg.locator("#vp-play").is_disabled() and pg.locator("#vp-make").is_disabled()); pg.locator("#vp-i4").click(); time.sleep(0.2)
         GATE["ev"].set(); GATE["on"] = False; ok_ = waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.8)
@@ -263,6 +266,10 @@ with sync_playwright() as pw:
         check("two tabs: a mark made in tab A appears in tab B within a few seconds (no lost update)", okb and "redo" in tx(pgb, "#vp-i8 .vs-chip"))
         pgb.locator("#vp-heard [data-value=ok]").click(); time.sleep(0.5); pg.locator("#vp-heard [data-value=ok]").click(); time.sleep(1.0)
         d = voice_api.state(S, root); json.load(open(os.path.join(S.dir, "script_ui.json"))); check("two tabs: simultaneous clicks leave a consistent file and the counts agree in both tabs", tx(pg, "#vp-rn") == tx(pgb, "#vp-rn") and d["counts"]["audio"] == 12)
+        S.close_video(); okc = waitf(pgb, "!document.querySelector('#vp-closed').hidden", 8000); time.sleep(0.5)
+        check("two tabs: when the video is closed elsewhere the page shows 'Create the video first' (overlay, no crash)", okc and "Create the video first" in tx(pgb, "#vp-closed") and pgb.locator("#vp-closed-go").is_visible())
+        S.open_video("History", 1, "Aqueducts of Rome"); okr = waitf(pgb, "document.querySelector('#vp-closed').hidden && document.querySelectorAll('.vp-item').length === 12 && document.querySelector('#vp-rn').innerText === '12 of 12'", 10000)
+        check("two tabs: when the video opens again the same page recovers by itself (12 paragraphs, 12 of 12)", okr)
         ctxb.close()
         pg.locator("#vp-heard [data-value='']").click(); time.sleep(0.4)
     if want("reload"):
@@ -317,7 +324,7 @@ with sync_playwright() as pw:
         check("R11: every server button is really disabled with a visible reason while offline", all(x[1] and x[2] for x in d if x[1] is not None) and all(x[1] is not None for x in d if x[0] != 'vp-stop'), str(d))
         check("R11: the voice select and the heard-back buttons are disabled too; local controls (play, speed, filters, rail) stay usable", pg2.locator("#vp-vs .vs-select__btn").is_disabled() and pg2.locator("#vp-heard .vs-seg__opt").first.is_disabled() and not pg2.locator("#vp-play").is_disabled() and not pg2.locator("#vp-speed").is_disabled() and not pg2.locator(".vp-fchip").first.is_disabled())
         check("R11: queue and status line say 'unknown' (no countdown), the clock is frozen", "unknown" in tx(pg2, ".vp-qrow[data-st=running]") and "Status unknown while offline" in tx(pg2, "#vp-pnote") and "unknown" in tx(pg2, "#vp-clock"), tx(pg2, "#vp-queue") + tx(pg2, "#vp-pnote"))
-        check("R11: exactly one banner (the frame's), no toast storm", pg2.locator("#recon:visible").count() == 1 and pg2.locator(".vs-toast").count() <= 1)
+        check("R11: exactly one banner (the frame's), no toast storm, the page is marked offline", pg2.locator("#recon:visible").count() == 1 and pg2.locator(".vs-toast").count() <= 1 and pg2.evaluate("document.querySelector('#vp').dataset.off") == "1")
         shot(pg2, "voice_offline_reconnecting", 1440); shot(pg2, "voice_offline_reconnecting", 1100); shot(pg2, "voice_offline_reconnecting", 1920); pg2.set_viewport_size({"width": 1440, "height": 900})
         j0 = jobs(); pg2.keyboard.press("g"); time.sleep(0.4); check("hostile: Make during offline does nothing (no new job, server untouched)", jobs() == j0)
         okst = waitf(pg2, "Studio.conn.state === 'stopped'", 12000); time.sleep(0.5)
@@ -408,6 +415,19 @@ with sync_playwright() as pw:
         check("soft range note: steps 40 and cfg 0.8 (outside VoxCPM's documented 4-30 / 1.0-3.0) show a note that does not block", "Quality passes 40" in soft and "Voice similarity 0.8" in soft and "untested" in soft and not pg.locator("#vp-make").is_disabled(), soft)
         shot(pg, "voice_soft_range", 1440)
         S.engine.set_setting("steps", 10); S.engine.set_setting("cfg", 2.0); time.sleep(2.0); check("soft range note: inside the documented range it is gone", pg.evaluate("document.querySelector('#vp-soft').hidden"))
+
+    # ================================================================ a video made through the Script step (session 4) opens on this page (LAST: it opens another video)
+    if want("create"):
+        from shell_compat import create_video_ui
+        ctxc, pgc = open_page(b); pgc.evaluate("Studio.newVideo()"); time.sleep(1.0)
+        create_video_ui(pgc, "History", "Fresh video", "First fresh paragraph here.\n\nSecond fresh paragraph here.\n\nThird.", voice="narrator_v2")
+        okc = waitf(pgc, "!!document.querySelector('#vp-body:not([hidden])')", 20000); time.sleep(0.8)
+        check("create: Start process on the Script step opens the Voice step with this page, nothing made yet (0 of 3)", okc and pgc.locator("#vp").count() == 1 and tx(pgc, "#vp-rn") == "0 of 3" and pgc.locator(".vp-item .vs-chip[data-st='no audio']").count() == 3 and "narrator_v2" in tx(pgc, "#vp-vs .vs-select__val"))
+        check("create: the same 0/3 is in the step row and the footer says what is missing", "0/3" in tx(pgc, "#s-voice") and "3 clips without current audio" in tx(pgc, "#ft-2"), tx(pgc, "#s-voice") + " | " + tx(pgc, "#ft-2"))
+        shot(pgc, "voice_new_video", 1440); shot(pgc, "voice_new_video", 1100); shot(pgc, "voice_new_video", 1920)
+        pgc.locator("#vp-all").click(); waitf(pgc, "document.querySelector('#vp-rn').innerText === '3 of 3'", 30000); time.sleep(0.8)
+        check("create: Make all that are left makes all 3, footer says Done and Next opens", tx(pgc, "#vp-rn") == "3 of 3" and "Done" in tx(pgc, "#ft-1") and not pgc.locator("#ft-next").is_disabled(), tx(pgc, "#ft-1"))
+        ctxc.close()
     ctx.close()
     # ================================================================ report
     bad = [n for n, ok in checks if not ok]

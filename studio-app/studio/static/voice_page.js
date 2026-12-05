@@ -105,6 +105,7 @@ function html() {
     <p class="vp-soft" id="vp-soft" role="status" hidden></p>
     <div class="vp-advrow"><button class="vs-btn vs-btn--secondary vs-btn--sm vp-adv" id="vp-adv" type="button" data-need-server>${U().xi('sliders', 14)}<span>Voice advanced (all options)</span></button>${info('Numbers and years are always spoken in words, because the voice model is run without its own text normaliser. The voice has no speed setting; the speed in the player is only for listening.', 'voice-numbers')}</div>
   </aside>
+  <div class="vp-closed" id="vp-closed" hidden><div class="vs-cap">Voice</div><h1>Create the video first</h1><p>The Voice step makes one clip for each paragraph of the script. Create the video on the Script step, then come back.</p><button class="vs-btn vs-btn--secondary" type="button" id="vp-closed-go" data-vs-offline-ok>Go to Script</button></div>
 </div>`;
 }
 
@@ -204,7 +205,7 @@ function drawPlayerNote() {
   } else if (n.dataset.k !== key) {
     n.dataset.k = key;
     if (p.status === 'failed') n.innerHTML = `<span class="vp-bad">${VS.icon('blocked', 14)}No audio: it failed.</span>`;
-    else if (p.status === 'stale') n.textContent = d && d.old ? (p.stale && p.stale.why === 'voice' ? 'The old take plays: it was made with the old voice.' : p.stale && p.stale.why === 'settings' ? 'The old take plays: it was made with other voice settings or pronunciations.' : 'The old take plays: it was made from the older text.') : 'Made from the older text.';
+    else if (p.status === 'stale') n.textContent = d && d.old ? (p.stale && p.stale.why === 'voice' ? 'The old take plays: it was made with the old voice.' : p.stale && p.stale.why === 'settings' ? 'The old take plays: it was made from other text or voice settings.' : 'The old take plays: it was made from the older text.') : 'Made from the older text.';
     else if (p.has_audio) n.textContent = `Clip ${fmt1(p.duration)} from the current text.`;
     else n.textContent = 'No audio yet for this paragraph.';
   }
@@ -217,7 +218,7 @@ function drawBanner() {
   if (cur) cur.remove();
   if (!want) return;
   const b = document.createElement('div'); b.dataset.k = want; b.dataset.e = ekey; b.dataset.w = p.stale && p.stale.why || ''; b.className = 'vp-banner'; b.setAttribute('role', want === 'failed' ? 'alert' : 'status');
-  if (want === 'stale') b.innerHTML = `${VS.icon('stale', 16)}<span class="vp-banner__t">${p.stale && p.stale.why === 'voice' ? 'This clip was made with the old voice.' : p.stale && p.stale.why === 'settings' ? 'The voice settings or pronunciations changed after this clip was made.' : 'The text changed after this clip was made.'} Make it again before you continue.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Remake</button>${p.can_undo ? '<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-need-server data-a="undo">Undo edit</button>' : ''}`;
+  if (want === 'stale') b.innerHTML = `${VS.icon('stale', 16)}<span class="vp-banner__t">${p.stale && p.stale.why === 'voice' ? 'This clip was made with the old voice.' : p.stale && p.stale.why === 'settings' ? 'The text or the voice settings changed after this clip was made.' : 'The text changed after this clip was made.'} Make it again before you continue.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Remake</button>${p.can_undo ? '<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-need-server data-a="undo">Undo edit</button>' : ''}`;
   else if (want === 'redo') b.innerHTML = `${VS.icon('flagged', 16)}<span class="vp-banner__t">You marked this clip: redo. Listen-through stops here until you make it again.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Remake</button>`;
   else b.innerHTML = `${VS.icon('blocked', 16)}<div class="vp-banner__t"><strong>Audio failed</strong> ${esc(p.error ? p.error.msg : 'The voice model stopped with an error.')}<details class="vp-det"><summary>Details</summary><code>${esc(p.error ? p.error.raw : '')}</code></details></div><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Retry</button>`;
   slot.appendChild(b); anim(b, [{opacity: 0, transform: 'translateY(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 260});
@@ -349,7 +350,8 @@ function drawQueue() {
 function apply(st, keepLT) {
   if (!alive()) return;
   const first = !S; const prev = S; S = Object.assign({_at: Date.now()}, st); S._at = Date.now();
-  if (!st.open) { R.root.innerHTML = `<div class="vp-closed"><div class="vs-cap">Voice</div><h1>Create the video first</h1><p>The Voice step makes one clip for each paragraph of the script. Create the video on the Script step, then come back.</p><button class="vs-btn vs-btn--secondary" type="button" data-go-step="script" data-vs-offline-ok>Go to Script</button></div>`; $('[data-go-step]', R.root).onclick = () => Studio.go('video', 'script'); return; }
+  $('#vp-closed').hidden = !!st.open;                                                          // no video open (another tab started a new one): an overlay, the page itself stays intact for when a video opens again
+  if (!st.open) { const sk = $('#vp-skel'); if (sk) sk.hidden = true; return; }
   if (first || prev && prev.video && prev.video.path !== st.video.path) { sel = st.selected; filter = st.filter || 'all'; selShown = -1; }
   $('#vp-skel').hidden = true; $('#vp-body').hidden = false; R.root.removeAttribute('data-loading');
   if (prev && st.paragraphs) st.paragraphs.forEach(p => { const was = prevStatus[p.i]; if (was && was !== p.status) onTransition(p, was); prevStatus[p.i] = p.status; }); else st.paragraphs.forEach(p => { prevStatus[p.i] = p.status; });
@@ -366,7 +368,7 @@ function drawRun() {
   const run = runningNow(), e = S.engine; Studio.busyLocal = run;
   if (run) { if (runStart == null) runStart = S.counts.audio; const done = Math.max(0, S.counts.audio - runStart), total = done + (e.current != null ? 1 : 0) + S.queue.waiting.length; lastRunN = total; Studio.title && Studio.title(`Making audio ${done + 1}/${total}`); clearTimeout(doneTitleT); }
   else if (runStart != null) { runStart = null; Studio.title && Studio.title('Audio ready'); doneTitleT = setTimeout(() => Studio.title && Studio.title(''), 6000); if (e.state === 'done' || S.counts.audio === S.counts.n) Studio.chime && Studio.chime(); comboCheck(); }
-  const hub = $('#vp'); if (hub) hub.dataset.run = run ? '1' : '';
+  R.root.dataset.run = run ? '1' : '';
 }
 
 // ------------------------------------------------------------------ listen-through
@@ -434,7 +436,7 @@ async function startRec() {
   proc.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); REC.chunks.push(new Float32Array(x)); };
   btn.querySelector('span').textContent = 'Stop recording'; btn.classList.add('is-rec'); drawMeter(); REC.timer = setInterval(recTick, 100); document.getElementById('vp-meter').dataset.on = '1';
 }
-function micFail(msg) { drawerErr('vp-merr', msg + ' Use "Import audio" and pick a WAV file instead.'); const seg = $('#vp-src', DR.el); setSeg('vp-src', 'imp'); $('#vp-rec', DR.el).hidden = false; const imp = $('#vp-imp', DR.el); imp.hidden = false; }
+function micFail(msg) { drawerErr('vp-merr', msg + ' Use "Import audio" and pick a WAV file instead.'); $('#vp-imp', DR.el).hidden = false; }          // both panels stay visible: the message above stays readable and the file picker is right below it
 function recTick() { const s = (performance.now() - REC.t0) / 1000; $('#vp-rtime', DR.el).textContent = fmt1(s); $('#vp-rfill', DR.el).style.setProperty('--p', Math.min(1, s / 30)); const d = new Uint8Array(REC.an.fftSize); REC.an.getByteTimeDomainData(d); let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v - 128) / 128); REC.peak = Math.max(REC.peak * 0.9, pk); const lv = pk > 0.98 ? 'too loud' : pk < 0.04 ? 'very quiet' : 'good'; $('#vp-rlevel', DR.el).textContent = 'Mic level ' + lv; if (s > 60) stopRec(false); }
 function drawMeter() { const m = $('#vp-meter', DR.el); if (!m.firstChild) m.innerHTML = '<i></i>'.repeat(40); const bars = [...m.children]; const loop = () => { if (!REC.on) return; const d = new Uint8Array(REC.an.fftSize); REC.an.getByteTimeDomainData(d); let pk = 0; for (const v of d) pk = Math.max(pk, Math.abs(v - 128) / 128); bars.shift && 0; REC.hist = (REC.hist || []).concat(pk).slice(-40); bars.forEach((b, i) => { const v = (REC.hist[i - (40 - REC.hist.length)] || 0); b.style.setProperty('--h', Math.max(8, Math.round(v * 100)) + '%'); }); REC.raf = requestAnimationFrame(loop); }; loop(); }
 function wavBlob(chunks, sr) { let n = 0; chunks.forEach(c => n += c.length); const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf); const W = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }; W(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); W(8, 'WAVE'); W(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); W(36, 'data'); v.setUint32(40, n * 2, true); let o = 44; for (const c of chunks) for (let i = 0; i < c.length; i++, o += 2) { const s = Math.max(-1, Math.min(1, c[i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true); } return new Blob([buf], {type: 'audio/wav'}); }
@@ -466,10 +468,11 @@ async function saveVoice(use) {
 async function poll() {
   if (!alive() || polling) return; polling = true;
   try { const r = await call({op: 'poll', sig: S ? S.sig : '', slim: !!S}); if (!alive() || !r || r.ok === false || !r.state) return; const st = r.state;
+    if (st.same && S && !S.open) return;
     if (st.same && S) { Object.assign(S, {engine: st.engine, queue: st.queue, warm: st.warm, counts: st.counts, _at: Date.now()}); drawRun(); drawSide(); drawActs(); drawPlayerNote(); return; }
     apply(st); } finally { polling = false; }
 }
-function offlineDraw() { if (!alive() || !S || !S.open) return; syncNeeds(); drawVoice(); drawActs(); drawPlayerNote(); drawTakes(); drawQueue(); drawCombo(); $('#vp').dataset.off = online() ? '' : '1'; }
+function offlineDraw() { if (!alive() || !S || !S.open) return; syncNeeds(); drawVoice(); drawSide(); drawActs(); drawPlayerNote(); drawTakes(); drawQueue(); drawCombo(); R.root.dataset.off = online() ? '' : '1'; }
 function keys(e) {
   if (!alive() || DR.open || document.querySelector('.vp-confirm')) return; const t = e.target; if (t && (t.closest('input,textarea,select,[contenteditable=true]') || t.isContentEditable)) { if (editing && t.id === 'vp-ta' && (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); e.stopPropagation(); e.key === 'Escape' ? cancelEdit() : saveEdit(); } return; }
   if (editing && e.key === 'Escape' && !document.querySelector('.vs-layer [role=listbox]:not([hidden])')) { e.preventDefault(); e.stopPropagation(); cancelEdit(); return; }
@@ -495,7 +498,7 @@ function wire(layer) {
   $('#vp-make').onclick = () => makeClip(sel); $('#vp-all').onclick = makeAll; $('#vp-stale').onclick = makeStale; $('#vp-stop').onclick = stopQueue; $('#vp-listen').onclick = () => (lt && lt.on ? ltStop('Listening stopped.') : listenStart());
   $('#vp-heard').addEventListener('click', e => { const b = e.target.closest('.vs-seg__opt'); if (!b || b.disabled) return; e.stopPropagation(); const v = b.dataset.value; if (v) heardSet(v); else { const p = para(sel); if (p && p.heard) heardSet(p.heard); } }, true);
   $('#vp-edit').onclick = startEdit; $('#vp-edit-x').onclick = cancelEdit; $('#vp-edit-ok').onclick = saveEdit; $('#vp-ta').oninput = e => { fit(e.target); $('#vp-edit-n').dataset.err = ''; $('#vp-edit-n').textContent = 'The clip is marked stale when the text changes. Ctrl Enter saves, Esc cancels.'; };
-  $('#vp-newvoice').onclick = openDrawer; $('#vp-openlib').onclick = () => Studio.go('voices'); $('#vp-adv').onclick = () => Studio.openInspector && Studio.openInspector('voice', {}, {});
+  $('#vp-closed-go').onclick = () => Studio.go('video', 'script'); $('#vp-newvoice').onclick = openDrawer; $('#vp-openlib').onclick = () => Studio.go('voices'); $('#vp-adv').onclick = () => Studio.openInspector && Studio.openInspector('voice', {}, {});
   const why = document.createElement('span'); why.id = 'vp-why'; why.className = 'vs-sr'; why.textContent = 'This control is unavailable right now. Its tooltip says why.'; R.root.appendChild(why);
   mountCombo(); mountHelpKeys(); const lv = () => { if (!alive() || (Studio.view && Studio.view().step !== 'voice')) { unmountCombo(); unmountHelpKeys(); document.querySelectorAll('[data-vp-list],.vp-drawer,.vp-confirm').forEach(e => e.remove()); if (DR.open) { DR.open = false; document.removeEventListener('keydown', DR.key, true); } Studio.title && Studio.title(''); document.removeEventListener('studio:view', lv); au.pause(); auT.pause(); stopRec(true); Studio.busyLocal = false; } }; document.addEventListener('studio:view', lv);
   VS.init(R.root); load();
@@ -504,6 +507,6 @@ async function load() { const r = await call({op: 'state'}); if (!alive()) retur
 on(window, 'keydown', keys, true);
 if (Studio.conn) { Studio.conn.every('voice', poll, 1500, 1500); Studio.conn.on(() => { if (alive()) offlineDraw(); }); }
 on(document, 'studio:prefs', () => { if (!alive()) return; $('#vp-speed').textContent = speed() + '×'; if (au) au.playbackRate = speed(); });
-setInterval(() => { if (alive() && S && S.open) { drawClock(); drawQueue(); if (lt && lt.on) drawLT(); } }, 1000);
+setInterval(() => { if (alive() && S && S.open && $('#vp-queue')) { drawClock(); drawQueue(); if (lt && lt.on) drawLT(); } }, 1000);
 Studio.voiceStep = {html, wire, _state: () => S, _lt: () => lt, _select: select};
 Studio.addCommands && Studio.addCommands('voice', () => { const out = []; if (!alive() || !S || !S.open) return out; const off = !online(); out.push({label: 'Make this clip', hint: 'Voice · G', ok: !off && !runningNow(), why: off ? NEEDS : 'Clips are being made', run: () => makeClip(sel)}, {label: 'Make all clips that are left', hint: 'Voice', ok: !off && !runningNow() && S.paragraphs.some(p => !p.has_audio), why: off ? NEEDS : 'Nothing left or clips are being made', run: makeAll}, {label: 'Listen through', hint: 'Voice · L', ok: S.paragraphs.some(p => p.has_audio), why: 'Make a clip first', run: () => listenStart()}, {label: 'New voice…', hint: 'Voice', ok: !off, why: NEEDS, run: openDrawer}); return out; });
