@@ -66,11 +66,13 @@ def ready(pg, url=URL):
 
 
 def create_ui(pg, title, text):
-    if not pg.evaluate("document.querySelector('#sp-ch').dataset.value"):                       # no channel chosen yet: pick the first existing one, else make 'History'
-        pg.locator("#sp-ch .vs-select__btn").focus(); pg.keyboard.press("Enter"); time.sleep(0.3); pg.keyboard.press("ArrowDown"); pg.keyboard.press("Enter"); time.sleep(0.4)
-    if not pg.evaluate("document.querySelector('#sp-ch').dataset.value"): raise AssertionError("no channel selectable")
-    if pg.evaluate("document.querySelector('#sp-ch').dataset.value") == "__new": pg.locator("#sp-chnew-in").fill("History")
-    pg.locator("#sp-ti").fill(title); pg.locator("#sp-script textarea").fill(text); time.sleep(0.8)
+    """Fills the v3 Script step page (session 4: it replaced the old create form): text, title, first existing channel or a new 'History'."""
+    pg.wait_for_selector("#ss-ta"); pg.fill("#ss-title", title); pg.fill("#ss-ta", text); time.sleep(0.5)
+    have = [h for h in pg.evaluate("[...document.querySelectorAll('#ss-ch [role=option]')].map(o => o.dataset.value)") if h != "__new"]
+    val = have[0] if have else "__new"
+    pg.click("#ss-ch .vs-select__btn"); time.sleep(0.35); pg.locator(f'[role=option][data-value="{val}"]:visible').first.click(); time.sleep(0.4)
+    if val == "__new": pg.fill("#ss-chnew-in", "History")
+    time.sleep(0.6)
 
 
 def view(pg): return pg.evaluate("Studio.view()")
@@ -168,7 +170,7 @@ with sync_playwright() as pw:
     S_title_before = S.project["title"]
     go(pg, "home"); pg.click("#plus-btn"); time.sleep(0.4); pg.click("#mi-video"); time.sleep(1.5)
     check("Home -> New video opens a BLANK flow (the old 'opened Demo 2' bug)", S.dir is None and view(pg) == {"page": "video", "step": "script"}, f"{S.dir} {view(pg)}")
-    check("blank Script step: create form, empty text, row 2 says New video + draft", vis(pg, "#sp-create") and pg.evaluate("document.querySelector('#sp-script textarea').value") == "" and pg.evaluate("document.querySelector('#vt-t').textContent") == "New video" and vis(pg, "#vt-draft"))
+    check("blank Script step: v3 Script page, empty text, row 2 says New video + draft", vis(pg, "#ss-ta") and pg.evaluate("document.querySelector('#ss-ta').value") == "" and pg.evaluate("document.querySelector('#vt-t').textContent") == "New video" and vis(pg, "#vt-draft"))
     check("blank video: every later step is locked, hint bar shows the Script hint", pg.evaluate("[...document.querySelectorAll('#steps .s')].filter(e => /opens a preview/.test(e.getAttribute('aria-label'))).length") == 7 and "Paste the script" in pg.evaluate("document.querySelector('#hint-t').textContent"))
     check("blank: footer primary is Start process", pg.evaluate("document.querySelector('#ft-next-l').textContent") == "Start process")
     shot3(pg, "script_blank")

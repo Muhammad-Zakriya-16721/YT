@@ -221,8 +221,11 @@ def _check_new(S, root, a):
     ch = (a.get("channel") or "").strip() if isinstance(a.get("channel"), str) else ""
     title = (a.get("title") or "").strip() if isinstance(a.get("title"), str) else ""
     settings = script_settings.read(S.shared)
+    cleaned = 0
     if a.get("clean") or settings["clean_on_start"]:
-        text = script_api.clean_text(text)
+        c = clean(text)
+        cleaned = sum(x["n"] for x in c["changes"]) if c["changed"] else 0
+        text = c["text"]
     paras = split_paragraphs(text)
     if not ch:
         errs["channel"] = "Choose a channel or type a new one."
@@ -263,7 +266,7 @@ def _check_new(S, root, a):
                 errs["title"] = f"EP{n:02d} '{title}' already exists in channel {ch}. Change the number or the title."
         except ValueError as e:
             errs["channel"] = str(e)
-    return errs, paras, voice, aspect, ch, n, title, vid
+    return errs, paras, voice, aspect, ch, n, title, vid, cleaned
 
 
 def check(S, root, a):
@@ -278,7 +281,7 @@ def create(S, root, a):
     with _lock:
         if nonce and nonce in _done:
             return {**_done[nonce], "again": True}
-        errs, paras, voice, aspect, ch, n, title, vid = _check_new(S, root, a)
+        errs, paras, voice, aspect, ch, n, title, vid, cleaned = _check_new(S, root, a)
         if errs:
             return {"ok": False, "errors": errs}
         try:
@@ -296,7 +299,7 @@ def create(S, root, a):
             draft_clear(root)
         except Bad:
             pass
-        r = {"ok": True, "paragraphs": len(paras), "title": title, "note": note}
+        r = {"ok": True, "paragraphs": len(paras), "title": title, "note": note, "cleaned": cleaned}
         if nonce:
             _done[nonce] = r
             if len(_done) > 50:

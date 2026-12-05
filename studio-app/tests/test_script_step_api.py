@@ -88,7 +88,7 @@ r = act(op="check", channel="H", number=1, title="t", text="a\n\nb"); assert r =
 # ---- create: files, format, nonce, double click
 script = "﻿First paragraph.\r\n\r\nSecond <b>one</b> & <script>alert(1)</script>.\r\n\r\n“Third” \U0001F3DB️ مرحبا."
 r = act(op="create", channel="History", number=1, title="Aqueducts", text=script, aspect="9:16", voice="", nonce="n1", clean=True)
-assert r["ok"] and r["paragraphs"] == 3 and S.dir, r
+assert r["ok"] and r["paragraphs"] == 3 and S.dir and r["cleaned"] >= 3, r
 d = S.dir; assert open(os.path.join(d, "script.txt"), encoding="utf-8").read() == "First paragraph.\n\nSecond <b>one</b> & <script>alert(1)</script>.\n\n\"Third\" \U0001F3DB️ مرحبا.\n"
 pj = store.load_project(os.path.join(d, "project.json")); assert [q["text"] for q in pj["paragraphs"]][1] == "Second <b>one</b> & <script>alert(1)</script>." and pj["title"] == "Aqueducts"
 assert S.get("render").aspect == "9:16" and act(op="init")["video"]["aspect"] == "9:16"
@@ -142,15 +142,17 @@ S3 = Session(lo, lambda proj, d: Engine(proj, d, None, None, None)); S3.new_vide
 
 # ---- Script settings: Inspector section `script` (app-wide), defaults, validation, round trip, bad file -> defaults
 root2 = tempfile.mkdtemp(); S2 = Session(root2, lambda proj, d: Engine(proj, d, None, None, None)); a2 = lambda **a: shell_api.act(S2, root2, a)
-g = a2(op="insp_get", section="script"); assert g["ok"] and g["value"] == {"split_max_words": 120, "clean_on_start": False, "split_on_start": False, "show_hints": True} and g["video"] == "", g
+g = a2(op="insp_get", section="script"); assert g["ok"] and g["value"] == {"split_max_words": 120, "clean_on_start": True, "split_on_start": False, "show_hints": True} and g["video"] == "", g
 ok = a2(op="insp_apply", section="script", scope="video", value={"split_max_words": 80, "clean_on_start": True, "split_on_start": False, "show_hints": False}); assert ok["ok"], ok
 assert json.load(open(os.path.join(root2, "script_settings.json")))["split_max_words"] == 80 and SS.read(root2)["clean_on_start"] is True
 assert a2(op="insp_apply", section="script", scope="video", value={"split_max_words": 5, "clean_on_start": False, "split_on_start": False, "show_hints": True})["ok"] is False
 assert a2(op="insp_apply", section="script", scope="video", value={"split_max_words": 80, "x": 1, "clean_on_start": False, "split_on_start": False, "show_hints": True})["ok"] is False
 open(os.path.join(root2, "script_settings.json"), "w").write("[1,2"); assert SS.read(root2)["split_max_words"] == 120
 open(os.path.join(root2, "script_settings.json"), "w").write(json.dumps({"split_max_words": 9999})); assert SS.read(root2)["split_max_words"] == 120     # invalid value: defaults, file untouched
-# clean_on_start really cleans on create
-SS.apply(root2, {"split_max_words": 120, "clean_on_start": True, "split_on_start": False, "show_hints": True})
+# clean_on_start (on by default) really cleans on create, and turning it off keeps the text as written
+S5 = Session(tempfile.mkdtemp(), lambda proj, d: Engine(proj, d, None, None, None)); SS.apply(S5.shared, {"split_max_words": 120, "clean_on_start": False, "split_on_start": False, "show_hints": True})
+r = A.create(S5, S5.root, {"channel": "C", "number": 1, "title": "Raw", "text": "\u201cquoted\u201d  text"}); assert r["ok"] and r["cleaned"] == 0 and S5.project["paragraphs"][0]["text"] == "\u201cquoted\u201d  text", r
+SS.apply(root2, {"split_max_words": 80, "clean_on_start": True, "split_on_start": False, "show_hints": False})
 r = A.create(S2, root2, {"channel": "C", "number": 1, "title": "Smart", "text": "“quoted”  text"}); assert r["ok"] and S2.project["paragraphs"][0]["text"] == '"quoted" text', r
 
 # ---- the public-domain demo: a normal video, source recorded, no player-visible junk

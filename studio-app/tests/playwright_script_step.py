@@ -51,6 +51,7 @@ def go_script(pg, t=1.2):
 def blank(pg):
     """New video the way the user does it (the + menu action), so the draft stash logic is the real one."""
     pg.evaluate("Studio.newVideo()"); pg.wait_for_selector("#ss-ta", timeout=8000); time.sleep(1.0)
+    if vis(pg, "#ss-notice [data-act=dismiss-stash]"): pg.click("#ss-notice [data-act=dismiss-stash]"); time.sleep(0.3)           # a draft left by an earlier section was stashed (that behaviour has its own check)
 
 
 def fill(pg, text, wait=0.9):
@@ -465,7 +466,7 @@ with sync_playwright() as pw:
         check("Long paragraph limit (40 words) is used by Split", "Paragraph 2" in pg.inner_text("#ss-splits") and "longer than 40 words" in pg.inner_text("#ss-split-d"), pg.inner_text("#ss-split-d"))
         pg.keyboard.press("Escape"); time.sleep(0.4)
         check("Show writing hints = off hides the hint button", not vis(pg, "#ss-hintbtn"))
-        pg.evaluate("Studio.ui.act({op: 'insp_apply', section: 'script', scope: 'video', value: {split_max_words: 120, clean_on_start: false, split_on_start: false, show_hints: true}, label: 'reset'})"); ctx.close()
+        pg.evaluate("Studio.ui.act({op: 'insp_apply', section: 'script', scope: 'video', value: {split_max_words: 120, clean_on_start: true, split_on_start: false, show_hints: true}, label: 'reset'})"); ctx.close()
 
     # ================================================================== 12. drag and drop of a text file (Home starts a new video, the editor asks before replacing)
     if sec("drop"):
@@ -494,6 +495,37 @@ with sync_playwright() as pw:
         check("demo: the paragraphs are the verified excerpt (Vitruvius, no paragraph numbers)", S.project["paragraphs"][0]["text"].startswith("There are three methods of conducting water") and "venter" in S.project["paragraphs"][3]["text"])
         pg.evaluate("Studio.go('video','script')"); time.sleep(1.2)
         check("demo: Script step of the demo video works like any other video", pg.input_value("#ss-ta").startswith("There are three methods") and "5 paragraphs" in pg.inner_text("#ss-cnt"))
+        ctx.close()
+
+
+    # ================================================================== 14. rules on a filled page: R2 hover colours, R7 reduced motion, R18 contrast of the disabled primary, R9 glyph + word
+    if sec("rules"):
+        ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg)
+        fill(pg, "Fine paragraph.\n\nUse *stars* and  two spaces.\n\nIn 312 BC it began.", 1.6)
+        BG = """(sel) => { const e = document.querySelector(sel); const c = getComputedStyle(e).backgroundColor; let p = e.parentElement, pb = 'rgba(0, 0, 0, 0)'; while (p && /rgba\\(0, 0, 0, 0\\)|transparent/.test(pb)) { pb = getComputedStyle(p).backgroundColor; p = p.parentElement; } return [c, pb]; }"""
+        for sel in ("#ss-clean", "#ss-hintbtn", "#ss-split", "#ss-clip"):
+            idle, par = pg.evaluate(BG, sel); pg.hover(sel); time.sleep(0.35); hov, _ = pg.evaluate(BG, sel)
+            check(f"R2: hover colour of {sel} differs from its idle colour and from the surface behind", hov != idle and hov != par, f"{idle} {hov} {par}")
+            pg.mouse.move(2, 2); time.sleep(0.2)
+        pg.hover("#ss-clean"); pg.mouse.down(); time.sleep(0.2); tr = pg.evaluate("getComputedStyle(document.getElementById('ss-clean')).transform"); pg.mouse.up(); pg.mouse.move(2, 2)
+        check("pressed state: buttons scale down (.965) on press", "matrix" in tr and float(tr.split("(")[1].split(",")[0]) < 0.99, tr)
+        pg.fill("#ss-ta", ""); time.sleep(0.8)
+        ratio = pg.evaluate("""() => { const lum = (r, g, b) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+          const rgb = c => c.match(/[\\d.]+/g).map(Number); const e = document.getElementById('ft-next'); const bgc = rgb(getComputedStyle(e).backgroundColor); const under = rgb(getComputedStyle(document.getElementById('vs-foot') || document.querySelector('.ft')).backgroundColor);
+          const a = bgc.length > 3 ? bgc[3] : 1, mix = bgc.slice(0, 3).map((v, i) => v * a + (under[i] || 20) * (1 - a)); const t = rgb(getComputedStyle(document.getElementById('ft-next-l')).color);
+          const l1 = lum(...t), l2 = lum(...mix); return (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05); }""")
+        check("R18: the disabled Start process label has contrast >= 3:1 against its button", ratio >= 3, f"{ratio:.2f}")
+        fill(pg, "Use *stars* and  two spaces.\n\nIn 312 BC it began.", 1.4)
+        check("R9: every hint that warns has a glyph AND words (not colour only)", pg.evaluate("[...document.querySelectorAll('#ss-hints .is-warn')].every(e => e.querySelector('svg') && e.textContent.trim().length > 3)"))
+        check("R9: the hint button has a glyph, a number and a word", pg.evaluate("(() => { const b = document.getElementById('ss-hintbtn'); return !!b.querySelector('svg') && /[0-9]+/.test(b.textContent) && /hint/.test(b.textContent); })()"))
+        ctx.close()
+        ctx, pg = newpage(b, reduced=True); ready(pg); go_script(pg); blank(pg)
+        fill(pg, "Fine paragraph.\n\nIn 312 BC it began.\n\nUse *stars* here.", 1.2)
+        pg.evaluate("Studio.scriptStep._state.confirm = {text: 'x', title: 'Replace?', body: 'b', open: false, o: {}}; document.getElementById('ss-notice').dataset.h = ''"); 
+        anims = pg.evaluate("document.getAnimations().map(a => { const t = a.effect && a.effect.getTiming ? a.effect.getTiming() : {}; return [Number(t.duration) || 0, t.iterations, (a.effect && a.effect.target && (a.effect.target.id || a.effect.target.className)) || '']; })")
+        long_ = [a for a in anims if a[0] > 100 and a[1] != 1 or a[0] > 130]
+        check("R7: with reduced motion no animation runs longer than 100 ms in the Script step", not long_, str(long_))
+        check("R7: the page enter animation is skipped (no transform shift)", pg.evaluate("getComputedStyle(document.getElementById('ss-body')).transform") in ("none", "matrix(1, 0, 0, 1, 0, 0)"))
         ctx.close()
 
     # ---- SECTIONS-END (new sections are inserted above this line)

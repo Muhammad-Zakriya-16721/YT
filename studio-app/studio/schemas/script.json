@@ -27,11 +27,11 @@
   },
   "clean_on_start": {
    "type": "boolean",
-   "default": false,
+   "default": true,
    "x-label": "Clean when starting",
    "x-group": "Start process",
-   "x-help": "Start process first normalises smart quotes, odd spaces and zero-width characters, the same as the Clean quotes and spaces button. Off by default.",
-   "description": "Start process first normalises smart quotes, odd spaces and zero-width characters, the same as the Clean quotes and spaces button. Off by default."
+   "x-help": "Start process first normalises smart quotes, odd spaces and zero-width characters, the same as the Clean quotes and spaces button. On by default, as it was before.",
+   "description": "Start process first normalises smart quotes, odd spaces and zero-width characters, the same as the Clean quotes and spaces button. On by default, as it was before."
   },
   "split_on_start": {
    "type": "boolean",
