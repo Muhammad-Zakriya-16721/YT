@@ -46,6 +46,11 @@ def newpage(b, w=1440, h=900):
 def row(pg, vid): return f".hp-row[data-id='{vid}']"
 def scroll_ok(pg): return pg.evaluate("document.scrollingElement.scrollHeight <= innerHeight + 1")
 def margins(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; }", sel)
+def settled(pg, secs=25):
+    """Wait until the server has nothing queued AND the browser's last poll shows it (the page learns about a finished copy at its next poll, a few seconds later): the leave warning is correct while the last known state says 'copying'."""
+    end = time.time() + secs
+    while time.time() < end and (hub.pending_total() or any(q._dirty for q in hub.queues.values())): time.sleep(0.3)
+    pg.wait_for_function("Studio.storage.pending() === 0 && Studio.state().drive === 'ok'", timeout=int(secs * 1000))
 def empty_icons(pg, scope): return pg.evaluate("(s) => [...document.querySelectorAll(s + ' svg.vs-i')].filter(v => !v.innerHTML.trim()).length", scope)
 def shot(pg, name):
     pg.evaluate("document.querySelectorAll('.vs-toast').forEach(t => t.remove())"); time.sleep(0.2); pg.screenshot(path=os.path.join(SHOTS, name + ".png"))
@@ -217,16 +222,17 @@ with sync_playwright() as pw:
     shot(pg, "video-home-files-1440")
     # ---------------------------------------------------------------- R20: honest saving + leaving
     BU = "(() => { const e = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(e); return e.defaultPrevented; })()"
+    settled(pg)
     check("no warning when everything is on Drive", pg.evaluate(BU) is False)
     SLOW["d"] = 2.0; d = store.load_project(os.path.join(S.dir, "project.json")); open(os.path.join(S.dir, "late.txt"), "w").write("x"); S.engine._enqueue("late.txt")
     time.sleep(3.0)
     check("R20: the chip shows how many files are not on Drive yet (badge with an accessible label)", pg.evaluate("(() => { const b = document.getElementById('chip-pd'); return !!b && !b.hidden && /not on Drive/.test(b.getAttribute('aria-label') || '') && +b.textContent > 0; })()"), pg.evaluate("document.getElementById('chip').innerText"))
     check("R20: the browser warns before leaving while files are not copied", pg.evaluate(BU) is True)
-    hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0)
+    hub.flush(30); SLOW["d"] = 0.0; settled(pg)
     check("R20: the warning stops when Drive has everything", pg.evaluate(BU) is False)
     other = os.path.join(root, "channels", V3); open(os.path.join(other, "other.txt"), "w").write("x"); SLOW["d"] = 2.0; hub.queue_for(other).enqueue("other.txt"); time.sleep(3.0)
     check("R20: files of ANOTHER (closed) video not on Drive also warn before leaving", pg.evaluate(BU) is True)
-    hub.flush(30); SLOW["d"] = 0.0; time.sleep(3.0)
+    hub.flush(30); SLOW["d"] = 0.0; settled(pg)
     # ---------------------------------------------------------------- header never clips its actions when the chip shows 'n to Drive' (MAIN verification #6)
     SLOW["d"] = 3.0; open(os.path.join(S.dir, "late2.txt"), "w").write("x"); S.engine._enqueue("late2.txt"); time.sleep(3.0)
     for w in (1100, 1280, 1440, 1920):
