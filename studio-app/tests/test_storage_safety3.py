@@ -57,6 +57,15 @@ T3, root3, drive3 = new_env(); d3 = make_video(root3); open(os.path.join(d3, ".k
 m = storage.write_manifest(d3); storage._remove_local(root3, d3); check(os.path.isfile(os.path.join(d3, ".keep")) and not os.path.exists(os.path.join(d3, "project.json")), "_remove_local itself keeps files that are not in the manifest")
 for t in (T, T2, T3): shutil.rmtree(t)
 
+# a dot file / .part created WHILE the archive copies (after the first check) also aborts it
+for late in (".late-note", "media/late.part"):
+    T4, root4, drive4 = new_env(); d4 = make_video(root4)
+    def add_late(src, dst, d4=d4, late=late):
+        shutil.copy2(src, dst); os.makedirs(os.path.dirname(os.path.join(d4, late)), exist_ok=True); open(os.path.join(d4, late), "wb").write(b"made while archiving")
+    e = raises(storage.archive_video, root4, drive4, d4, copy=add_late)
+    check(e and os.path.isfile(os.path.join(d4, late)) and os.path.isfile(os.path.join(d4, "project.json")) and storage.state_of(d4) == "local", f"{late} created mid-archive: aborted, everything kept ({e})")
+    shutil.rmtree(T4)
+
 # ================================================================ F2: the only-copy guard does not depend on project.json
 T, root, drive = new_env(); sh = os.path.join(T, "sh"); os.makedirs(sh)
 d = make_video(root); vid = "Hist/" + os.path.basename(d); os.remove(os.path.join(d, "project.json"))          # an interrupted archive / half-restored folder: real files, no project.json
