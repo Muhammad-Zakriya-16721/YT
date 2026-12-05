@@ -125,3 +125,6 @@
 /* Gradio rewrites @media selectors in css= (kit CSS), so the frame-level reduced-motion rules for the equaliser never match here: restated in head CSS (also for the Settings override) */
 @media (prefers-reduced-motion:reduce){.vp .vs-working__eq i,.vp-eq i,.vp-make__eq i{animation:none;transform:scaleY(.6);opacity:.8}.vp *{scroll-behavior:auto}}
 :root[data-vs-motion="reduce"] .vp .vs-working__eq i,:root[data-vs-motion="reduce"] .vp-eq i{animation:none;transform:scaleY(.6);opacity:.8}
+
+.vp-soft{display:flex;gap:8px;align-items:flex-start;margin:6px 0 0;padding:8px 10px;border:1px solid rgba(214,162,74,.45);border-radius:var(--vs-r3);background:rgba(214,162,74,.06);color:var(--vs-text);font-size:12px}.vp-soft .vs-i{margin-top:2px;flex:none;color:var(--vs-warn)}
+.vp-advrow{display:flex;align-items:center;gap:6px;margin-top:10px}.vp-advrow .vp-adv{margin-top:0}

@@ -271,12 +271,15 @@ class Engine:
         try:
             n = len(self.p["paragraphs"])
             for pi in range(n):
+                q0 = self.p["paragraphs"][pi]
+                before = (q0.get("audio_file"), q0.get("check_result") is None)
                 for _ in range(3):                                # text edited while generating -> result discarded, try again
                     self._audio_stage(pi)
                     if self.st[pi]["audio"] != "queued":
                         break
                 self._check_stage(pi)
-                self._save()
+                if (q0.get("audio_file"), q0.get("check_result") is None) != before:
+                    self._save()                                  # only when this paragraph changed (a project of 2000 paragraphs was written 2000 times to make ONE clip)
                 with self.lock:
                     if self._stop_req:
                         self.state = "idle"

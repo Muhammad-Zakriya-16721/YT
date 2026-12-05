@@ -198,6 +198,7 @@ with sync_playwright() as pw:
         goto_voice(pg, 0)
         pg.locator("#vp-vs .vs-select__btn").click(); time.sleep(0.3); pg.locator(".vs-layer [role=option]", has_text="narrator_v3").click(); time.sleep(0.5)
         check("voice: choosing another voice asks first, naming the number of clips", pg.locator(".vp-confirm").count() == 1 and "12 clips" in tx(pg, ".vp-confirm") and "stale" in tx(pg, ".vp-confirm"), tx(pg, ".vp-confirm") if pg.locator(".vp-confirm").count() else "no dialog")
+        check("voice: the dialog opens with Cancel focused (MAIN decision: Cancel is the default)", pg.evaluate("document.activeElement.hasAttribute('data-x')"))
         shot(pg, "voice_change_confirm", 1440)
         pg.keyboard.press("Escape"); time.sleep(0.4); check("voice: Esc cancels, the voice stays and the select shows it", pg.locator(".vp-confirm").count() == 0 and "narrator_v2" in tx(pg, "#vp-vs .vs-select__val") and voice_api.state(S, root)["video"]["voice"] == "narrator_v2")
         pg.locator("#vp-vs .vs-select__btn").click(); time.sleep(0.3); pg.locator(".vs-layer [role=option]", has_text="narrator_v3").click(); time.sleep(0.4); pg.locator(".vp-confirm [data-ok]").click(); time.sleep(1.2)
@@ -390,6 +391,23 @@ with sync_playwright() as pw:
         txtb = pg.evaluate("document.body.innerText"); check("inspector: the voice section lists passes, similarity, chunk size, seed lock, pauses and pronunciations", all(k in txtb for k in ("Quality passes", "Voice similarity", "Chunk size", "Keep the same seed", "Pause after paragraph")), "")
         shot(pg, "voice_inspector", 1440); pg.keyboard.press("Escape"); time.sleep(0.6)
         pg.keyboard.press("Control+k"); time.sleep(0.5); pg.keyboard.type("Make"); time.sleep(0.4); pal = pg.evaluate("document.body.innerText"); check("palette: Ctrl K lists the Voice actions (Make this clip, Make all, Listen through, New voice)", "Make this clip" in pal and "Listen through" in pal, ""); pg.keyboard.press("Escape"); time.sleep(0.4)
+
+    # ================================================================ leaving and returning leaves nothing behind (COMBO in the footer, help keys, layer lists, dialogs); soft range note
+    if want("leave"):
+        goto_voice(pg, 1); n_keys = pg.evaluate("document.querySelectorAll('#help-dlg [data-vp-key]').length")
+        check("leave: on the Voice step the footer has ONE combo button and the help list has the page keys once", pg.locator("#vp-combo").count() == 1 and n_keys == 8, str(n_keys))
+        pg.locator("#vp-newvoice").click(); time.sleep(0.4); pg.evaluate("Studio.go('video','script',{force:true})"); time.sleep(0.8)
+        left = pg.evaluate("({combo: document.querySelectorAll('#vp-combo').length, keys: document.querySelectorAll('#help-dlg [data-vp-key]').length, lists: document.querySelectorAll('[data-vp-list]').length, drawer: document.querySelectorAll('.vp-drawer,.vp-confirm').length, title: document.title})")
+        check("leave: after going to another step nothing of the Voice page is left (no footer button, help rows, orphan select lists, open drawer)", left["combo"] == 0 and left["keys"] == 0 and left["lists"] == 0 and left["drawer"] == 0 and "Making" not in left["title"], str(left))
+        goto_voice(pg, 1); goto_voice(pg, 2)
+        check("return: coming back (twice) still gives exactly one combo button and one set of help rows", pg.locator("#vp-combo").count() == 1 and pg.evaluate("document.querySelectorAll('#help-dlg [data-vp-key]').length") == 8)
+        pg.evaluate("Studio.go('home')"); time.sleep(0.6); check("leave: going Home also removes the footer button", pg.evaluate("document.querySelectorAll('#vp-combo').length") == 0)
+        goto_voice(pg, 1)
+        S.engine.set_setting("steps", 40); S.engine.set_setting("cfg", 0.8); time.sleep(2.0)
+        soft = pg.evaluate("document.querySelector('#vp-soft') && !document.querySelector('#vp-soft').hidden ? document.querySelector('#vp-soft').innerText : ''")
+        check("soft range note: steps 40 and cfg 0.8 (outside VoxCPM's documented 4-30 / 1.0-3.0) show a note that does not block", "Quality passes 40" in soft and "Voice similarity 0.8" in soft and "untested" in soft and not pg.locator("#vp-make").is_disabled(), soft)
+        shot(pg, "voice_soft_range", 1440)
+        S.engine.set_setting("steps", 10); S.engine.set_setting("cfg", 2.0); time.sleep(2.0); check("soft range note: inside the documented range it is gone", pg.evaluate("document.querySelector('#vp-soft').hidden"))
     ctx.close()
     # ================================================================ report
     bad = [n for n, ok in checks if not ok]

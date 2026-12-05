@@ -65,7 +65,9 @@ class Sync:
     def enqueue(s, rel): s.q.append(rel)
 root = tempfile.mkdtemp(); sy = Sync(); S = Session(root, lambda proj, d: Engine(proj, d, TTS(), None, None, sy))
 S.new_video("History", 1, "Sync test", ["One paragraph here.", "Two paragraphs here."], None); V.ensure_hook(S)
-V.act(S, root, {"op": "make", "i": 0}); S.engine.join(30); V.act(S, root, {"op": "heard", "i": 0, "mark": "ok"}); V.detail(S, root, 0); V.act(S, root, {"op": "make", "i": 0, "redo": True}); S.engine.join(30)
+V.act(S, root, {"op": "make", "i": 0}); S.engine.join(30); V.act(S, root, {"op": "heard", "i": 0, "mark": "ok"}); V.detail(S, root, 0)
+ok({"audio/takes/p01_t1.wav", "takes.json"} <= set(sy.q), "a recorded take and its list are queued for Drive at once: " + str(sorted(set(sy.q))))
+V.act(S, root, {"op": "make", "i": 0, "redo": True}); S.engine.join(30)
 V.act(S, root, {"op": "peaks", "i": 0}); V.act(S, root, {"op": "use_take", "i": 0, "take": 1}); q = set(sy.q)
 ok({"project.json", "audio/p01.wav", "audio/takes/p01_t1.wav", "audio/takes/p01_t2.wav", "takes.json", "script_ui.json", "audio/peaks.json"} <= q, sorted(q))
 # --- a full disk: the clip fails with a plain message about the disk, Retry works afterwards

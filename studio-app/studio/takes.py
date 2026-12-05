@@ -28,6 +28,11 @@ def _load(d):
         return {}
 
 
+def load_all(d):
+    """The whole takes.json as a dict (empty when missing or damaged)."""
+    return _load(d)
+
+
 def _save(d, data, enq=None):
     store.atomic_write_json(os.path.join(d, FILE), data)
     if enq:

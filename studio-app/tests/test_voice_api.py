@@ -6,6 +6,7 @@ from studio import voice_api as V, script_api as SA, steps, takes, voices, audio
 from studio.session import Session
 from studio.jobs import Engine
 from studio.align import WordTime
+from studio.progress_hook import Cancelled
 
 GATE = {"on": False, "ev": threading.Event(), "seen": threading.Event()}
 class FakeTTS:
@@ -14,6 +15,7 @@ class FakeTTS:
         if FakeTTS.fail: raise RuntimeError("model out of memory (fake)")
         if GATE["on"]:
             GATE["seen"].set(); GATE["ev"].wait(20)
+            if should_cancel(): raise Cancelled()
         on_iter(1); n = int(24000 * len(text) / 13.0); t = np.linspace(0, 1, n)
         return (0.1 * np.sin(2 * np.pi * (200 + seed % 50) * t)).astype(np.float32), 24000
 aligner = lambda path, words: [WordTime(w, 0.2 + 0.3 * i, 0.2 + 0.3 * i + 0.25, 0.9) for i, w in enumerate(words)]
@@ -106,6 +108,15 @@ ok("confirmed transcript" in act(S, root, op="voice", voice="raw")["error"])
 # --- lock seed: the seed stays on a remake
 S.engine.set_setting("lock_seed", True); seed = S.project["paragraphs"][0]["seed"]; act(S, root, op="make", i=0, redo=True); wait(S); ok(S.project["paragraphs"][0]["seed"] == seed)
 S.engine.set_setting("lock_seed", False); act(S, root, op="make", i=0, redo=True); wait(S); ok(S.project["paragraphs"][0]["seed"] == seed + 100)
+# --- a settings change (cfg is part of the clip fingerprint) throws the clips away: they show as stale (why: settings), the old take still plays, Remake stale remakes them
+S.engine.set_setting("cfg", 1.5); s = st(S, root)
+ok(all(p["status"] == "stale" and p["stale"]["why"] == "settings" for p in s["paragraphs"]) and s["counts"]["stale"] == 3 and s["counts"]["audio"] == 0 and V.detail(S, root, 0)["old"] is not None, [(p["status"], p["stale"]) for p in s["paragraphs"]])
+r = act(S, root, op="make_stale"); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "failed": 0}, s["counts"])
+S.engine.set_setting("cfg", 2.0); act(S, root, op="make_stale"); wait(S); ok(st(S, root)["counts"]["audio"] == 3)
+# a stopped remake (same text, same settings) is NOT stale: the old take is still usable
+GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); act(S, root, op="make", i=0, redo=True); GATE["seen"].wait(10); S.engine.request_stop("now"); GATE["ev"].set(); wait(S); GATE["on"] = False
+s = st(S, root); ok(s["paragraphs"][0]["status"] == "no audio" and V.detail(S, root, 0)["old"]["same_text"] is True, s["paragraphs"][0]["status"])
+act(S, root, op="make", i=0); wait(S)
 # --- failure: chip failed + human message + Retry works
 FakeTTS.fail = True; act(S, root, op="make", i=2, redo=True); wait(S); s = st(S, root); p = s["paragraphs"][2]
 ok(p["status"] == "failed" and "ran out of memory" in p["error"]["msg"] and s["queue"]["rows"][0]["state"] == "failed" and s["counts"]["failed"] == 1 and s["engine"]["error"])

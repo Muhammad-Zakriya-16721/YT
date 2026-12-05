@@ -20,7 +20,7 @@ def human_error(raw):
     if any(k in r for k in ("no space left", "disk full", "read-only file system", "errno 28", "errno 30", "permission denied")):
         return "The clip could not be saved: the disk is full or not writable. Free some space, then retry. Nothing else was changed."
     return SA.human_error(raw)
-UI_LK = threading.RLock()                                   # one writer at a time for script_ui.json (a poll writing peaks must not undo a heard mark)
+UI_LK = store.UI_LK                                         # one writer at a time for script_ui.json (a poll writing errors must not undo a heard mark); shared with the Script page API
 PEAKS_FILE = "audio/peaks.json"
 PEAKS = 96
 FILTERS = ("all", "no audio", "stale", "to hear")
@@ -170,6 +170,16 @@ def state(S, root, a=None):
         ui = SA._ui(S)
         changed = False
         errs = ui.setdefault("errors", {})
+        tdata = takes.load_all(S.dir)
+        for i, (q, sp) in enumerate(zip(qs, snap["paragraphs"])):              # settings or pronunciations changed: the engine threw the clip away (its fingerprint no longer matches) but left no stale mark; the old take proves it existed
+            if not q.get("audio_file") and sp["audio"] not in ("running", "failed") and str(i) not in ui["stale"] and tdata.get(takes._key(i)):
+                ts = takes.listing(S.dir, i)
+                if ts:
+                    with eng.lock:
+                        fp_now = eng.fingerprint(i)
+                    if ts[-1].get("fp") != fp_now:
+                        ui["stale"][str(i)] = {"dur": ts[-1].get("duration"), "at": time.strftime("%H:%M"), "why": "settings"}
+                        changed = True
         paras = []
         for i, (q, sp) in enumerate(zip(qs, snap["paragraphs"])):
             st = _status(S, i, q, sp, ui)
@@ -284,6 +294,7 @@ def make_stale(S, a):
     eng = S.engine
     if _busy(S):
         raise Bad("Clips are already being made.")
+    state(S, S.root)                                               # a settings change may have thrown clips away since the last look: this marks them stale first
     ui = SA._ui(S)
     todo = sorted(int(k) for k in ui["stale"] if k.isdigit() and int(k) < len(S.project["paragraphs"]) and not S.project["paragraphs"][int(k)].get("audio_file"))
     if not todo:

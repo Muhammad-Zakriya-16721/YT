@@ -87,5 +87,6 @@ d = T.derive({"exists": True, "paras": 12, "audio_ok": 12, "heard": 12}); v = ne
 assert v["done"] and not v["footer"]["optional"] and v["footer"]["tone"] == "ok", v["footer"]
 d = T.derive({"exists": True, "paras": 12, "audio_ok": 11, "heard": 5}); v = next(s for s in d["steps"] if s["key"] == "voice")
 assert not v["footer"]["optional"], "the heard warning only appears once every clip is made"
+assert T.voice_counts([{"audio": "done"}, {"audio": "done"}], [{"audio_file": "a.wav"}, {"audio_file": "b.wav"}], {"0": {}}, {"1": "ok"}) == {"n": 2, "audio": 1, "heard": 1, "stale": 1, "failed": 0}, "a stale mark beats an existing file"
 print("test_steps OK")
 
