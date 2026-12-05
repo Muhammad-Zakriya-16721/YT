@@ -163,6 +163,7 @@ function setText(t, keepSel) {
 const setSave = (st, retry, why) => Studio.save && Studio.save(st, retry, why);
 function backup() { store.set(LS_DRAFT, JSON.stringify({text: ta.value, title: M.title, channel: M.channel, number: M.number, aspect: M.aspect, voice: M.voice, look: M.look, ts: Date.now() / 1000, base: M.lastTs})); }
 function onEdit() {
+  M.saveErr = '';
   M.text = ta.value; if (M.mode === 'new') backup();
   const tooBig = bytes(M.text) > MAXB; M.tooBig = tooBig;
   M.dirty = true; clearTimeout(M.saveT); M.saveT = setTimeout(saveNow, 2000); setSave('saving');
@@ -180,6 +181,7 @@ function showNotice() {
   else if (M.confirm) { tone = 'warn'; const c = M.confirm; h = `<span>${ico('warn', 14)}<b>${esc(c.title)}</b> ${esc(c.body)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="c-replace">${c.open ? 'Replace' : 'Replace the script'}</button>${c.open ? '' : '<button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="c-append">Add at the end</button>'}<button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="c-cancel">Cancel</button></span>`; }
   else if (M.countErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>Not saved.</b> ${esc(M.countErr)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="restore">Restore the saved text</button></span>`; }
   else if (M.stash) { h = `<span>${ico('info', 14)}<b>A draft from ${esc(M.stash.saved_at)} is stored</b> (${parse(M.stash.text).length} paragraphs). New video started empty.</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="restore-stash">Restore that draft</button><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-stash">Dismiss</button></span>`; }
+  else if (M.saveErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>Not saved.</b> ${esc(M.saveErr)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="retry-save">Try again</button></span>`; }
   else if (M.startErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>${esc(M.startErr)}</b></span><span class="ss-act"><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-err">Dismiss</button></span>`; }
   const was = el.hidden; if (el.dataset.h === h) return; el.dataset.h = h; el.dataset.tone = tone; el.innerHTML = h; el.hidden = !h;
   if (h && was && !reduced() && el.animate) el.animate([{opacity: 0, transform: 'translateY(-4px)'}, {opacity: 1, transform: 'none'}], {duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)'});
@@ -201,8 +203,8 @@ async function saveNow(force) {
     if (!changes.length) { M.dirty = false; setSave('saved'); return; }
     M.saving = true; M.dirty = false; setSave('saving');
     const r = await call({op: 'edit', changes}); M.saving = false;
-    if (!r.ok) { M.dirty = true; const w = r.offline ? 'the server is not reachable' : (r.error || '').replace(/^Not saved:\s*/, ''); setSave('error', () => saveNow(true), w); M.startErr = ''; if (!r.offline) { M.countErr = r.error; showNotice(); } }
-    else { r.video.paragraphs.forEach((t, i) => { M.saved[i] = t; }); M.audio = r.video.audio; setSave('saved'); M.countErr = ''; showNotice(); if (ta.value !== r.video.paragraphs.join('\n\n') && parse(ta.value).every((p, i) => p.t === M.saved[i])) { /* only blank-line spacing differs: fine */ } paintHints(); }
+    if (!r.ok) { M.dirty = true; const w = r.offline ? 'the server is not reachable' : (r.error || '').replace(/^Not saved:\s*/, ''); setSave('error', () => saveNow(true), w); M.saveErr = r.offline ? '' : (r.error || ''); showNotice(); }
+    else { r.video.paragraphs.forEach((t, i) => { M.saved[i] = t; }); M.audio = r.video.audio; setSave('saved'); M.countErr = ''; M.saveErr = ''; showNotice(); if (ta.value !== r.video.paragraphs.join('\n\n') && parse(ta.value).every((p, i) => p.t === M.saved[i])) { /* only blank-line spacing differs: fine */ } paintHints(); }
   }
   if (M.again) { M.again = false; M.dirty = true; saveNow(); }
 }
@@ -377,7 +379,7 @@ async function wire(layer) {
       M.I = {channels: [], voices: [], settings: {}, limits: {bytes: MAXB, paras: 2000, para_chars: 4000}, draft: null}; M.offlineInit = true;
     } else { M.I = r; M.offlineInit = false; }
     M.maxWords = (M.I.settings && M.I.settings.split_max_words) || 120; M.hintsOn = !(M.I.settings && M.I.settings.show_hints === false);
-    M.conflict = null; M.confirm = null; M.stash = null; M.startErr = ''; M.countErr = ''; M.nonce = '';
+    M.conflict = null; M.confirm = null; M.stash = null; M.startErr = ''; M.countErr = ''; M.saveErr = ''; M.nonce = '';
     if (M.mode === 'open' && M.I.video) { const v = M.I.video; Object.assign(M, {vtitle: v.title, vchannel: v.channel, vnumber: v.number, vaspect: v.aspect, vvoice: v.voice, saved: v.paragraphs.slice(), audio: v.audio}); M.text = v.paragraphs.join('\n\n'); }
     else {
       if (fresh && M.I.draft && M.I.draft.text.trim()) { const s = await call({op: 'draft_stash'}); if (s.ok && s.stash) M.stash = s.stash; M.I.draft = null; store.del(LS_DRAFT); }
@@ -429,6 +431,7 @@ function onNotice(e) {
   else if (a === 'dismiss-stash') { M.stash = null; }
   else if (a === 'restore-stash') { const d = M.stash; M.stash = null; showNotice(); if (d) { Object.assign(M, {title: d.title || M.title, channel: d.channel || M.channel, number: d.number || M.number, aspect: d.aspect || M.aspect, voice: d.voice || ''}); setText(d.text); paintSide(); dirtyFields(); } return; }
   else if (a === 'dismiss-err') { M.startErr = ''; }
+  else if (a === 'retry-save') { M.saveErr = ''; showNotice(); saveNow(true); return; }
   else if (a === 'take-theirs') { const d = M.conflict; M.conflict = null; M.lastTs = d.saved_ts || 0; Object.assign(M, {title: d.title || '', channel: d.channel || '', number: d.number || 1, aspect: d.aspect || '16:9', voice: d.voice || ''}); setText(d.text); paintSide(); M.dirty = false; setSave('saved'); }
   else if (a === 'keep-mine') { M.conflict = null; saveNow('mine'); }
   showNotice();
@@ -466,6 +469,8 @@ on(document, 'keydown', e => {
   else if (e.ctrlKey && e.shiftKey && (e.key === 'V' || e.key === 'v')) { e.preventDefault(); if (document.activeElement === ta) { navigator.clipboard.readText().then(t => { ta.setRangeText ? 0 : 0; const s = ta.selectionStart, en = ta.selectionEnd; if (bytes(ta.value) - (en - s) + bytes(t) > MAXB) { toast('error', 'That would make the script over 1 MB'); return; } document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n')); onEdit(); }, () => toast('info', 'The browser blocked reading the clipboard', 'Press Ctrl V instead.')); } else pasteClip(); }
 });
 on(window, 'beforeunload', () => { if (M.mode === 'new' && ta && M.dirty) backup(); });
+let __alive = true; __mine.push(() => { __alive = false; });
+Studio.conn && Studio.conn.on && Studio.conn.on(ev => { if (!__alive) return; if (ev === 'online' && ta && document.body.contains(ta) && M.mode === 'new' && M.dirty) saveNow(true); footerSync(); });          // back online: the unsaved text goes to the server by itself
 Studio.unsaved = () => !!(ta && document.body.contains(ta) && (M.starting || M.dirty || M.saving || M.conflict || M.countErr));
 Studio.startProcess = () => start();
 Studio.scriptStep = {html, wire, _parse: parse, _state: M};

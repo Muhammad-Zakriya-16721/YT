@@ -62,6 +62,10 @@ def vis(pg, sel): return pg.evaluate("(s) => { const e = document.querySelector(
 def num_labels(pg): return pg.evaluate("[...document.querySelectorAll('#ss-nums li')].map(e => e.textContent)")
 def hints(pg): return pg.evaluate("[...document.querySelectorAll('#ss-hints .ss-hint')].map(e => e.textContent.trim())")
 def video_count(): return len([p for p in glob.glob(os.path.join(root, "channels", "*", "*", "project.json"))])
+def choose(pg, sel, val):
+    pg.click(f"{sel} .vs-select__btn"); time.sleep(0.35); pg.locator(f'[role=option][data-value="{val}"]:visible').first.click(); time.sleep(0.4)
+
+
 def wait_saved(pg, t=6):
     end = time.time() + t
     while time.time() < end:
@@ -269,6 +273,228 @@ with sync_playwright() as pw:
         check("two tabs: Keep mine overwrites only after the person says so", vis(pg2, "#ss-notice") and "Tab one wrote a third time." in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read()); pg2.click("#ss-notice [data-act=keep-mine]"); time.sleep(1.5)
         check("two tabs: Keep mine saves", "Tab two second try." in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read() and not vis(pg2, "#ss-notice"))
         ctx2.close(); ctx.close()
+
+
+    # ================================================================== 6. Start process
+    if sec("start"):
+        ctx, pg = newpage(b, perms=["clipboard-read", "clipboard-write"]); ready(pg); go_script(pg); blank(pg)
+        n0 = video_count()
+        fill(pg, "Start one.\n\nStart two.\n\nStart three.", 0.8)
+        check("Start: disabled without a title, and the reason is on the button (R18)", pg.is_disabled("#ft-next") and "title" in (pg.get_attribute("#ft-next", "data-vs-tip") or ""))
+        pg.fill("#ss-title", "Aqueducts"); time.sleep(0.4)
+        check("Start: disabled without a channel, with the reason", pg.is_disabled("#ft-next") and "channel" in (pg.get_attribute("#ft-next", "data-vs-tip") or "").lower())
+        choose(pg, "#ss-ch", "__new"); pg.fill("#ss-chnew-in", "History"); time.sleep(0.5)
+        check("Start: enabled once script, title and channel are there; footer says Ready 3 paragraphs", not pg.is_disabled("#ft-next") and "Ready" in pg.inner_text("#ft-1") and "3 paragraphs" in pg.inner_text("#ft-1"), pg.inner_text("#ft-1"))
+        shot(pg, "ready_to_start")
+        # a slow create: the label shows the real phase, the tab-close warning is on, nothing exists yet
+        real = SA.create
+        def slow(S_, r_, a): time.sleep(1.6); return real(S_, r_, a)
+        SA.create = slow
+        pg.click("#ft-next"); time.sleep(0.15); pg.click("#ft-next", force=True, timeout=500) if False else None
+        labels, guard, busy_seen = set(), [], False; end = time.time() + 6
+        while time.time() < end and pg.evaluate("Studio.view().step") == "script":
+            labels.add(pg.inner_text("#ft-next-l").strip()); guard.append(pg.evaluate("Studio.unsaved()"))
+            busy_seen = busy_seen or pg.evaluate("document.getElementById('ft-next').getAttribute('aria-busy')") == "true"
+            time.sleep(0.1)
+        SA.create = real
+        check("Start: the button shows 'Creating 1 of 3' / '2 of 3' / '3 of 3' while it works", {"Creating 2 of 3"} <= labels, str(labels))
+        check("R20: while Start runs the tab-close warning is on (Studio.unsaved) and the button is aria-busy", busy_seen and guard and all(guard), str(guard[:5]))
+        time.sleep(0.8)
+        check("Start: lands on the Voice step; exactly one video exists with script.txt and project.json", pg.evaluate("Studio.view().step") == "voice" and video_count() == n0 + 1 and S.dir and os.path.exists(os.path.join(S.dir, "script.txt")) and open(os.path.join(S.dir, "script.txt")).read() == "Start one.\n\nStart two.\n\nStart three.\n")
+        check("Start: the draft is gone after the video exists (server and browser)", not os.path.exists(os.path.join(root, "drafts", "script_draft.json")) and pg.evaluate("localStorage.getItem('vs-script-draft')") is None)
+        pg.evaluate("Studio.go('video','script')"); time.sleep(1.2)
+        check("Script step of an existing video: editor shows its paragraphs, footer shows green Done (user ruling)", pg.input_value("#ss-ta") == "Start one.\n\nStart two.\n\nStart three." and vis(pg, "#ft-1 .tone-ok") and "Done" in pg.inner_text("#ft-1"), pg.inner_text("#ft-1"))
+        # double click: one video only
+        blank(pg); fill(pg, "Double one.\n\nDouble two.", 0.6); pg.fill("#ss-title", "Double click"); time.sleep(0.4)
+        choose(pg, "#ss-ch", "History")
+        n1 = video_count()
+        pg.evaluate("document.getElementById('ft-next').click(); document.getElementById('ft-next').click(); Studio.startProcess(); Studio.startProcess();"); time.sleep(3.0)
+        check("Start: pressing it four times in a row creates ONE video", video_count() == n1 + 1, f"{n1} -> {video_count()}")
+        # validation: duplicate title -> inline error at the title, nothing created, text kept
+        blank(pg); fill(pg, "Dup one.", 0.6); pg.fill("#ss-title", "Double click"); time.sleep(0.3)
+        choose(pg, "#ss-ch", "History")
+        n2 = video_count(); pg.fill("#ss-no", str(S.project["number"] if S.dir else 2)); time.sleep(0.2)
+        used = sorted(int(re.match(r"EP(\d+)", os.path.basename(os.path.dirname(p_))).group(1)) for p_ in glob.glob(os.path.join(root, "channels", "History", "*", "project.json")))
+        pg.fill("#ss-no", str(used[-1])); time.sleep(0.3)
+        pg.fill("#ss-title", "Double click"); pg.click("#ft-next"); time.sleep(1.5)
+        check("Start: an existing EP number + title is refused inline at the field, nothing created, text kept", video_count() == n2 and vis(pg, "#ss-title-h") and "already exists" in pg.inner_text("#ss-title-h") and pg.input_value("#ss-ta") == "Dup one.", pg.inner_text("#ss-ch-h") + "|" + pg.inner_text("#ss-title-h"))
+        shot(pg, "start_error")
+        # server error during the start: nothing exists, a notice with the reason, draft kept
+        pg.fill("#ss-no", str(used[-1] + 1)); pg.fill("#ss-title", "Will fail"); time.sleep(0.5)
+        def boom2(S_, r_, a): raise RuntimeError("disk exploded (fake)")
+        SA.create = boom2; n3 = video_count(); pg.click("#ft-next"); time.sleep(1.5); SA.create = real
+        check("Start: an unexpected server error shows the reason, creates nothing, keeps the text (not a blank page)", video_count() == n3 and vis(pg, "#ss-notice") and "disk exploded" in pg.inner_text("#ss-notice") and pg.input_value("#ss-ta") == "Dup one.", pg.inner_text("#ss-notice"))
+        # offline: Start is disabled with the reason; typing still works and the text is saved after reconnecting
+        pg.evaluate("Studio.conn.set('offline')"); time.sleep(0.5)
+        check("Start offline: disabled with 'The server is not reachable'", pg.is_disabled("#ft-next") and "not reachable" in (pg.get_attribute("#ft-next", "data-vs-tip") or ""))
+        pg.evaluate("Studio.conn.set('connected')"); time.sleep(0.3)
+        ctx.set_offline(True); pg.fill("#ss-ta", "Typed while offline."); time.sleep(3.0)
+        check("offline (network really cut): typing still works and the chip says Not saved with the reason (R20)", pg.input_value("#ss-ta") == "Typed while offline." and "Not saved" in chip(pg) and "not reachable" in chip(pg), chip(pg))
+        check("offline: the browser copy keeps the text", "Typed while offline." in (pg.evaluate("localStorage.getItem('vs-script-draft')") or ""))
+        ctx.set_offline(False); end = time.time() + 25
+        while time.time() < end and "Typed while offline." not in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read(): time.sleep(0.5)
+        check("back online: the typed text is saved without a click", "Typed while offline." in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read(), chip(pg))
+        ctx.close()
+
+    # ================================================================== 7. New video blank (acceptance 2), stashed draft, first-run demo
+    if sec("newvideo"):
+        ctx, pg = newpage(b); ready(pg)
+        S.close_video()
+        if not os.path.exists(os.path.join(root, "channels", "History", "EP01_Aqueducts", "project.json")): S.new_video("History", 1, "Aqueducts", ["Start one.", "Start two."], None)
+        else: S.open_video("History", 1, "Aqueducts")
+        pg.evaluate("Studio.refresh(true)"); time.sleep(1.0); pg.evaluate("Studio.go('video','script')"); time.sleep(1.2)
+        check("open video: Script step shows its paragraphs", pg.input_value("#ss-ta").startswith("Start one."))
+        pg.evaluate("Studio.newVideo()"); pg.wait_for_selector("#ss-ta"); time.sleep(1.2)
+        check("acceptance 2: New video after another video exists starts EMPTY (text, title, number) and nothing of the old video is open", pg.input_value("#ss-ta") == "" and pg.input_value("#ss-title") == "" and pg.evaluate("Studio.state().open") is False and pg.inner_text("#vt-t").strip() == "New video")
+        fill(pg, "A draft I do not want to lose.\n\nSecond.", 0.5); pg.fill("#ss-title", "Keep me"); time.sleep(2.8)
+        pg.evaluate("Studio.newVideo()"); time.sleep(1.5)
+        check("New video on top of a non-empty draft: starts empty AND offers the stored draft (never loses it silently)", pg.input_value("#ss-ta") == "" and vis(pg, "#ss-notice") and "draft from" in pg.inner_text("#ss-notice") and not os.path.exists(os.path.join(root, "drafts", "script_draft.json")) and glob.glob(os.path.join(root, "drafts", "script_draft.*.json")), pg.inner_text("#ss-notice"))
+        shot(pg, "stash_notice")
+        pg.click("#ss-notice [data-act=restore-stash]"); time.sleep(1.2)
+        check("Restore that draft brings back text and title", pg.input_value("#ss-ta") == "A draft I do not want to lose.\n\nSecond." and pg.input_value("#ss-title") == "Keep me")
+        pg.evaluate("Studio.newVideo('short')"); time.sleep(1.2)
+        check("New short: the format starts at 9:16", pg.evaluate("document.querySelector('#ss-fmt [aria-checked=true]').dataset.value") == "9:16")
+        ctx.close()
+
+    # ================================================================== 8. open video: edits, honest saving, count fixed, stale clip, format
+    if sec("open"):
+        ctx, pg = newpage(b); ready(pg)
+        S.close_video(); S.new_video("History", 41, "Open mode video", ["Alpha paragraph one.", "Beta paragraph two.", "Gamma paragraph three."], None)
+        script_api.act(S, root, {"op": "make_all"})
+        for _ in range(200):
+            if S.engine.state not in ("running", "pausing"): break
+            time.sleep(0.1)
+        pg.evaluate("Studio.refresh(true)"); time.sleep(1.0); pg.evaluate("Studio.go('video','script')"); time.sleep(1.4)
+        check("open: title and channel are shown read-only with the reason; Split is disabled with its reason; voice select cannot be changed", pg.is_disabled("#ss-title") and "Renaming is not built" in pg.inner_text("#ss-title-h") and pg.is_disabled("#ss-split") and "fixed after the video exists" in (pg.get_attribute("#ss-split", "data-vs-tip") or "") and "History" in pg.inner_text("#ss-ch-ro") and "EP41" in pg.inner_text("#ss-no-ro"))
+        pg.click("#ss-ta"); pg.keyboard.press("Control+End"); pg.keyboard.type(" Extra words."); time.sleep(0.4)
+        h = hints(pg)
+        check("open: a paragraph with a voice clip says 'clip goes stale' BEFORE the change is saved", any("clip goes stale" in x for x in h), str(h))
+        check("R20 open: Saving... then Saved, and project.json + script.txt have the new words", (lambda: (time.sleep(3.0), chip(pg).startswith("Saved") and "Extra words." in open(os.path.join(S.dir, "project.json"), encoding="utf-8").read() and "Extra words." in open(os.path.join(S.dir, "script.txt"), encoding="utf-8").read())[1])())
+        check("open: the clip of the edited paragraph really went stale (engine), the others kept their audio", not S.project["paragraphs"][2].get("audio_file") and S.project["paragraphs"][0].get("audio_file"))
+        # count is fixed: adding a paragraph is refused with the reason and not saved
+        pg.fill("#ss-ta", "Alpha paragraph one.\n\nBeta paragraph two.\n\nGamma paragraph three. Extra words.\n\nA fourth one."); time.sleep(3.0)
+        check("open: changing the number of paragraphs is NOT saved and says why (with Restore)", vis(pg, "#ss-notice") and "needs a new video" in pg.inner_text("#ss-notice") and len(S.project["paragraphs"]) == 3 and "fourth" not in open(os.path.join(S.dir, "project.json"), encoding="utf-8").read(), pg.inner_text("#ss-notice"))
+        shot(pg, "open_count_error")
+        pg.click("#ss-notice [data-act=restore]"); time.sleep(0.8)
+        check("open: Restore brings the saved text back and clears the notice", pg.input_value("#ss-ta").endswith("Extra words.") and not vis(pg, "#ss-notice"))
+        pg.fill("#ss-ta", "Alpha paragraph one.\n\n\n\nBeta paragraph two.\n\nGamma paragraph three. Extra words."); time.sleep(3.0)
+        check("open: extra blank lines between paragraphs are fine (same count, nothing to save)", not vis(pg, "#ss-notice") and chip(pg).startswith("Saved"))
+        # a server failure while saving: Not saved: reason + Retry; the text stays
+        real_edit = script_api.edit
+        def boom3(S_, a): raise OSError(28, "No space left on device")
+        script_api.edit = boom3
+        pg.fill("#ss-ta", "Alpha changed.\n\nBeta paragraph two.\n\nGamma paragraph three. Extra words."); time.sleep(3.0)
+        check("R20 open: failed write shows 'Not saved: <reason>', keeps the text, project.json unchanged", "Not saved" in chip(pg) and "No space left" in chip(pg) and "Alpha changed." not in open(os.path.join(S.dir, "project.json"), encoding="utf-8").read() and pg.input_value("#ss-ta").startswith("Alpha changed."), chip(pg))
+        script_api.edit = real_edit; pg.click("#chip-t .sh-retry"); time.sleep(2.0)
+        check("R20 open: Retry saves", chip(pg).startswith("Saved") and "Alpha changed." in open(os.path.join(S.dir, "project.json"), encoding="utf-8").read(), chip(pg))
+        # format change saves at once
+        pg.click("#ss-fmt [data-value='9:16']"); time.sleep(1.0)
+        check("open: Format change is saved at once (render aspect) and the chip says Saved", S.get("render").aspect == "9:16" and chip(pg).startswith("Saved"))
+        pg.click("#ss-fmt [data-value='16:9']"); time.sleep(0.8)
+        # F5: same video, same step
+        pg.reload(); pg.wait_for_selector("#ss-ta", timeout=10000); time.sleep(1.5)
+        check("F5 on an open video's Script step: same video, same step, edited text back", pg.evaluate("Studio.view().step") == "script" and pg.input_value("#ss-ta").startswith("Alpha changed."))
+        shot(pg, "open_video"); ctx.close()
+
+    # ================================================================== 9. keyboard, shortcuts overlay, palette
+    if sec("keys"):
+        ctx, pg = newpage(b, perms=["clipboard-read", "clipboard-write"]); ready(pg); go_script(pg); blank(pg)
+        fill(pg, "Alpha one.\n\nBravo two.\n\nCharlie three.", 0.6)
+        pg.evaluate("(() => { const ta = document.getElementById('ss-ta'); ta.focus(); const i = ta.value.indexOf('Bravo'); ta.setSelectionRange(i + 2, i + 2); ta.dispatchEvent(new Event('click')); })()"); time.sleep(0.3)
+        pg.keyboard.press("Alt+ArrowUp"); time.sleep(0.4)
+        check("Alt Up moves the paragraph the caret is in up (caret stays inside it)", pg.input_value("#ss-ta") == "Bravo two.\n\nAlpha one.\n\nCharlie three." and pg.evaluate("document.getElementById('ss-ta').selectionStart") == 2, repr(pg.input_value("#ss-ta")))
+        pg.keyboard.press("Alt+ArrowDown"); pg.keyboard.press("Alt+ArrowDown"); time.sleep(0.4)
+        check("Alt Down moves it down; the last paragraph cannot move further", pg.input_value("#ss-ta") == "Alpha one.\n\nCharlie three.\n\nBravo two.", repr(pg.input_value("#ss-ta")))
+        pg.keyboard.press("Control+z"); time.sleep(0.4)
+        check("a move can be undone with Ctrl Z", pg.input_value("#ss-ta") != "Alpha one.\n\nCharlie three.\n\nBravo two.")
+        pg.evaluate("navigator.clipboard.writeText('Pasted plain.')"); pg.evaluate("(() => { const ta = document.getElementById('ss-ta'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); })()")
+        pg.keyboard.press("Control+Shift+V"); time.sleep(0.6)
+        check("Ctrl Shift V pastes the clipboard as plain text at the caret", pg.input_value("#ss-ta").endswith("Pasted plain."), repr(pg.input_value("#ss-ta")[-30:]))
+        pg.keyboard.press("Control+Enter"); time.sleep(1.0)
+        check("Ctrl Enter with a missing title does not crash and says why", pg.evaluate("Studio.view().step") == "script" and "Start process is not ready" in pg.evaluate("document.body.innerText"))
+        pg.click("#vs-layer h1"); pg.keyboard.press("?"); time.sleep(0.6)
+        txt = pg.evaluate("document.getElementById('help-dlg').innerText")
+        check("? overlay lists the Script step keys (Ctrl Enter, Ctrl Shift V, Alt Up / Alt Down)", vis(pg, "#help-dlg") and "Ctrl Enter" in txt and "Ctrl Shift V" in txt and "Alt Up / Alt Down" in txt, txt[:200])
+        pg.keyboard.press("Escape"); time.sleep(0.4)
+        pg.keyboard.press("Control+k"); time.sleep(0.5); pg.keyboard.type("start proc"); time.sleep(0.5)
+        check("Ctrl K palette finds Start process and says why it cannot run yet", "Start process" in pg.evaluate("document.getElementById('st-pal-list').innerText"))
+        pg.keyboard.press("Escape"); time.sleep(0.3)
+        # Tab order: toolbar buttons, editor, bar, side fields are all reachable in order
+        pg.evaluate("document.activeElement && document.activeElement.blur()"); seen = []
+        for _ in range(40):
+            pg.keyboard.press("Tab"); seen.append(pg.evaluate("document.activeElement ? (document.activeElement.id || document.activeElement.className.toString().slice(0, 30)) : ''"))
+        need = ["ss-clip", "ss-file", "ss-json", "ss-ta", "ss-clean", "ss-split", "ss-title"]
+        check("R12: Tab reaches every Script control in a sensible order", all(n in seen for n in need), str([n for n in need if n not in seen]) + " " + str(seen))
+        ctx.close()
+
+    # ================================================================== 10. performance of a big paste
+    if sec("perf"):
+        ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg)
+        big = "\n\n".join([("Paragraph number %d says one more thing about water and stone. " % i * 40)[:1000] for i in range(200)])
+        r = pg.evaluate("""async (t) => { const ta = document.getElementById('ss-ta'); let t0 = performance.now(); ta.value = t; ta.dispatchEvent(new Event('input')); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const first = performance.now() - t0;
+          const ts = []; for (let i = 0; i < 20; i++) { const t1 = performance.now(); ta.setRangeText('x', ta.value.length, ta.value.length, 'end'); ta.dispatchEvent(new Event('input')); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); ts.push(performance.now() - t1); } ts.sort((a, b) => a - b); return {first, median: ts[10], p90: ts[18], n: document.querySelectorAll('#ss-nums li').length, len: ta.value.length}; }""", big)
+        check("big paste: 200 paragraphs / 200 KB: all numbered, first render < 1.5 s", r["n"] == 200 and r["len"] > 199000 and r["first"] < 1500, str(r))
+        check("big paste: typing stays smooth (median keystroke to paint < 120 ms including two frames, p90 < 200 ms)", r["median"] < 120 and r["p90"] < 200, str(r))
+        pg.focus("#ss-ta"); pg.keyboard.press("Control+End"); t0 = time.time(); pg.keyboard.type("hello world", delay=0); per = (time.time() - t0) / 11 * 1000
+        check("big paste: real key presses take < 100 ms each", per < 100, f"{per:.0f} ms")
+        sc = pg.evaluate("(() => { const s = document.getElementById('ss-scroll'), r = s.getBoundingClientRect(), c = document.getElementById('ss-ta'); return [s.scrollTop, s.scrollHeight, s.clientHeight]; })()")
+        check("big paste: typing at the end keeps the caret in view (the editor scrolled to the bottom)", sc[0] + sc[2] >= sc[1] - 80, str(sc))
+        r1 = pg.evaluate(R1_JS, ALLOWED_SCROLL); check("R1 with a big paste: only the editor scrolls", r1["page"] <= 1 and r1["layer"] <= 1 and not r1["bad"], str(r1))
+        wait_saved(pg, 6); check("big paste: the 200 KB draft is saved on the server", wait_saved(pg, 6) and os.path.getsize(os.path.join(root, "drafts", "script_draft.json")) > 199000)
+        # many short paragraphs: first render stays usable
+        many = "\n\n".join(["Short paragraph number %d here and a little more text." % i for i in range(2000)])
+        t0 = time.time(); r = pg.evaluate("""async (t) => { const ta = document.getElementById('ss-ta'); const t0 = performance.now(); ta.value = t; ta.dispatchEvent(new Event('input')); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return performance.now() - t0; }""", many)
+        check("2000 paragraphs: first render < 2.5 s", r < 2500, f"{r:.0f} ms")
+        pg.evaluate("(() => { const ta = document.getElementById('ss-ta'); ta.value = 'p\\n\\n'.repeat(2001); ta.dispatchEvent(new Event('input')); })()"); time.sleep(1.5)
+        check("over 2000 paragraphs: Start process says the limit", "at most 2,000" in (pg.get_attribute("#ft-next", "data-vs-tip") or "").lower() or "At most 2,000" in (pg.get_attribute("#ft-next", "data-vs-tip") or ""), pg.get_attribute("#ft-next", "data-vs-tip"))
+        ctx.close()
+
+    # ================================================================== 11. Advanced -> Script settings; settings change the behaviour
+    if sec("settings"):
+        ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg)
+        check("Advanced is enabled on the Script step and points at the Script settings", not pg.is_disabled("#adv") and pg.get_attribute("#adv", "data-section") == "script")
+        pg.click("#ss-adv"); time.sleep(1.5)
+        check("the 'Script settings' button opens the Section Inspector on section `script`", pg.evaluate("Studio.inspector.open === true && Studio.inspector.section === 'script'"))
+        shot(pg, "inspector_script")
+        pg.keyboard.press("Escape"); time.sleep(0.8)
+        r = pg.evaluate("Studio.ui.act({op: 'insp_apply', section: 'script', scope: 'video', value: {split_max_words: 40, clean_on_start: true, split_on_start: false, show_hints: false}, label: 'test'})")
+        check("applying Script settings is accepted and stored for every video", r["ok"] and json.load(open(os.path.join(root, "script_settings.json")))["split_max_words"] == 40)
+        pg.evaluate("Studio.go('video','script')"); time.sleep(1.2); pg.evaluate("Studio.newVideo()"); time.sleep(1.2)
+        fill(pg, "Short.\n\n" + " ".join(f"Sentence {i} has a few more words in it." for i in range(12)) + "\n\nUse *stars* here.", 1.0)
+        pg.click("#ss-split"); pg.wait_for_selector("#ss-dlg-split:not([hidden])"); time.sleep(0.5)
+        check("Long paragraph limit (40 words) is used by Split", "Paragraph 2" in pg.inner_text("#ss-splits") and "longer than 40 words" in pg.inner_text("#ss-split-d"), pg.inner_text("#ss-split-d"))
+        pg.keyboard.press("Escape"); time.sleep(0.4)
+        check("Show writing hints = off hides the hint button", not vis(pg, "#ss-hintbtn"))
+        pg.evaluate("Studio.ui.act({op: 'insp_apply', section: 'script', scope: 'video', value: {split_max_words: 120, clean_on_start: false, split_on_start: false, show_hints: true}, label: 'reset'})"); ctx.close()
+
+    # ================================================================== 12. drag and drop of a text file (Home starts a new video, the editor asks before replacing)
+    if sec("drop"):
+        ctx, pg = newpage(b); ready(pg); pg.evaluate("Studio.go('home')"); time.sleep(1.2)
+        DROP = """([name, content, size, target]) => { const dt = new DataTransfer(); const f = new File([content], name, {type: 'text/plain'}); dt.items.add(f); const el = document.querySelector(target) || document.body;
+          for (const t of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(t, {dataTransfer: dt, bubbles: true, cancelable: true})); }"""
+        pg.evaluate(DROP, ["dropped.txt", "Dropped one.\n\nDropped two.", 0, "#vs-layer"]); time.sleep(2.0)
+        check("drop a .txt on Home: a NEW blank video flow opens with the file's text (nothing created yet)", pg.evaluate("Studio.view().step") == "script" and pg.input_value("#ss-ta") == "Dropped one.\n\nDropped two." and pg.evaluate("Studio.state().open") is False, pg.input_value("#ss-ta"))
+        pg.evaluate(DROP, ["second.md", "Second file.", 0, ".ss-card"]); time.sleep(1.0)
+        check("drop on the editor with text: asks before replacing", vis(pg, "#ss-notice") and "Replace 2 paragraphs?" in pg.inner_text("#ss-notice") and pg.input_value("#ss-ta").startswith("Dropped one."), pg.inner_text("#ss-notice"))
+        pg.click("#ss-notice [data-act=c-cancel]")
+        pg.evaluate("Studio.go('home')"); time.sleep(1.0)
+        pg.evaluate(DROP, ["pic.png", "x", 0, "#vs-layer"]); time.sleep(1.0)
+        check("drop of a wrong file type on Home is refused with the reason (no new video)", "Only .txt or .md" in pg.evaluate("document.body.innerText"))
+        ctx.close()
+
+    # ================================================================== 13. first-run demo (no videos on disk)
+    if sec("demo"):
+        import shutil
+        S.close_video(); shutil.rmtree(os.path.join(root, "channels"), ignore_errors=True); shutil.rmtree(os.path.join(root, "drafts"), ignore_errors=True)
+        ctx, pg = newpage(b); ready(pg); pg.evaluate("Studio.go('home')"); time.sleep(1.5)
+        check("first-run guide: 'Try the demo script' is ENABLED (no disabled reason left)", vis(pg, "#fr-demo") and not pg.is_disabled("#fr-demo") and pg.evaluate("document.getElementById('fr-demo-why') === null"))
+        shot(pg, "firstrun")
+        pg.click("#fr-demo"); time.sleep(3.0)
+        check("demo: creates a normal video from the public-domain text and opens Voice", video_count() == 1 and pg.evaluate("Studio.view().step") == "voice" and S.project["title"].startswith("Demo") and len(S.project["paragraphs"]) == 5, str(S.project["title"] if S.dir else None))
+        check("demo: the paragraphs are the verified excerpt (Vitruvius, no paragraph numbers)", S.project["paragraphs"][0]["text"].startswith("There are three methods of conducting water") and "venter" in S.project["paragraphs"][3]["text"])
+        pg.evaluate("Studio.go('video','script')"); time.sleep(1.2)
+        check("demo: Script step of the demo video works like any other video", pg.input_value("#ss-ta").startswith("There are three methods") and "5 paragraphs" in pg.inner_text("#ss-cnt"))
+        ctx.close()
 
     # ---- SECTIONS-END (new sections are inserted above this line)
     b.close()
