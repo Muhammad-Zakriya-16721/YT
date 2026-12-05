@@ -90,3 +90,4 @@
 .sf-r .sf-t.size{color:var(--vs-mute)}
 .sf-n{white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}
 body[data-idle] #vs-layer{padding-bottom:var(--idle-h,0px)}
+.trl{display:flex;flex-direction:column;gap:6px}.trl>li{flex:none}
