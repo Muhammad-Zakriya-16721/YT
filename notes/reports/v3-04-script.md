@@ -23,3 +23,13 @@
 | C4 New video blank | VERIFIED | acceptance 2; N keys by session 3 |
 | D keys, ?, (i)+docs, reduced motion, R1, R6, no native dialogs | VERIFIED | `playwright_script_step`; contrast of disabled Start 6.8:1; screen-reader pass UNVERIFIED (labels present) |
 | D secrets | VERIFIED by inspection: no contact/email used |
+
+## Round 2 (MAIN requests after the v3-19 merge; head = `git log -1`)
+- Merged origin/main 7ca5f6a (Storage); conflicts in app.py and shell.js resolved keeping both (beforeunload checks Storage `unsafeToLeave` AND my unsaved hook).
+- Draft through the storage layer: the `drafts/` folder is a SyncHub queue (`queue_draft`), so the frame's "N to copy" count includes it and it is retried like other files; no manifest is written for it (not a video); stash files are queued too. Edits of an open video call `S._need()`: a Drive-only stub or a video being restored/archived refuses with "Not saved: ..." (tested with the restoring flag); creation writes into a staging folder and renames, never into a stub folder. Drafts are not listed in a video's Files panel because they belong to no video until Start (script.txt then is). VERIFIED in `test_script_step_api` (queue, copy to fake Drive, no manifest, stub refused). UNVERIFIED on real Drive.
+- F5 keeps caret and scroll: draft meta (`caret`, `scroll` in the draft file) + sessionStorage for open videos. VERIFIED (new draft and open video).
+- Perf: edits inside one paragraph rewrite only that paragraph's mirror node and shift offsets; hints/numbers only update when changed. Real key presses: 18 ms at 200 paragraphs, 34 ms at 2000 paragraphs (target < 50). 10 000 paragraphs / 1 MB still takes the full path on paste; per key there is ~100 ms (UNOPTIMISED, rare).
+- Editor line after Start now says why the count is fixed (every paragraph owns a voice clip, pictures follow paragraphs).
+- Tests added: hub/draft/stub (python), position restore, incremental-node identity, 2000-paragraph key speed, reduced-motion kit tokens (OS reduce -> 100ms, no preference -> 300ms). Mutations killed: incremental disabled, position restore off, draft not queued.
+- Covered in `playwright_script_step`: drag-drop .txt on Home (new blank video with the text), drop on the editor (confirm before replacing), wrong file type refused, first-run demo button (enabled, click creates the Vitruvius video, opens Voice, Script step works).
+- Final regression: see message to MAIN (all suites run sequentially).

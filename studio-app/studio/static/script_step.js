@@ -56,7 +56,7 @@ function bodyHtml() {
   const chVal = chans.some(c => c.v === M.channel) ? M.channel : (M.channel ? '__new' : '');
   const vtitle = open ? M.vtitle : M.title;
   return `<div class="ss-main"><header class="ss-head"><div class="ss-h"><div class="vs-cap" id="ss-eye">Step 1 of 8 · ${open ? esc(M.vtitle) : 'New video'}${info('The Script step. In a new video nothing exists until you press Start process; your text is kept as a draft meanwhile. After that you can edit the text of each paragraph here.', 'step-script')}</div>
-      <h1 class="ss-h1">Script</h1><p class="ss-lead">${open ? 'Edit the words of each paragraph. The number of paragraphs is fixed after the video exists.' : 'Paste or write the whole script. A blank line starts a new paragraph; each paragraph gets one voice clip. Text can still be edited later.'}</p></div>
+      <h1 class="ss-h1">Script</h1><p class="ss-lead">${open ? 'Edit the words of each paragraph. The number of paragraphs is fixed after the video exists, because every paragraph owns one voice clip and the pictures follow the paragraphs. To change the structure, start a new video.' : 'Paste or write the whole script. A blank line starts a new paragraph; each paragraph gets one voice clip. Text can still be edited later.'}</p></div>
       <div class="ss-tools"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="ss-clip" type="button" data-vs-offline-ok>${ico('copy')}Paste from clipboard</button>
         <button class="vs-btn vs-btn--secondary vs-btn--sm" id="ss-file" type="button" data-vs-offline-ok>${ico('upload')}Open .txt / .md</button>
         <button class="vs-btn vs-btn--secondary vs-btn--sm" id="ss-json" type="button">${ico('braces')}Paste JSON</button>${info('Paste from clipboard and Open .txt / .md fill the editor (you are asked before anything is replaced). Paste JSON fills the whole script, title and settings from one JSON text. Files must be UTF-8 text, at most 1 MB.', 'script-import')}</div></header>
@@ -93,14 +93,38 @@ const modalsHtml = () => `<div class="vs-modal" id="ss-dlg-split" hidden><div cl
 <div class="ss-drop" id="ss-drop" hidden aria-hidden="true"><div class="ss-drop__in">${'Drop a .txt or .md file to start a script'}</div></div>`;
 // ------------------------------------------------------------------ mirror, numbers, hints
 const escMirror = s => esc(s).replace(PAUSE, m => `<mark>${m}</mark>`);
+let prevText = null, spanEls = [];
+const NL = /\n/;
+// An edit that stays inside one paragraph (no line break typed or removed, the paragraph keeps its first and last visible character) only rewrites that paragraph's span in the mirror and shifts the
+// offsets after it. Everything else (paste, split, move, blank lines) takes the full path. This keeps typing in a 2000-paragraph script cheap.
+function tryIncremental(text) {
+  if (prevText === null || !M.paras.length || spanEls.length !== M.paras.length || mirror.querySelectorAll('span.p').length !== spanEls.length) return false;
+  const old = prevText, lo = Math.min(old.length, text.length); let p = 0;
+  while (p < lo && old.charCodeAt(p) === text.charCodeAt(p)) p++;
+  let so = old.length, sn = text.length; while (so > p && sn > p && old.charCodeAt(so - 1) === text.charCodeAt(sn - 1)) { so--; sn--; }
+  if (NL.test(old.slice(p, so)) || NL.test(text.slice(p, sn))) return false;
+  const delta = text.length - old.length; let k = -1;
+  for (let i = 0; i < M.paras.length; i++) { const q = M.paras[i]; if (p >= q.s && so <= q.e) { k = i; break; } if (q.s > so) break; }
+  if (k < 0) return false;
+  const q = M.paras[k], ne = q.e + delta, t = text.slice(q.s, ne);
+  if (!t || ISWS.test(t[0]) || ISWS.test(t[t.length - 1])) return false;
+  q.t = t; q.e = ne; for (let j = k + 1; j < M.paras.length; j++) { M.paras[j].s += delta; M.paras[j].e += delta; }
+  spanEls[k].innerHTML = escMirror(t);
+  return true;
+}
 function renderDoc() {
   rafId = 0; if (!ta) return;
-  const text = ta.value; M.paras = parse(text);
+  const text = ta.value;
+  if (tryIncremental(text)) { prevText = text; finishRender(spanEls); return; }
+  M.paras = parse(text);
   let h = '', prev = 0;
   M.paras.forEach((p, i) => { h += esc(text.slice(prev, p.s)) + `<span class="p" data-i="${i}">` + escMirror(text.slice(p.s, p.e)) + '</span>'; prev = p.e; });
   h += esc(text.slice(prev)); if (!text || /\n$/.test(text)) h += '​';
-  mirror.innerHTML = h;
-  const spans = mirror.querySelectorAll('span.p'), top0 = document.getElementById('ss-doc').getBoundingClientRect().top, n = spans.length;
+  mirror.innerHTML = h; prevText = text; spanEls = [...mirror.querySelectorAll('span.p')];
+  finishRender(spanEls);
+}
+function finishRender(spans) {
+  const top0 = document.getElementById('ss-doc').getBoundingClientRect().top, n = spans.length;
   while (numsEl.children.length > n) numsEl.lastChild.remove(), hintsEl.lastChild.remove();
   const addN = n - numsEl.children.length; if (addN > 0) { const f1 = document.createDocumentFragment(), f2 = document.createDocumentFragment(); for (let i = 0; i < addN; i++) { const li = document.createElement('li'); li.textContent = numsEl.children.length + i + 1; f1.appendChild(li); const hd = document.createElement('div'); hd.className = 'ss-hint'; f2.appendChild(hd); } numsEl.appendChild(f1); hintsEl.appendChild(f2); }
   const ys = new Array(n); for (let i = 0; i < n; i++) { const r = spans[i].getClientRects()[0]; ys[i] = r ? Math.round(r.top - top0) : 0; }          // read every position first, then write: one layout, not one per paragraph
@@ -108,7 +132,7 @@ function renderDoc() {
   paintHints(); paintCounts(); queueAnalyze(); markCur(); footerSync();
 }
 const schedule = () => { if (!rafId) rafId = requestAnimationFrame(renderDoc); };
-function markCur() { if (!ta || !numsEl) return; const c = ta.selectionStart; let k = -1; M.paras.forEach((p, i) => { if (c >= p.s && c <= p.e) k = i; }); if (k < 0) { k = M.paras.findIndex(p => p.s > c); if (k < 0) k = M.paras.length - 1; } M.curPara = k; [...numsEl.children].forEach((li, i) => { if (i === k) li.setAttribute('data-cur', ''); else li.removeAttribute('data-cur'); }); }
+function markCur() { if (!ta || !numsEl) return; const c = ta.selectionStart; let k = -1; M.paras.forEach((p, i) => { if (c >= p.s && c <= p.e) k = i; }); if (k < 0) { k = M.paras.findIndex(p => p.s > c); if (k < 0) k = M.paras.length - 1; } if (M.curLi && M.curLi !== numsEl.children[k]) M.curLi.removeAttribute('data-cur'); M.curPara = k; M.curLi = numsEl.children[k] || null; if (M.curLi) M.curLi.setAttribute('data-cur', ''); }
 function caretVisible() {                                                       // keep the caret inside the scroll area (a textarea that grows with its text does not scroll its parent by itself)
   const c = ta.selectionEnd, w = document.createTreeWalker(mirror, NodeFilter.SHOW_TEXT); let off = 0, node;
   while ((node = w.nextNode())) { const l = node.nodeValue.length; if (off + l >= c) { const r = document.createRange(); const o = Math.min(c - off, l); r.setStart(node, o); r.setEnd(node, o); let b = r.getBoundingClientRect(); if (!b.height && l) { r.setStart(node, Math.max(0, o - 1)); r.setEnd(node, Math.max(o, 1)); b = r.getBoundingClientRect(); } if (b.height) { const sr = scroller.getBoundingClientRect(), pad = 28; if (b.bottom > sr.bottom - pad) scroller.scrollTop += b.bottom - sr.bottom + pad; else if (b.top < sr.top + pad) scroller.scrollTop -= sr.top + pad - b.top; } return; } off += l; }
@@ -135,7 +159,7 @@ const hintOf = (p, i) => {
 const I_limit = () => ((M.I && M.I.limits && M.I.limits.para_chars) || 4000).toLocaleString('en');
 function paintHints() {
   if (!hintsEl) return;
-  M.paras.forEach((p, i) => { const hd = hintsEl.children[i]; if (!hd) return; const h = hintOf(p, i), key = h.cls + '|' + h.t; if (hd.dataset.k !== key) { hd.dataset.k = key; hd.className = 'ss-hint' + (h.cls ? ' is-' + h.cls : ''); hd.innerHTML = (h.ic ? ico(h.ic, 12) : '') + `<span>${esc(h.t)}</span>`; if (h.tip) hd.setAttribute('title', h.tip); else hd.removeAttribute('title'); } });
+  M.paras.forEach((p, i) => { const hd = hintsEl.children[i]; if (!hd) return; const a0 = M.ana.get(p.t); if (hd._t === p.t && hd._a === a0 && hd._sv === M.saved[i] && hd._o === M.hintsOn) return; hd._t = p.t; hd._a = a0; hd._sv = M.saved[i]; hd._o = M.hintsOn; const h = hintOf(p, i), key = h.cls + '|' + h.t; if (hd.dataset.k !== key) { hd.dataset.k = key; hd.className = 'ss-hint' + (h.cls ? ' is-' + h.cls : ''); hd.innerHTML = (h.ic ? ico(h.ic, 12) : '') + `<span>${esc(h.t)}</span>`; if (h.tip) hd.setAttribute('title', h.tip); else hd.removeAttribute('title'); } });
   const list = [];
   if (M.hintsOn !== false) M.paras.forEach((p, i) => { const a = M.ana.get(p.t); if (a) a.hints.forEach(h => list.push({i, text: h.text})); });
   M.paras.forEach((p, i) => { const a = M.ana.get(p.t); if (a && a.too_long) list.unshift({i, text: `${a.chars.toLocaleString('en')} characters: over the limit of ${I_limit()}. Split it with a blank line.`, bad: true}); });
@@ -191,7 +215,7 @@ async function saveNow(force) {
   if (M.mode === 'new') {
     if (M.conflict) return;
     M.saving = true; setSave('saving'); const sent = ta.value; M.dirty = false;
-    const r = await call({op: 'draft_put', text: sent, title: M.title, channel: M.channel, number: M.number, aspect: M.aspect, voice: M.voice, look: M.look, base_ts: M.lastTs, force: force === 'mine'});
+    const r = await call({op: 'draft_put', caret: ta.selectionStart, scroll: Math.round(scroller.scrollTop), text: sent, title: M.title, channel: M.channel, number: M.number, aspect: M.aspect, voice: M.voice, look: M.look, base_ts: M.lastTs, force: force === 'mine'});
     M.saving = false;
     if (r.conflict) { M.conflict = r.draft; M.dirty = true; setSave('error', () => saveNow(), 'changed in another tab'); showNotice(); return; }
     if (!r.ok) { M.dirty = true; setSave('error', () => saveNow(true), r.offline ? 'the server is not reachable' : r.error); }
@@ -366,7 +390,7 @@ function clearInv(w, h) { if (w) { const e = $(w); e && e.removeAttribute('data-
 // ------------------------------------------------------------------ wiring of the whole page
 async function wire(layer) {
   M.mode = Studio.state && Studio.state() && Studio.state().open ? 'open' : 'new';
-  const fresh = !!Studio.fresh; Studio.fresh = false;
+  const fresh = !!Studio.fresh; Studio.fresh = false; M.freshNow = fresh;
   if (!layer.querySelector('#ss')) return;
   if (!document.getElementById('ss-modals')) { const d = document.createElement('div'); d.id = 'ss-modals'; d.innerHTML = modalsHtml(); document.body.appendChild(d); __mine.push(() => d.remove()); VS.init(d); wireModals(); }
   const same = M.loaded && M.modeLoaded === M.mode && !fresh && M.mode === 'new' && ta !== null;
@@ -388,7 +412,7 @@ async function wire(layer) {
       Object.assign(M, {text: '', title: '', channel: '', number: (M.I.channels[0] || {next: 1}).next, aspect: '16:9', voice: '', look: ''});
       if (use) Object.assign(M, {text: use.text || '', title: use.title || '', channel: use.channel || '', number: use.number || 1, aspect: use.aspect || '16:9', voice: use.voice || '', look: use.look || ''});
       else if (M.I.channels.length) { /* no channel is chosen for the person: the select shows its placeholder */ }
-      M.lastTs = d ? d.saved_ts || 0 : 0; M.numberTouched = !!use;
+      M.pos = use && !use.fromLocal ? {caret: use.caret || 0, top: use.scroll || 0} : null; M.lastTs = d ? d.saved_ts || 0 : 0; M.numberTouched = !!use;
       if (fresh && Studio.pendingKind === 'short') M.aspect = '9:16';
       M.pendingLocal = !!(use && use.fromLocal);
     }
@@ -397,7 +421,15 @@ async function wire(layer) {
   buildPage(layer);
 }
 function readBackup() { try { const d = JSON.parse(store.get(LS_DRAFT) || 'null'); return d && typeof d.text === 'string' && d.text.trim() ? d : null; } catch (e) { return null; } }
+function posKey() { return M.mode === 'open' ? 'v:' + ((M.I && M.I.video && M.I.video.id) || '') : 'new'; }
+function savePos() { if (!ta || !scroller) return; try { sessionStorage.setItem('vs-script-pos', JSON.stringify({k: posKey(), caret: ta.selectionStart, top: Math.round(scroller.scrollTop)})); } catch (e) { /* private window */ } }
+function restorePos(fresh) {          // F5 / coming back: caret and scroll where they were (this tab: sessionStorage; a draft also keeps them in its file)
+  if (fresh) return; let p = null; try { p = JSON.parse(sessionStorage.getItem('vs-script-pos') || 'null'); } catch (e) { p = null; }
+  if (!p || p.k !== posKey()) p = M.mode === 'new' ? M.pos : null; if (!p) return;
+  const c = Math.max(0, Math.min(p.caret || 0, ta.value.length)); ta.setSelectionRange(c, c); scroller.scrollTop = p.top || 0; markCur();
+}
 function buildPage(layer) {
+  const fresh0 = !!M.freshNow; M.freshNow = false;
   const body = layer.querySelector('#ss-body'), skel = layer.querySelector('#ss-skel'); body.innerHTML = bodyHtml(); VS.init(body);
   ta = $('#ss-ta'); mirror = $('#ss-mirror'); scroller = $('#ss-scroll'); numsEl = $('#ss-nums'); hintsEl = $('#ss-hints');
   ta.value = M.text; skel.hidden = true; body.hidden = false;
@@ -407,7 +439,8 @@ function buildPage(layer) {
   wireSide();
   ta.addEventListener('input', () => { clearErr(); onEdit(); });
   ta.addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') { markCur(); caretVisible(); } });
-  ta.addEventListener('click', () => { markCur(); });
+  ta.addEventListener('click', () => { markCur(); savePos(); });
+  let posT = 0; scroller.addEventListener('scroll', () => { clearTimeout(posT); posT = setTimeout(savePos, 250); }, {passive: true}); ta.addEventListener('keyup', () => { clearTimeout(posT); posT = setTimeout(savePos, 250); });
   ta.addEventListener('blur', () => { if (M.dirty) saveNow(); });
   $('#ss-clip').onclick = pasteClip; $('#ss-file').onclick = () => $('#ss-file-in').click(); $('#ss-file-in').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
   $('#ss-json').onclick = () => { document.getElementById('ss-json-h').hidden = true; VS.open(document.getElementById('ss-dlg-json'), $('#ss-json')); };
@@ -418,7 +451,7 @@ function buildPage(layer) {
   card.addEventListener('dragleave', e => { if (!card.contains(e.relatedTarget)) card.classList.remove('is-over'); });
   card.addEventListener('drop', e => { card.classList.remove('is-over'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { e.preventDefault(); e.stopPropagation(); importFile(f); } });
   if (M.pendingImport) { const pi = M.pendingImport; M.pendingImport = null; offerFill(pi.text, pi.name); }
-  showNotice(); renderDoc(); M.hintsOn = !(M.I.settings && M.I.settings.show_hints === false); setTimeout(() => { scroller && ta && ta.focus({preventScroll: true}); }, 0);
+  showNotice(); renderDoc(); restorePos(fresh0); M.hintsOn = !(M.I.settings && M.I.settings.show_hints === false); setTimeout(() => { scroller && ta && ta.focus({preventScroll: true}); }, 0);
   if (M.mode === 'new' && M.pendingLocal) { M.pendingLocal = false; M.dirty = true; saveNow(true); }
   footerSync();
 }

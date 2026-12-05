@@ -47,12 +47,28 @@ def draft_get(root):
     return d if isinstance(d, dict) and isinstance(d.get("text"), str) else None
 
 
+def _int(v, lo, hi):
+    return max(lo, min(hi, v)) if isinstance(v, int) and not isinstance(v, bool) else 0
+
+
 def _str(a, k, n=200):
     v = a.get(k)
     return v[:n] if isinstance(v, str) else ""
 
 
-def draft_put(root, a):
+def queue_draft(S, root):
+    """Puts the draft file in the Drive sync queue of the storage layer (the drafts folder is a queue of its own, so the frame's 'N to copy' count includes it). No hub (no Drive) = nothing to do."""
+    hub = getattr(S, "hub", None)
+    if hub is None:
+        return
+    q = hub.queue_for(os.path.join(root, "drafts"))
+    q.on_idle = None                                                 # a drafts folder is not a video: no manifest is written for it
+    for f in os.listdir(os.path.join(root, "drafts")):
+        if re.fullmatch(r"script_draft(\.\d+)?\.json", f):
+            q.enqueue(f)
+
+
+def draft_put(root, a, S=None):
     text = a.get("text")
     if not isinstance(text, str):
         raise Bad("The script text is missing.")
@@ -68,11 +84,16 @@ def draft_put(root, a):
     if cur and not a.get("force") and isinstance(base, (int, float)) and cur.get("saved_ts", 0) > base + 0.001 and cur.get("text") != text:
         raise Conflict(cur)                                          # another tab wrote a newer draft since this tab last read or wrote it: never overwrite it unseen
     d = {"schema": 1, "text": text, "title": _str(a, "title"), "channel": _str(a, "channel", 80), "number": max(1, min(999, n)), "aspect": aspect, "voice": _str(a, "voice", 120),
-         "look": _str(a, "look", 80), "saved_at": time.strftime("%H:%M"), "saved_ts": time.time()}
+         "look": _str(a, "look", 80), "caret": _int(a.get("caret"), 0, MAX_BYTES), "scroll": _int(a.get("scroll"), 0, 10 ** 8), "saved_at": time.strftime("%H:%M"), "saved_ts": time.time()}
     try:
         store.atomic_write_json(draft_path(root), d)
     except OSError as e:
         raise Bad(f"{e.strerror or 'disk error'}")
+    if S is not None:
+        try:
+            queue_draft(S, root)
+        except Exception:
+            pass                                                     # the local write succeeded; the Drive copy is retried by the hub and counted there
     return d["saved_at"], d["saved_ts"]
 
 
@@ -335,6 +356,10 @@ def init(S, root):
         out["video"] = video(S)
     else:
         out["draft"] = draft_get(root)
+        try:
+            queue_draft(S, root)
+        except Exception:
+            pass
     return out
 
 
@@ -377,12 +402,18 @@ def act(S, root, a):
             if S.dir:
                 raise Bad("A video is open: its text is saved in the video, not as a draft.")
             try:
-                at, ts = draft_put(root, a)
+                at, ts = draft_put(root, a, S)
             except Conflict as c:
                 return {"ok": False, "conflict": True, "draft": c.draft, "error": "This draft was changed in another tab."}
             return {"ok": True, "saved_at": at, "saved_ts": ts}
         if op == "draft_stash":
-            return {"ok": True, "stash": draft_stash(root)}
+            st = draft_stash(root)
+            if st:
+                try:
+                    queue_draft(S, root)
+                except Exception:
+                    pass
+            return {"ok": True, "stash": st}
         if op == "draft_clear":
             draft_clear(root)
             return {"ok": True}

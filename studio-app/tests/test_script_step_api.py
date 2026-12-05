@@ -163,6 +163,23 @@ except ValueError:
     pass
 assert open(pj, "rb").read() == raw[:40]
 
+# ---- Drive: the draft goes through the storage layer's sync queue (counted as 'to copy', retried, never lost)
+from studio import storage
+storage.ALLOW_SAME_DEVICE = True
+T7 = tempfile.mkdtemp(); r7, d7 = os.path.join(T7, "local"), os.path.join(T7, "drive"); os.makedirs(r7); os.makedirs(d7); storage.mark_drive(d7)
+S7 = Session(r7, lambda proj, d: Engine(proj, d, None, None, None)); S7.hub = storage.SyncHub(r7, d7)
+assert A.act(S7, r7, {"op": "draft_put", "text": "To Drive.", "caret": 3, "scroll": 40})["ok"]
+assert S7.hub.pending_total() == 1 and json.load(open(os.path.join(r7, "drafts", "script_draft.json")))["caret"] == 3
+S7.hub.run_once(); assert S7.hub.pending_total() == 0 and json.load(open(os.path.join(d7, "drafts", "script_draft.json")))["text"] == "To Drive."
+assert not os.path.exists(os.path.join(d7, "drafts", "MANIFEST.json")) and not [f for f in os.listdir(os.path.join(d7, "drafts")) if "manifest" in f.lower()], "no manifest for a drafts folder"
+real_copy = S7.hub.copy; S7.hub.queue_for(os.path.join(r7, "drafts")).copy_fn = None
+A.act(S7, r7, {"op": "draft_put", "text": "Second", "base_ts": 0, "force": True}); assert S7.hub.pending_total() == 1                                  # a changed draft is queued again
+A.act(S7, r7, {"op": "draft_put", "text": "Third", "force": True}); A.act(S7, r7, {"op": "draft_stash"}); assert S7.hub.pending_total() >= 1                  # the stash file is queued too
+assert A.act(S7, r7, {"op": "draft_put", "text": "x" * 10, "caret": -5, "scroll": "no"})["ok"] and json.load(open(os.path.join(r7, "drafts", "script_draft.json")))["caret"] == 0
+# editing a video that is being restored (or a Drive-only stub) is refused with the storage reason
+S7.new_video("Stub", 1, "Gone", ["A.", "B."], None); open(os.path.join(S7.dir, storage.RESTORING), "w").write("x")          # a restore is running for this video
+r = A.act(S7, r7, {"op": "edit", "changes": [{"i": 0, "text": "nope"}]}); assert r["ok"] is False and "Not saved" in r["error"], r
+assert store.load_project(os.path.join(S7.dir, "project.json"))["paragraphs"][0]["text"] == "A."
 # ---- Script settings: Inspector section `script` (app-wide), defaults, validation, round trip, bad file -> defaults
 root2 = tempfile.mkdtemp(); S2 = Session(root2, lambda proj, d: Engine(proj, d, None, None, None)); a2 = lambda **a: shell_api.act(S2, root2, a)
 g = a2(op="insp_get", section="script"); assert g["ok"] and g["value"] == {"split_max_words": 120, "clean_on_start": True, "split_on_start": False, "show_hints": True} and g["video"] == "", g

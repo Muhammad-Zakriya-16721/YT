@@ -251,7 +251,7 @@ with sync_playwright() as pw:
         check("reload mid-draft (after save): text, title and the same step are back (F5)", pg.input_value("#ss-ta") == "Draft paragraph one.\n\nDraft paragraph two." and pg.input_value("#ss-title") == "Draft title" and pg.evaluate("Studio.view().step") == "script")
         # while a write is really in flight the chip must say Saving... (never Saved before the server answered)
         real_put = SA.draft_put
-        def slow_put(root_, a_): time.sleep(2.0); return real_put(root_, a_)
+        def slow_put(root_, a_, S_=None): time.sleep(2.0); return real_put(root_, a_, S_)
         SA.draft_put = slow_put
         pg.fill("#ss-ta", "Slow write text."); time.sleep(3.0)            # 2 s autosave delay has passed, the 2 s server write is running
         during = chip(pg); time.sleep(2.5); after = chip(pg); SA.draft_put = real_put
@@ -261,7 +261,7 @@ with sync_playwright() as pw:
         check("reload before the autosave: the browser copy restores the edit and it is then saved to the server", pg.input_value("#ss-ta") == "Typed just now, never reached the server." and wait_saved(pg) and "never reached" in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read())
         # server write fails: Not saved: <reason>, text kept, Retry works
         real = SA.draft_put
-        def boom(root_, a): raise SA.Bad("No space left on device")
+        def boom(root_, a, S_=None): raise SA.Bad("No space left on device")
         SA.draft_put = boom
         pg.fill("#ss-ta", "Edit while the disk is full."); time.sleep(3.0)
         check("R20: failed write shows 'Not saved: <reason>' with Retry and keeps the text", "Not saved: No space left on device" in chip(pg) and pg.input_value("#ss-ta") == "Edit while the disk is full." and pg.evaluate("Studio.unsavedHooks.some(f => f())") is True, chip(pg))
@@ -453,6 +453,12 @@ with sync_playwright() as pw:
         many = "\n\n".join(["Short paragraph number %d here and a little more text." % i for i in range(2000)])
         t0 = time.time(); r = pg.evaluate("""async (t) => { const ta = document.getElementById('ss-ta'); const t0 = performance.now(); ta.value = t; ta.dispatchEvent(new Event('input')); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return performance.now() - t0; }""", many)
         check("2000 paragraphs: first render < 2.5 s", r < 2500, f"{r:.0f} ms")
+        pg.focus("#ss-ta"); pg.keyboard.press("Control+End"); pg.keyboard.type("warm up", delay=0); time.sleep(0.5)
+        t0 = time.time(); pg.keyboard.type("typing in a long script", delay=0); per = (time.time() - t0) / 23 * 1000
+        check("2000 paragraphs: real key presses take < 50 ms each (incremental mirror)", per < 50, f"{per:.0f} ms")
+        pg.evaluate("(() => { window.__keep = document.querySelectorAll('#ss-mirror span.p')[1000]; const ta = document.getElementById('ss-ta'); ta.setSelectionRange(5, 5); })()"); pg.keyboard.type("X", delay=0); time.sleep(0.4)
+        check("2000 paragraphs: typing inside one paragraph rewrites only that paragraph's mirror node (the others are the same DOM nodes)", pg.evaluate("window.__keep === document.querySelectorAll('#ss-mirror span.p')[1000] && document.body.contains(window.__keep)"))
+        check("2000 paragraphs: an edit in the FIRST paragraph keeps every later number and hint aligned", pg.evaluate("(() => { const sp = [...document.querySelectorAll('#ss-mirror span.p')], li = [...document.querySelectorAll('#ss-nums li')], d = document.getElementById('ss-doc').getBoundingClientRect().top; return sp.length === li.length && [0, 1, 500, 1999].every(i => Math.abs((sp[i].getClientRects()[0].top - d) - Number(li[i].dataset.y)) <= 1); })()"))
         pg.evaluate("(() => { const ta = document.getElementById('ss-ta'); ta.value = 'p\\n\\n'.repeat(2001); ta.dispatchEvent(new Event('input')); })()"); time.sleep(1.5)
         check("over 2000 paragraphs: Start process says the limit", "at most 2,000" in (pg.get_attribute("#ft-next", "data-vs-tip") or "").lower() or "At most 2,000" in (pg.get_attribute("#ft-next", "data-vs-tip") or ""), pg.get_attribute("#ft-next", "data-vs-tip"))
         ctx.close()
@@ -533,6 +539,32 @@ with sync_playwright() as pw:
         long_ = [a for a in anims if a[0] > 100 and a[1] != 1 or a[0] > 130]
         check("R7: with reduced motion no animation runs longer than 100 ms in the Script step", not long_, str(long_))
         check("R7: the page enter animation is skipped (no transform shift)", pg.evaluate("getComputedStyle(document.getElementById('ss-body')).transform") in ("none", "matrix(1, 0, 0, 1, 0, 0)"))
+        ctx.close()
+
+
+    # ================================================================== 15. F5 keeps the caret and the scroll position (new draft and open video)
+    if sec("position"):
+        ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg)
+        long = "\n\n".join(f"Paragraph {i} says something about water and stone in some words." for i in range(1, 61)); fill(pg, long, 1.0)
+        i30 = long.index("Paragraph 30 "); pg.evaluate("(i) => { const ta = document.getElementById('ss-ta'); ta.focus(); ta.setSelectionRange(i + 5, i + 5); ta.dispatchEvent(new Event('click')); }", i30)
+        pg.evaluate("document.getElementById('ss-scroll').scrollTop = 1300"); time.sleep(0.6); wait_saved(pg, 6)
+        top0 = pg.evaluate("document.getElementById('ss-scroll').scrollTop")
+        pg.reload(); pg.wait_for_selector("#ss-ta", timeout=10000); time.sleep(1.8)
+        got = pg.evaluate("[document.getElementById('ss-ta').selectionStart, document.getElementById('ss-scroll').scrollTop]")
+        check("F5 on a draft: the caret is in the same paragraph, same place, and the scroll position is back", got[0] == i30 + 5 and abs(got[1] - top0) <= 2, f"{got} want {i30 + 5}, {top0}")
+        S.close_video(); S.new_video("History", 77, "Position video", [f"Paragraph {i} of the open video, some words here." for i in range(1, 41)], None)
+        pg.evaluate("Studio.refresh(true)"); time.sleep(0.8); pg.evaluate("Studio.go('video','script')"); time.sleep(1.3)
+        txt = pg.input_value("#ss-ta"); j = txt.index("Paragraph 25 "); pg.evaluate("(i) => { const ta = document.getElementById('ss-ta'); ta.focus(); ta.setSelectionRange(i + 3, i + 3); ta.dispatchEvent(new Event('click')); }", j)
+        pg.evaluate("document.getElementById('ss-scroll').scrollTop = 900"); time.sleep(0.6); top1 = pg.evaluate("document.getElementById('ss-scroll').scrollTop")
+        pg.reload(); pg.wait_for_selector("#ss-ta", timeout=10000); time.sleep(1.8)
+        got = pg.evaluate("[document.getElementById('ss-ta').selectionStart, document.getElementById('ss-scroll').scrollTop]")
+        check("F5 on an open video: the caret and the scroll position are back too", pg.evaluate("Studio.view().step") == "script" and got[0] == j + 3 and abs(got[1] - top1) <= 2, f"{got} want {j + 3}, {top1}")
+        ctx.close()
+        ctx, pg = newpage(b, reduced=True); ready(pg)
+        check("R7: with the OS set to reduce motion the kit tokens follow (data-vs-motion=reduce, --vs-d-3 = 100ms), also in System mode", pg.evaluate("document.documentElement.getAttribute('data-vs-motion')") == "reduce" and pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--vs-d-3').trim()") == "100ms")
+        ctx.close()
+        ctx, pg = newpage(b); ready(pg)
+        check("R7: with no OS preference the full-motion tokens stay (300ms)", pg.evaluate("document.documentElement.getAttribute('data-vs-motion')") == "system" and pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--vs-d-3').trim()") == "300ms")
         ctx.close()
 
     # ---- SECTIONS-END (new sections are inserted above this line)
