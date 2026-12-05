@@ -294,7 +294,7 @@ function firstRunHtml() {
     <div class="go"><button class="vs-btn vs-btn--primary" id="fr-new" type="button">${xi('plus', 14)}<span>New video</span></button>
       <button class="vs-btn vs-btn--secondary" id="fr-demo" type="button">Try the demo script</button>
       <button class="vs-btn vs-btn--ghost" id="fr-x" type="button" data-vs-offline-ok style="margin-left:auto">Dismiss this guide</button></div>
-    <p class="fnote">The demo will be a short public-domain text. It creates a normal video you can delete.</p></div>
+    <p class="fnote">The demo is a short public-domain text (Vitruvius, 1914 translation). It creates a normal video you can delete.</p></div>
     <aside class="frs"><div class="vs-cap">Before you start</div><div class="rd">${items.map(([t, a, b]) => `<div class="${t}">${gl[t]}<span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div></aside></div>`;
 }
 // ---- row 1

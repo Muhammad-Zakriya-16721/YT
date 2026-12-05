@@ -249,6 +249,13 @@ with sync_playwright() as pw:
         check("draft: title is saved with the text", json.load(open(os.path.join(root, "drafts", "script_draft.json")))["title"] == "Draft title")
         pg.reload(); pg.wait_for_selector("#ss-ta", timeout=10000); time.sleep(1.5)
         check("reload mid-draft (after save): text, title and the same step are back (F5)", pg.input_value("#ss-ta") == "Draft paragraph one.\n\nDraft paragraph two." and pg.input_value("#ss-title") == "Draft title" and pg.evaluate("Studio.view().step") == "script")
+        # while a write is really in flight the chip must say Saving... (never Saved before the server answered)
+        real_put = SA.draft_put
+        def slow_put(root_, a_): time.sleep(2.0); return real_put(root_, a_)
+        SA.draft_put = slow_put
+        pg.fill("#ss-ta", "Slow write text."); time.sleep(3.0)            # 2 s autosave delay has passed, the 2 s server write is running
+        during = chip(pg); time.sleep(2.5); after = chip(pg); SA.draft_put = real_put
+        check("R20: while the write is in flight the chip still says Saving... and becomes Saved only after the answer", during.startswith("Saving") and after.startswith("Saved"), f"{during!r} -> {after!r}")
         # reload BEFORE the 2 s autosave: the browser copy keeps the edit
         pg.fill("#ss-ta", "Typed just now, never reached the server."); pg.reload(); pg.wait_for_selector("#ss-ta", timeout=10000); time.sleep(1.5)
         check("reload before the autosave: the browser copy restores the edit and it is then saved to the server", pg.input_value("#ss-ta") == "Typed just now, never reached the server." and wait_saved(pg) and "never reached" in open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8").read())

@@ -140,6 +140,29 @@ v = os.path.join(kr, "channels", "Kill", "EP01_Mid"); assert os.path.exists(os.p
 lo = tempfile.mkdtemp(); os.makedirs(os.path.join(lo, "channels", "Old", "EP02_Left")); open(os.path.join(lo, "channels", "Old", "EP02_Left", "stray.txt"), "w").write("x")
 S3 = Session(lo, lambda proj, d: Engine(proj, d, None, None, None)); S3.new_video("Old", 2, "Left", ["A."], None); assert os.path.exists(os.path.join(S3.dir, "project.json")) and os.path.exists(os.path.join(S3.dir, "stray.txt"))
 
+# ---- kill-test (checklist A2): an edit made through the Script step survives a SIGKILL right after it was acknowledged; script.txt equals the paragraphs
+kr = tempfile.mkdtemp()
+child2 = textwrap.dedent('''
+    import sys, os, signal; sys.path.insert(0, %r)
+    from studio import script_step_api as A
+    from studio.session import Session
+    from studio.jobs import Engine
+    root = sys.argv[1]; S = Session(root, lambda proj, d: Engine(proj, d, None, None, None))
+    S.new_video("Kill", 2, "Edit", ["One.", "Two."], None)
+    r = A.act(S, root, {"op": "edit", "changes": [{"i": 1, "text": "Two changed."}]}); assert r["ok"], r
+    os.kill(os.getpid(), signal.SIGKILL)
+''' % os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+r = subprocess.run([sys.executable, "-c", child2, kr]); assert r.returncode == -9
+S6 = Session(kr, lambda proj, d: Engine(proj, d, None, None, None)); S6.open_video("Kill", 2, "Edit")
+assert S6.project["paragraphs"][1]["text"] == "Two changed." and open(os.path.join(S6.dir, "script.txt")).read() == "One.\n\nTwo changed.\n"
+# truncated project.json: the Script step state refuses with a clear error and the raw file is kept byte for byte
+pj = os.path.join(S6.dir, "project.json"); raw = open(pj, "rb").read(); open(pj, "wb").write(raw[:40])
+try:
+    store.load_project(pj); raise AssertionError("truncated file must not load")
+except ValueError:
+    pass
+assert open(pj, "rb").read() == raw[:40]
+
 # ---- Script settings: Inspector section `script` (app-wide), defaults, validation, round trip, bad file -> defaults
 root2 = tempfile.mkdtemp(); S2 = Session(root2, lambda proj, d: Engine(proj, d, None, None, None)); a2 = lambda **a: shell_api.act(S2, root2, a)
 g = a2(op="insp_get", section="script"); assert g["ok"] and g["value"] == {"split_max_words": 120, "clean_on_start": True, "split_on_start": False, "show_hints": True} and g["video"] == "", g

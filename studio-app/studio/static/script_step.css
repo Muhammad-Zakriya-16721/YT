@@ -60,8 +60,9 @@ html[data-text-size=S] .ss{--ss-fs:16px}html[data-text-size=L] .ss{--ss-fs:21px}
 .ss-side{border-left:1px solid var(--vs-line);background:var(--vs-rail);padding:24px 22px 28px;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:16px;overscroll-behavior:contain}
 .ss-cap{margin:0}
 .ss-grp{display:grid;gap:8px}
-.ss-chrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
-.ss-chnew{grid-column:1/-1}
+.ss-chrow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.ss-chrow .ss-ch{flex:1 1 150px;min-width:0}.ss-chrow .ss-no{flex:0 0 auto}
+.ss-chnew{flex:1 0 100%}
 .ss-chbox{display:grid;gap:10px}
 .ss-ch,.ss-no{display:grid;gap:6px;align-content:end}
 .ss-ro{font:500 14px var(--vs-ui);color:var(--vs-text);padding:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
