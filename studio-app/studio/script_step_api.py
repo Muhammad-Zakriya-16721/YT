@@ -354,6 +354,7 @@ def edit_many(S, a):
     ch = a.get("changes")
     if not isinstance(ch, list) or not ch:
         raise Bad("Nothing to save.")
+    S._need()                                                          # storage guard: never edit a video that is a Drive-only stub or being archived/restored (answered as Not saved: <reason>)
     applied = []
     for c in ch:
         if not isinstance(c, dict):
