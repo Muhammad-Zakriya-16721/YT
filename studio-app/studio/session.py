@@ -111,6 +111,7 @@ class Session:
         self._attach(d, proj)
         self._enq("script.txt")
         self._enq("project.json")
+        self._enq("look.json")
         return self
 
     @staticmethod
