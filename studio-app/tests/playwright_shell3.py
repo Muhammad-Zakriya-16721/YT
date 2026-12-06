@@ -20,6 +20,10 @@ PORT = int(os.environ.get("VS_PORT", "7881"))
 mk = lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner)
 root = tempfile.mkdtemp()
 S, demo = A.launch(root, mk, prevent_thread_lock=True, server_port=PORT, quiet=True)
+_nv = S.new_video
+def _old_video(*a, **k):                                    # the videos of this suite were made BEFORE the Look step existed (no look.json): Scenes stays open (v3-07; the gate itself is tested in playwright_look.py)
+    r = _nv(*a, **k); os.unlink(os.path.join(S.dir, "look.json")); return r
+S.new_video = _old_video
 URL = f"http://127.0.0.1:{PORT}"
 
 
@@ -117,7 +121,7 @@ with sync_playwright() as pw:
     nvoice = re.match(r"(\d+)/(\d+)", cnt); check("footer numbers equal row-2 count (one derived state)", nvoice and f"{nvoice.group(1)} of {nvoice.group(2)} clips ready" in ft, f"{cnt!r} / {ft!r}")
     check("done counter n/8 matches the derived state", pg.get_attribute("#stat", "aria-label") == "2 of 8 steps done", str(pg.get_attribute("#stat", "aria-label")))
     st = pg.evaluate("[...document.querySelectorAll('#steps [data-step]')].map(e => [e.dataset.step, e.dataset.state, /opens a preview/.test(e.getAttribute('aria-label')) ? 'true' : null])")       # UPDATED in session 3 (user-approved): locked tabs are not aria-disabled any more, their label says 'opens a preview'
-    check("states: look/review not built, subtitles/render/package locked", dict((k, v) for k, v, _ in st) == {"script": "done", "voice": "done", "look": "notbuilt", "scenes": "todo", "subtitles": "locked", "review": "notbuilt", "render": "locked", "package": "locked"}, str(st))
+    check("states: look todo (older video, optional), review not built, subtitles/render/package locked", dict((k, v) for k, v, _ in st) == {"script": "done", "voice": "done", "look": "todo", "scenes": "todo", "subtitles": "locked", "review": "notbuilt", "render": "locked", "package": "locked"}, str(st))
     check("locked tabs say 'opens a preview' (and are not aria-disabled), others do not", pg.evaluate("document.querySelectorAll('#steps [aria-disabled]').length") == 0 and [k for k, v, a in st if a == "true"] == ["subtitles", "review", "render", "package"], str(st))
     # ------------------------------------------------------------------ locked tab: click does nothing, keyboard can reach it, tooltip names what unlocks it
     pg.click("#s-subtitles", force=True); time.sleep(0.3)
@@ -127,7 +131,7 @@ with sync_playwright() as pw:
     pg.focus("#s-subtitles"); tip = pg.get_attribute("#s-subtitles", "data-vs-tip"); check("locked tab is keyboard-focusable and its tooltip says what unlocks it", pg.evaluate("document.activeElement.id") == "s-subtitles" and tip == "Unlocks when Scenes is done. Opens a preview.", str(tip))
     # ------------------------------------------------------------------ footer: Done/Missing/Next, blocked reason, Look passable
     check("footer Next on Voice (voice done) goes to Look and is enabled", not pg.evaluate("document.querySelector('#ft-next').disabled") and "Look" in pg.evaluate("document.querySelector('#ft-next-l').textContent"))
-    pg.click("#ft-next"); time.sleep(0.5); check("Look placeholder page shows", view(pg)["step"] == "look" and "built in a later session" in pg.evaluate("document.querySelector('#vs-layer').innerText"))
+    pg.click("#ft-next"); time.sleep(0.5); time.sleep(1.0); check("the Look page shows (no longer the 'built later' placeholder)", view(pg)["step"] == "look" and pg.evaluate("!!document.querySelector('#vs-layer #lp')"))
     check("Look never blocks: Next goes to Scenes", not pg.evaluate("document.querySelector('#ft-next').disabled") and "Scenes" in pg.evaluate("document.querySelector('#ft-next-l').textContent"))
     pg.click("#ft-next"); time.sleep(0.6); check("Scenes (existing Visuals page) mounted", view(pg)["step"] == "scenes" and vis(pg, "#mc-root"))
     check("Scenes footer: Next is blocked with a reason, disabled for real", pg.evaluate("document.querySelector('#ft-next').disabled") and "Subtitles" in pg.evaluate("document.querySelector('#ft-next-l').textContent") and pg.get_attribute("#ft-next", "data-vs-tip"), str(pg.get_attribute("#ft-next", "data-vs-tip")))
