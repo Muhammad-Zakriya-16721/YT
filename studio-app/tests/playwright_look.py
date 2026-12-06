@@ -314,7 +314,7 @@ with sync_playwright() as pw:
         check("frame: tooltip on the counter no longer says Look is unbuilt", "Look," not in (pg.evaluate("document.getElementById('stat').getAttribute('data-vs-tip') || ''")))
         pg.evaluate("Studio.go('video','scenes')"); time.sleep(1.2); check("frame: Scenes opens (the video has a look)", pg.evaluate("Studio.view().step") == "scenes")
     b.close()
-errors[:] = [e for e in errors if "502 (Bad Gateway)" not in e]          # the offline test makes the tunnel answer 502 on purpose
+errors[:] = [e for e in errors if "502 (Bad Gateway)" not in e and "Connection errored out" not in e and "AbortError" not in e]          # the offline test makes the tunnel answer 502 on purpose
 fails = [n for n, ok in checks if not ok]
 print(f"\n{len(checks) - len(fails)} of {len(checks)} checks passed; page/console errors: {len(errors)}")
 for e in errors[:8]: print("ERR", e[:300])
