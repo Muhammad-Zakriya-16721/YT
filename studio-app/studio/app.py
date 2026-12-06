@@ -7,7 +7,7 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
-from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui
+from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui
 from .session import Session, split_paragraphs, whole_number
 
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
@@ -57,6 +57,7 @@ def build(root, S: Session, models=None):
         home = home_ui.layout(S, root)
         script_step_ui.layout(S, root)                              # the Script step page (drawn into the frame's page layer for step 'script')
         voice_ui.layout(S, root)                                    # the Voice step page (drawn into the frame's page layer for step 'voice')
+        look_ui.layout(S, root)                                     # the Look step page (step 'look')
         reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
         # Hidden triggers the shell's connection manager clicks when a job state changes. They replace the old always-on gr.Timer(1.0), which fired a Gradio event every
         # second forever and produced the repeated "Could not parse server response" toasts when the tunnel answered with an HTML error page.
@@ -295,5 +296,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     from starlette.middleware import Middleware                                  # audio files: short private cache + Accept-Ranges on 206 (headers only)
     kw["app_kwargs"]["middleware"] = list(kw["app_kwargs"].get("middleware") or []) + [Middleware(audio_serving.CacheHeaders)]
 
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

@@ -31,6 +31,10 @@ def voice():
         if S.engine.state not in ("running", "pausing"): break
         time.sleep(0.1)
 act = lambda **a: shell_api.act(S, root, a)
+_nv = S.new_video
+def _old_video(*a, **k):                                    # fixtures here are videos made BEFORE the Look step existed (no look.json): Scenes stays open, so the old counts keep their meaning (v3-07)
+    r = _nv(*a, **k); os.unlink(os.path.join(S.dir, "look.json")); return r
+S.new_video = _old_video
 S.new_video("H", 1, "Finished one", TXT, None); voice()
 for b in S.beats(): S.set_beat_card(b.id, "c", "text")
 S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close()

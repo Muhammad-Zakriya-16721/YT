@@ -4,7 +4,8 @@ facts_open(S) / facts_disk(dir) gather the facts. Rules (spec 00_shell, voice, s
   Scenes done = there are beats, every beat has a visual and none is blocked (archive search is NOT required: it is on hold).
   Subtitles done = the user applied or saved a style (a default that exists at project creation does not count).
   Render done = a draft or final video file exists on disk (the in-memory render state is not used).
-  Package is never auto-done in this build. Look and Review are NOT_BUILT: they never block, are never done, stay glyph 'notbuilt'."""
+  Look done = a look is chosen and saved on the video (look.json, looks.py). Scenes waits for it, EXCEPT for a video made before Look existed (no look.json: look_gate False): Look shows 'not chosen' and never blocks.
+  Package is never auto-done in this build. Review is NOT_BUILT: it never blocks, is never done, stays glyph 'notbuilt'."""
 import json
 import os
 
@@ -12,11 +13,12 @@ from . import store
 
 STEPS = ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package")
 LABELS = {"script": "Script", "voice": "Voice", "look": "Look", "scenes": "Scenes", "subtitles": "Subtitles", "review": "Review", "render": "Render", "package": "Package"}
-NOT_BUILT = {"look", "review"}                    # sessions 7 and 15 delete these entries
+NOT_BUILT = {"review"}                            # session 15 deletes this entry (session 7 removed "look")
 NEVER_DONE = {"package"}                          # session 17 gives Package its 5-item checklist
 RENDER_FILES = ("draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4")
 BLANK = {"exists": False, "paras": 0, "audio_ok": 0, "audio_stale": 0, "audio_failed": 0, "audio_running": False, "heard": 0,
-         "beats": 0, "beats_ready": 0, "beats_blocked": 0, "style_applied": False, "rendered": False, "approx": False}
+         "beats": 0, "beats_ready": 0, "beats_blocked": 0, "style_applied": False, "rendered": False, "approx": False,
+         "look_chosen": False, "look_gate": True, "look_name": ""}
 
 
 def _plural(n, one, many=None):
@@ -48,6 +50,10 @@ def derive(f):
     else:
         done["voice"] = False
         text["voice"] = "No clips yet"
+    done["look"] = bool(f["look_chosen"])
+    text["look"] = f"Look chosen: {f['look_name']}. 3 picture tools ready." if f["look_chosen"] and f["look_name"] else ("Look chosen. 3 picture tools ready." if f["look_chosen"] else "No look chosen yet")
+    if not f["look_chosen"]:
+        (missing if f["look_gate"] else optional)["look"].append({"text": "choose a look" if f["look_gate"] else "choose a look (optional for this older video)", "step": "look"})
     b, r, bl = f["beats"], f["beats_ready"], f["beats_blocked"]
     done["scenes"] = b > 0 and r == b and bl == 0
     if b:
@@ -90,8 +96,8 @@ def derive(f):
         else:
             st = "todo"
         steps.append({"key": k, "label": LABELS[k], "state": st, "unlocked": unlocked, "done": st == "done",           # ONE count rule: only a step that is really done counts (not a locked one, not a not-built one)
-                      "facts_done": done[k], "count": count.get(k, ""), "reason": why})
-        if k not in NOT_BUILT and not done[k] and gate:
+                      "facts_done": done[k], "count": count.get(k, ""), "reason": why, "optional": k == "look" and not f["look_gate"]})          # an older video's Look never blocks and is not what 'next' points at
+        if k not in NOT_BUILT and not done[k] and gate and not (k == "look" and not f["look_gate"]):
             gate, gate_name = False, k                  # the first built step that is not done holds back everything after it
     for i, s in enumerate(steps):
         k = s["key"]
@@ -119,7 +125,7 @@ def derive(f):
                        "note": s["reason"] if s["state"] == "locked" else ("" if s["state"] != "notbuilt" else "This step has no page yet. It never blocks the next one.")}
         s["next"] = nx
     done_n = sum(1 for s in steps if s["done"])
-    cur = next((s["key"] for s in steps if s["unlocked"] and not s["done"] and s["state"] != "notbuilt"), "package")
+    cur = next((s["key"] for s in steps if s["unlocked"] and not s["done"] and s["state"] != "notbuilt" and not s["optional"]), "package")
     issues = f["audio_stale"] + f["audio_failed"] + f["beats_blocked"]
     return {"steps": steps, "done_n": done_n, "total": len(STEPS), "current": cur, "issues": issues, "hints": hints(steps, f)}
 
@@ -130,7 +136,7 @@ def hints(steps, f):
     by = {s["key"]: s for s in steps}
     h = {"script": "Paste the script, check the title and voice, then press Start process." if not f["exists"] else "The script is saved. Edit paragraphs here, then continue to Voice.",
          "voice": ("Create the video on the Script step first." if not n else f"Make every clip: {n - f['audio_ok']} left." if f['audio_ok'] < n else f"All clips are made. Listen to the {n - f['heard']} you have not heard (optional), then continue." if f['heard'] < n else "Every clip is made and heard back. Continue to the next step."),
-         "look": "The Look step is built in a later session. Continue to Scenes.",
+         "look": ("Choose a look: it goes into every picture prompt. Scenes opens when it is chosen." if f["look_gate"] else "This video was made before the Look step. Pick a look if you want one, or continue to Scenes."),
          "scenes": "Give each beat a picture, clip or card. Your own media comes first; archive search is on hold.",
          "subtitles": "Choose a caption style and apply it. Next is Render.",
          "review": "The Review step is built in a later session. Continue to Render.",
@@ -169,7 +175,8 @@ def facts_disk(d, ui_file="script_ui.json"):
     nb = len(beats_mod.split_beats([q["text"] for q in paras], {})) if paras else 0
     recs = (secs.get("visual_plan") or {}).get("beats") or []
     ready = sum(1 for x in recs if x.get("show") in ("card", "diagram", "media") or (x.get("show") == "picture" and x.get("picks")))
-    return {**BLANK, "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale), "heard": sum(1 for v in heard.values() if v == "ok"),
+    from . import looks as looks_mod
+    return {**BLANK, **looks_mod.video_facts(d), "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale), "heard": sum(1 for v in heard.values() if v == "ok"),
             "beats": nb, "beats_ready": min(ready, nb), "style_applied": "subtitle_style" in secs, "rendered": _rendered(d), "approx": True}
 
 
@@ -197,7 +204,8 @@ def facts_open(S):
     cards, err = MC.cards(S)
     ready = sum(1 for c in cards if c["state"] in (MC.READY, MC.WARN))
     blocked = sum(1 for c in cards if c["state"] == MC.BLOCKED)
-    return {**BLANK, "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale),
+    from . import looks as looks_mod
+    return {**BLANK, **looks_mod.video_facts(S.dir), "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale),
             "audio_failed": sum(1 for p in paras if p["audio"] == "failed"), "audio_running": snap["state"] in ("running", "pausing"),
             "heard": sum(1 for v in (ui.get("heard") or {}).values() if v == "ok"), "beats": len(cards), "beats_ready": ready, "beats_blocked": blocked,
             "style_applied": "subtitle_style" in S.sections, "rendered": _rendered(S.dir)}

@@ -97,6 +97,7 @@ class Session:
             if aspect and aspect != "16:9":                              # the format is part of the all-or-nothing creation: written into the staging folder, not set after the rename
                 store.atomic_write_json(os.path.join(stage, "sections.json"), {"render": spec.SECTIONS["render"]().model_copy(update={"aspect": aspect}).model_dump()})
             store.atomic_write_json(os.path.join(stage, "project.json"), proj)
+            store.atomic_write_json(os.path.join(stage, "look.json"), {"v": 1, "chosen": None, "copies": {}, "proposals": [], "banner_done": False})          # a new video is in the Look era (looks.py): Scenes waits for a look
             os.makedirs(os.path.dirname(d), exist_ok=True)
             if os.path.isdir(d):                                        # a leftover folder without a project file (older crash): move our files in, project file last
                 for name in ("script.txt", "project.json"):
@@ -110,6 +111,7 @@ class Session:
         self._attach(d, proj)
         self._enq("script.txt")
         self._enq("project.json")
+        self._enq("look.json")
         return self
 
     @staticmethod
@@ -695,7 +697,13 @@ class Session:
         except (OSError, ValueError):
             d = {}
         tool = d.get("tool") if d.get("tool") in prompts_mod.TOOLS else prompts_mod.DEFAULT_TOOL
-        return {"tool": tool, "look": prompts_mod.clean_look(d.get("look", ""))}
+        txt = prompts_mod.clean_look(d.get("look", ""))
+        if not txt:                                                        # v3-07: derived on READ only from the video's chosen look (looks.py); media_prefs.json is never written for it
+            from . import looks as looks_mod
+            ch = looks_mod.snapshot(self)
+            if ch:
+                txt = prompts_mod.clean_look(looks_mod.look_block(ch["look"]))
+        return {"tool": tool, "look": txt}
 
     def set_media_prefs(self, tool=None, look=None):
         cur = self.media_prefs()

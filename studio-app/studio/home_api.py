@@ -57,7 +57,7 @@ def built():
 def finished(d):
     """A video is 'Done' when every BUILT step is done."""
     b = built()
-    return all(s["done"] for s in d["steps"] if s["key"] in b)
+    return all(s["done"] for s in d["steps"] if s["key"] in b and not s.get("optional"))          # an older video's Look is optional
 
 
 def status_line(d):
@@ -210,6 +210,12 @@ def open_project(S, root, pid):
     return {"ok": True}
 
 
+def _look_name(S):
+    from . import looks as looks_mod
+    ch = looks_mod.snapshot(S)
+    return (ch or {}).get("name", "") if ch and ch.get("id") else ""
+
+
 def video_info(S):
     """Facts for the 'This video' panel of Video home (the open video only; read only)."""
     if not S.dir:
@@ -217,4 +223,4 @@ def video_info(S):
     r = S.get("render")
     made = [n for n in steps_mod.RENDER_FILES if os.path.exists(os.path.join(S.dir, n))]
     return {"open": True, "title": S.project.get("title"), "voice": S.project.get("voice_id") or "", "aspect": r.aspect, "resolution": r.resolution,
-            "subtitles": "subtitle_style" in S.sections, "rendered": made, "paras": len(S.project.get("paragraphs") or [])}
+            "subtitles": "subtitle_style" in S.sections, "look": _look_name(S), "rendered": made, "paras": len(S.project.get("paragraphs") or [])}

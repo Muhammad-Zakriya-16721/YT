@@ -981,6 +981,7 @@ def duplicate_blank(root, vid, new_title=None, shared=None):
                              voice_sig=p.get("voice_sig"))
     os.makedirs(ndir)
     store.atomic_write_json(os.path.join(ndir, "project.json"), proj)
+    store.atomic_write_json(os.path.join(ndir, "look.json"), {"v": 1, "chosen": None, "copies": {}, "proposals": [], "banner_done": False})          # a duplicate is a NEW video: Look era, no look yet (never auto-assigned)
     sp = os.path.join(src, "sections.json")
     if os.path.isfile(sp):
         try:
