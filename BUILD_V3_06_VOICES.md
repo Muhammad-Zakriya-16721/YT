@@ -21,11 +21,11 @@ Never guess, assume, infer a preference, or silently pick when something is uncl
 
 ## 3. Scope (spec + user rulings)
 - Voices (global tab) as mocked (V3_13a): voice library list (row: select, play test sentence, "use for new videos", menu), detail panel (test sentence, original sample, rights, notes), ONE primary "New voice" button opening a chooser (record or import) that opens session 5's drawer (reuse, do not fork).
-- No fake waveforms: waveform only while playing. Rights confirmation REQUIRED to save (acceptance test 1; server-enforced too). Warn if sample < 30 s (spec) - but clipcheck guidance from session 5 (5-30 s clip) concerns clips; for the reference sample use the VoxCPM/clipcheck documented guidance and VERIFY it, cite the source; if the spec number conflicts with verified model guidance, ask MAIN (rule 0b).
+- No fake waveforms: waveform only while playing. Rights confirmation REQUIRED to save (acceptance test 1; server-enforced too). Warn if sample < 30 s (spec) - but clipcheck guidance from session 5 (5-30 s clip) concerns clips; for the reference sample use the VoxCPM/clipcheck documented guidance and VERIFY it, cite the source; USER 2026-12-06: look up current VoxCPM guidance online FIRST, cite it, and use that number; only if it conflicts with the spec's 30 s, ask via AskUserQuestion (rule 0b).
 - Compare two voices A/B on one sentence (QoL): uses the existing engine; offline = disabled with reason; test sentence editable.
 - Inspector section `voice_defaults` (default speed ONLY if the engine really supports it: session 5 found VoxCPM has NO speed argument, so do not build dead controls; steps, cfg with the soft warning pattern from session 5, pronunciation set) with schema + docs pages.
 - Mic permission in a Colab iframe: clear message + file-import fallback; recording checks. Voices stored under `voices/` through the storage layer (manifest, Drive sync, Archive never deletes Drive data), deletion = soft delete with undo like videos (ask MAIN if you need a different rule).
-- Voice rename/delete must handle videos that use the voice (warn with count; never silently break a video). Import: wav/mp3/flac size cap, validation, hostile files.
+- Voice rename/delete must handle videos that use the voice (warn with count; never silently break a video). Import: WAV ONLY (USER 2026-12-06; same as the Voice drawer; no mp3/flac, no ffmpeg dependency; the page says how to convert), size cap, validation, hostile files.
 - Empty state: record/import chooser inline. Keyboard: Up/Down, Space play, plus shell keys. Counts everywhere consistent (Home sidebar "n voices saved", Voices page, Library).
 
 ## 4. USER DECISIONS that bind
