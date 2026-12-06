@@ -120,7 +120,7 @@ with sync_playwright() as pw:
         side = pg.evaluate("getComputedStyle(document.getElementById('lp-side')).backgroundColor")
         check("R2: Copy hover and pressed differ from idle and from the surface behind", len({idle, hov, prs}) == 3 and hov != side and prs != side, f"{idle} {hov} {prs} {side}")
         # R12 focus ring
-        pg.focus("#lp-copy"); pg.keyboard.press("Shift+Tab"); pg.keyboard.press("Tab"); fr = pg.evaluate("getComputedStyle(document.getElementById('lp-copy')).outlineStyle + ' ' + getComputedStyle(document.getElementById('lp-copy')).outlineWidth")
+        pg.evaluate("document.activeElement && document.activeElement.blur()"); [pg.keyboard.press("Tab") for _ in range(120) if pg.evaluate("document.activeElement.id") != "lp-copy"]; fr = pg.evaluate("getComputedStyle(document.getElementById('lp-copy')).outlineStyle + ' ' + getComputedStyle(document.getElementById('lp-copy')).outlineWidth")
         check("R12: visible focus ring on the Copy button", "none" not in fr.split()[0] and fr.split()[1] not in ("0px",), fr)
     # ================================================================ quick fields, autosave, hostile input
     if want("quick"):
