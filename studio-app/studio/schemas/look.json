@@ -1,0 +1,186 @@
+{
+ "$id": "look",
+ "title": "Look",
+ "x-owner": "Look",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-doc": "look",
+ "x-task": "Write the picture look for the video \"{video}\". Return only JSON.",
+ "x-intro": "The picture style of one video: written into every picture, clip and search prompt together with hidden instructions. Saved looks live in Styles; this video keeps its own copy.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "name": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 60,
+   "default": "New look",
+   "x-label": "Name",
+   "x-group": "Look",
+   "description": "Short name shown in lists, 1 to 60 characters.",
+   "x-help": "Short name shown in lists.",
+   "x-example": "Engraved sepia"
+  },
+  "medium": {
+   "type": "string",
+   "enum": [
+    "engraving",
+    "oil",
+    "photo",
+    "watercolour",
+    "blueprint",
+    "fresco",
+    "illustration",
+    "render3d",
+    "cinematic"
+   ],
+   "default": "engraving",
+   "x-label": "Medium",
+   "x-group": "Look",
+   "description": "The kind of picture. Drives the first sentence of the look block.",
+   "x-help": "The kind of picture. Drives the first sentence of the look block.",
+   "x-example": "engraving"
+  },
+  "description": {
+   "type": "string",
+   "maxLength": 240,
+   "default": "",
+   "x-label": "In words",
+   "x-group": "Look",
+   "x-widget": "text",
+   "description": "One or two sentences that say what the pictures should feel like (at most 240 characters).",
+   "x-help": "One or two sentences on the feel of the pictures.",
+   "x-example": "Fine cross-hatching on aged paper"
+  },
+  "palette": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "pattern": "^#[0-9a-fA-F]{6}$",
+    "x-widget": "colour"
+   },
+   "minItems": 3,
+   "maxItems": 6,
+   "default": [
+    "#3a3228",
+    "#d9c8a8",
+    "#b5895b"
+   ],
+   "x-label": "Palette",
+   "x-group": "Colour",
+   "x-widget": "chips",
+   "description": "3 to 6 hex colours (#RRGGBB). Listed in the prompt with a colour name so the AI keeps to them.",
+   "x-help": "3 to 6 hex colours. Listed in the prompt so the AI keeps to them.",
+   "x-example": "[\"#3a3228\", \"#d9c8a8\", \"#b5895b\"]"
+  },
+  "lighting": {
+   "type": "string",
+   "enum": [
+    "soft",
+    "dramatic"
+   ],
+   "default": "soft",
+   "x-label": "Lighting",
+   "x-group": "Colour",
+   "description": "soft = even light; dramatic = strong contrast and one clear light source.",
+   "x-help": "Soft = even light. Dramatic = strong contrast.",
+   "x-example": "soft"
+  },
+  "grain": {
+   "type": "string",
+   "enum": [
+    "none",
+    "low",
+    "high"
+   ],
+   "default": "low",
+   "x-label": "Grain",
+   "x-group": "Colour",
+   "description": "Film grain amount. Low is safe; high can fight with subtitles.",
+   "x-help": "Film grain amount. Low is safe; High can fight with subtitles.",
+   "x-example": "low"
+  },
+  "detail": {
+   "type": "string",
+   "enum": [
+    "low",
+    "mid",
+    "high"
+   ],
+   "default": "mid",
+   "x-label": "Detail",
+   "x-group": "Colour",
+   "description": "How much fine detail the picture carries.",
+   "x-help": "How much fine detail the picture carries.",
+   "x-example": "high"
+  },
+  "avoid": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 60
+   },
+   "maxItems": 12,
+   "default": [
+    "text in the image",
+    "logos"
+   ],
+   "x-label": "Avoid",
+   "x-group": "Avoid",
+   "x-widget": "chips",
+   "description": "Things the picture must not contain (up to 12 short phrases). Added as one clear sentence.",
+   "x-help": "Things the picture must not contain. Added as a clear sentence.",
+   "x-example": "[\"modern objects\"]"
+  },
+  "preambles": {
+   "type": "object",
+   "additionalProperties": false,
+   "x-label": "Hidden preambles",
+   "x-group": "Hidden preambles",
+   "description": "Optional per-tool templates that replace the default hidden instructions for this look. Variables {look} {beat} {aspect}; each must contain {beat}.",
+   "x-help": "Optional per-tool hidden templates. Empty = default.",
+   "properties": {
+    "image": {
+     "type": "string",
+     "maxLength": 1500,
+     "default": "",
+     "x-label": "Image AI preamble",
+     "x-group": "Hidden preambles",
+     "x-widget": "text",
+     "x-hidden": true,
+     "description": "Hidden template copied with every image prompt. Variables: {look} {beat} {aspect}. It must contain {beat}. Empty = use the default for all looks.",
+     "x-help": "Hidden template copied with every image prompt. Variables {look} {beat} {aspect}; must contain {beat}. Empty = the default. Not shown on the Look or Scenes pages.",
+     "x-example": "One still image, {aspect}, no text.\\n{look}\\nSubject: {beat}"
+    },
+    "video": {
+     "type": "string",
+     "maxLength": 1500,
+     "default": "",
+     "x-label": "Video AI preamble",
+     "x-group": "Hidden preambles",
+     "x-widget": "text",
+     "x-hidden": true,
+     "description": "Hidden template copied with every video prompt. Variables: {look} {beat} {aspect}. It must contain {beat}. Empty = use the default for all looks.",
+     "x-help": "Hidden template copied with every video prompt. Variables {look} {beat} {aspect}; must contain {beat}. Empty = the default. Not shown on the Look or Scenes pages.",
+     "x-example": "One 5 second clip, {aspect}, slow camera move.\\n{look}\\nShot: {beat}"
+    },
+    "search": {
+     "type": "string",
+     "maxLength": 1500,
+     "default": "",
+     "x-label": "Search preamble",
+     "x-group": "Hidden preambles",
+     "x-widget": "text",
+     "x-hidden": true,
+     "description": "Hidden template copied with every search prompt. Variables: {look} {beat} {aspect}. It must contain {beat}. Empty = use the default for all looks.",
+     "x-help": "Hidden template copied with every search prompt. Variables {look} {beat} {aspect}; must contain {beat}. Empty = the default. Not shown on the Look or Scenes pages.",
+     "x-example": "Find licence-safe images for: {beat}\\n{look}"
+    }
+   },
+   "default": {}
+  }
+ }
+}

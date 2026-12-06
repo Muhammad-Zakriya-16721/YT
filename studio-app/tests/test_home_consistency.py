@@ -27,6 +27,10 @@ def voice(S):
         time.sleep(0.1)
 
 
+_nv = S.new_video
+def _old_video(*a, **k):                                    # fixtures here are videos made BEFORE the Look step existed (no look.json): Scenes stays open, so the old counts keep their meaning (v3-07)
+    r = _nv(*a, **k); os.unlink(os.path.join(S.dir, "look.json")); return r
+S.new_video = _old_video
 S.new_video("H", 1, "Script only", TXT[:2], None)                                                       # 1/8
 S.new_video("H", 2, "Voiced", TXT, None); voice(S)                                                       # 2/8
 S.new_video("H", 3, "Half the scenes", TXT, None); voice(S); S.set_beat_card(S.beats()[0].id, "c", "text")      # scenes in progress

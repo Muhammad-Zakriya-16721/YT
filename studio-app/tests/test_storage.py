@@ -180,7 +180,7 @@ check("not in" in raises(storage.undo_delete, local, sh, vid), "undo of an unkno
 d = make_video(local, title="Fall of Rome", n=2)
 p = storage.duplicate_blank(local, f"Hist/{os.path.basename(d)}")
 nd = store.video_dir(local, "Hist", p["number"], p["title"])
-check(p["number"] == 3 and p["title"] == "Copy of Fall of Rome" and sorted(os.listdir(nd)) == ["project.json"], f"duplicate: next number, text only, no media: {os.listdir(nd)}")
+check(p["number"] == 3 and p["title"] == "Copy of Fall of Rome" and sorted(os.listdir(nd)) == ["look.json", "project.json"], f"duplicate: next number, text only, no media: {os.listdir(nd)}")
 check([q["text"] for q in p["paragraphs"]] == ["One.", "Two."] and all(q["audio_file"] is None for q in p["paragraphs"]), "duplicate keeps text, drops audio")
 
 # ---- Files list and path-safe download

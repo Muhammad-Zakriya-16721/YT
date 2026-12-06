@@ -67,6 +67,14 @@ def read_value(S, section, ctx):
         if rec is None:
             rec = S._placeholder(beats[n])
         return st.merge_defaults(sch, rec), {"beat": n, "stale": stale, "beats": [{"id": i, "text": b.text[:60]} for i, b in sorted(beats.items())], "sha": beats[n].sha}
+    if section == "look":                                       # v3-07: this video's own copy of the look (look.json), hidden templates shown resolved (the default text when the look has no override)
+        from . import looks as L
+        ch = L.snapshot(S)
+        if ch is None:
+            raise ValueError("Choose or create a look first (Look step).")
+        res = L.resolve(ch["look"], S.shared)
+        v = {**ch["look"], "preambles": {k: res[k]["text"] for k in L.TOOLS}}
+        return st.merge_defaults(sch, v), {"saved_name": ch.get("name"), "saved_id": ch.get("id"), "diff": [d["field"] for d in L.working_diff(S)], "from": {k: res[k]["from"] for k in L.TOOLS}}
     m = S.get(section)
     return st.merge_defaults(sch, m.model_dump()), {}
 
@@ -195,6 +203,10 @@ def apply(S, root, a):
         _apply_voice(S, value)
     elif section == "beat":
         _apply_beat(S, value, ctx)
+    elif section == "look":
+        from . import looks as L
+        dflt = L.default_templates(S.shared)
+        L.set_working(S, {**value, "preambles": {k: t for k, t in (value.get("preambles") or {}).items() if isinstance(t, str) and t.strip() and t.strip() != dflt.get(k, "").strip()}})          # a template equal to the default is no override (it follows the global default)
     else:
         S.set_section(section, spec.validate(section, value))
     _push_history(S, section, ctx, value, label)

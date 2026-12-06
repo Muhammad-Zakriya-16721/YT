@@ -8,7 +8,7 @@ from studio import spec
 
 # R15: the step list is locked
 assert T.STEPS == ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package"), T.STEPS
-assert T.NOT_BUILT == {"look", "review"} and T.NEVER_DONE == {"package"}
+assert T.NOT_BUILT == {"review"} and T.NEVER_DONE == {"package"}          # v3-07: Look is built
 S8 = lambda f: {s["key"]: s for s in T.derive(f)["steps"]}
 # empty studio / new video: everything locked after Script, Script is 'todo' and its footer says Ready (never a green Done)
 d = T.derive({})
@@ -20,7 +20,7 @@ assert st["script"]["next"]["enabled"] is False and "Start process" in st["scrip
 # script created: Voice open, others locked; Look is not built and never locked-by-itself
 f = {"exists": True, "paras": 12}
 st = S8(f)
-assert st["script"]["state"] == "done" and st["voice"]["state"] == "todo" and st["look"]["state"] == "notbuilt" and not st["look"]["unlocked"] and st["scenes"]["state"] == "locked"
+assert st["script"]["state"] == "done" and st["voice"]["state"] == "todo" and st["look"]["state"] == "locked" and not st["look"]["unlocked"] and st["scenes"]["state"] == "locked"
 assert st["voice"]["footer"]["lead"] == "Not started"
 # partial voice
 f.update(audio_ok=11, audio_running=True, heard=9)
@@ -28,11 +28,14 @@ d = T.derive(f); st = {s["key"]: s for s in d["steps"]}
 assert st["voice"]["state"] == "progress" and st["voice"]["count"] == "11/12" and d["done_n"] == 1
 assert st["voice"]["footer"]["missing"] and st["voice"]["next"]["enabled"] is False and st["voice"]["next"]["key"] == "look"
 assert "Voice is done" in st["voice"]["next"]["reason"]
-# voice done: Look (not built) AND Scenes both open, Look never blocks
+# voice done: Look opens; Scenes waits for the look (v3-07). A video without look.json (made before Look) keeps Scenes open and Look optional
 f.update(audio_ok=12, audio_running=False)
 st = S8(f)
-assert st["voice"]["state"] == "done" and st["look"]["state"] == "notbuilt" and st["look"]["unlocked"] and st["scenes"]["unlocked"] and st["scenes"]["state"] == "todo"
-assert st["look"]["next"]["enabled"] is True and st["look"]["done"] is False
+assert st["voice"]["state"] == "done" and st["look"]["state"] == "todo" and st["look"]["unlocked"] and not st["scenes"]["unlocked"] and st["scenes"]["state"] == "locked"
+assert st["look"]["next"]["enabled"] is False and st["look"]["done"] is False and "Look" in st["look"]["next"]["reason"]
+st = S8({**f, "look_chosen": True, "look_name": "X"}); assert st["look"]["done"] and st["scenes"]["unlocked"] and st["scenes"]["state"] == "todo" and st["look"]["next"]["enabled"] is True
+st = S8({**f, "look_gate": False}); assert st["look"]["state"] == "todo" and st["look"]["optional"] and st["scenes"]["unlocked"] and st["look"]["next"]["enabled"] is True
+f.update(look_chosen=True, look_name="X")                   # the rest of this file is about later steps: their video has a look
 # stale or failed audio is not done and shows attention
 st = S8({**f, "audio_ok": 11, "audio_stale": 1}); assert st["voice"]["state"] == "attn" and not st["voice"]["done"]
 # scenes: no beats = not done (never vacuous); all ready + none blocked = done; blocked = attn
@@ -42,7 +45,7 @@ st = S8({**f, "beats": 14, "beats_ready": 13, "beats_blocked": 1}); assert st["s
 # subtitles / render / package chain; the counter can never pass 5/8
 full = {**f, "beats": 14, "beats_ready": 14, "style_applied": True, "rendered": True}
 d = T.derive(full); st = {s["key"]: s for s in d["steps"]}
-assert d["done_n"] == 5 and st["render"]["done"] and st["package"]["unlocked"] and not st["package"]["done"] and st["package"]["state"] == "todo", d["done_n"]
+assert d["done_n"] == 6 and st["render"]["done"] and st["package"]["unlocked"] and not st["package"]["done"] and st["package"]["state"] == "todo", d["done_n"]
 assert st["review"]["unlocked"] and st["render"]["unlocked"]
 assert d["current"] == "package" and st["package"]["next"]["enabled"] is False
 assert "built" in st["package"]["footer"]["text"]
@@ -72,8 +75,8 @@ for k in ("exists", "paras", "audio_ok", "style_applied", "rendered", "beats"):
     assert fd[k] == T.facts_open(S)[k], (k, fd[k], T.facts_open(S)[k])
 assert fd["approx"] is True and T.facts_disk(os.path.join(root, "nope")) == T.BLANK
 # copy: singular / plural agree ('1 beat needs', '3 beats need')
-m1 = [x["text"] for x in T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 3, "beats_ready": 2})["steps"][3]["footer"]["missing"]]
-m3 = [x["text"] for x in T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 3, "beats_ready": 0})["steps"][3]["footer"]["missing"]]
+m1 = [x["text"] for x in T.derive({"exists": True, "paras": 2, "audio_ok": 2, "look_chosen": True, "beats": 3, "beats_ready": 2})["steps"][3]["footer"]["missing"]]
+m3 = [x["text"] for x in T.derive({"exists": True, "paras": 2, "audio_ok": 2, "look_chosen": True, "beats": 3, "beats_ready": 0})["steps"][3]["footer"]["missing"]]
 assert m1 == ["1 beat needs a picture, clip or card"] and m3 == ["3 beats need a picture, clip or card"], (m1, m3)
 # ONE count rule: only a step that is really done counts; a locked step with 'done' facts and the not-built steps never do
 d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 3, "beats_ready": 1, "style_applied": True, "rendered": True})
