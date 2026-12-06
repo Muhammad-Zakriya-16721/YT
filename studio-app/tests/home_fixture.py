@@ -1,3 +1,4 @@
+import os
 """Shared fixture for the Home / Video home / Preview browser tests (IA v3 session 3): a real app (Gradio + fake TTS) with videos in known step states.
 A Aqueducts (voiced only: Scenes open, later steps locked, 2 of 8 done), B Pantheon (voice, scenes, subtitles style, draft render: every built step done, 5 of 8), C Byzantine (one stale clip: Voice needs attention),
 D Short draft (script only), E Roman roads (voice only), F stale beat (Scenes needs attention), G locked-but-done flags (2 of 8, not 4), H very long title."""
@@ -32,6 +33,10 @@ def voice_all(S, root):
 def build(port, extra=0):
     root = tempfile.mkdtemp()
     S, demo = A.launch(root, mk, prevent_thread_lock=True, server_port=port, quiet=True)
+    _nv = S.new_video
+    def _old_video(*a, **k):                                # these fixtures are videos made BEFORE the Look step existed (no look.json): Scenes stays open, so the old counts and blockers keep their meaning (v3-07)
+        r = _nv(*a, **k); os.unlink(os.path.join(S.dir, "look.json")); return r
+    S.new_video = _old_video
     S.new_video("History", 1, "Aqueducts of Rome", DEMO[:3], None); voice_all(S, root)
     S.new_video("History", 2, "The Pantheon dome", DEMO[:3], None); voice_all(S, root)
     for b in S.beats(): S.set_beat_card(b.id, "Card " + str(b.id), "text")
