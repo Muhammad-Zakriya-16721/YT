@@ -5,6 +5,10 @@ Never guess, assume, infer a preference, or silently pick when something is uncl
 
 ## 0b. Night-run context (USER asleep): MAIN answers your questions; unanswered design choices MAIN decides ("MAIN-decided", logged, overrulable). Never decide irreversible/destructive/cost/licence choices: park them in `notes/questions/look.md`. Run test suites ONE AFTER ANOTHER (parallel browser runs give false failures).
 ## 0c. Research rule: today is December 2026. For anything about browsers/Clipboard API/File API/Gradio/Colab behaviour, check online (docs, release notes) instead of relying on training data; save findings to `notes/research/look_2026.md`. Label UNVERIFIED what only real Colab can prove.
+## 0d. TOKEN BUDGET (USER, 2026-12-06: weekly limit is tight)
+- Stop at ~300k tokens of context. If you near it, commit, push, write progress + what remains in your report file, message MAIN, and stop (MAIN continues in a fresh session).
+- No polling loops. Run each browser suite ONCE, as one foreground call with a long timeout (<=590 s; split longer suites). Never re-run the whole suite after a fix: re-run only the failed check, and the full suite once at the very end.
+- Do not re-read big files you already read; grep for the lines you need. No extra polish rounds beyond the scope list and verifier items.
 
 ## 1. Questions and suggestions (mechanism)
 - FIRST message: state whether `AskUserQuestion` is in your tool list. Use it for real open decisions (max 4/call, recommendation first, self-explanatory). If unavailable: `notes/questions/look.md` (question, 2-4 options, recommendation, what it blocks), push, message parent (MAIN) with `send_message`, continue other work.
