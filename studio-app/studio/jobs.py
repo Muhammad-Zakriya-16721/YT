@@ -45,6 +45,9 @@ class Engine:
         self.st = [{"audio": "queued", "check": "queued", "subs": "queued"} for _ in range(n)]
         self.gen = [0.0] * n
         self._iters = [0] * n
+        self.on_audio_done = None                 # callback(pi) after a clip's wav was written (v3-05: the Voice step records it as a take)
+        self.jobs_log = []                        # v3-05 queue panel: {pi, t0, t1, state running|done|failed|stopped, id}; times are time.time() seconds
+        self._job_seq = 0
         self._resume_scan()
 
     # ---------------- public controls ----------------
@@ -82,6 +85,34 @@ class Engine:
             for q in targets:
                 q["flags"][stage] = bool(value)
             self._save()
+
+    def set_flags(self, wanted, stage="audio"):
+        """Many switches in ONE save: {paragraph index: bool}. (set_flag saves project.json once per call; with hundreds of paragraphs that made 'Make clip' slow.)"""
+        with self.lock:
+            for i, v in wanted.items():
+                self.p["paragraphs"][i]["flags"][stage] = bool(v)
+            self._save()
+
+    def set_voice(self, voice_id, voice_sig, tts=None):
+        """Another voice for the rest of the video: clips made with the old voice become outdated (their fingerprint no longer matches) and are queued again."""
+        with self.lock:
+            self.p["voice_id"], self.p["voice_sig"] = voice_id, voice_sig
+            if tts is not None:
+                self.tts = tts
+            self._refresh_stale()
+            self._save()
+
+    def _job_start(self, pi):
+        self._job_seq += 1
+        j = {"id": self._job_seq, "pi": pi, "t0": time.time(), "t1": None, "state": "running"}
+        self.jobs_log.append(j)
+        del self.jobs_log[:-200]
+        return j
+
+    @staticmethod
+    def _job_end(j, state):
+        if j is not None and j["t1"] is None:
+            j["t1"], j["state"] = time.time(), state
 
     # ---------------- state for the UI ----------------
     def snapshot(self):
@@ -200,7 +231,8 @@ class Engine:
             q = self.p["paragraphs"][i]
             if stage == "audio":
                 self._reset(i)
-                q["seed"] = (q.get("seed") or 1000 + i) + 100        # redo must be a new take, not the same seed
+                if not self.p["settings"].get("lock_seed"):          # 'lock seed' (Voice settings) keeps the seed: the same words come out the same way, as far as the model allows
+                    q["seed"] = (q.get("seed") or 1000 + i) + 100    # otherwise a redo is a new take, not the same seed
             elif stage == "check":
                 q.update(check_result=None, words=None)
                 self.st[i].update(check="queued", subs="queued")
@@ -208,6 +240,18 @@ class Engine:
                 q["words"] = None
                 self.st[i]["subs"] = "queued"
             self._save()
+
+    def adopt_audio(self, i, rel, duration, seed=None):
+        """A take became the current clip (Voice step 'Use this'): point the paragraph at it. Its Whisper check and word timing belong to the OLD clip, so they are queued again."""
+        with self.lock:
+            q = self.p["paragraphs"][i]
+            q.update(audio_file=rel, duration=duration, check_result=None, words=None, fingerprint=self.fingerprint(i))
+            if seed is not None:
+                q["seed"] = seed
+            self.st[i] = {"audio": "done", "check": "queued", "subs": "queued"}
+            self.gen[i] = 1.0
+            self._save()
+        self._enqueue(rel)
 
     def _resume_scan(self):
         done = store.scan_resume(self.p, self.dir)
@@ -227,12 +271,15 @@ class Engine:
         try:
             n = len(self.p["paragraphs"])
             for pi in range(n):
+                q0 = self.p["paragraphs"][pi]
+                before = (q0.get("audio_file"), q0.get("check_result") is None)
                 for _ in range(3):                                # text edited while generating -> result discarded, try again
                     self._audio_stage(pi)
                     if self.st[pi]["audio"] != "queued":
                         break
                 self._check_stage(pi)
-                self._save()
+                if (q0.get("audio_file"), q0.get("check_result") is None) != before:
+                    self._save()                                  # only when this paragraph changed (a project of 2000 paragraphs was written 2000 times to make ONE clip)
                 with self.lock:
                     if self._stop_req:
                         self.state = "idle"
@@ -252,9 +299,16 @@ class Engine:
             with self.lock:
                 self.state, self.cur = "idle", None
                 self._say("Stopped")
+                for j in self.jobs_log:
+                    self._job_end(j, "stopped")
         except Exception as e:                                    # noqa: BLE001 - surface any failure to the UI
             with self.lock:
                 self.state, self.error = "halted", f"{type(e).__name__}: {e}"
+                for k, st in enumerate(self.st):                  # a failure after the model finished (disk full while writing the wav) must not leave a clip 'running' forever
+                    if st["audio"] == "running":
+                        st["audio"] = "failed"
+                for j in self.jobs_log:
+                    self._job_end(j, "failed")
                 self._say(f"Halted: {self.error}")
                 try:
                     self._save()
@@ -272,6 +326,7 @@ class Engine:
                 return
             self.st[pi]["audio"], self.gen[pi], self.cur = "running", 0.0, {"pi": pi, "stage": "audio"}
             self._say(f"Generating paragraph {pi + 1} of {len(self.p['paragraphs'])}")
+            job = self._job_start(pi)
         S = self.p["settings"]
         with self.lock:
             fp = self.fingerprint(pi)                             # what this audio is being made from, fixed now
@@ -291,10 +346,12 @@ class Engine:
         except Cancelled:
             with self.lock:
                 self.st[pi]["audio"], self.gen[pi] = "queued", 0.0
+                self._job_end(job, "stopped")
             raise
         except Exception:
             with self.lock:
                 self.st[pi]["audio"] = "failed"
+                self._job_end(job, "failed")
             raise
         sr = sr or self._sr
         self._sr = sr
@@ -305,18 +362,28 @@ class Engine:
             if fp != self.fingerprint(pi):                        # text/pronunciation/voice changed during generation
                 self.st[pi]["audio"], self.gen[pi] = "queued", 0.0
                 self._say(f"Paragraph {pi + 1} was edited while generating; the audio was discarded")
+                self._job_end(job, "stopped")
                 return
         audio.write_wav(store.safe_join(self.dir, rel), wav, sr)
         with self.lock:
             if fp != self.fingerprint(pi):                        # edited between the check and the write
                 self.st[pi]["audio"], self.gen[pi] = "queued", 0.0
+                self._job_end(job, "stopped")
                 return
             q.update(audio_file=rel, duration=len(wav) / sr, iters=iters_total, fingerprint=fp,
                      gen_settings={"steps": S["steps"], "cfg": S.get("cfg", 2.0), "seed": seed0})
             self.calib.update(chars, speech_s, iters_total, wall_s=wall, steps=S["steps"])
             self.st[pi]["audio"], self.gen[pi] = "done", 1.0
             self._say(f"Paragraph {pi + 1} audio ready ({len(wav) / sr:.1f} s)")
+            self._job_end(job, "done")
+            self._save()                                          # the finished clip is durable at once (not only after the Whisper check): a kill right now loses nothing
         self._enqueue(rel)
+        if self.on_audio_done:
+            try:
+                self.on_audio_done(pi)
+            except Exception as e:                                # a take that could not be recorded must never fail the clip itself
+                with self.lock:
+                    self._say(f"Take of paragraph {pi + 1} not recorded: {e}")
 
     def _generate_chunks(self, pi, chunks, expected, total_expected, seed0, S):
         out, sr, iters_total, speech_s, chars, wall = [], None, 0, 0.0, 0, 0.0

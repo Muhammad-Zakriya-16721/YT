@@ -85,7 +85,7 @@ body.vs-layer-on .gradio-container{visibility:hidden}
 .ft .st b{font-weight:500;margin-right:6px}.ft .st small{display:block;color:var(--vs-mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ft .st .row1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ft .tone-ok{color:var(--vs-ok)}.ft .tone-warn{color:var(--vs-warn)}.ft .tone-info{color:var(--vs-info)}
-.ft .miss a,.ft .miss button{color:var(--vs-clay2);text-decoration:underline;text-underline-offset:2px;font:inherit;display:inline-flex;align-items:center;min-height:24px;padding:0 2px}
+.ft .miss a,.ft .miss button{padding:0 !important;color:var(--vs-clay2);text-decoration:underline;text-underline-offset:2px;font:inherit;display:inline-flex;align-items:center;min-height:24px;padding:0 2px}
 .ft .why{display:flex;align-items:center;gap:8px;color:var(--vs-warn);font-size:12px;margin-right:4px;max-width:340px}
 .ft .next kbd{margin-left:6px}
 /* a blocked Next stays legible: tinted, text at full strength, not 40 % opacity (R18) */
@@ -155,7 +155,7 @@ body[data-sp-mode=script] .sp-os{grid-template-columns:280px minmax(0,1fr)}
 
 /* toasts and the clear-all button sit ABOVE the footer, never on its status text */
 .vs-toasts{bottom:calc(var(--vs-bot,0px) + 16px)!important}
-.st-clear{bottom:calc(var(--vs-bot,0px) + 20px)!important}
+.st-clear{bottom:calc(var(--vs-bot,0px) + 20px)}          /* no !important: shell.js places the button ABOVE the toast stack with an inline bottom (it used to sit on the lowest toast) */
 a.vs-btn{text-decoration:none}
 @media(min-width:1500px){.kcmd{width:190px}.sw{width:250px}}
 @media(min-width:1401px) and (max-width:1499px){.kcmd{width:190px}.sw{width:190px}.gt button{padding:0 8px}}

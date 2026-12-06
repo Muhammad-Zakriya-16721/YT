@@ -363,7 +363,7 @@ on(document, 'keydown', e => { if (!S || !S.open || root.offsetParent === null |
 let pollBusy = false;
 // polling belongs to the connection manager (Studio.conn): it runs only while connected, one request at a time, and stops completely when the server is stopped
 const pollOnce = async () => {
-  if (!__alive || pollBusy || document.hidden || root.offsetParent === null) return;
+  if (!__alive || pollBusy || document.hidden || root.offsetParent === null || (Studio.voiceStep && document.body.dataset.step === 'voice')) return;       // v3-05: while the Voice step is open its own page (voice_page.js) polls; this legacy page is hidden then
   pollBusy = true;
   try { const r = await server.act({op: 'poll'}); if (!r || typeof r !== 'object') throw new Error('no answer'); if (r && r.state && (!S || r.state.sig !== S.sig)) apply(r.state); Studio.ok('script'); }
   catch (e) { Studio.fail('script'); }

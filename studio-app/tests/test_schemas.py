@@ -62,7 +62,7 @@ v = st.load("voice")["properties"]
 for k, (lo, hi, is_int) in store._RANGES.items():
     if k in v:
         assert (v[k]["minimum"], v[k]["maximum"]) == (lo, hi) and (v[k]["type"] == "integer") == is_int, k
-assert set(v) - {"pronunciations"} == {"steps", "cfg", "pause", "chunk_gap", "max_chunk_chars", "sub_shift", "sub_end_shift"}
+assert set(v) - {"pronunciations"} == {"steps", "cfg", "pause", "chunk_gap", "max_chunk_chars", "lock_seed", "sub_shift", "sub_end_shift"}
 
 # ---- validator
 s = st.load("subtitle_style")

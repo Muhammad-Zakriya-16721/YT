@@ -103,6 +103,7 @@ with sync_playwright() as pw:
     shot(pg, "reconnect", after=lambda: None)
     pg.unroute("**/gradio_api/**"); time.sleep(6)
     check("B: banner clears itself when the server answers again", not recon())
+    from shell_compat import legacy_voice, go_tab as _gt; legacy_voice(pg); _gt(pg, 'Script'); pg.wait_for_selector('.sp-item', timeout=20000)           # v3-05: Gradio re-mounted the page scripts after the lost connection; switch the new Voice page off again (see shell_compat.legacy_voice)
     if pg.locator("#chip-t .sh-retry").count(): pg.locator("#chip-t .sh-retry").click(); time.sleep(1.5)
     check("B: after Retry the text is saved on the server", "Offline text." in S.project["paragraphs"][1]["text"] and pg.locator("#chip-t").inner_text().startswith("Saved"), pg.locator("#chip-t").inner_text())
     # undo toast instead of a confirm dialog

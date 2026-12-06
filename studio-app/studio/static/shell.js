@@ -274,6 +274,7 @@ function layerFor() {
     return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
   }
   if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) return Studio.scriptStep.html();                     // session 4: the Script step is its own page file (script_step.js)
+  if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) return Studio.voiceStep.html();                       // session 5: the Voice step is its own page file (voice_page.js)
   if (Studio.pages && Studio.pages[view.page]) return Studio.pages[view.page].html();
   if (PAGE_NOTE[view.page]) return `<div class="ph"><div class="vs-cap">Coming later</div><h1>${LAB_PAGE(view.page)}</h1><p>${PAGE_NOTE[view.page]}</p></div>`;
   if (view.page === 'home' && showFirstRun()) return firstRunHtml();
@@ -281,7 +282,7 @@ function layerFor() {
   return '';
 }
 const LAB_PAGE = k => (PAGES.find(p => p[0] === k) || [0, k])[1];
-function wireLayer() { if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) { Studio.scriptStep.wire($d('vs-layer')); return; } if (Studio.pages && Studio.pages[view.page]) { Studio.pages[view.page].wire($d('vs-layer')); return; } if (Studio.pageWire && $d('vs-layer').querySelector('#hp-root')) Studio.pageWire($d('vs-layer'), view); $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dmo = l.querySelector('#fr-demo'); if (dmo) dmo.onclick = () => { if (Studio.createDemo) Studio.createDemo(dmo); }; const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
+function wireLayer() { if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) { Studio.voiceStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) { Studio.scriptStep.wire($d('vs-layer')); return; } if (Studio.pages && Studio.pages[view.page]) { Studio.pages[view.page].wire($d('vs-layer')); return; } if (Studio.pageWire && $d('vs-layer').querySelector('#hp-root')) Studio.pageWire($d('vs-layer'), view); $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dmo = l.querySelector('#fr-demo'); if (dmo) dmo.onclick = () => { if (Studio.createDemo) Studio.createDemo(dmo); }; const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
 // ---- first run (spec palette_firstrun): shown on Home while there are no videos
 const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
 let ready = {voices: null};
@@ -331,7 +332,7 @@ $d('st-again').onclick = () => { const b = $d('st-again'); VS.busy(b, true); con
 $d('st-copy').onclick = async () => { await copyText('1. Open the Colab notebook.\n2. Run the last cell and wait for the new link.\n3. Open the new link.', 'the steps'); $d('st-copy-l').textContent = 'Steps copied'; setTimeout(() => { $d('st-copy-l').textContent = 'Copy steps'; }, 2500); };
 // R11: when the server is not reachable, server-bound controls are really disabled (not just styled); text boxes stay editable (drafts are kept)
 let offObs = null;
-const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider], input[type=checkbox]:not([data-vs-offline-ok]), input[type=radio], input[type=range], input[type=file]';
+const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider]:not([data-vs-offline-ok]), input[type=checkbox]:not([data-vs-offline-ok]), input[type=radio], input[type=range], input[type=file]';
 function offlineApply(scope) {
   scope.querySelectorAll(OFFSEL).forEach(el => { if (el.closest('#stopped,.vs-layer,.vs-toasts') || (el.closest('#vs-shell') && !el.closest('#vs-layer'))) return; /* the frame stays usable; page layers (Library, Settings, placeholders) live INSIDE #vs-shell and must be disabled too */ if (!el.disabled) { el.disabled = true; el.dataset.vsOff = '1'; if (!el.getAttribute('data-vs-tip')) { el.dataset.vsOffTip = '1'; el.setAttribute('data-vs-tip', 'The server is not reachable'); } } });
 }
@@ -376,8 +377,11 @@ function drawFoot() {
   const s = stepOf(view.step); if (!s) return; const f = s.footer, nx = f.next || s.next;
   const gl = {ok: sg('done'), warn: sg('attn'), info: VS.icon('info', 16)}[f.tone]; $d('ft-g').innerHTML = gl;
   $d('ft-1').innerHTML = `<b class="tone-${f.tone}">${esc(f.lead)}</b> ${esc(f.text)}`;
-  const miss = f.missing.map(m => `<button type="button" data-go-step="${m.step}">${esc(m.text)}</button>`).join('. ');
-  $d('ft-2').innerHTML = miss ? `<b>Missing</b> ${miss}` : f.note ? `<b>Note</b> ${esc(f.note)}` : (s.next.enabled ? `<b>Next</b> Continue to ${esc(s.next.label)}` : (s.next.reason ? `<b>Next</b> ${esc(s.next.reason)}` : ''));
+  const miss = f.missing.map(m => `<button type="button" data-go-step="${m.step}">${esc(m.text)}</button>`).join('; ');
+  const opt = (f.optional || []).map(o => esc(o.text)).join('; ');                           // optional notes (v3-05: 'n not heard yet'): never in Missing, never blocking
+  const nx2 = s.next.enabled ? `Continue to ${esc(s.next.label)}` : esc(s.next.reason || '');
+  // clean sentences per state: "Missing a; b." / "Note ..." , then "Optional ... ." , then "Next ... ." (no stray punctuation, nothing doubled)
+  $d('ft-2').innerHTML = [miss ? `<b>Missing</b> ${miss}.` : f.note ? `<b>Note</b> ${esc(f.note)}` : '', opt ? `<b>Optional</b> ${opt}.` : '', !miss && !f.note && nx2 ? `<b>Next</b> ${nx2}${/[.!?]$/.test(nx2) ? '' : '.'}` : ''].filter(Boolean).join(' ');
   $d('ft-2').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => go('video', b.dataset.goStep));
   const blank = !P.open && view.step === 'script', next = $d('ft-next'), back = $d('ft-back'), off = conn.state !== 'connected';
   let label = nx.key ? `Next: ${nx.label}` : 'Last step', en = nx.enabled, why = nx.enabled ? '' : (nx.reason || '');

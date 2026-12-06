@@ -49,3 +49,32 @@ def resample(x, sr_from, sr_to):
     except ImportError:
         n = int(round(len(x) * sr_to / sr_from))
         return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+
+
+_WAV = {}
+
+
+def wav_info(path):
+    """(ok, duration_s, sample_rate) from the WAV HEADER only (RIFF/fmt/data, size > 0): cheap, cached by file stamp. A zero-byte, truncated-header or garbage file is (False, 0.0, 0)."""
+    try:
+        st = os.stat(path)
+        key = (path, st.st_mtime_ns, st.st_size)
+        hit = _WAV.get(path)
+        if hit and hit[0] == key:
+            return hit[1]
+        res = (False, 0.0, 0)
+        if st.st_size > 44:
+            try:
+                with wave.open(path, "rb") as w:
+                    sr, n = w.getframerate(), w.getnframes()
+                    if sr > 0 and n > 0 and w.getnchannels() >= 1:
+                        res = (True, n / sr, sr)
+            except (wave.Error, EOFError, OSError):
+                pass
+        if len(_WAV) > 4000:
+            _WAV.clear()
+        _WAV[path] = (key, res)
+        return res
+    except OSError:
+        return (False, 0.0, 0)
+

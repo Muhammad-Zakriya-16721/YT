@@ -6,6 +6,17 @@ from . import audio, estimate, store, textprep, voices
 from .session import split_paragraphs, whole_number
 
 UI_FILE = "script_ui.json"
+
+
+def _locked(fn):
+    """Every function that reads script_ui.json, changes it and writes it back runs under store.UI_LK, the same lock the Voice step takes (a lost update was reproduced without it)."""
+    import functools
+
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with store.UI_LK:
+            return fn(*a, **k)
+    return run
 MAX_CHARS = 4000                                    # one paragraph
 PEAKS = 96
 
@@ -159,6 +170,7 @@ def _audio_url(S, q, root):
 
 
 # ---------------------------------------------------------------- state
+@_locked
 def state(S, root):
     base = {"open": bool(S.dir), "channels": _channels(root), "voices": _voices(S)}
     if not S.dir:
@@ -254,6 +266,7 @@ def create(S, root, a):
     return {"ok": True, "toast": {"kind": "ok", "text": f"Created EP{n:02d} with {len(paras)} paragraphs."}}
 
 
+@_locked
 def edit(S, a):
     i = _check_i(S, a.get("i"))
     text = (a.get("text") or "").replace("\r\n", "\n").strip()
@@ -277,6 +290,7 @@ def edit(S, a):
     return {"ok": True}
 
 
+@_locked
 def undo(S, a):
     i = _check_i(S, a.get("i"))
     ui = _ui(S)
@@ -296,6 +310,7 @@ def undo(S, a):
     return {"ok": True, "text": old, "was": cur}
 
 
+@_locked
 def heard(S, a):
     i = _check_i(S, a.get("i"))
     mark = a.get("mark")
@@ -312,6 +327,7 @@ def heard(S, a):
     return {"ok": True}
 
 
+@_locked
 def select(S, a):
     i = _check_i(S, a.get("i"))
     ui = _ui(S)
@@ -323,6 +339,7 @@ def select(S, a):
 FILTERS = ("all", "no audio", "stale", "failed", "to hear", "heard")
 
 
+@_locked
 def set_filter(S, a):
     f = a.get("filter")
     if f not in FILTERS:
@@ -338,6 +355,7 @@ def _clear_after_redo(S, i):
     _save_ui(S, ui)
 
 
+@_locked
 def make(S, a):
     """Make audio for ONE paragraph: its audio switch is on, every other paragraph that has no audio yet is switched off until 'Generate all'."""
     i = _check_i(S, a.get("i"))
@@ -356,6 +374,7 @@ def make(S, a):
     return {"ok": True}
 
 
+@_locked
 def make_all(S, a):
     eng = S.engine
     if eng.state in ("running", "pausing"):
@@ -372,6 +391,7 @@ def script_json(S, a):
     return {"ok": True, "text": S.get_json("script")}
 
 
+@_locked
 def paste(S, a):
     """Apply pasted JSON for the script section. Same rules as before (the paragraph COUNT is fixed); changed paragraphs lose their audio, so remember they were stale."""
     before = [(q.get("audio_file"), q.get("duration"), q["text"]) for q in S.project["paragraphs"]]

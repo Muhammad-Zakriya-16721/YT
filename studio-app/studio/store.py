@@ -49,6 +49,9 @@ def safe_join(root, *parts):
     return path
 
 
+UI_LK = threading.RLock()                         # ONE lock for read-modify-write of script_ui.json (heard/stale/undo marks): the Voice step and the Script page APIs both take it (v3-05, MAIN decision Q9)
+
+
 def atomic_write_json(path, obj):
     d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)

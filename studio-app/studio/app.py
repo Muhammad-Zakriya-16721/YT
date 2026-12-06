@@ -7,7 +7,7 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
-from . import gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui
+from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui
 from .session import Session, split_paragraphs, whole_number
 
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
@@ -56,6 +56,7 @@ def build(root, S: Session, models=None):
         status = gr.Textbox(show_label=False, container=False, interactive=False, lines=1, max_lines=1, placeholder="status", elem_id="status-strip")
         home = home_ui.layout(S, root)
         script_step_ui.layout(S, root)                              # the Script step page (drawn into the frame's page layer for step 'script')
+        voice_ui.layout(S, root)                                    # the Voice step page (drawn into the frame's page layer for step 'voice')
         reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
         # Hidden triggers the shell's connection manager clicks when a job state changes. They replace the old always-on gr.Timer(1.0), which fired a Gradio event every
         # second forever and produced the repeated "Could not parse server response" toasts when the tunnel answered with an HTML error page.
@@ -291,5 +292,8 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
     kw.setdefault("ssr_mode", False)                                   # the Node SSR proxy sits in front of the gate otherwise
     kw["app_kwargs"] = {**(kw.get("app_kwargs") or {}), **gate.app_kwargs(*(login or (None, None)))}
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    from starlette.middleware import Middleware                                  # audio files: short private cache + Accept-Ranges on 206 (headers only)
+    kw["app_kwargs"]["middleware"] = list(kw["app_kwargs"].get("middleware") or []) + [Middleware(audio_serving.CacheHeaders)]
+
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo
