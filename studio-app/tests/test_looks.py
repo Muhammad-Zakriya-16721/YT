@@ -172,6 +172,13 @@ except ValueError as ex:
 sg = A.state(S, root)["sig"]; ok(A.act(S, root, {"op": "state", "sig": sg}) == {"ok": True, "same": True} and A.act(S, root, {"op": "state", "sig": "x"}).get("chosen"))
 # ---- compare
 r = A.act(S, root, {"op": "compare", "a": "__video__", "b": "blueprint" if os.path.exists(os.path.join(L.looks_dir(S.shared), "blueprint.json")) else nid, "tool": "image", "beat": 2}); ok(r["ok"] and len(r["sides"]) == 2 and r["sides"][0]["visible"] and P["image_ai"] not in json.dumps(r))
+# ---- storage: look.json is queued for Drive on every write, listed in the manifest, and travels in the per-video zip; saved looks are plain files in the shared folder
+from studio import storage, home_api
+sent = []; S._enq = lambda rel: sent.append(rel)
+L.choose(S, nid); L.note_copied(S, "image", "k"); L.txn(S, lambda d: d.__setitem__("banner_done", True)); ok(set(sent) == {"look.json"} and len(sent) == 3, sent)
+ok("look.json" in storage.list_files(S.dir) and "look.json" in storage.build_manifest(S.dir)["files"] if isinstance(storage.build_manifest(S.dir).get("files"), dict) else "look.json" in json.dumps(storage.build_manifest(S.dir)))
+import zipfile; zp = os.path.join(tempfile.mkdtemp(), "v.zip"); storage.export_zip(S.dir, zp); ok("look.json" in zipfile.ZipFile(zp).namelist())
+ok(home_api.video_info(S)["look"] == L.snapshot(S)["name"], "Video home panel shows the look name")
 # ---- disk full is a sentence
 ok(A.human(OSError(28, "No space left on device")).startswith("Not saved: the disk is full"))
 print(f"test_looks OK ({n[0]} checks)")
