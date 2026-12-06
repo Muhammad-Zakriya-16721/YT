@@ -124,7 +124,7 @@ with sync_playwright() as pw:
         check("R12: visible focus ring on the Copy button", "none" not in fr.split()[0] and fr.split()[1] not in ("0px",), fr)
     # ================================================================ quick fields, autosave, hostile input
     if want("quick"):
-        goto_look(pg)
+        ensure_look(); goto_look(pg)
         pg.locator("#lp-gr .vs-seg__opt[data-value=high]").click(); time.sleep(0.9)
         check("quick: grain High is saved at once to look.json (video only); the saved look is unchanged", vidlook()["look"]["grain"] == "high" and L.get_saved(S.shared, "marble-daylight")["grain"] == "none")
         check("QoL: per-video override listed ('1 change on this video only: grain'), Reset enabled", "grain" in tx(pg, "#lp-diff") and pg.locator("#lp-reset").is_enabled())
