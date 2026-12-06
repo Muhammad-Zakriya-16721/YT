@@ -1,4 +1,3 @@
-import os
 """Shared fixture for the Home / Video home / Preview browser tests (IA v3 session 3): a real app (Gradio + fake TTS) with videos in known step states.
 A Aqueducts (voiced only: Scenes open, later steps locked, 2 of 8 done), B Pantheon (voice, scenes, subtitles style, draft render: every built step done, 5 of 8), C Byzantine (one stale clip: Voice needs attention),
 D Short draft (script only), E Roman roads (voice only), F stale beat (Scenes needs attention), G locked-but-done flags (2 of 8, not 4), H very long title."""
