@@ -70,6 +70,15 @@ ok({"audio/takes/p01_t1.wav", "takes.json"} <= set(sy.q), "a recorded take and i
 V.act(S, root, {"op": "make", "i": 0, "redo": True}); S.engine.join(30)
 V.act(S, root, {"op": "peaks", "i": 0}); V.act(S, root, {"op": "use_take", "i": 0, "take": 1}); q = set(sy.q)
 ok({"project.json", "audio/p01.wav", "audio/takes/p01_t1.wav", "audio/takes/p01_t2.wav", "takes.json", "script_ui.json", "audio/peaks.json"} <= q, sorted(q))
+# --- a deleted take: gone from the file list / manifest, and a still-queued copy of it is skipped (never retried); Drive data itself is never deleted by the app
+root = tempfile.mkdtemp(); remote = tempfile.mkdtemp(); q = store.SyncQueue(root, remote, persist=False)
+S = Session(root, lambda proj, d: Engine(proj, d, TTS(), None, None, q)); S.new_video("History", 1, "Del test", ["One paragraph here."], None); V.ensure_hook(S)
+V.act(S, root, {"op": "make", "i": 0}); S.engine.join(30); V.act(S, root, {"op": "make", "i": 0, "redo": True}); S.engine.join(30); V.detail(S, root, 0)
+q.run_once(); ok(not q.failed and "audio/takes/p01_t1.wav" in storage.list_files(S.dir))
+V.act(S, root, {"op": "make", "i": 0, "redo": True}); S.engine.join(30); V.detail(S, root, 0); q.pending.append("audio/takes/p01_t2.wav") if "audio/takes/p01_t2.wav" not in q.pending else None
+r = V.act(S, root, {"op": "delete_take", "i": 0, "take": 2}); ok(r["ok"], r)
+ok("audio/takes/p01_t2.wav" not in storage.list_files(S.dir), "the manifest is built from the file list: a deleted take is gone from it")
+q.run_once(); ok("audio/takes/p01_t2.wav" not in q.pending and not q.failed, (q.pending, q.failed))
 # --- a full disk: the clip fails with a plain message about the disk, Retry works afterwards
 root, S = make_root(); V.ensure_hook(S); orig = audio.write_wav
 def full(path, samples, sr): raise OSError(28, "No space left on device")

@@ -55,8 +55,8 @@
    "default": false,
    "x-label": "Keep the same seed when remaking",
    "x-group": "Generation",
-   "x-help": "Off: every remake of a clip uses a new seed, so it is a different take. On: a remake keeps the seed, so the same words come out the same way as far as the model allows (the model does not promise identical audio).",
-   "description": "Off: every remake of a clip uses a new seed, so it is a different take. On: a remake keeps the seed, so the same words come out the same way as far as the model allows (the model does not promise identical audio).",
+   "x-help": "Off: every remake of a clip uses a new seed, so it is a different take. On: a remake keeps the seed, so the same words come out the same way as far as the model allows (the model does not promise identical audio). Changing it does not remake clips.",
+   "description": "Off: every remake of a clip uses a new seed, so it is a different take. On: a remake keeps the seed, so the same words come out the same way as far as the model allows (the model does not promise identical audio). Changing it does not remake clips.",
    "x-example": "On when you only want a fix after changing the text elsewhere"
   },
   "pause": {

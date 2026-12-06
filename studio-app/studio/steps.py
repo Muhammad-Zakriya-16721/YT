@@ -44,7 +44,7 @@ def derive(f):
         if f["audio_failed"]:
             missing["voice"].append({"text": f"{_plural(f['audio_failed'], 'clip')} failed", "step": "voice"})
         if ok == n and not f["audio_running"] and f["heard"] < n:          # hearing back is optional but warned (spec voice.md): an OPTIONAL note in the footer; never in `missing` (Home and Video home use missing for the step line and the hints)
-            optional["voice"].append({"text": f"{n - f['heard']} not heard yet (optional)", "step": "voice"})
+            optional["voice"].append({"text": f"{n - f['heard']} not heard yet", "step": "voice"})
     else:
         done["voice"] = False
         text["voice"] = "No clips yet"
@@ -106,7 +106,7 @@ def derive(f):
         elif started:
             tone, lead = "warn", "In progress"
         else:
-            tone, lead = "info", "Ready"          # never a green Done on an unstarted step
+            tone, lead = "info", ("Not started" if k == "voice" and not f["audio_ok"] else "Ready")          # never a green Done on an unstarted step; "Ready" next to "0 of 6 clips ready" read badly
         if nxt is None:
             nx = {"key": None, "label": "", "enabled": False, "reason": "This is the last step"}
         elif k == "script" and not f["exists"]:
@@ -162,7 +162,8 @@ def facts_disk(d, ui_file="script_ui.json"):
     ui = _read_json(os.path.join(d, ui_file))
     stale = ui.get("stale") or {}
     heard = ui.get("heard") or {}
-    ok = sum(1 for i, q in enumerate(paras) if q.get("audio_file") and os.path.exists(os.path.join(d, q["audio_file"])) and str(i) not in stale)
+    from . import audio as audio_mod
+    ok = sum(1 for i, q in enumerate(paras) if q.get("audio_file") and audio_mod.wav_info(os.path.join(d, q["audio_file"]))[0] and str(i) not in stale)
     secs = _read_json(os.path.join(d, "sections.json"))
     from .visual import beats as beats_mod
     nb = len(beats_mod.split_beats([q["text"] for q in paras], {})) if paras else 0
@@ -172,11 +173,11 @@ def facts_disk(d, ui_file="script_ui.json"):
             "beats": nb, "beats_ready": min(ready, nb), "style_applied": "subtitle_style" in secs, "rendered": _rendered(d), "approx": True}
 
 
-def voice_counts(paras, qs, stale, heard):
+def voice_counts(paras, qs, stale, heard, bad=()):
     """The ONE Voice count rule (rail, panel, footer, Video home, Home row): a paragraph is 'ready' when its clip exists, is finished and is not stale.
     paras = engine snapshot paragraphs, qs = project paragraphs, stale/heard = the app-only marks."""
-    ok = sum(1 for i, (p, q) in enumerate(zip(paras, qs)) if p["audio"] == "done" and q.get("audio_file") and str(i) not in stale)
-    return {"n": len(paras), "audio": ok, "heard": sum(1 for v in heard.values() if v == "ok"), "stale": len(stale), "failed": sum(1 for p in paras if p["audio"] == "failed")}
+    ok = sum(1 for i, (p, q) in enumerate(zip(paras, qs)) if p["audio"] == "done" and q.get("audio_file") and str(i) not in stale and i not in bad)
+    return {"n": len(paras), "audio": ok, "damaged": len(bad), "heard": sum(1 for v in heard.values() if v == "ok"), "stale": len(stale), "failed": sum(1 for p in paras if p["audio"] == "failed")}
 
 
 def facts_open(S):
@@ -189,7 +190,9 @@ def facts_open(S):
     snap = S.engine.snapshot()
     paras = snap["paragraphs"]
     qs = S.project["paragraphs"]
-    vc = voice_counts(paras, qs, stale, ui.get("heard") or {})
+    from . import audio as audio_mod
+    bad = {i for i, q in enumerate(qs) if q.get("audio_file") and not audio_mod.wav_info(os.path.join(S.dir, q["audio_file"]))[0]}          # a zero-byte / garbage wav is not a clip
+    vc = voice_counts(paras, qs, stale, ui.get("heard") or {}, bad)
     ok = vc["audio"]
     cards, err = MC.cards(S)
     ready = sum(1 for c in cards if c["state"] in (MC.READY, MC.WARN))

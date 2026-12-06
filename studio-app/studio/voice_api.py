@@ -85,7 +85,18 @@ def _file_url(S, rel):
         return None
 
 
-def _status(S, i, q, sp, ui):
+def _clip(S, q):
+    """(ok, real duration, sample rate) of the paragraph's clip from its WAV header; (False, 0, 0) when there is no readable file."""
+    rel = q.get("audio_file")
+    if not rel:
+        return (False, 0.0, 0)
+    try:
+        return audio.wav_info(store.safe_join(S.dir, rel))
+    except ValueError:
+        return (False, 0.0, 0)
+
+
+def _status(S, i, q, sp, ui, bad=False):
     a = sp["audio"]
     if a == "failed":
         return "failed"
@@ -93,6 +104,8 @@ def _status(S, i, q, sp, ui):
         return "generating"
     if q.get("audio_file") and a == "done":
         h = ui["heard"].get(str(i))
+        if bad:
+            return "damaged"
         if str(i) in ui["stale"]:
             return "stale"
         return "heard" if h == "ok" else ("redo" if h == "redo" else "to hear")
@@ -181,8 +194,20 @@ def state(S, root, a=None):
                         ui["stale"][str(i)] = {"dur": ts[-1].get("duration"), "at": time.strftime("%H:%M"), "why": "settings"}
                         changed = True
         paras = []
+        bad_set = set()
         for i, (q, sp) in enumerate(zip(qs, snap["paragraphs"])):
-            st = _status(S, i, q, sp, ui)
+            done_ = bool(q.get("audio_file") and sp["audio"] == "done")
+            cok, cdur, csr = _clip(S, q) if done_ else (False, 0.0, 0)
+            bad = done_ and not cok                                                  # a zero-byte / garbage wav is a 'damaged' clip, never 'ready'
+            if bad:
+                bad_set.add(i)
+            st = _status(S, i, q, sp, ui, bad)
+            note = ""
+            if done_ and cok:
+                if q.get("duration") and abs(q["duration"] - cdur) > 0.3:
+                    note = f"The file is {cdur:.1f} s long; the project said {q['duration']:.1f} s. The file wins."
+                if csr and csr < 16000:
+                    note = (note + " " if note else "") + f"Sample rate {csr / 1000:g} kHz is low for a voice clip."
             if st == "failed":
                 if str(i) not in errs:                                           # the engine error is global: attach it to the paragraph that failed
                     raw = snap["error"] or "unknown error"
@@ -191,14 +216,14 @@ def state(S, root, a=None):
             elif errs.pop(str(i), None) is not None:
                 changed = True
             paras.append({"i": i, "text": q["text"], "status": st, "words": SA._words(q["text"]), "chars": len(SA.textprep_clean(q["text"])), "est_s": round(exp[i], 1),
-                          "duration": round(q["duration"], 1) if q.get("duration") and sp["audio"] == "done" else None, "heard": ui["heard"].get(str(i)), "stale": ui["stale"].get(str(i)),
-                          "error": errs.get(str(i)) if st == "failed" else None, "can_undo": str(i) in ui["undo"], "gen": round(sp["gen"], 3), "seed": q.get("seed"), "has_audio": bool(q.get("audio_file") and sp["audio"] == "done"),
+                          "duration": round(cdur, 1) if (done_ and cok) else None, "note": note, "heard": ui["heard"].get(str(i)), "stale": ui["stale"].get(str(i)),
+                          "error": errs.get(str(i)) if st == "failed" else None, "can_undo": str(i) in ui["undo"], "gen": round(sp["gen"], 3), "seed": q.get("seed"), "has_audio": done_ and cok,
                           "chars_over": len(q["text"]) > SA.MAX_CHARS})
         if changed:
             SA._save_ui(S, ui)
         sel = min(max(int(ui.get("selected") or 0), 0), len(paras) - 1)
         filt = ui.get("filter") if ui.get("filter") in FILTERS else "all"
-    counts = steps.voice_counts(snap["paragraphs"], qs, ui["stale"], ui["heard"])
+    counts = steps.voice_counts(snap["paragraphs"], qs, ui["stale"], ui["heard"], bad_set)
     remaining = [p for p in paras if not p["has_audio"]]
     out = {**base, "video": {"title": S.project["title"], "channel": S.project["channel"], "number": S.project["number"], "voice": S.project.get("voice_id"), "path": os.path.basename(S.dir)},
            "paragraphs": paras, "selected": sel, "filter": filt,
@@ -232,7 +257,7 @@ def detail(S, root, i):
     tl = []
     for t in takes.listing(S.dir, i):
         tl.append({"id": t["id"], "seed": t.get("seed"), "duration": t.get("duration"), "made": t.get("made"), "current": t["id"] == cur, "usable": t.get("fp") == fp, "url": _file_url(S, t["file"])})
-    audio_url = _file_url(S, q["audio_file"]) if q.get("audio_file") and eng.st[i]["audio"] == "done" else None
+    audio_url = _file_url(S, q["audio_file"]) if q.get("audio_file") and eng.st[i]["audio"] == "done" and _clip(S, q)[0] else None
     old = None
     if not audio_url and tl:                                                          # no current clip (being remade, or made from older text): the newest take still plays
         old = {"take": tl[-1]["id"], "url": tl[-1]["url"], "duration": tl[-1]["duration"], "same_text": bool(tl[-1]["usable"]), "peaks": _peaks_for(S, i, q, rel=tl[-1]["url"]["rel"], key=f"old{i}") if tl[-1]["url"] else None}

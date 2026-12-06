@@ -36,7 +36,7 @@ def ok(c, msg=""):
 
 root, S = mk(["First paragraph here.", "Second one follows now.", "Third and last."])
 s = st(S, root)
-ok(s["open"] and s["counts"] == {"n": 3, "audio": 0, "heard": 0, "stale": 0, "failed": 0}, s["counts"])
+ok(s["open"] and s["counts"] == {"n": 3, "audio": 0, "heard": 0, "stale": 0, "damaged": 0, "failed": 0}, s["counts"])
 ok([p["status"] for p in s["paragraphs"]] == ["no audio"] * 3 and s["detail"]["i"] == 0 and s["detail"]["takes"] == [] and s["detail"]["audio"] is None)
 ok({v["id"] for v in s["voices"]} == {"narr", "other"} and s["warm"] == {"known": False}, s["warm"])
 ok(act(S, root, op="nonsense")["ok"] is False and act(S, root, op="make", i=9)["error"] == "paragraph 9 does not exist")
@@ -101,7 +101,7 @@ ok(act(S, root, op="voice", voice="nobody")["error"] == "That voice was not foun
 r = act(S, root, op="voice", voice="other"); ok(r["ok"] and r["stale"] == 3 and r["state"]["video"]["voice"] == "other" and r["state"]["counts"]["audio"] == 0 and all(p["status"] == "stale" for p in r["state"]["paragraphs"]), r)
 ok(all(p["stale"]["why"] == "voice" for p in r["state"]["paragraphs"]) and V.detail(S, root, 0)["old"] is not None)
 ok(act(S, root, op="voice", voice="other")["ok"])
-r = act(S, root, op="make_stale"); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "failed": 0}, s["counts"])
+r = act(S, root, op="make_stale"); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "damaged": 0, "failed": 0}, s["counts"])
 # a voice without a confirmed transcript is refused with the reason
 v = voices.save_voice(S.shared, "raw", os.path.join(S.shared, "c.wav"), prompt_text="", consent_note="mine")
 ok("confirmed transcript" in act(S, root, op="voice", voice="raw")["error"])
@@ -111,7 +111,7 @@ S.engine.set_setting("lock_seed", False); act(S, root, op="make", i=0, redo=True
 # --- a settings change (cfg is part of the clip fingerprint) throws the clips away: they show as stale (why: settings), the old take still plays, Remake stale remakes them
 S.engine.set_setting("cfg", 1.5); s = st(S, root)
 ok(all(p["status"] == "stale" and p["stale"]["why"] == "settings" for p in s["paragraphs"]) and s["counts"]["stale"] == 3 and s["counts"]["audio"] == 0 and V.detail(S, root, 0)["old"] is not None, [(p["status"], p["stale"]) for p in s["paragraphs"]])
-r = act(S, root, op="make_stale"); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "failed": 0}, s["counts"])
+r = act(S, root, op="make_stale"); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "damaged": 0, "failed": 0}, s["counts"])
 S.engine.set_setting("cfg", 2.0); act(S, root, op="make_stale"); wait(S); ok(st(S, root)["counts"]["audio"] == 3)
 # a stopped remake (same text, same settings) is NOT stale: the old take is still usable
 GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); act(S, root, op="make", i=0, redo=True); GATE["seen"].wait(10); S.engine.request_stop("now"); GATE["ev"].set(); wait(S); GATE["on"] = False
@@ -131,6 +131,14 @@ open(os.path.join(S.dir, "audio", "p03.wav"), "wb").close(); s = st(S, root); ok
 tk = V.detail(S, root, 0)["takes"][-1]; open(os.path.join(S.dir, tk["url"]["rel"]), "wb").write(b"RIFFgarbage")
 ok(act(S, root, op="use_take", i=0, take=tk["id"])["ok"] is False)
 audio.write_wav(os.path.join(S.dir, "audio", "p01.wav"), (0.1 * np.sin(np.linspace(0, 300, 8000 * 3))).astype(np.float32), 8000); ok(V.detail(S, root, 0)["peaks"] is not None)
+# damaged clips: zero-byte p03 (above) is 'damaged', not ready, not counted, blocks Next (steps agree); an 8 kHz clip uses its real length and says so
+s = st(S, root); p3 = s["paragraphs"][2]
+ok(p3["status"] == "damaged" and not p3["has_audio"] and p3["duration"] is None and s["counts"]["damaged"] == 1 and s["counts"]["audio"] == 2, (p3["status"], s["counts"]))
+f = steps.facts_open(S); ok(f["audio_ok"] == 2 and not steps.derive(f)["steps"][1]["done"], f["audio_ok"])
+audio.write_wav(os.path.join(S.dir, "audio", "p03.wav"), (0.1 * np.sin(np.linspace(0, 300, 8000 * 3))).astype(np.float32), 8000)
+p3 = st(S, root)["paragraphs"][2]; ok(p3["status"] != "damaged" and abs(p3["duration"] - 3.0) < 0.1 and "Sample rate 8 kHz" in p3["note"] and "The file wins" in p3["note"], p3)
+open(os.path.join(S.dir, "audio", "p03.wav"), "wb").write(b"RIFF" + b"\x00" * 80); ok(st(S, root)["paragraphs"][2]["status"] == "damaged")
+r = act(S, root, op="make", i=2, redo=True); wait(S); ok(st(S, root)["paragraphs"][2]["status"] == "to hear")
 # --- selection, filter persist; a paragraph over the limit is flagged, not crashed
 ok(act(S, root, op="select", i=2)["state"]["selected"] == 2 and act(S, root, op="filter", filter="stale")["state"]["filter"] == "stale" and act(S, root, op="filter", filter="x")["ok"] is False)
 S2 = Session(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner)); S2.open_video("History", 1, "Aqueducts"); s2 = V.state(S2, root); ok(s2["selected"] == 2 and s2["filter"] == "stale")
@@ -141,6 +149,20 @@ def hammer(i):
         act(S3, root3, op="heard", i=i, mark="ok"); V.state(S3, root3)
 th = [threading.Thread(target=hammer, args=(i,)) for i in range(8)]; [t.start() for t in th]; [t.join() for t in th]
 s3 = V.state(S3, root3); ok(s3["counts"]["heard"] == 8 and all(p["heard"] == "ok" for p in s3["paragraphs"]), s3["counts"]); json.load(open(os.path.join(S3.dir, "script_ui.json")))
+# --- lost update between the Script API (edit) and the Voice step (heard marks): both take store.UI_LK
+from studio import script_api as SAPI
+root6, S6 = mk(["Para %d is here." % i for i in range(8)]); act(S6, root6, op="make_all"); wait(S6)
+import random
+def edits(n):
+    for k in range(n): SAPI.act(S6, root6, {"op": "edit", "i": 0, "text": "Para zero edited %d." % (k + random.random())})
+def mark_once(i, d):
+    time.sleep(d); act(S6, root6, op="heard", i=i, mark="ok")
+lost = 0
+for rnd in range(10):
+    for i in range(1, 8): act(S6, root6, op="heard", i=i, mark=None)
+    th = [threading.Thread(target=edits, args=(25,))] + [threading.Thread(target=mark_once, args=(i, random.random() * 0.15)) for i in range(1, 8)]; [x.start() for x in th]; [x.join() for x in th]
+    s6 = V.state(S6, root6); lost += sum(1 for i in range(1, 8) if s6["paragraphs"][i]["heard"] != "ok")
+ok(lost == 0, f"{lost} heard marks lost to a concurrent edit in 10 rounds")
 # --- the < 1 s rule with 300 paragraphs (one project save, not one per paragraph) and a 10k-char paragraph
 big = ["Paragraph number %d of the long script." % i for i in range(300)]; big[7] = "word " * 2000
 root4, S4 = mk(big); GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear()

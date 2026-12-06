@@ -14,13 +14,13 @@ const fmt1 = s => { s = Math.max(0, s || 0); return Math.floor(s / 60) + ':' + S
 const base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
 const fileURL = a => a ? `${base()}/gradio_api/file=${a.path.split('/').map(encodeURIComponent).join('/')}?v=${a.v}` : '';
 const PAUSE = /\[\s*pause[^\]]*\]/gi;
-const GLYPH = {'no audio': ['neutral', 'unreviewed'], queued: ['neutral', 'minus'], generating: ['info', 'working'], 'to hear': ['clay', 'needs'], heard: ['ok', 'reviewed'], redo: ['warn', 'flagged'], stale: ['warn', 'stale'], failed: ['bad', 'blocked']};
-const WORD = {'no audio': 'no audio', queued: 'queued', generating: 'making', 'to hear': 'to hear', heard: 'heard', redo: 'redo', stale: 'stale', failed: 'failed'};
+const GLYPH = {'no audio': ['neutral', 'unreviewed'], queued: ['neutral', 'minus'], generating: ['info', 'working'], 'to hear': ['clay', 'needs'], heard: ['ok', 'reviewed'], redo: ['warn', 'flagged'], stale: ['warn', 'stale'], failed: ['bad', 'blocked'], damaged: ['bad', 'blocked']};
+const WORD = {'no audio': 'no audio', queued: 'queued', generating: 'making', 'to hear': 'to hear', heard: 'heard', redo: 'redo', stale: 'stale', failed: 'failed', damaged: 'damaged'};
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const NEEDS = 'Needs the server';
 const chip = (st, glyphOnly) => { const [tone, g] = GLYPH[st] || ['neutral', null]; const ic = g === 'working' ? '<span class="vs-working__eq vp-eq" aria-hidden="true"><i></i><i></i><i></i></span>' : g ? VS.icon(g, 13) : ''; const w = WORD[st] || st;
   return glyphOnly ? `<span class="vs-chip vp-chip-g" data-tone="${tone}" data-st="${st}" role="img" aria-label="${w}" title="${w}">${ic}</span>` : `<span class="vs-chip" data-tone="${tone}" data-st="${st}">${ic}${w}</span>`; };
-const info = (t, d) => VS.infoBtn(t, d);
+const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-offline-ok ');          // the docs are embedded in the page: (i) works with the server stopped
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 const toast = (kind, title, text) => Studio.toast && Studio.toast({kind, title, text: text || ''});
@@ -79,7 +79,7 @@ function html() {
         <button class="vs-btn vs-btn--secondary" id="vp-all" type="button" data-need-server><span id="vp-all-l">Make all that are left</span></button>
         <button class="vs-btn vs-btn--secondary" id="vp-stale" type="button" data-need-server>${VS.icon('retry', 14)}<span>Remake stale</span></button>
         <button class="vs-btn vs-btn--secondary" id="vp-listen" type="button" data-vs-offline-ok>${U().xi('listen', 14)}<span id="vp-listen-l">Listen through</span><kbd>L</kbd></button>
-        <button class="vs-btn vs-btn--ghost" id="vp-stop" type="button" data-need-server hidden><span id="vp-stop-l">Stop queue</span></button>
+        <button class="vs-btn vs-btn--ghost" id="vp-stop" type="button" data-need-server><span id="vp-stop-l">Stop queue</span></button>
         ${info('Make clip makes this paragraph (again, if it has one: the old clip stays as a take). Make all that are left and Remake stale queue many clips; Stop queue finishes the clip in progress and stops. Listen through plays the clips in order and stops at a paragraph that needs attention.', 'voice-actions')}
       </div>
       <div class="vp-ltline" id="vp-ltline" role="status" hidden></div>
@@ -120,7 +120,7 @@ function need(btn, ok, why) { if (!btn) return; btn.disabled = !ok; if (!ok && w
 
 // ------------------------------------------------------------------ rail
 const FILTERS = [['all', 'All'], ['no audio', 'No audio'], ['stale', 'Stale'], ['to hear', 'To hear']];
-const inFilter = (p, f) => f === 'all' || (f === 'no audio' ? ['no audio', 'queued', 'generating', 'failed'].includes(p.status) : f === 'stale' ? p.status === 'stale' : p.status === 'to hear');
+const inFilter = (p, f) => f === 'all' || (f === 'no audio' ? ['no audio', 'queued', 'generating', 'failed', 'damaged'].includes(p.status) : f === 'stale' ? p.status === 'stale' : p.status === 'to hear');
 function drawFilters() {
   const box = $('#vp-f'); if (!box) return;
   const counts = Object.fromEntries(FILTERS.map(([k]) => [k, S.paragraphs.filter(p => inFilter(p, k)).length]));
@@ -180,7 +180,9 @@ function drawWave() {
   const d = S.detail && S.detail.i === sel ? S.detail : null, p = para(sel), box = $('#vp-wave'), inn = $('#vp-wavein'), e = $('#vp-wave-e');
   const peaks = d && d.audio ? d.peaks : (d && d.old ? d.old.peaks : null); const have = !!(d && (d.audio || d.old));
   const key = peaks ? 'p' + peaks.length + ':' + peaks.slice(0, 8).join(',') : have ? 'flat' : 'none';
-  if (inn.dataset.k !== key) { inn.dataset.k = key; inn.innerHTML = ''; wave = null; if (peaks) wave = VS.motion.wave(inn, peaks); else if (have) wave = VS.motion.wave(inn, Array.from({length: 96}, (_, i) => 0.25 + 0.2 * Math.abs(Math.sin(i / 5)))); }
+  const nb = Math.max(48, Math.min(260, Math.floor((box.clientWidth || 480) / 6)));                  // as many bars as fit (6 px each), so the wave fills the card at 1920 too
+  const fitp = a => { if (!a) return null; if (a.length === nb) return a; return Array.from({length: nb}, (_, i) => { const s0 = Math.floor(i * a.length / nb), s1 = Math.max(s0 + 1, Math.floor((i + 1) * a.length / nb)); let m = 0; for (let k = s0; k < s1 && k < a.length; k++) m = Math.max(m, a[k]); return m; }); };
+  if (inn.dataset.k !== key + '|' + nb) { inn.dataset.k = key + '|' + nb; inn.innerHTML = ''; wave = null; if (peaks) wave = VS.motion.wave(inn, fitp(peaks)); else if (have) wave = VS.motion.wave(inn, Array.from({length: nb}, (_, i) => 0.25 + 0.2 * Math.abs(Math.sin(i / 5)))); }
   box.classList.toggle('is-empty', !have); box.classList.toggle('is-old', !!(d && !d.audio && d.old)); box.setAttribute('aria-disabled', String(!have));
   e.textContent = p && p.status === 'generating' ? 'Making this clip…' : p && p.status === 'failed' ? 'No audio: it failed' : 'No audio yet · Make clip';
   const off = !have; $('#vp-play').disabled = off; if (off) { $('#vp-play').setAttribute('data-vs-tip', 'Make this clip first'); $('#vp-play').setAttribute('aria-describedby', 'vp-why'); } else { dropTip($('#vp-play')); $('#vp-play').removeAttribute('aria-describedby'); }
@@ -198,7 +200,7 @@ function runningNow() { return S && (S.engine.state === 'running' || S.engine.st
 function elapsedOf(i) { const j = S.queue.rows.find(r => r.pi === i && r.state === 'running'); return j ? j.elapsed : 0; }
 function drawPlayerNote() {
   const p = para(sel), d = S.detail && S.detail.i === sel ? S.detail : null, n = $('#vp-pnote'); n.dataset.err = '';
-  const key = p.status + (d && d.old ? 'o' : '') + (online() ? '' : 'x') + (S.warm && S.warm.loading ? 'w' : '') + vname(S.video.voice);
+  const key = p.status + '|' + (p.duration || '') + '|' + (p.note || '') + (d && d.old ? 'o' : '') + (online() ? '' : 'x') + (S.warm && S.warm.loading ? 'w' : '') + vname(S.video.voice);
   if (p.status === 'generating') {
     if (n.dataset.k !== key) { n.dataset.k = key; const warm = S.warm && S.warm.loading; n.innerHTML = `<span class="vs-working" role="status"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="vp-verb">${online() ? (warm ? 'Loading the voice model' : 'Remaking with ' + esc(vname(S.video.voice))) : 'Status unknown while offline'}</span><span class="vp-clock vs-num" id="vp-clock">0:00</span></span><span class="vp-pl__r">${online() ? (d && d.old ? 'Old take plays until the new one is ready' : (warm ? 'The first clip loads the voice' : '')) : 'No countdown while the server cannot be reached'}</span>`; if (!online()) $('.vs-working', n).classList.add('is-off'); }
     drawClock();
@@ -206,19 +208,21 @@ function drawPlayerNote() {
     n.dataset.k = key;
     if (p.status === 'failed') n.innerHTML = `<span class="vp-bad">${VS.icon('blocked', 14)}No audio: it failed.</span>`;
     else if (p.status === 'stale') n.textContent = d && d.old ? (p.stale && p.stale.why === 'voice' ? 'The old take plays: it was made with the old voice.' : p.stale && p.stale.why === 'settings' ? 'The old take plays: it was made from other text or voice settings.' : 'The old take plays: it was made from the older text.') : 'Made from the older text.';
-    else if (p.has_audio) n.textContent = `Clip ${fmt1(p.duration)} from the current text.`;
+    else if (p.status === 'damaged') n.innerHTML = `<span class="vp-bad">${VS.icon('blocked', 14)}This clip's file is damaged: it cannot be read.</span>`;
+    else if (p.has_audio) n.textContent = `Clip ${fmt1(p.duration)} from the current text.` + (p.note ? ' ' + p.note : '');
     else n.textContent = 'No audio yet for this paragraph.';
   }
 }
 function drawClock() { const c = $('#vp-clock'); if (!c) return; c.textContent = online() ? fmt1(elapsedOf(sel) + (Date.now() - (S._at || Date.now())) / 1000) : 'unknown'; }
 function drawBanner() {
-  const p = para(sel), slot = $('#vp-banner'), want = p.status === 'stale' ? 'stale' : p.status === 'failed' ? 'failed' : p.status === 'redo' ? 'redo' : '';
+  const p = para(sel), slot = $('#vp-banner'), want = p.status === 'stale' ? 'stale' : p.status === 'failed' ? 'failed' : p.status === 'damaged' ? 'damaged' : p.status === 'redo' ? 'redo' : '';
   const ekey = want === 'failed' && p.error ? p.error.raw : '', cur = slot.firstElementChild;
   if (cur && cur.dataset.k === want && (cur.dataset.e || '') === ekey && (cur.dataset.w || '') === (p.stale && p.stale.why || '')) return;
   if (cur) cur.remove();
   if (!want) return;
   const b = document.createElement('div'); b.dataset.k = want; b.dataset.e = ekey; b.dataset.w = p.stale && p.stale.why || ''; b.className = 'vp-banner'; b.setAttribute('role', want === 'failed' ? 'alert' : 'status');
   if (want === 'stale') b.innerHTML = `${VS.icon('stale', 16)}<span class="vp-banner__t">${p.stale && p.stale.why === 'voice' ? 'This clip was made with the old voice.' : p.stale && p.stale.why === 'settings' ? 'The text or the voice settings changed after this clip was made.' : 'The text changed after this clip was made.'} Make it again before you continue.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Remake</button>${p.can_undo ? '<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-need-server data-a="undo">Undo edit</button>' : ''}`;
+  else if (want === 'damaged') b.innerHTML = `${VS.icon('blocked', 16)}<span class="vp-banner__t"><strong>Damaged clip</strong> The file of this clip cannot be read, so it does not count as made. Make it again.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Make again</button>`;
   else if (want === 'redo') b.innerHTML = `${VS.icon('flagged', 16)}<span class="vp-banner__t">You marked this clip: redo. Listen-through stops here until you make it again.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Remake</button>`;
   else b.innerHTML = `${VS.icon('blocked', 16)}<div class="vp-banner__t"><strong>Audio failed</strong> ${esc(p.error ? p.error.msg : 'The voice model stopped with an error.')}<details class="vp-det"><summary>Details</summary><code>${esc(p.error ? p.error.raw : '')}</code></details></div><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-need-server data-a="remake">Retry</button>`;
   slot.appendChild(b); anim(b, [{opacity: 0, transform: 'translateY(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 260});
@@ -229,13 +233,13 @@ function drawActs() {
   const p = para(sel), run = runningNow(), off = !online(), making = p.status === 'generating', eng = S.engine;
   const stale = S.paragraphs.filter(x => x.status === 'stale').length, rest = S.paragraphs.filter(x => !x.has_audio).length;
   const mk = $('#vp-make'); mk.classList.toggle('is-making', making);
-  const verb = p.has_audio || p.status === 'stale' ? 'Remake clip' : 'Make clip'; if (!making) $('#vp-make-l').textContent = verb; else $('#vp-make-l').textContent = 'Making…';
+  const verb = p.status === 'damaged' ? 'Make again' : p.has_audio || p.status === 'stale' ? 'Remake clip' : 'Make clip'; if (!making) $('#vp-make-l').textContent = verb; else $('#vp-make-l').textContent = 'Making…';
   const whyMake = off ? NEEDS : run && !making ? 'A clip is being made. Wait for it or press Stop queue.' : making ? 'This clip is being made.' : '';
   need(mk, !whyMake, whyMake); mk.setAttribute('aria-busy', String(making));
-  const all = $('#vp-all'); $('#vp-all-l').textContent = rest ? `Make all that are left (${rest})` : 'Every paragraph has audio'; need(all, !off && !run && rest > 0, off ? NEEDS : run ? 'Clips are being made.' : 'Every paragraph already has audio.');
+  const all = $('#vp-all'); $('#vp-all-l').textContent = `Make all that are left (${rest})`; need(all, !off && !run && rest > 0, off ? NEEDS : run ? 'Clips are being made.' : 'Every paragraph already has audio.');
   const st = $('#vp-stale'); need(st, !off && !run && stale > 0, off ? NEEDS : run ? 'Clips are being made.' : 'No clip is stale.'); $('span', st).textContent = stale ? `Remake stale (${stale})` : 'Remake stale';
   const ls = $('#vp-listen'); const nAud = S.paragraphs.filter(x => x.has_audio).length; need(ls, nAud > 0, 'Make at least one clip first.'); $('#vp-listen-l').textContent = lt && lt.on ? 'Stop listening' : 'Listen through';
-  const sp = $('#vp-stop'); sp.hidden = !run; if (run) { $('#vp-stop-l').textContent = eng.stopping ? 'Stop now' : 'Stop queue'; need(sp, !off, NEEDS); }
+  const sp = $('#vp-stop'); sp.hidden = false; $('#vp-stop-l').textContent = run && eng.stopping ? 'Stop now' : 'Stop queue'; need(sp, run && !off, off ? NEEDS : 'Nothing is being made.');
   const heard = $('#vp-heard'); $$('.vs-seg__opt', heard).forEach(b => { b.disabled = !p.has_audio && b.dataset.value !== ''; if (b.disabled) { b.setAttribute('data-vs-tip', 'Make the clip first, then mark it.'); } else dropTip(b); b.classList.toggle('is-dis', b.disabled); });
   drawCombo();
   syncNeeds();
@@ -354,6 +358,7 @@ function apply(st, keepLT) {
   if (!st.open) { const sk = $('#vp-skel'); if (sk) sk.hidden = true; return; }
   if (first || prev && prev.video && prev.video.path !== st.video.path) { sel = st.selected; filter = st.filter || 'all'; selShown = -1; }
   $('#vp-skel').hidden = true; $('#vp-body').hidden = false; R.root.removeAttribute('data-loading');
+  if (prev && prev.settings && st.settings && !window.__vpSoftSeen && (prev.settings.steps !== st.settings.steps || prev.settings.lock_seed !== st.settings.lock_seed)) { window.__vpSoftSeen = 1; toast('info', 'Voice setting changed', 'Quality passes and "keep the same seed" do not remake clips. Press Remake clip on a paragraph to hear the difference.'); }
   if (prev && st.paragraphs) st.paragraphs.forEach(p => { const was = prevStatus[p.i]; if (was && was !== p.status) onTransition(p, was); prevStatus[p.i] = p.status; }); else st.paragraphs.forEach(p => { prevStatus[p.i] = p.status; });
   if (sel >= st.paragraphs.length) sel = st.paragraphs.length - 1;
   drawRail(); drawVoice(); showPara(first); drawSide(); drawRun(); loadedOnce = true; 
@@ -393,7 +398,7 @@ function ltNext() {
 }
 function drawLT() {
   const l = $('#vp-ltline'); if (!l) return; if (!lt) { l.hidden = true; return; } l.hidden = false;
-  if (lt.on) { const rest = S.paragraphs.slice(sel + 1).reduce((a, p) => a + (p.has_audio ? p.duration || 0 : 0), 0) + Math.max(0, ((isFinite(au.duration) ? au.duration : para(sel).duration || 0) - au.currentTime)); l.dataset.k = 'on'; l.innerHTML = `${U().xi('listen', 14)}<span>Listening · paragraph ${sel + 1} of ${S.paragraphs.length} · ${fmt(rest / speed())} left at ${speed()}×</span><span class="vp-ltline__k"><kbd>H</kbd> heard <kbd>R</kbd> redo <kbd>L</kbd> stop</span>`; }
+  if (lt.on) { let tail = 0; for (const p of S.paragraphs.slice(sel + 1)) { if (ltReason(p)) break; tail += p.duration || 0; } const rest = tail + Math.max(0, ((isFinite(au.duration) ? au.duration : para(sel).duration || 0) - au.currentTime)); l.dataset.k = 'on'; l.innerHTML = `${U().xi('listen', 14)}<span>Listening · paragraph ${sel + 1} of ${S.paragraphs.length} · ${fmt(rest / speed())} left at ${speed()}×</span><span class="vp-ltline__k"><kbd>H</kbd> heard <kbd>R</kbd> redo <kbd>L</kbd> stop</span>`; }
   else { l.dataset.k = 'off'; l.innerHTML = `${VS.icon(lt.done ? 'check' : 'info', 14)}<span>${esc(lt.msg || '')}</span><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="vp-ltx" data-vs-offline-ok>Dismiss</button>`; $('#vp-ltx').onclick = () => { lt = null; drawLT(); }; }
 }
 
@@ -409,7 +414,7 @@ function openDrawer() {
       <div class="vp-recbox"><div class="vp-meter" id="vp-meter" aria-hidden="true"></div><div class="vp-recrow"><button class="vs-btn vs-btn--secondary" id="vp-rbtn" type="button" data-vs-offline-ok>${U().xi('mic', 14)}<span>Start recording</span></button><span class="vp-rtime vs-num" id="vp-rtime">0:00</span><span class="vp-rlevel" id="vp-rlevel">Mic level: not started</span></div>
         <div class="vs-progress" aria-hidden="true"><i class="vs-progress__fill" id="vp-rfill" style="--p:0"></i></div><div class="vp-raim"><span>0:00</span><span>aim for 5 to 30 s</span></div>
         <label class="vs-sr" for="vp-words">Words you will read</label><textarea id="vp-words" class="vp-words" rows="6">${esc(DR.text)}</textarea><p class="vp-note">You may read anything you like: edit the words so they match exactly what you say.</p><p class="vp-merr" id="vp-merr" role="alert" hidden></p></div></div>
-    <div id="vp-imp" class="vp-dsec" hidden><div class="vs-cap">1 · Import a clip</div><label class="vp-drop" id="vp-drop"><input type="file" id="vp-file" accept="audio/wav,.wav" class="vs-sr"><span>Pick a WAV file, or drop it here</span><small>A clean 5 to 30 second clip. Other formats: convert to WAV first.</small></label><p class="vp-merr" id="vp-ierr" role="alert" hidden></p>
+    <div id="vp-imp" class="vp-dsec" hidden><div class="vs-cap">1 · Import a clip</div><label class="vp-drop" id="vp-drop"><input type="file" id="vp-file" accept="audio/wav,.wav" class="vs-sr"><span>Pick a WAV file, or drop it here</span><small>Works: WAV files, a clean clip of 5 to 30 seconds. Does not work yet: MP3, FLAC, M4A and other formats (convert them to WAV first).</small></label><p class="vp-merr" id="vp-ierr" role="alert" hidden></p>
       <label class="vs-sr" for="vp-iwords">Words in the clip</label><textarea id="vp-iwords" class="vp-words" rows="4" placeholder="Type the exact words spoken in the clip"></textarea></div>
     <div class="vp-dsec"><div class="vs-cap">2 · Checks${info('The same checks the voice library uses: length, clipping, level and background noise. They guide you; a clip with a warning can still be saved.', 'voice-checks')}</div><div class="vp-checks" id="vp-checks"><p class="vp-note">Checked when you stop recording or pick a file.</p></div><audio id="vp-prev" controls hidden></audio></div>
     <div class="vp-dsec"><div class="vs-cap">3 · Name and rights</div><label class="vp-fld"><span>Voice name</span><input id="vp-vname" type="text" autocomplete="off" maxlength="60" placeholder="Narrator v3 (study)"></label>
@@ -420,7 +425,7 @@ function openDrawer() {
   const file = $('#vp-file', d), drop = $('#vp-drop', d); file.onchange = () => file.files[0] && importFile(file.files[0]); drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over'); drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) importFile(e.dataTransfer.files[0]); };
   $('#vp-words', d).oninput = e => { DR.text = e.target.value; }; $('#vp-save', d).onclick = () => saveVoice(false); $('#vp-saveuse', d).onclick = () => saveVoice(true);
   DR.key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDrawer(); } else if (e.key === 'Tab') { const f = $$('button,input,textarea,[tabindex="0"]', d).filter(x => !x.disabled && !x.closest('[hidden]') && x.offsetParent); if (!f.length) return; const a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } };
-  document.addEventListener('keydown', DR.key, true); DR.data = null; setTimeout(() => $('#vp-rbtn', d).focus(), 60); syncNeeds();
+  document.addEventListener('keydown', DR.key, true); DR.data = null; DR.path = null; setTimeout(() => $('#vp-rbtn', d).focus(), 60); syncNeeds(); saveState();
 }
 function drawerErr(id, t) { const e = $('#' + id, DR.el); if (!e) return; e.hidden = !t; e.textContent = t || ''; }
 function closeDrawer() { if (!DR.open) return; stopRec(true); const d = DR.el, prev = DR.prev; DR.open = false; document.removeEventListener('keydown', DR.key, true); const fin = () => { d.remove(); if (prev && prev.focus && prev.isConnected) prev.focus(); }; if (reduced() || !d.animate) fin(); else { $('.vp-dr', d).animate([{transform: 'none', opacity: 1}, {transform: 'translateX(24px)', opacity: 0}], {duration: 180, easing: 'cubic-bezier(.4,0,1,1)'}).onfinish = fin; } }
@@ -428,7 +433,7 @@ function closeDrawer() { if (!DR.open) return; stopRec(true); const d = DR.el, p
 const REC = {on: false};
 async function toggleRecord() { if (REC.on) { stopRec(false); return; } await startRec(); }
 async function startRec() {
-  drawerErr('vp-merr', ''); drawerErr('vp-serr', ''); const btn = $('#vp-rbtn', DR.el);
+  drawerErr('vp-merr', ''); drawerErr('vp-serr', ''); resetClip(); const btn = $('#vp-rbtn', DR.el);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micFail('This browser or page cannot use the microphone here.'); return; }
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); } catch (e) { micFail(e && e.name === 'NotAllowedError' ? 'The microphone is blocked for this page.' : e && e.name === 'NotFoundError' ? 'No microphone was found.' : 'The microphone could not be opened.'); return; }
   const A = window.AudioContext || window.webkitAudioContext, ctx = new A(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 512; const proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain(); mute.gain.value = 0;
@@ -445,16 +450,22 @@ function stopRec(discard) {
   if (discard || !DR.open) return; const btn = $('#vp-rbtn', DR.el); btn.querySelector('span').textContent = 'Record again'; btn.classList.remove('is-rec'); $('#vp-meter', DR.el).dataset.on = '';
   const blob = wavBlob(REC.chunks, REC.sr); DR.data = {blob, name: 'recording.wav', source: 'rec'}; checkClip();
 }
+function resetClip() {
+  DR.data = null; DR.path = null; DR.checked = null; const box = $('#vp-checks', DR.el); if (box) box.innerHTML = '<p class="vp-note">Checked when you stop recording or pick a file.</p>';
+  const pv = $('#vp-prev', DR.el); if (pv) { pv.pause(); if (pv.src && pv.src.startsWith('blob:')) URL.revokeObjectURL(pv.src); pv.removeAttribute('src'); pv.hidden = true; } saveState();
+}
+function saveState() { const ok = !!(DR.open && DR.path); ['vp-save', 'vp-saveuse'].forEach(id => { const b = $('#' + id, DR.el); if (!b) return; if (!ok) { b.disabled = true; b.setAttribute('data-vs-tip', 'Record or pick a valid clip first'); b.setAttribute('aria-describedby', 'vp-why'); } else if (online()) { b.disabled = false; dropTip(b); b.removeAttribute('aria-describedby'); } }); }
 async function importFile(f) {
+  resetClip();
   drawerErr('vp-ierr', ''); if (!/\.wav$/i.test(f.name) && f.type !== 'audio/wav' && f.type !== 'audio/x-wav') { drawerErr('vp-ierr', 'Only WAV files can be checked. Convert the clip to WAV first.'); return; } if (f.size > 60 * 1048576) { drawerErr('vp-ierr', 'That file is larger than 60 MB. Use a shorter clip.'); return; } if (f.size === 0) { drawerErr('vp-ierr', 'That file is empty.'); return; }
   DR.data = {blob: f, name: f.name, source: 'imp'}; checkClip();
 }
 async function checkClip() {
-  const box = $('#vp-checks', DR.el); box.innerHTML = `<div class="vp-chk" data-st="run"><span class="vs-working"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Checking the clip</span></span></div>`; DR.path = null;
-  try { const fd = new FormData(); fd.append('files', DR.data.blob, DR.data.name); const r = await fetch(base() + '/gradio_api/upload', {method: 'POST', body: fd}); if (!r.ok) throw new Error(r.status === 413 ? 'The server refused the file as too large.' : `Upload failed (${r.status}).`); DR.path = (await r.json())[0]; } catch (e) { box.innerHTML = `<p class="vp-merr">${esc(e.message || 'The clip could not be sent.')} Try again.</p>`; return; }
-  const r = await call({op: 'check_clip', path: DR.path}); if (r.ok === false) { box.innerHTML = `<p class="vp-merr">${esc(r.error)}</p>`; DR.path = null; return; }
+  const box = $('#vp-checks', DR.el); DR.path = null; saveState(); box.innerHTML = `<div class="vp-chk" data-st="run"><span class="vs-working"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Checking the clip</span></span></div>`; DR.path = null;
+  try { const fd = new FormData(); fd.append('files', DR.data.blob, DR.data.name); const r = await fetch(base() + '/gradio_api/upload', {method: 'POST', body: fd}); if (!r.ok) throw new Error(r.status === 413 ? 'The server refused the file as too large.' : `Upload failed (${r.status}).`); DR.path = (await r.json())[0]; } catch (e) { box.innerHTML = `<p class="vp-merr">${esc(e.message || 'The clip could not be sent.')} Try again.</p>`; DR.data = null; DR.path = null; saveState(); return; }
+  const r = await call({op: 'check_clip', path: DR.path}); if (r.ok === false) { box.innerHTML = `<p class="vp-merr">${esc(r.error)}</p>`; DR.data = null; DR.path = null; saveState(); return; }
   box.innerHTML = r.rows.map(x => `<div class="vp-chk" data-ok="${x.ok ? 1 : 0}"><span class="vp-chk__g" aria-hidden="true">${x.ok ? VS.icon('check', 13) : VS.icon('flagged', 13)}</span><b>${esc(x.label)}</b><span class="vp-chk__n">${esc(x.note)}</span></div>`).join('');
-  const pv = $('#vp-prev', DR.el); pv.hidden = false; pv.src = URL.createObjectURL(DR.data.blob); DR.checked = r;
+  const pv = $('#vp-prev', DR.el); pv.hidden = false; pv.src = URL.createObjectURL(DR.data.blob); DR.checked = r; saveState();
 }
 async function saveVoice(use) {
   drawerErr('vp-serr', ''); const name = $('#vp-vname', DR.el).value.trim(), own = $('#vp-own', DR.el).checked; const words = DR.data && DR.data.source === 'imp' ? $('#vp-iwords', DR.el).value.trim() : $('#vp-words', DR.el).value.trim();
@@ -501,6 +512,7 @@ function wire(layer) {
   $('#vp-closed-go').onclick = () => Studio.go('video', 'script'); $('#vp-newvoice').onclick = openDrawer; $('#vp-openlib').onclick = () => Studio.go('voices'); $('#vp-adv').onclick = () => Studio.openInspector && Studio.openInspector('voice', {}, {});
   const why = document.createElement('span'); why.id = 'vp-why'; why.className = 'vs-sr'; why.textContent = 'This control is unavailable right now. Its tooltip says why.'; R.root.appendChild(why);
   mountCombo(); mountHelpKeys(); const lv = () => { if (!alive() || (Studio.view && Studio.view().step !== 'voice')) { unmountCombo(); unmountHelpKeys(); document.querySelectorAll('[data-vp-list],.vp-drawer,.vp-confirm').forEach(e => e.remove()); if (DR.open) { DR.open = false; document.removeEventListener('keydown', DR.key, true); } Studio.title && Studio.title(''); document.removeEventListener('studio:view', lv); au.pause(); auT.pause(); stopRec(true); Studio.busyLocal = false; } }; document.addEventListener('studio:view', lv);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (alive() && S && S.open) drawWave(); }); ro.observe($('#vp-wave')); }
   VS.init(R.root); load();
 }
 async function load() { const r = await call({op: 'state'}); if (!alive()) return; if (r.ok === false || !r.state) { const sk = $('#vp-skel'); sk.hidden = false; sk.innerHTML = `<p class="vp-note">${esc(r.error || 'The voice step could not be loaded.')} <button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" id="vp-retry" data-vs-offline-ok>Try again</button></p>`; $('#vp-retry').onclick = () => { sk.innerHTML = ''; load(); }; return; } apply(r.state); }

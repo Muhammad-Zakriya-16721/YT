@@ -2,6 +2,7 @@
 listen-through (stop at flagged, remaining time, speed), keyboard map, edit text, voice change warning, the new-voice drawer (fake microphone, blocked microphone, import), audio serving (Range, big file seek),
 hostile cases (double click, voice change mid-queue, text deleted to empty, 10k characters, corrupt/zero-byte wav, two tabs, reload mid-generation).
 Run: /tmp/gv/bin/python tests/playwright_voice.py [OUTDIR] [only-substring]   (suites run ONE AFTER ANOTHER: it uses fixed port 7910)"""
+import re as _re
 import sys, os, json, tempfile, time, threading, shutil, struct, wave; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from studio import app as A, voices, audio, script_api, voice_api, takes, store
@@ -70,7 +71,7 @@ with sync_playwright() as pw:
         check("R9: every status chip has a word and a glyph", all(w and g >= 1 for w, g in chips), str(chips))
         words = [c[0] for c in chips]; check("layout: states shown (8 heard, 3 to hear, 1 stale)", words.count("heard") == 8 and words.count("to hear") == 3 and words.count("stale") == 1, str(words))
         check("layout: eyebrow names the paragraph and its measured length", "paragraph 7 of 12" in tx(pg, "#vp-eye").lower() and ":" in tx(pg, "#vp-eye"), tx(pg, "#vp-eye"))
-        check("layout: text shown, wave drawn from peaks, time label, speed 1×", "Aqueducts were paid for" in tx(pg, "#vp-text") and pg.locator("#vp-wavein i").count() == 96 and "/" in tx(pg, "#vp-time") and tx(pg, "#vp-speed") == "1×")
+        check("layout: text shown, wave drawn from peaks, time label, speed 1×", "Aqueducts were paid for" in tx(pg, "#vp-text") and pg.locator("#vp-wavein i").count() >= 48 and "/" in tx(pg, "#vp-time") and tx(pg, "#vp-speed") == "1×")
         # counts agree everywhere
         c = pg.evaluate("""() => { const st = Studio.state(); const v = st.steps.steps.find(s => s.key === 'voice'); return {frame: v.count, done: st.steps.done_n, rail: document.querySelector('#vp-rn').innerText, panel: document.querySelector('#vp-pt').innerText, foot: document.querySelector('#ft-1').innerText, row: document.querySelector('#s-voice').innerText}; }""")
         check("acceptance 1: counts (n of N) are identical in rail, panel, footer and step row", c["frame"] == "11/12" and c["rail"] == "11 of 12" and c["panel"].startswith("11 of 12") and "11 of 12" in c["foot"] and "11/12" in c["row"], str(c))
@@ -133,9 +134,9 @@ with sync_playwright() as pw:
         GATE["ev"].set(); GATE["on"] = False; ok_ = waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.8)
         d = voice_api.state(S, root)
         check("make: finished -> chip 'to hear', a second take appears (current), counts 12 of 12", ok_ and "to hear" in tx(pg, "#vp-i4 .vs-chip") and pg.locator(".vp-take").count() == 2 and pg.locator(".vp-take[data-cur='1']").count() == 1 and tx(pg, "#vp-rn") == "12 of 12" and d["counts"]["audio"] == 12, str(d["counts"]))
-        check("make: tab title cleared/Audio ready, Next unlocks", "Making" not in pg.title() and not pg.locator("#ft-next").is_disabled(), pg.title())
+        okt = waitf(pg, "!document.title.includes('Making') && !document.querySelector('#ft-next').disabled", 8000); check("make: tab title cleared/Audio ready, Next unlocks", okt, pg.title())
         check("make: no tooltip is left on screen after the button became enabled (stuck-tooltip regression)", pg.locator(".vs-tip[data-open]:visible").count() == 0)
-        check("footer: 'Done' with the optional warning '4 not heard yet (optional)' (never blocks Next)", "Done" in tx(pg, "#ft-1") and "not heard yet (optional)" in tx(pg, "#ft-2") and not pg.locator("#ft-next").is_disabled(), tx(pg, "#ft-1") + " | " + tx(pg, "#ft-2"))
+        f2 = tx(pg, "#ft-2"); check("footer: Done state reads 'Optional n not heard yet. Next Continue to Look.' (clean sentences, never blocks Next)", "Done" in tx(pg, "#ft-1") and _re.fullmatch(r"Optional\s+\d+ not heard yet\.\s+Next\s+Continue to Look\.", f2.replace("\n", " ")) and not pg.locator("#ft-next").is_disabled(), tx(pg, "#ft-1") + " | " + f2)
         # two more remakes -> still 3 takes (cap), oldest dropped
         for _ in range(2):
             pg.locator("#vp-make").click(); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') === 'true'", 3000); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.5)
@@ -283,14 +284,14 @@ with sync_playwright() as pw:
     if want("hostile"):
         goto_voice(pg, 9); path = os.path.join(S.dir, "audio", "p10.wav"); keep = open(path, "rb").read(); open(path, "wb").close()
         pg.evaluate("Studio.voiceStep && 0"); goto_voice(pg, 9); pg.locator("#vp-i8").click(); time.sleep(0.3); pg.locator("#vp-i9").click(); time.sleep(0.8)
-        check("hostile: a zero-byte clip does not crash the page (flat wave, no peaks), Play is offered", pg.locator("#vp-body:not([hidden])").count() == 1 and pg.locator("#vp-wavein i").count() == 96)
-        n_err = len(errors); pg.locator("#vp-play").click(); time.sleep(1.5)
-        check("hostile: playing a zero-byte clip says it cannot be played and offers a remake (no stuck 'playing')", "cannot be played" in tx(pg, "#vp-pnote") and pg.locator("#vp-play").get_attribute("aria-label") == "Play", tx(pg, "#vp-pnote"))
+        time.sleep(1.8); check("hostile: a zero-byte clip does not crash the page; it is a 'damaged' clip (chip + word), not counted as ready, 'Make again' offered (the old take, if any, still plays)", pg.locator("#vp-body:not([hidden])").count() == 1 and "damaged" in tx(pg, "#vp-i9 .vs-chip") and pg.locator(".vp-banner[data-k=damaged]").count() == 1 and not tx(pg, "#vp-rn").startswith("12 of") and "Make again" in tx(pg, "#vp-make-l"), str([tx(pg, "#vp-rn"), tx(pg, "#vp-i9 .vs-chip"), pg.locator(".vp-banner[data-k=damaged]").count(), pg.locator("#vp-play").is_disabled(), tx(pg, "#vp-make-l")]))
+        check("hostile: a damaged clip blocks the next step (Next disabled, footer says why)", pg.locator("#ft-next").is_disabled() and "without current audio" in tx(pg, "#ft-2"), tx(pg, "#ft-2"))
+        n_err = len(errors); check("hostile: the status line says the file is damaged (no stuck 'playing')", "damaged" in tx(pg, "#vp-pnote") and pg.locator("#vp-play").get_attribute("aria-label") == "Play", tx(pg, "#vp-pnote"))
         time.sleep(0.5); del errors[n_err:]; errors[:] = [e for e in errors if '416' not in e]          # the browser asks a zero-byte file for a Range and gets 416: expected for this hostile file only
         open(path, "wb").write(b"RIFF\x00\x00\x00\x00WAVEjunk"); pg.locator("#vp-i10").click(); time.sleep(0.3); pg.locator("#vp-i9").click(); time.sleep(0.8); check("hostile: a corrupt wav header never breaks state or the layout", pg.locator("#vp-body:not([hidden])").count() == 1 and pg.evaluate("document.scrollingElement.scrollHeight <= innerHeight"))
         open(path, "wb").write(keep)
         audio.write_wav(os.path.join(S.dir, "audio", "p11.wav"), (0.1 * np.sin(np.linspace(0, 300, 8000 * 4))).astype(np.float32), 8000); pg.locator("#vp-i9").click(); time.sleep(0.3); pg.locator("#vp-i10").click(); time.sleep(0.8)
-        check("hostile: a wav with another sample rate (8 kHz) shows its real length and plays", "0:04" in tx(pg, "#vp-eye") or "0:04" in tx(pg, "#vp-time"), tx(pg, "#vp-eye") + tx(pg, "#vp-time"))
+        time.sleep(1.5); check("hostile: a wav with another sample rate (8 kHz) shows its REAL length (0:04), says so, and still counts as a clip", ("0:04" in tx(pg, "#vp-eye") or "0:04" in tx(pg, "#vp-time")) and "Sample rate 8 kHz" in tx(pg, "#vp-pnote"), tx(pg, "#vp-eye") + tx(pg, "#vp-time") + tx(pg, "#vp-pnote"))
         voice_api.act(S, root, {"op": "make", "i": 10, "redo": True}); S.engine.join(30)
         # a 10 000-character paragraph (set by the engine, not through the 4000 limit of the editor): layout holds, the text column scrolls, no page scroll
         S.engine.update_text(2, ("Long paragraph test sentence number one. " * 250).strip()); goto_voice(pg, 2); time.sleep(0.6)
@@ -362,7 +363,8 @@ with sync_playwright() as pw:
         pg4.keyboard.press("Escape"); time.sleep(0.5); check("drawer: Esc closes it and focus returns to 'New voice…'", pg4.locator(".vp-drawer").count() == 0 and pg4.evaluate("document.activeElement.id") == "vp-newvoice")
         pg4.locator("#vp-newvoice").click(); time.sleep(0.5)
         # no clip yet / missing name / missing consent are refused with a message inside the drawer, never a toast only
-        pg4.locator("#vp-saveuse").click(); time.sleep(0.4); check("drawer: saving without a clip says so", "Record or pick a clip first" in tx(pg4, "#vp-serr"))
+        check("drawer: both Save buttons are disabled, with the reason, until a valid clip exists", all(pg4.locator(f"#{i}").is_disabled() and "valid clip" in (pg4.locator(f"#{i}").get_attribute("data-vs-tip") or "") for i in ("vp-save", "vp-saveuse")))
+        pg4.locator("#vp-src [data-value=imp]").click(); time.sleep(0.3); check("drawer: the import area names the formats that work BEFORE a file is picked", "Works: WAV" in tx(pg4, "#vp-drop") and "MP3" in tx(pg4, "#vp-drop") and "Does not work yet" in tx(pg4, "#vp-drop"), tx(pg4, "#vp-drop")); pg4.locator("#vp-src [data-value=rec]").click(); time.sleep(0.2)
         # recording with the fake microphone device
         pg4.locator("#vp-rbtn").click(); time.sleep(1.2); check("drawer: recording shows 'Stop recording', a running timer and the level meter", "Stop recording" in tx(pg4, "#vp-rbtn") and pg4.locator("#vp-meter[data-on='1']").count() == 1 and tx(pg4, "#vp-rtime") != "0:00", tx(pg4, "#vp-rbtn"))
         time.sleep(5.5); shot(pg4, "voice_drawer_recording", 1440); pg4.locator("#vp-rbtn").click(); okchk = waitf(pg4, "document.querySelectorAll('.vp-chk[data-ok]').length === 4", 15000)
@@ -379,7 +381,11 @@ with sync_playwright() as pw:
         wavp = os.path.join(root, "import_ok.wav"); audio.write_wav(wavp, (0.3 * np.sin(np.linspace(0, 6000, 24000 * 9)) * (0.5 + 0.5 * np.sin(np.linspace(0, 30, 24000 * 9)))).astype(np.float32), 24000)
         pg4.locator("#vp-newvoice").click(); time.sleep(0.5); pg4.locator("#vp-src [data-value=imp]").click(); time.sleep(0.3)
         pg4.locator("#vp-file").set_input_files(wavp); okimp = waitf(pg4, "document.querySelectorAll('.vp-chk[data-ok]').length === 4", 15000); check("drawer: Import audio checks a picked WAV the same way", okimp)
-        txt = os.path.join(root, "notes.txt"); open(txt, "w").write("not audio"); pg4.locator("#vp-file").set_input_files(txt); time.sleep(0.4); check("drawer: a non-WAV file is refused with a plain message", "Only WAV" in tx(pg4, "#vp-ierr"))
+        pg4.locator("#vp-vname").fill("Evil test"); pg4.locator("#vp-own").check(); pg4.locator("#vp-iwords").fill("Some words."); check("drawer: after a good import Save is enabled", not pg4.locator("#vp-save").is_disabled())
+        evil = os.path.join(root, "evil.exe"); open(evil, "wb").write(b"MZ" + b"\x00" * 200); pg4.locator("#vp-file").set_input_files(evil); time.sleep(0.5)
+        check("drawer: a rejected file (evil.exe) clears the earlier clip: checks gone, preview hidden, Save disabled and refused", pg4.locator(".vp-chk[data-ok]").count() == 0 and pg4.locator("#vp-prev:visible").count() == 0 and pg4.locator("#vp-save").is_disabled() and pg4.locator("#vp-saveuse").is_disabled() and "Only WAV" in tx(pg4, "#vp-ierr"))
+        n_before = len(os.listdir(os.path.join(S.shared, "voices"))); pg4.locator("#vp-save").click(force=True); time.sleep(0.6); check("drawer: forcing a click on the disabled Save saves nothing", len(os.listdir(os.path.join(S.shared, "voices"))) == n_before)
+        pg4.locator("#vp-file").set_input_files(wavp); okimp2 = waitf(pg4, "document.querySelectorAll('.vp-chk[data-ok]').length === 4", 15000); txt = os.path.join(root, "notes.txt"); open(txt, "w").write("not audio"); pg4.locator("#vp-file").set_input_files(txt); time.sleep(0.4); check("drawer: a second good import works again, then a non-WAV also clears it", okimp2 and pg4.locator("#vp-save").is_disabled()); check("drawer: a non-WAV file is refused with a plain message", "Only WAV" in tx(pg4, "#vp-ierr"))
         zero = os.path.join(root, "zero.wav"); open(zero, "wb").close(); pg4.locator("#vp-file").set_input_files(zero); time.sleep(0.4); check("drawer: a zero-byte WAV is refused with a plain message", "empty" in tx(pg4, "#vp-ierr"))
         shot(pg4, "voice_drawer_import", 1440)
         junk = os.path.join(root, "junk.wav"); open(junk, "wb").write(b"RIFFjunkjunkjunkjunk"); pg4.locator("#vp-file").set_input_files(junk); time.sleep(1.5); check("drawer: a corrupt WAV is refused by the server check with a plain message", "not a readable WAV" in tx(pg4, "#vp-checks"), tx(pg4, "#vp-checks"))
@@ -398,6 +404,41 @@ with sync_playwright() as pw:
         txtb = pg.evaluate("document.body.innerText"); check("inspector: the voice section lists passes, similarity, chunk size, seed lock, pauses and pronunciations", all(k in txtb for k in ("Quality passes", "Voice similarity", "Chunk size", "Keep the same seed", "Pause after paragraph")), "")
         shot(pg, "voice_inspector", 1440); pg.keyboard.press("Escape"); time.sleep(0.6)
         pg.keyboard.press("Control+k"); time.sleep(0.5); pg.keyboard.type("Make"); time.sleep(0.4); pal = pg.evaluate("document.body.innerText"); check("palette: Ctrl K lists the Voice actions (Make this clip, Make all, Listen through, New voice)", "Make this clip" in pal and "Listen through" in pal, ""); pg.keyboard.press("Escape"); time.sleep(0.4)
+
+    # ================================================================ polish list (verifier round): rail words, wave width, toast stack, Stop disabled when idle, labels, listen time, reduced progress, (i) offline, setting note
+    if want("polish"):
+        goto_voice(pg, 0); pg.set_viewport_size({"width": 1100, "height": 900}); time.sleep(0.6)
+        broken = pg.evaluate("""() => [...document.querySelectorAll('.vp-item__t')].filter(e => e.offsetParent).flatMap(e => { const w = (e.textContent.match(/\\S+/) || [''])[0]; if (!w) return []; const r = document.createRange(), t = e.firstChild; r.setStart(t, 0); r.setEnd(t, Math.min(w.length, t.length)); return r.getClientRects().length > 1 ? [w] : []; })""")
+        check("polish: no first word of a rail row is split across two lines at 1100 ('Introductio / n.')", not broken, str(broken))
+        pg.set_viewport_size({"width": 1920, "height": 1080}); time.sleep(0.9)
+        wv = pg.evaluate("""() => { const w = document.querySelector('#vp-wave').getBoundingClientRect(), bars = [...document.querySelectorAll('#vp-wavein i')]; if (!bars.length) return 0; const a = bars[0].getBoundingClientRect(), b = bars[bars.length - 1].getBoundingClientRect(); return (b.right - a.left) / w.width; }""")
+        check("polish: at 1920 the waveform bars fill the wave area (>= 90 %)", wv >= 0.9, f"{wv:.2f}")
+        pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
+        idle = pg.evaluate("(() => { const b = document.querySelector('#vp-stop'); return [b.disabled, b.getAttribute('data-vs-tip'), b.offsetParent !== null]; })()")
+        check("polish: Stop queue is visible but disabled with a reason while nothing is made", idle[0] and idle[1] == "Nothing is being made." and idle[2], str(idle))
+        check("polish: 'Make all that are left' always keeps its label with the count (never a sentence); when nothing is left it is disabled and the reason is in the tooltip", _re.fullmatch(r"Make all that are left \(\d+\)", tx(pg, "#vp-all-l")) and (tx(pg, "#vp-all-l").endswith("(0)") is False or (pg.locator("#vp-all").is_disabled() and "already has audio" in (pg.locator("#vp-all").get_attribute("data-vs-tip") or ""))), tx(pg, "#vp-all-l"))
+        # toast stack: 'Clear all' sits above the toasts, never over them (1100)
+        pg.set_viewport_size({"width": 1100, "height": 900}); pg.evaluate("Studio.toast({kind:'info', title:'One', text:'first'}); Studio.toast({kind:'info', title:'Two', text:'second'}); Studio.toast({kind:'info', title:'Three', text:'third', action: {label: 'Continue to Look', fn(){}}})"); time.sleep(1.5)
+        ov = pg.evaluate("""() => { const c = document.querySelector('#st-clear'); if (!c || c.hidden) return 'no clear button'; const r = c.getBoundingClientRect(); return [...document.querySelectorAll('.vs-toast')].filter(t => t.offsetParent).some(t => { const q = t.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; }); }""")
+        check("polish: the toast stack's 'Clear all' does not overlap any toast (1100)", ov is False, str(ov)); shot(pg, "voice_toast_stack", 1100); pg.evaluate("document.querySelector('#st-clear') && document.querySelector('#st-clear').click()"); pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.6)
+        # listen-through remaining time counts only up to the stop point
+        voice_api.act(S, root, {"op": "edit", "i": 5, "text": PARAS[5] + " It carried water to the hill."}); goto_voice(pg, 2); pg.evaluate("Studio.setPref('listen_speed', 2)"); time.sleep(0.4)
+        d_ = voice_api.state(S, root)["paragraphs"]; tail = sum((d_[i]["duration"] or 0) for i in (2, 3, 4)); allr = sum((x["duration"] or 0) for x in d_[2:] if x["has_audio"])
+        pg.locator("#vp-listen").click(); time.sleep(1.0); m = _re.search(r"(\d+):(\d\d) left", tx(pg, "#vp-ltline")); secs = int(m.group(1)) * 60 + int(m.group(2)) if m else -1
+        check("polish: listen-through 'left' counts only up to the paragraph it will stop at", 0 < secs <= tail / 2 + 2 and secs < allr / 2 - 2, f"left {secs}s, to the stop {tail / 2:.0f}s, all {allr / 2:.0f}s"); pg.keyboard.press("l"); time.sleep(0.4); pg.locator("#vp-ltx").click(); pg.evaluate("Studio.setPref('listen_speed', 1)")
+        voice_api.act(S, root, {"op": "make", "i": 5}); S.engine.join(30); time.sleep(0.5)
+        # reduced motion: progress fills do not keep the kit's 100 ms
+        ctxr2, pgr2 = open_page(b, reduced=True); goto_voice(pgr2, 1)
+        td = pgr2.evaluate("(() => { const e = document.querySelector('.vp .vs-progress__fill'); return parseFloat(getComputedStyle(e).transitionDuration) * (getComputedStyle(e).transitionDuration.endsWith('ms') ? 0.001 : 1); })()")
+        check("polish: reduced motion: the progress fill transition is ~0 (<= 10 ms)", td <= 0.01, str(td)); ctxr2.close()
+        # (i) buttons work with the server stopped (docs are local)
+        ctxo, pgo = open_page(b, init=FAST); goto_voice(pgo, 1); pgo.route("**/healthz", lambda r: r.fulfill(status=502, content_type="text/html", body="x")); pgo.route("**/gradio_api/**", lambda r: r.fulfill(status=502, content_type="text/html", body="x")); waitf(pgo, "Studio.conn.state !== 'connected'", 10000); time.sleep(0.5)
+        dis_i = pgo.evaluate("[...document.querySelectorAll('#vp .vs-info-btn')].filter(b => b.disabled).length"); pgo.locator("#vp-hb .vs-info-btn").click(); time.sleep(0.5)
+        check("polish: (i) buttons stay enabled offline and open their text and docs link", dis_i == 0 and pgo.locator(".vs-info:visible, #vs-info-pop:visible").count() >= 1, str(dis_i)); pgo.unroute("**/healthz"); pgo.unroute("**/gradio_api/**"); ctxo.close(); errors[:] = [e for e in errors if '502' not in e]
+        # setting note: quality passes / seed lock do not remake clips (shown once)
+        goto_voice(pg, 1); S.engine.set_setting("steps", 12); time.sleep(2.2)
+        tt = pg.evaluate("[...document.querySelectorAll('.vs-toast')].map(e => e.innerText).join(' | ')"); check("polish: the first change of quality passes says it does not remake clips", "do not remake clips" in tt, tt)
+        S.engine.set_setting("steps", 10); time.sleep(2.2); n_t = pg.evaluate("[...document.querySelectorAll('.vs-toast')].filter(e => e.innerText.includes('do not remake clips')).length"); check("polish: that note is shown once, not on every change", n_t <= 1, str(n_t))
 
     # ================================================================ leaving and returning leaves nothing behind (COMBO in the footer, help keys, layer lists, dialogs); soft range note
     if want("leave"):
@@ -423,7 +464,8 @@ with sync_playwright() as pw:
         create_video_ui(pgc, "History", "Fresh video", "First fresh paragraph here.\n\nSecond fresh paragraph here.\n\nThird.", voice="narrator_v2")
         okc = waitf(pgc, "!!document.querySelector('#vp-body:not([hidden])')", 20000); time.sleep(0.8)
         check("create: Start process on the Script step opens the Voice step with this page, nothing made yet (0 of 3)", okc and pgc.locator("#vp").count() == 1 and tx(pgc, "#vp-rn") == "0 of 3" and pgc.locator(".vp-item .vs-chip[data-st='no audio']").count() == 3 and "narrator_v2" in tx(pgc, "#vp-vs .vs-select__val"))
-        check("create: the same 0/3 is in the step row and the footer says what is missing", "0/3" in tx(pgc, "#s-voice") and "3 clips without current audio" in tx(pgc, "#ft-2"), tx(pgc, "#s-voice") + " | " + tx(pgc, "#ft-2"))
+        check("create: the same 0/3 is in the step row; the footer says 'Not started' (never 'Ready' next to 0 of 3) and 'Missing 3 clips without current audio.'", "0/3" in tx(pgc, "#s-voice") and "Not started" in tx(pgc, "#ft-1") and "Ready" not in tx(pgc, "#ft-1") and "Missing 3 clips without current audio." in tx(pgc, "#ft-2").replace("\n", " "), tx(pgc, "#ft-1") + " | " + tx(pgc, "#ft-2"))
+        check("footer: no stray punctuation in any state seen (no ' .', no '..', no '. .')", not any(_re.search(r"\s\.|\.\.|\.\s+\.", tx(pgc, s)) for s in ("#ft-1", "#ft-2")), tx(pgc, "#ft-2"))
         shot(pgc, "voice_new_video", 1440); shot(pgc, "voice_new_video", 1100); shot(pgc, "voice_new_video", 1920)
         pgc.locator("#vp-all").click(); waitf(pgc, "document.querySelector('#vp-rn').innerText === '3 of 3'", 30000); time.sleep(0.8)
         check("create: Make all that are left makes all 3, footer says Done and Next opens", tx(pgc, "#vp-rn") == "3 of 3" and "Done" in tx(pgc, "#ft-1") and not pgc.locator("#ft-next").is_disabled(), tx(pgc, "#ft-1"))
