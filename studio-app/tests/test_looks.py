@@ -14,6 +14,10 @@ def ok(c, m=""):
 def mk(paras=("One two three four.", "Five six.", "Seven eight nine.", "Ten.")):
     root = tempfile.mkdtemp(); S = Session(root, lambda proj, d: Engine(proj, d, None, None, None)); S.new_video("H", 1, "Aqueducts of Rome", list(paras), None); return S, root
 
+# ---- creation queues look.json for Drive (found by playwright_storage: 'Verify on Drive' listed it as missing)
+_orig = Session._enq; _seen = []; Session._enq = lambda self, rel: (_seen.append(rel), _orig(self, rel))[1]
+mk(); Session._enq = _orig; ok("look.json" in _seen, _seen)
+
 # ---- validation
 c, e = L.validate({"name": "x"}); ok(c and not e and c["medium"] == "engraving")
 c, e = L.validate({"name": "", "medium": "nope", "palette": ["#12", "red", "#abc"], "bogus": 1, "avoid": [3], "preambles": {"image": "no beat here {nope}", "audio": "x"}})
