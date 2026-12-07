@@ -389,7 +389,7 @@ def op_export(S, a):
     if err:
         raise Bad(err.text)
     ch = _look(S)
-    out = [f"# Prompts: {S.project['title']}", "", f"Look: {(ch or {}).get('name') or 'none chosen'} · aspect {S.get('render').aspect} · {len(cs)} beats", ""]
+    out = [f"# Prompts: {S.project['title']}", "", f"Look: {(ch or {}).get('name') or 'none chosen'} · aspect {S.get('render').aspect} · {len(cs)} beats", "> Prompts marked (built) start with the app's hidden instructions, exactly as when you press Copy prompt. Prompts marked (your own prompt) are your text only.", ""]
     n_own = n_built = n_none = 0
     for c in cs:
         out.append(f"## Beat {c['beat']}")
@@ -400,7 +400,7 @@ def op_export(S, a):
                 out += ["", f"### {L.TOOL_LABEL[t]} (your own prompt)", ov]
                 n_own += 1
             elif ch:
-                out += ["", f"### {L.TOOL_LABEL[t]} (built)", L.build(ch["look"], t, c["text"], S.get("render").aspect, S.shared, c["beat"])["clipboard"]]
+                out += ["", f"### {L.TOOL_LABEL[t]} (built, with hidden instructions)", L.build(ch["look"], t, c["text"], S.get("render").aspect, S.shared, c["beat"])["clipboard"]]
                 n_built += 1
             else:
                 out += ["", f"### {L.TOOL_LABEL[t]}", "(no prompt yet: choose a look)"]

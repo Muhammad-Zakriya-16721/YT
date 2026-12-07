@@ -135,7 +135,7 @@ function sideHtml() {
   <div class="pb-pv" id="pb-pv" role="region" aria-label="Preview, visible part" aria-live="polite"><div class="vs-skel" style="height:90px"></div></div><p class="pb-cc" id="pb-cc"></p>
   <p class="pb-note">The hidden instructions are never shown here. The copy button includes them; to read or edit them open the Inspector.</p>
   <div class="pb-side__btns"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="pb-insp" type="button" data-vs-offline-ok>${U().xi('sliders', 14)}<span>Edit templates and preambles (inspector)</span></button>
-  <button class="vs-btn vs-btn--ghost vs-btn--sm" id="pb-exp" type="button" data-a="export" data-need-server data-vs-tip="One Markdown text with every beat's prompt (the built ones include their hidden instructions)">${U().xi('download', 14)}<span>Export all prompts</span></button></div></div>`;
+  <button class="vs-btn vs-btn--ghost vs-btn--sm" id="pb-exp" type="button" data-a="export" data-need-server data-vs-tip="One Markdown text with every beat's prompt (the built ones include their hidden instructions)">${U().xi('download', 14)}<span>Export all prompts (with hidden instructions)</span></button></div></div>`;
 }
 async function drawPreview() {
   const box = $('#pb-pv'); if (!box) return; const my = ++pvSeq, key = `${cur}|${ptool}|${S.sig}`;
