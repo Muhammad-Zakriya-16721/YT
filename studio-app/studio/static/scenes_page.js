@@ -439,7 +439,7 @@ async function runMaker(kind, b, el, btn, mode) {
   if (r.ok === false) { drwErr(el, r.error); return; } makerDone(r, b.beat, kind);
 }
 function openCard() {
-  const b = beatOf(cur); if (!b || !online()) return; const c = b.kind === 'card' && b.card || {title: '', text: ''};
+  const b = beatOf(cur); if (!b || !online()) return; if (Studio.cardEditor) { Studio.cardEditor.open({beat: b.beat}); return; }                        // session 10: the full Card editor replaces this small drawer (kept as the fallback) const c = b.kind === 'card' && b.card || {title: '', text: ''};
   const el = openDrawer({title: b.kind === 'card' ? `Edit the card on beat ${b.beat}` : `Make a card for beat ${b.beat}`, info: ['A title card is drawn by the app on a plain background: a big title and one small line. It counts as this beat\'s visual. Example: title "Rome, 312 BC", line "The first aqueduct".', 'scenes-cards'],
     body: `<label class="scn-fld"><span class="scn-lab">Title</span><input class="scn-in" id="scn-ct" type="text" maxlength="80" data-first value="${esc(c.title)}" placeholder="Rome, 312 BC" aria-describedby="scn-ctn"></label><span class="scn-cnt vs-num" id="scn-ctn" aria-live="off"></span>
     <label class="scn-fld"><span class="scn-lab">Small line (optional)</span><textarea class="scn-ta" id="scn-cx" rows="3" maxlength="120" placeholder="The first aqueduct">${esc(c.text)}</textarea></label><span class="scn-cnt vs-num" id="scn-cxn"></span>
@@ -584,6 +584,7 @@ on(window, 'dragover', e => { if (alive() && e.dataTransfer && [...e.dataTransfe
 on(window, 'drop', e => { if (alive() && e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !e.target.closest('#scn-drop')) e.preventDefault(); });
 on(window, 'beforeunload', e => { if (alive() && ((up && !up.err) || manyBusy)) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('scenes', poll, 3000, 3000); Studio.conn.on(() => { if (alive() && S) { applyOnline(); } }); }
+on(document, 'studio:card-done', e => { if (alive() && S && e.detail) makerDone(e.detail.reply, e.detail.beat, 'card'); });
 Studio.scenesStep = {html, wire, _state: () => S, _cur: () => cur, _openInspector: () => Studio.openInspector && Studio.openInspector('beat', {beat: cur}, {})};
 Studio.addCommands && Studio.addCommands('scenes', () => { const out = []; if (!alive() || !S) return out; const off = !online(); out.push({label: 'Next beat that needs media', hint: 'Scenes · Shift J', ok: !!S.next, why: 'Every beat has media', run: jumpNeeding}, {label: 'Choose a file for beat ' + cur, hint: 'Scenes · U', ok: !off, why: NEEDS, run: () => { const f = $('#scn-file'); if (f) f.click(); }},
     {label: `Copy the prompt of beat ${cur}`, hint: 'Scenes · C', ok: !off && !!(S.look.chosen || ((beatOf(cur) || {}).override || []).length), why: off ? NEEDS : 'Choose a look first', run: copyBeat}, {label: 'Upload many files, auto-assign', hint: 'Scenes', ok: !off, why: NEEDS, run: () => { const f = $('#scn-files'); if (f) f.click(); }},
