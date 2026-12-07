@@ -1,0 +1,2 @@
+title: Paste an AI answer
+Press Copy AI instructions and paste them into any chat AI: they hold the diagram format, this beat's text, your look's colours and a worked example. Paste the JSON it writes into the box and press Check and use. The diagram changes only when the JSON is valid, and every problem is listed with its field. A diagram in the old element format is imported as it is, with the same timing, and you can add nodes and links on top.

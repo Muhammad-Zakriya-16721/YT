@@ -1,0 +1,2 @@
+# Research notes: Diagram editor (v3-11), 2026-12-07
+No online lookups were needed for the design: the canvas picture is a server PNG (no Canvas, Clipboard or File API behaviour beyond what the card editor already uses: `navigator.clipboard.writeText` with a textarea fallback, `<a download>` for files). UNVERIFIED on real Colab: clipboard inside the iframe, the speed of `op frames` (about 100 JPEG frames of 960x540 per Space press, rendered one by one by Pillow), `styles/diagrams/` copying to Drive.

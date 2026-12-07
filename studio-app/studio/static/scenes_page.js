@@ -451,6 +451,7 @@ function openCard() {
   el.querySelector('#scn-ct').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runMaker('card', b, el, el.querySelector('[data-k=save]')); } });
 }
 function openDiagram() {
+  { const b0 = beatOf(cur); if (b0 && online() && Studio.diagramEditor && !window.__noDiagramEditor) { Studio.diagramEditor.open({beat: b0.beat}); return; } } // session 11: the full Diagram editor replaces this small drawer (kept as the fallback)
   const b = beatOf(cur); if (!b || !online()) return;
   const el = openDrawer({title: b.kind === 'diagram' ? `Edit the diagram on beat ${b.beat}` : `Make a diagram for beat ${b.beat}`, info: ['A diagram is a drawing described in JSON: shapes, arrows and labels that appear step by step. An AI can write the JSON for you: copy the instructions, paste them into a chat with your script text, then paste the answer here. Example: a water channel falling gently.', 'scenes-cards'],
     body: `<div class="scn-row2"><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-x="ai">${U().xi('copy', 14)}<span>Copy instructions for an AI</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-x="ex">Insert an example</button></div>
@@ -588,6 +589,7 @@ on(window, 'dragover', e => { if (alive() && e.dataTransfer && [...e.dataTransfe
 on(window, 'drop', e => { if (alive() && e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !e.target.closest('#scn-drop')) e.preventDefault(); });
 on(window, 'beforeunload', e => { if (alive() && ((up && !up.err) || manyBusy)) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('scenes', poll, 3000, 3000); Studio.conn.on(() => { if (alive() && S) { applyOnline(); } }); }
+on(document, 'studio:diagram-done', e => { if (alive() && S && e.detail) makerDone(e.detail.reply, e.detail.beat, 'diagram'); });
 on(document, 'studio:card-done', e => { if (alive() && S && e.detail) makerDone(e.detail.reply, e.detail.beat, 'card'); });
 Studio.scenesStep = {html, wire, _state: () => S, _cur: () => cur, _openInspector: () => Studio.openInspector && Studio.openInspector('beat', {beat: cur}, {})};
 Studio.addCommands && Studio.addCommands('scenes', () => { const out = []; if (!alive() || !S) return out; const off = !online(); out.push({label: 'Next beat that needs media', hint: 'Scenes · Shift J', ok: !!S.next, why: 'Every beat has media', run: jumpNeeding}, {label: 'Choose a file for beat ' + cur, hint: 'Scenes · U', ok: !off, why: NEEDS, run: () => { const f = $('#scn-file'); if (f) f.click(); }},

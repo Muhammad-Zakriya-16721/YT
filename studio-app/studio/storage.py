@@ -1169,6 +1169,7 @@ class SyncHub:
                     n += self.queue_for(d).compare_with_remote()
         if drive_ok(self.root, self.drive_root)[0]:
             self.pull_shared()
+            self.pull_shared("diagrams")
             n += self.shared_queue().compare_with_remote()
         return n
 

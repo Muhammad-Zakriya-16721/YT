@@ -63,6 +63,30 @@ def read_value(S, section, ctx):
         if rec is None:
             rec = S._placeholder(beats[n])
         return st.merge_defaults(sch, rec), {"beat": n, "stale": stale, "beats": [{"id": i, "text": b.text[:60]} for i, b in sorted(beats.items())], "sha": beats[n].sha}
+    if section == "diagram":                                    # v3-11: the nodes/links document of one beat (the Diagram editor edits the same record)
+        from . import diagram_doc as DD
+        beats = {b.id: b for b in S.beats()}
+        n = int((ctx or {}).get("beat") or (min(beats) if beats else 0))
+        if n not in beats:
+            raise ValueError(f"The script has no beat {n}." if beats else "The script has no beats yet.")
+        plan = S.sections.get("visual_plan")
+        rec = next((r for r in (plan.beats if plan else []) if r.beat == n), None)
+        doc = None
+        if rec is not None and rec.show == "diagram":
+            doc = rec.diagram_doc or (DD.from_elements(rec.diagram)[0] if rec.diagram else None)
+        return st.merge_defaults(sch, doc or DD.starting_point("flow")), {"beat": n, "has_diagram": doc is not None, "beats": [{"id": i, "text": b.text[:60]} for i, b in sorted(beats.items())]}
+    if section == "card":                                       # v3-11: the layered card of one beat (the Card editor edits the same record)
+        from . import cards
+        beats = {b.id: b for b in S.beats()}
+        n = int((ctx or {}).get("beat") or (min(beats) if beats else 0))
+        if n not in beats:
+            raise ValueError(f"The script has no beat {n}." if beats else "The script has no beats yet.")
+        plan = S.sections.get("visual_plan")
+        rec = next((r for r in (plan.beats if plan else []) if r.beat == n), None)
+        doc = None
+        if rec is not None and rec.show == "card" and rec.card:
+            doc = rec.card.doc or cards.from_title_text(rec.card.title, rec.card.text)
+        return st.merge_defaults(sch, doc or cards.starting_point("title", None)), {"beat": n, "has_card": doc is not None, "beats": [{"id": i, "text": b.text[:60]} for i, b in sorted(beats.items())]}
     if section == "look":                                       # v3-07: this video's own copy of the look (look.json), hidden templates shown resolved (the default text when the look has no override)
         from . import looks as L
         ch = L.snapshot(S)
@@ -208,6 +232,16 @@ def apply(S, root, a):
         _apply_voice(S, value)
     elif section == "beat":
         _apply_beat(S, value, ctx)
+    elif section == "card":
+        n = int((ctx or {}).get("beat") or 0)
+        if not any(b.id == n for b in S.beats()):
+            raise ValueError(f"The script has no beat {n}.")
+        S.set_beat_card_doc(n, value)
+    elif section == "diagram":
+        n = int((ctx or {}).get("beat") or 0)
+        if not any(b.id == n for b in S.beats()):
+            raise ValueError(f"The script has no beat {n}.")
+        S.set_beat_diagram_doc(n, value)
     elif section == "look":
         from . import looks as L
         dflt = L.default_templates(S.shared)

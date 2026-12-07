@@ -1,0 +1,123 @@
+{
+ "$id": "diagram",
+ "title": "Diagram",
+ "x-owner": "Diagram editor",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-doc": "diagram-editor",
+ "x-task": "Write the nodes-and-links diagram for beat {beat} of the video \"{video}\". Return only JSON.",
+ "x-intro": "The diagram of one beat: nodes (boxes, tanks, valves, labels, arches, ground, measuring lines) joined by links (pipes, arrows) and the order they appear in. The Diagram editor edits the same document; this is its advanced form.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "v": {
+   "type": "integer",
+   "default": 1,
+   "description": "Always 1: the version of the diagram format.",
+   "x-label": "Format",
+   "x-help": "Always 1: the version of the diagram format.",
+   "minimum": 1,
+   "maximum": 1
+  },
+  "name": {
+   "type": "string",
+   "default": "",
+   "description": "The name of the saved design this diagram came from (empty if none).",
+   "x-label": "Design name",
+   "x-help": "The name of the saved design this diagram came from (empty if none).",
+   "maxLength": 60
+  },
+  "title": {
+   "type": "string",
+   "default": "",
+   "description": "Heading drawn at the top of the frame (max 60 characters).",
+   "x-label": "Title",
+   "x-help": "Heading drawn at the top of the frame (max 60 characters).",
+   "maxLength": 60
+  },
+  "duration": {
+   "type": "number",
+   "default": 0,
+   "description": "How long the diagram runs. 0 = as long as the reveal needs plus 1.5 s still.",
+   "x-label": "Length (seconds)",
+   "x-help": "How long the diagram runs. 0 = as long as the reveal needs plus 1.5 s still.",
+   "minimum": 0,
+   "maximum": 30
+  },
+  "background": {
+   "type": "string",
+   "default": "paper",
+   "description": "A palette name (paper, ink, stone, earth, brown, water, red, green, gold, gray, white, sand) or '#rrggbb'.",
+   "x-label": "Background colour",
+   "x-help": "A palette name (paper, ink, stone, earth, brown, water, red, green, gold, gray, white, sand) or '#rrggbb'."
+  },
+  "label": {
+   "type": "string",
+   "default": "Schematic, not to scale - not a historical record",
+   "description": "The honesty caption drawn small at the bottom of every frame. Cannot be empty.",
+   "x-label": "Caption",
+   "x-help": "The honesty caption drawn small at the bottom of every frame. Cannot be empty.",
+   "minLength": 1,
+   "maxLength": 60
+  },
+  "step": {
+   "type": "number",
+   "default": 1.0,
+   "description": "Time between one thing appearing and the next (0.2 to 5).",
+   "x-label": "Seconds between reveal steps",
+   "x-help": "Time between one thing appearing and the next (0.2 to 5).",
+   "minimum": 0.2,
+   "maximum": 5
+  },
+  "nodes": {
+   "type": "array",
+   "default": [],
+   "description": "The boxes, tanks, valves, labels, arches, ground strips and measuring lines. Each has an id, a kind, x, y, w, h, text, size, color, fill, level. Up to 30.",
+   "x-label": "Nodes",
+   "x-help": "The boxes, tanks, valves, labels, arches, ground strips and measuring lines. Each has an id, a kind, x, y, w, h, text, size, color, fill, level. Up to 30.",
+   "items": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "maxItems": 30,
+   "x-widget": "json"
+  },
+  "links": {
+   "type": "array",
+   "default": [],
+   "description": "Pipes and arrows between two nodes (from, to), with label, thickness, route, flow, head, pressure and bend. Up to 30.",
+   "x-label": "Links",
+   "x-help": "Pipes and arrows between two nodes (from, to), with label, thickness, route, flow, head, pressure and bend. Up to 30.",
+   "items": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "maxItems": 30,
+   "x-widget": "json"
+  },
+  "reveal": {
+   "type": "array",
+   "default": [],
+   "description": "The ids of nodes and links in the order they appear. An id that is not listed is there from the first frame.",
+   "x-label": "Reveal order",
+   "x-help": "The ids of nodes and links in the order they appear. An id that is not listed is there from the first frame.",
+   "items": {
+    "type": "string"
+   },
+   "maxItems": 120,
+   "x-widget": "chips"
+  },
+  "imported": {
+   "type": "object",
+   "additionalProperties": true,
+   "default": null,
+   "description": "Elements and steps of a diagram made in the old element format, kept as they are. Edit them in JSON only.",
+   "x-label": "Imported part",
+   "x-help": "Elements and steps of a diagram made in the old element format, kept as they are.",
+   "x-nullable": true,
+   "x-widget": "json"
+  }
+ }
+}

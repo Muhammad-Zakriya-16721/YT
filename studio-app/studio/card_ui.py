@@ -5,7 +5,8 @@ import gradio as gr
 from . import vidguard, card_api
 
 _HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-JS = open(os.path.join(_HERE, "card_page.js"), encoding="utf-8").read() if os.path.exists(os.path.join(_HERE, "card_page.js")) else ""
+KIT = open(os.path.join(_HERE, "editor_kit.js"), encoding="utf-8").read()
+JS = KIT + "\n" + open(os.path.join(_HERE, "card_page.js"), encoding="utf-8").read() if os.path.exists(os.path.join(_HERE, "card_page.js")) else ""
 CSS = open(os.path.join(_HERE, "card_page.css"), encoding="utf-8").read() if os.path.exists(os.path.join(_HERE, "card_page.css")) else ""
 
 
