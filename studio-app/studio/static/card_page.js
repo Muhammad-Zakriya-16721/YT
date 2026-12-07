@@ -99,7 +99,6 @@ function drawDoc(ctx, doc, W, H, o) {
 
 // ------------------------------------------------------------------ document helpers
 const TYPE_LABEL = {background: 'Background', text: 'Text', image: 'Image', shape: 'Shape', icon: 'Icon'};
-const FACES = ['regular', 'bold', 'italic', 'bolditalic'];
 const clone = x => JSON.parse(JSON.stringify(x));
 const nid = doc => { let n = 1; const ids = new Set(doc.layers.map(l => l.id)); while (ids.has('l' + n)) n++; return 'l' + n; };
 const NEWL = {
@@ -257,7 +256,7 @@ function drawPanel() {
   if (t !== 'background') h += fld('cd-f-name', 'Name', `<input class="cd-in" id="cd-f-name" data-k="name" type="text" maxlength="40" value="${esc(L.name)}" placeholder="${esc(TYPE_LABEL[t])}" data-vs-offline-ok>`);
   if (t === 'text') {
     h += fld('cd-f-text', 'Text', `<textarea class="cd-in cd-ta" id="cd-f-text" data-k="text" rows="3" maxlength="400" spellcheck="true" data-vs-offline-ok>${esc(L.text)}</textarea>`);
-    h += `<div class="cd-row2">${selHtml('cd-f-face', 'Font', FACES.map(f => [f, (E.fonts.find(x => x.face === f) || {}).label || f]), L.face)}${fld('cd-f-size', 'Size', `<div class="cd-step"><button class="vs-ibtn" type="button" data-step="-2" aria-label="Smaller">${ic('minus', 14)}</button>${num('cd-f-size', L.size, 8, 300)}<button class="vs-ibtn" type="button" data-step="2" aria-label="Larger">${ic('plus', 14)}</button></div>`)}</div>`;
+    h += `<div class="cd-row2">${selHtml('cd-f-face', 'Font', E.fonts.map(f => [f.face, f.label]), L.face)}${fld('cd-f-size', 'Size', `<div class="cd-step"><button class="vs-ibtn" type="button" data-step="-2" aria-label="Smaller">${ic('minus', 14)}</button>${num('cd-f-size', L.size, 8, 300)}<button class="vs-ibtn" type="button" data-step="2" aria-label="Larger">${ic('plus', 14)}</button></div>`)}</div>`;
     h += colourHtml('color', 'Colour', L.color) + `<div class="cd-f"><span class="cd-lab" id="cd-al-l">Align</span><div class="cd-seg" role="radiogroup" aria-labelledby="cd-al-l">${['left', 'center', 'right'].map(a => `<button type="button" role="radio" aria-checked="${L.align === a}" data-align="${a}" class="${L.align === a ? 'is-on' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div></div>`;
     h += `<div class="cd-row2">${fld('cd-f-line', `Line height <output class="vs-num">${L.line}</output>`, rng('cd-f-line', L.line, 0.8, 2, 0.05))}${fld('cd-f-track', `Letter spacing <output class="vs-num">${L.track}</output>`, rng('cd-f-track', L.track, -10, 50, 1))}</div>`;
     h += `<div class="cd-checks">${[['upper', 'Capitals'], ['shadow', 'Soft shadow'], ['fit', 'Shrink to fit the box']].map(([k, l]) => `<label class="cd-ck"><input type="checkbox" data-ck="${k}" ${L[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`;

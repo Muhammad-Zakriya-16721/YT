@@ -2,7 +2,7 @@
 The SAME document is drawn by static/card_page.js on a canvas (the editor) and by `render()` here (saved PNG, thumbnail, Render). Both use the same text engine so that they agree:
 every character is placed with its own advance (font unit advance at 1000 px / 1000 * size + tracking), no kerning, lines wrap greedily, so no layout engine differs between Pillow and a browser.
 Coordinates are PERCENT of the frame (x, y = centre of the layer; w, h = size), sizes are 'px at 1080 on the short side' (scaled by min(W, H) / 1080), so a card keeps its look at 16:9 and 9:16.
-Fonts: only the Inter faces that ship with the app (render_mod.FONTS_DIR). Colours: #rrggbb."""
+Fonts: only the faces that ship with the app (Inter, and Source Serif Pro, SIL OFL 1.1, for history titles) (render_mod.FONTS_DIR). Colours: #rrggbb."""
 import json
 import math
 import os
@@ -13,8 +13,9 @@ from PIL import Image, ImageDraw, ImageFont
 from . import render as render_mod
 
 VERSION = 1
-FACES = {"regular": "Inter-Regular.otf", "bold": "Inter-Bold.otf", "italic": "Inter-Italic.otf", "bolditalic": "Inter-BoldItalic.otf"}
-FACE_LABELS = {"regular": "Inter", "bold": "Inter Bold", "italic": "Inter Italic", "bolditalic": "Inter Bold Italic"}
+FACES = {"regular": "Inter-Regular.otf", "bold": "Inter-Bold.otf", "italic": "Inter-Italic.otf", "bolditalic": "Inter-BoldItalic.otf",
+         "serif": "SourceSerifPro-Regular.otf", "serifbold": "SourceSerifPro-Bold.otf"}
+FACE_LABELS = {"regular": "Inter", "bold": "Inter Bold", "italic": "Inter Italic", "bolditalic": "Inter Bold Italic", "serif": "Source Serif", "serifbold": "Source Serif Bold"}
 TYPES = ("background", "text", "image", "shape", "icon")
 SHAPES = ("rect", "ellipse", "rule")
 ALIGNS = ("left", "center", "right")
@@ -257,11 +258,11 @@ def starting_point(kind, palette=None, text=None):
               T(id="by", name="Source", text="Author, year", face="regular", size=26, color=accent, y=76, w=60, h=7)]
     elif kind == "chapter":
         ls = [bg, T(id="n", name="Chapter number", text="II", face="bold", size=150, color=accent, y=38, w=40, h=26), {"type": "shape", "id": "rule", "name": "Rule", "shape": "rule", "fill": accent, "y": 56, "w": 12, "h": 0.5},
-              T(id="title", name="Chapter title", text=text or "The Water Arrives", face="bold", size=62, color=light, y=68, w=80, h=14)]
+              T(id="title", name="Chapter title", text=text or "The Water Arrives", face="serifbold", size=62, color=light, y=68, w=80, h=14)]
     elif kind == "fact":
         ls = [bg, T(id="num", name="Figure", text="45 km", face="bold", size=170, color=accent, y=40, w=80, h=30), T(id="cap", name="Caption", text=text or "length of the longest channel", face="regular", size=36, color=light, y=66, w=70, h=12)]
     else:
-        ls = [bg, T(id="title", name="Title", text=text or "The Inverted Siphon", size=82, color=light, y=45, w=84, h=22), {"type": "shape", "id": "rule", "name": "Rule", "shape": "rule", "fill": accent, "y": 58, "w": 14, "h": 0.5},
+        ls = [bg, T(id="title", name="Title", text=text or "The Inverted Siphon", face="serifbold", size=88, color=light, y=45, w=84, h=22), {"type": "shape", "id": "rule", "name": "Rule", "shape": "rule", "fill": accent, "y": 58, "w": 14, "h": 0.5},
               T(id="sub", name="Subtitle", text="Pressure pushes water back up", face="regular", size=36, color=accent, y=65, w=70, h=9)]
     return validate({"layers": ls})[0]
 
