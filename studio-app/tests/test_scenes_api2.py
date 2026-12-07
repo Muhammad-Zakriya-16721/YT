@@ -49,10 +49,15 @@ for bad, word in (("", "Paste"), ("short", "too short"), ("x" * 4001, "4001"), (
     q = act({"op": "override", "beat": I[0], "tool": "image", "text": bad}); assert q["ok"] is False and word in q["error"], (bad[:10], q)
 mine = "A weathered Roman arch at dawn, soft mist, 16:9."
 q = act({"op": "override", "beat": I[0], "tool": "image", "text": "  " + mine + "\n"}); assert q["ok"] and q["beat"]["override"] == ["image"], q
-assert json.load(open(os.path.join(S.dir, "scenes_ui.json")))["overrides"] == {"1:image": mine}
+ov = json.load(open(os.path.join(S.dir, "scenes_ui.json")))["overrides"]; assert list(ov) == ["1:image"] and ov["1:image"]["text"] == mine and ov["1:image"]["sha"], ov
 c = act({"op": "copy", "beat": I[0], "tool": "image"}); assert c["text"] == mine and c["kind"] == "override" and hid not in c["text"]
 pr = act({"op": "prompt", "beat": I[0], "tool": "image"}); assert pr["override"] == mine and pr["segments"] == []
 assert act({"op": "prompt", "beat": I[0], "tool": "video"})["override"] == ""
+assert pr["override_stale"] is False                                   # text unchanged since pasting
+_p = os.path.join(S.dir, "scenes_ui.json"); _d = json.load(open(_p)); _d["overrides"]["1:image"]["sha"] = "0000000000"; json.dump(_d, open(_p, "w"))
+assert act({"op": "prompt", "beat": I[0], "tool": "image"})["override_stale"] is True       # script text changed since pasting -> chip
+_j = act({"op": "override", "beat": I[0], "tool": "image", "text": json.dumps({"prompt": mine, "x": 1})}); assert _j["ok"], _j
+assert act({"op": "copy", "beat": I[0], "tool": "image"})["text"] == mine and act({"op": "prompt", "beat": I[0], "tool": "image"})["override_stale"] is False   # JSON `prompt` field used; re-saving clears stale
 assert act({"op": "override_clear", "beat": I[0], "tool": "image"})["beat"]["override"] == [] and act({"op": "prompt", "beat": I[0], "tool": "image"})["override"] == ""
 assert act({"op": "override", "beat": 99, "text": mine})["ok"] is False
 

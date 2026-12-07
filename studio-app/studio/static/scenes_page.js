@@ -9,7 +9,7 @@ const U = () => Studio.ui;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-offline-ok ');
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
-const NEEDS = 'Needs the server', SEARCH_HOLD = 'Search comes later', NEXT_SESSION = 'Built in the next session', LATER = 'Built in a later session', NOT_DEF = 'Not defined yet';
+const NEEDS = 'Needs the server', SEARCH_HOLD = 'Search comes later', NEXT_SESSION = 'Built in the next session', LATER = 'Built in a later session', NOT_DEF = 'Not specified yet';
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 const toast = (kind, title, text, o) => Studio.toast && Studio.toast(Object.assign({kind, title, text: text || ''}, o || {}));
 const base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
@@ -225,7 +225,7 @@ function sideHtml(b) {
   ${ch && !ov ? `<p class="scn-lookline">Built with the look <button class="scn-link" type="button" data-a="go-look" data-vs-offline-ok>${esc(S.look.name || 'chosen')}</button></p>` : ''}
   ${stale}<div class="scn-btnrow"><button class="vs-btn vs-btn--primary scn-copy" id="scn-copy" type="button" data-a="copy" data-need-server ${canCopy ? '' : 'disabled data-vs-tip="Choose a look in the Look step first: it is part of every prompt"'}>${U().xi('copy', 14)}<span>${ov ? 'Copy your prompt' : 'Copy prompt'}</span><kbd>C</kbd></button>${dis('scn-var', 'Variants', NOT_DEF, 'spark')}</div>
   <section class="scn-sec" aria-labelledby="scn-ovh"><h2 class="vs-cap" id="scn-ovh">Paste a prompt another AI wrote${info('Use this when another AI wrote a better prompt for this beat. Plain text, 10 to 4000 characters. It replaces the built prompt for this beat and tool, and nothing hidden is added to it. You can go back to the built prompt at any time.', 'scenes-override')}</h2>
-    <textarea class="scn-ta" id="scn-ovt" aria-label="Prompt another AI wrote for this beat" aria-describedby="scn-ove" placeholder="Paste the prompt another AI wrote for this beat" data-need-server></textarea><p class="scn-err" id="scn-ove" role="alert" hidden></p>
+    <textarea class="scn-ta" id="scn-ovt" aria-label="Prompt another AI wrote for this beat" aria-describedby="scn-ove" placeholder="Paste the prompt (or JSON with a prompt field) another AI wrote for this beat" data-need-server></textarea><p class="scn-err" id="scn-ove" role="alert" hidden></p>
     <div class="scn-row2"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-ovr" type="button" data-a="ovr-set" data-need-server>Use as this beat's prompt</button>${ov ? `<button class="vs-btn vs-btn--ghost vs-btn--sm" id="scn-ovc" type="button" data-a="ovr-clear" data-need-server>Back to the built prompt</button>` : ''}</div></section>
   <section class="scn-sec scn-meta" aria-label="Source and licence">
     <div class="scn-mrow"><span class="scn-lab">Source${info('Where this file comes from: AI tool, your own work, or another source. Another source needs a licence note: why you may use the file.', 'scenes-source')}</span><div class="scn-mval">${m ? sel('scn-or', 'Source', originOpts, m.origin || '', {ph: 'Choose source', bare: true, short: ORIGIN_SHORT}) : '<span class="scn-faint">no media yet</span>'}</div></div>
@@ -244,7 +244,7 @@ async function drawSide() {
   const tb = $('#scn-tabs'); if (tb) tb.addEventListener('vs:change', e => setTool(e.detail.value));
   const n = b.beat, tl = S.tool || 'image', ov = (b.override || []).includes(tl);
   if (S.look.chosen || ov) { const r = await call({op: 'prompt', beat: n, tool: tl}); if (!alive() || cur !== n || (S.tool || 'image') !== tl) return; const box = $('#scn-prb'); if (!box) return;
-    if (r.ok === false) box.innerHTML = `<p class="scn-err">${esc(r.error)}</p>`; else if (r.override) box.innerHTML = `<div class="scn-ovbox"><span class="scn-chip">${U().xi('edit', 12)}Your own prompt</span><div>${esc(r.override)}</div></div>`; else if (!r.chosen) box.innerHTML = '<p class="scn-faint">Choose a look in the Look step: it is part of every prompt.</p>';
+    if (r.ok === false) box.innerHTML = `<p class="scn-err">${esc(r.error)}</p>`; else if (r.override) box.innerHTML = `<div class="scn-ovbox"><span class="scn-chip">${U().xi('edit', 12)}Your own prompt</span>${r.override_stale ? `<span class="scn-chip">${U().xi('stale', 12)}Script changed, check your prompt</span>` : ''}<div>${esc(r.override)}</div></div>`; else if (!r.chosen) box.innerHTML = '<p class="scn-faint">Choose a look in the Look step: it is part of every prompt.</p>';
     else box.innerHTML = r.segments.map(g => g.kind === 'look' ? `<div><span class="scn-tagw">[look]</span> ${esc(g.text)}</div>` : g.kind === 'beat' ? `<div><span class="scn-tagw">[beat ${g.n || ''}]</span> ${esc(g.text)}</div>` : '').join('') + `<div class="scn-hid">${U().xi('lock', 13)}<span>hidden instructions, ${plural(r.hidden_lines, 'line')}, copied with the prompt</span></div>`; }
 }
 

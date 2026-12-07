@@ -426,6 +426,13 @@ def _tool(a):
 def check_override(text):
     """A prompt another AI wrote: plain text, 10 to 4000 characters, no control characters. The whole text replaces the built prompt (nothing hidden is added)."""
     t = str(text or "").replace("\r\n", "\n").strip()
+    if t.startswith("{"):                        # JSON another AI wrote: use its string `prompt` field
+        try:
+            j = json.loads(t)
+            if isinstance(j, dict) and isinstance(j.get("prompt"), str):
+                t = j["prompt"].strip()
+        except ValueError:
+            pass
     if not t:
         raise Bad("Paste the prompt first.")
     if len(t) < OVR_MIN:
@@ -437,10 +444,26 @@ def check_override(text):
     return t
 
 
+def _tsha(c):
+    return hashlib.sha1(str(c["text"]).encode()).hexdigest()[:10]
+
+
+def _ov(S, c, tool):
+    """(text, stale) of the beat's own prompt, or ("", False). Stale = the beat's script text changed since it was pasted."""
+    v = (_prefs(S).get("overrides") or {}).get(f"{c['beat']}:{tool}")
+    if isinstance(v, str):                       # part-2 format (text only): never stale
+        v = {"text": v, "sha": _tsha(c)}
+    if isinstance(v, dict) and str(v.get("text") or "").strip():
+        return v["text"], v.get("sha") != _tsha(c)
+    return "", False
+
+
 def _clip(S, c, tool, note=True):
     """(clipboard text, 'override' | 'look') for one beat. The hidden preamble is in the text, which goes to the clipboard and nowhere else."""
-    ov = (_prefs(S).get("overrides") or {}).get(f"{c['beat']}:{tool}")
-    if isinstance(ov, str) and ov.strip():
+    ov, _ = _ov(S, c, tool)
+    if ov:
+        if note:
+            L.note_copied(S, tool, f"scene:{c['beat']}:{tool}")
         return ov, "override"
     ch = L.snapshot(S)
     if not ch:
@@ -455,9 +478,9 @@ def op_prompt(S, a):
     """The visible parts of a beat's prompt (look + beat text). The hidden preamble stays on the server (R13): copy returns it for the clipboard only."""
     beat, tool = int(a.get("beat") or 0), _tool(a)
     cs, c = _row(S, beat)
-    ov = (_prefs(S).get("overrides") or {}).get(f"{beat}:{tool}")
-    if isinstance(ov, str) and ov.strip():
-        return {"ok": True, "chosen": bool(L.snapshot(S)), "tool": tool, "override": ov, "segments": [], "hidden_lines": 0}
+    ov, ost = _ov(S, c, tool)
+    if ov:
+        return {"ok": True, "chosen": bool(L.snapshot(S)), "tool": tool, "override": ov, "override_stale": ost, "segments": [], "hidden_lines": 0}
     ch = L.snapshot(S)
     if not ch:
         return {"ok": True, "chosen": False, "tool": tool}
@@ -499,12 +522,12 @@ def op_copy_many(S, a):
 
 def op_override(S, a):
     beat, tool = int(a.get("beat") or 0), _tool(a)
-    _row(S, beat)
+    cs, c = _row(S, beat)
     t = check_override(a.get("text"))
     with store.UI_LK:
         d = _prefs(S)
         o = d.get("overrides") if isinstance(d.get("overrides"), dict) else {}
-        o[f"{beat}:{tool}"] = t
+        o[f"{beat}:{tool}"] = {"text": t, "sha": _tsha(c)}
         store.atomic_write_json(os.path.join(S.dir, PREFS), dict(d, overrides=o))
     S._enq(PREFS)
     return _changed(S, beat, U.Msg("ok", f"Beat {beat}: your own prompt is used."))
