@@ -88,7 +88,7 @@ def cards(S, only_empty=False):
                 elif r.show in ("card", "diagram"):
                     card.update(state=READY, detail="drawn in the app" + (": a schematic, not a picture" if r.show == "diagram" else ""))
                     if r.show == "card":
-                        card["card"] = {"title": r.card.title, "text": r.card.text}
+                        card["card"] = {"title": r.card.title, "text": r.card.text, "doc": r.card.doc}
                     else:
                         card["diagram"] = r.diagram
                 elif r.show == "picture" and r.picks:
@@ -137,13 +137,22 @@ def drawn_frame(S, card, height=360):
     W, H = round(height * 16 / 9), height
     if S.get("render").aspect == "9:16":
         W, H = H, W
-    blob = json.dumps([card.get("card"), card.get("diagram"), W, H, "v1"], sort_keys=True)
+    gen = None
+    if card.get("card"):
+        from . import cards as cards_mod
+        doc = card["card"].get("doc")
+        gen = {"kind": "text_card", "title": card["card"]["title"], "text": card["card"]["text"]}
+        if doc:
+            reg = S._media_by_id()
+            gen["card"], gen["card_media"] = doc, {m: reg[m]["abs"] for m in cards_mod.media_ids(doc) if m in reg}
+    stamp = [[p, os.path.getmtime(p) if os.path.exists(p) else 0] for p in sorted((gen or {}).get("card_media", {}).values())]
+    blob = json.dumps([gen, card.get("diagram"), W, H, stamp, "v2"], sort_keys=True)
     path = os.path.join(S.dir, "visual", "frames", hashlib.sha1(blob.encode()).hexdigest()[:16] + ".png")
     if os.path.exists(path):
         return path
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if card.get("card"):
-        im = generated.frame({"kind": "text_card", **card["card"]}, 1.0, W, H)
+        im = generated.frame(gen, 1.0, W, H)
     else:
         d, errs, _ = diagram.validate(card["diagram"], 1.3 if H > W else 1.0)
         if errs:
@@ -199,6 +208,11 @@ def set_meta(S, media_id, origin, ai_class, label, tool_note, licence_note, no_l
 def default_label(S, media_id, ai_class):
     e = S.media().get(media_id)
     return M.default_label(e["kind"], ai_class or None) if e else ""
+
+
+def use_card_doc(S, beat, doc):
+    _, err = _guard(S, lambda: S.set_beat_card_doc(beat, doc))
+    return err or U.Msg("ok", f"Beat {beat}: card set.")
 
 
 def use_card(S, beat, title, text):

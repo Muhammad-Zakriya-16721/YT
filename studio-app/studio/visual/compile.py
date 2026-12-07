@@ -89,7 +89,14 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=F
         elif r.show == "diagram":
             shows.append({"generated": {"kind": "diagram", "spec": r.diagram}})
         else:
-            shows.append({"generated": {"kind": "text_card", "title": r.card.title, "text": r.card.text}})
+            g = {"kind": "text_card", "title": r.card.title, "text": r.card.text}
+            if r.card.doc is not None:
+                from .. import cards
+                g["card"] = r.card.doc
+                paths = {m: media[m]["abs"] for m in cards.media_ids(r.card.doc) if m in (media or {}) and (media[m] or {}).get("abs")}
+                if paths:
+                    g["card_media"] = paths
+            shows.append({"generated": g})
         words = words_by_paragraph.get(b.paragraph) or []
         if b.n_tok and len(words) < b.tok0 + b.n_tok:
             problems.append(Problem("block", f"{tag}: the word list of paragraph {b.paragraph} ({len(words)} words) does not match the script", b.id))

@@ -568,7 +568,7 @@ class Session:
         return any(m["ai"] for m in self.render_media(plan).values())
 
     def _media_by_id(self):
-        return {e["id"]: e for e in self.media().items()} if self.dir else {}
+        return {e["id"]: {**e, "abs": os.path.join(self.dir, e["file"])} for e in self.media().items()} if self.dir else {}
 
     def import_media(self, path, **fields):
         """Copies an uploaded file into the project IMMEDIATELY (Gradio's temp file vanishes on restart), validates it and registers it. Raises media.MediaError (a ValueError)."""
@@ -623,6 +623,21 @@ class Session:
     def set_beat_card(self, beat, title, text=""):
         def mut(recs, beats):
             recs[beat] = {"beat": beat, "sha": beats[beat].sha, "show": "card", "card": {"title": title, "text": text}}
+        return self.edit_records(mut)
+
+    def set_beat_card_doc(self, beat, doc):
+        """A layered card (studio/cards.py) on this beat. title / text mirror its first two text layers (the old two-field record, so older readers still see a card)."""
+        from . import cards
+        clean, errs, _ = cards.validate(doc)
+        if clean is None:
+            raise ValueError("the card is not valid: " + "; ".join(f"{e['path']}: {e['msg']}" for e in errs[:3]))
+        gone = cards.missing_media(clean, {e["id"] for e in self.media().items()})
+        if gone:
+            raise ValueError("an image layer shows a picture that is not in this video (any more); choose another or delete the layer")
+        title, text = cards.title_text(clean)
+
+        def mut(recs, beats):
+            recs[beat] = {"beat": beat, "sha": beats[beat].sha, "show": "card", "card": {"title": title, "text": text, "doc": clean}}
         return self.edit_records(mut)
 
     def set_beat_diagram(self, beat, diagram):

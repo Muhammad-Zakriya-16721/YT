@@ -1101,6 +1101,31 @@ class SyncHub:
                 self.queues[vdir] = q
             return q
 
+    def shared_queue(self):
+        """The durable queue for the SHARED style files that live outside any video (v3-10: card styles, <root>/styles/** -> <Drive>/styles/**). Same SyncQueue, same thread, same pending count."""
+        key = os.path.join(os.path.abspath(self.root), "styles")
+        with self.lock:
+            q = self.queues.get(key)
+            if q is None:
+                q = store.SyncQueue(key, os.path.join(self.drive_root, "styles"), copy=self.copy, on_idle=lambda d: None, guard=lambda: drive_ok(self.root, self.drive_root)[1])
+                self.queues[key] = q
+            return q
+
+    def pull_shared(self, sub="cards"):
+        """After a restart on a fresh runtime: copy style files that are on Drive but not here (never overwrites a local file). Returns the names copied."""
+        got, src, dst = [], os.path.join(self.drive_root, "styles", sub), os.path.join(os.path.abspath(self.root), "styles", sub)
+        if not drive_ok(self.root, self.drive_root)[0] or not os.path.isdir(src):
+            return got
+        os.makedirs(dst, exist_ok=True)
+        for fn in sorted(os.listdir(src)):
+            if fn.endswith(".json") and not fn.startswith(".") and not os.path.exists(os.path.join(dst, fn)):
+                try:
+                    shutil.copy2(os.path.join(src, fn), os.path.join(dst, fn))
+                    got.append(fn)
+                except OSError:
+                    pass
+        return got
+
     def adopt_local(self):
         """After a restart: a durable queue for every local video (its saved pending list is loaded) plus a comparison with Drive. Returns the files re-queued."""
         n = []
@@ -1111,6 +1136,9 @@ class SyncHub:
                 recover(self.root, self.drive_root, d) if drive_ok(self.root, self.drive_root)[0] else None
                 if state_of(d) == "local":
                     n += self.queue_for(d).compare_with_remote()
+        if drive_ok(self.root, self.drive_root)[0]:
+            self.pull_shared()
+            n += self.shared_queue().compare_with_remote()
         return n
 
     def run_once(self, max_files=5):

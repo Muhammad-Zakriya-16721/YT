@@ -733,6 +733,11 @@ def make_card(S, beat, a):
     return _make(S, beat, a, lambda: MC.use_card(S, beat, str(a.get("title") or ""), str(a.get("text") or "")), "title card")
 
 
+def make_card_doc(S, beat, a):
+    """The full Card editor's maker (v3-10): a layered card on the beat. Same replace / undo rules as the small drawer."""
+    return _make(S, beat, a, lambda: MC.use_card_doc(S, beat, a.get("doc")), "card")
+
+
 def make_diagram(S, beat, a):
     return _make(S, beat, a, lambda: MC.use_diagram(S, beat, str(a.get("text") or "")), "diagram")
 

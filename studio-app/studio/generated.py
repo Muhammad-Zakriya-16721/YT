@@ -51,8 +51,11 @@ def spec_of(gen):
     return None
 
 
-def frame(gen, p, W, H):
-    """Text card at shot progress p (0..1)."""
+def frame(gen, p, W, H, t=None):
+    """Text card at shot progress p (0..1). A layered card (gen['card'], studio/cards.py) is drawn at t seconds (None = the finished card)."""
+    if gen.get("card"):
+        from . import cards
+        return cards.render(gen["card"], W, H, t, gen.get("card_media"))
     return _card(gen, W, H, p, gen.get("title", ""), gen.get("text", ""))
 
 
@@ -77,6 +80,21 @@ def render_clip(seg, W, H, fps, out, ffmpeg="ffmpeg", cancel=None):
     frames = max(1, round(seg.end * fps) - round(seg.start * fps))
     if seg.generated["kind"] != "text_card":
         return _diagram_clip(seg, W, H, fps, out, frames, ffmpeg, cancel)
+    if seg.generated.get("card"):                                         # layered card: animates for its 'ms', then holds (draw once, repeat the bytes)
+        ms = seg.generated["card"]["animation"]["ms"] / 1000 if seg.generated["card"]["animation"]["in"] != "none" else 0
+
+        def raw_layered():
+            held = None
+            for f in range(frames):
+                tt = f / fps
+                if tt >= ms and held is not None:
+                    yield held
+                    continue
+                raw = frame(seg.generated, 0, W, H, tt if tt < ms else None).tobytes()
+                if tt >= ms:
+                    held = raw
+                yield raw
+        return render.pipe_frames(out, W, H, fps, raw_layered(), 14, cancel, ffmpeg)
     anim_end = 0.25                                                       # after this the card no longer changes: draw it once, repeat the bytes
 
     def raw_frames():

@@ -187,6 +187,8 @@ class Generated(Base):
     spec: Optional[dict] = Field(None, description="diagram only: the diagram JSON (title, duration, elements, steps; 160x90 canvas). It is checked when you paste it and the errors tell you what to fix.")
     title: str = Field("", max_length=80, description="Heading. text_card: the big text (required). Diagrams: replaces the default heading.")
     text: str = Field("", max_length=120, description="text_card only: the small line under the title (a date, a place).")
+    card: Optional[dict] = Field(None, description="text_card only: the layered card (studio/cards.py). Drawn instead of title / text.")
+    card_media: Optional[dict] = Field(None, description="text_card only: {media id: file path} for the image layers of 'card' (filled in by the app).")
 
     @model_validator(mode="after")
     def _card_needs_title(self):

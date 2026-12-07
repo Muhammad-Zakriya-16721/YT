@@ -36,7 +36,18 @@ class Base(BaseModel):
 class Card(Base):
     title: str = Field(..., min_length=1, max_length=60, description="Big text on the card.")
     text: str = Field("", max_length=120, description="Small line under the title (a date, a place).")
+    doc: Optional[dict] = Field(None, description="The layered card (studio/cards.py format 1). title / text then only mirror its first two text layers.")
     _s = field_validator("title", "text")(screen_text)
+
+    @model_validator(mode="after")
+    def _doc_ok(self):
+        if self.doc is not None:
+            from .. import cards
+            clean, errs, _ = cards.validate(self.doc)
+            if clean is None:
+                raise ValueError("card: " + "; ".join(f"{e['path']}: {e['msg']}" for e in errs[:4]))
+            self.__dict__["doc"] = clean
+        return self
 
 
 class Rec(Base):

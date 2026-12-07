@@ -160,7 +160,7 @@ def _code_sig():
     import hashlib
     h = hashlib.sha1()
     here = os.path.dirname(os.path.abspath(__file__))
-    for name in ("annotate.py", "generated.py", "images.py", "diagram.py", "diagram_schema.py", "media.py"):                 # editing a drawing routine must not reuse old clips
+    for name in ("annotate.py", "generated.py", "cards.py", "cards_icons.json", "images.py", "diagram.py", "diagram_schema.py", "media.py"):                 # editing a drawing routine must not reuse old clips
         with open(os.path.join(here, name), "rb") as f:
             h.update(f.read())
     return h.hexdigest()[:12]
