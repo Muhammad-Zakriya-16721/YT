@@ -416,6 +416,7 @@ async function wire(layer) {
     M.maxWords = (M.I.settings && M.I.settings.split_max_words) || 120; M.hintsOn = !(M.I.settings && M.I.settings.show_hints === false);
     M.conflict = null; M.confirm = null; M.stash = null; M.startErr = ''; M.countErr = ''; M.saveErr = ''; M.nonce = '';
     M.openRestored = false;
+    if (!M.voice && M.I.default_voice && (M.I.voices || []).some(v => v.id === M.I.default_voice)) M.voice = M.I.default_voice;          // Voices page: 'Use for new videos'
     if (M.mode === 'open' && M.I.video) { const v = M.I.video; Object.assign(M, {vtitle: v.title, vchannel: v.channel, vnumber: v.number, vaspect: v.aspect, vvoice: v.voice, saved: v.paragraphs.slice(), audio: v.audio}); M.text = v.paragraphs.join('\n\n'); try { const pend = JSON.parse(store.get('vs-script-open:' + posKey()) || 'null'); if (pend && typeof pend.text === 'string' && pend.text !== M.text && parse(pend.text).length === v.paragraphs.length) { M.text = pend.text; M.openRestored = true; } else store.del('vs-script-open:' + posKey()); } catch (e) { /* ignore a broken copy */ } }
     else {
       M.lastTs = 0; M.conflict = null; M.dirty = false;

@@ -259,7 +259,7 @@ function go(page, step, o) {
   document.body.classList.toggle('studio-home', page === 'home');
   const layer = layerFor();
   if (layer) { $d('vs-layer').innerHTML = layer; $d('vs-layer').hidden = false; document.body.classList.add('vs-layer-on'); wireLayer(); }
-  else { $d('vs-layer').hidden = true; $d('vs-layer').innerHTML = ''; document.body.classList.remove('vs-layer-on'); if (page === 'voices') showTab('Voices'); else if (page === 'video' && TAB_OF[step]) showTab(TAB_OF[step]); }
+  else { $d('vs-layer').hidden = true; $d('vs-layer').innerHTML = ''; document.body.classList.remove('vs-layer-on'); if (page === 'video' && TAB_OF[step]) showTab(TAB_OF[step]); }
   draw();
   { const t = layer ? $d('vs-layer') : document.querySelector('.gradio-container'); if (t && !VS.reduced()) { t.classList.remove('vs-enter'); void t.offsetWidth; t.classList.add('vs-enter'); } }
   document.dispatchEvent(new CustomEvent('studio:view', {detail: view}));
@@ -287,6 +287,7 @@ function wireLayer() { if (view.page === 'video' && view.step === 'look' && !vie
 // ---- first run (spec palette_firstrun): shown on Home while there are no videos
 const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
 let ready = {voices: null};
+document.addEventListener('studio:voicecount', e => { ready.voices = e.detail.n; });
 function firstRunHtml() {
   const rows = [['Script', 'Paste the text; each paragraph gets a voice clip'], ['Voice', 'Make and hear the clips'], ['Look', 'Pick the picture style'], ['Scenes', 'Add a picture, clip or card to every beat'], ['Subtitles', 'Choose a style and check the words'], ['Review', 'AI checks, then you check'], ['Render', 'Draft, then final'], ['Package', 'Title, description, credits']];
   const v = ready.voices;

@@ -47,7 +47,7 @@ with sync_playwright() as pw:
     pg.locator(".hp-row", has_text="The Pantheon dome").locator(".hp-open").click(); pg.wait_for_selector("#main-tabs", state="visible", timeout=10000); time.sleep(1.5)
     check("opening a project opens its step page and the project on the server", S.project["title"] == "The Pantheon dome" and pg.evaluate("Studio.view().page") == "video" and pg.locator("#main-tabs").is_visible())
     S.open_video("History", 1, "Aqueducts of Rome")
-    for nm in ("Script", "Voices", "Subtitles", "Visuals", "Preview", "Package"):
+    for nm in ("Script", "Subtitles", "Visuals", "Preview", "Package"):
         for w in (1100, 1440, 1920):
             pg.set_viewport_size({"width": w, "height": 900}); tab(pg, nm); time.sleep(0.4); verdict(pg, "tab_" + nm.lower(), w)
     # Visuals with the archive accordion open

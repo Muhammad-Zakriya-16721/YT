@@ -359,7 +359,7 @@ def create_demo(S, root, a):
 # ---------------------------------------------------------------- state
 def init(S, root):
     """Everything the page needs at once."""
-    out = {"open": bool(S.dir), "channels": script_api._channels(root), "voices": script_api._voices(S), "settings": script_settings.read(S.shared),
+    out = {"open": bool(S.dir), "channels": script_api._channels(root), "voices": script_api._voices(S), "default_voice": voices.default_voice(S.shared), "settings": script_settings.read(S.shared),
            "limits": {"bytes": MAX_BYTES, "paras": MAX_PARAS, "para_chars": MAX_PARA_CHARS}}
     if S.dir:
         out["video"] = video(S)

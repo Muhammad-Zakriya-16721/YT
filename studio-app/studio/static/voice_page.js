@@ -404,8 +404,8 @@ function drawLT() {
 
 // ------------------------------------------------------------------ the new voice drawer
 const DR = {open: false};
-function openDrawer() {
-  if (!online()) return; const dh = document.body; if (DR.open) return; DR.open = true; DR.prev = document.activeElement; DR.text = DR.text || 'The water came down out of the hills in a thin line, and the city learned to wait for it. Engineers measured every slope by eye and by hand. They set the channel a little lower at each mile, and the water never needed a pump. Read this at your normal speed, and say it as if you were telling it to a friend.';
+function openDrawer(o) {
+  o = o && o.type ? {} : (o || {}); if (!online()) return; const dh = document.body; if (DR.open) return; DR.open = true; DR.o = o; DR.prev = o.prev || document.activeElement; DR.text = DR.text || 'The water came down out of the hills in a thin line, and the city learned to wait for it. Engineers measured every slope by eye and by hand. They set the channel a little lower at each mile, and the water never needed a pump. Read this at your normal speed, and say it as if you were telling it to a friend.';
   const d = document.createElement('div'); d.className = 'vp-drawer'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'vp-dr-t'); DR.el = d;
   d.innerHTML = `<div class="vp-scrim" data-x></div><section class="vp-dr"><header class="vp-dr__h"><div><div class="vs-cap">Voices · new</div><h2 id="vp-dr-t">New voice</h2></div><button class="vs-ibtn vs-ibtn--outline" type="button" data-x data-vs-offline-ok aria-label="Close">${VS.icon('close', 16)}</button></header>
   <ol class="vp-steps" aria-label="Steps"><li data-s="1" aria-current="step">1 Record or import</li><li data-s="2">2 Check</li><li data-s="3">3 Name and rights</li></ol>
@@ -426,6 +426,8 @@ function openDrawer() {
   $('#vp-words', d).oninput = e => { DR.text = e.target.value; }; $('#vp-save', d).onclick = () => saveVoice(false); $('#vp-saveuse', d).onclick = () => saveVoice(true);
   DR.key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDrawer(); } else if (e.key === 'Tab') { const f = $$('button,input,textarea,[tabindex="0"]', d).filter(x => !x.disabled && !x.closest('[hidden]') && x.offsetParent); if (!f.length) return; const a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } } };
   document.addEventListener('keydown', DR.key, true); DR.data = null; DR.path = null; setTimeout(() => $('#vp-rbtn', d).focus(), 60); syncNeeds(); saveState();
+  if (o.hideUse) $('#vp-saveuse', d).remove();          // opened from the Voices page: there is no video step to use it in
+  if (o.file || o.source === 'imp') { const b = $('#vp-src [data-value=imp]', d); if (b) b.click(); if (o.file) setTimeout(() => importFile(o.file), 80); else setTimeout(() => { const f = $('#vp-file', d); f && f.focus(); }, 80); }
 }
 function drawerErr(id, t) { const e = $('#' + id, DR.el); if (!e) return; e.hidden = !t; e.textContent = t || ''; }
 function closeDrawer() { if (!DR.open) return; stopRec(true); const d = DR.el, prev = DR.prev; DR.open = false; document.removeEventListener('keydown', DR.key, true); const fin = () => { d.remove(); if (prev && prev.focus && prev.isConnected) prev.focus(); }; if (reduced() || !d.animate) fin(); else { $('.vp-dr', d).animate([{transform: 'none', opacity: 1}, {transform: 'translateX(24px)', opacity: 0}], {duration: 180, easing: 'cubic-bezier(.4,0,1,1)'}).onfinish = fin; } }
@@ -467,12 +469,14 @@ async function checkClip() {
   box.innerHTML = r.rows.map(x => `<div class="vp-chk" data-ok="${x.ok ? 1 : 0}"><span class="vp-chk__g" aria-hidden="true">${x.ok ? VS.icon('check', 13) : VS.icon('flagged', 13)}</span><b>${esc(x.label)}</b><span class="vp-chk__n">${esc(x.note)}</span></div>`).join('');
   const pv = $('#vp-prev', DR.el); pv.hidden = false; pv.src = URL.createObjectURL(DR.data.blob); DR.checked = r; saveState();
 }
-async function saveVoice(use) {
+async function saveVoice(use, replace) {
   drawerErr('vp-serr', ''); const name = $('#vp-vname', DR.el).value.trim(), own = $('#vp-own', DR.el).checked; const words = DR.data && DR.data.source === 'imp' ? $('#vp-iwords', DR.el).value.trim() : $('#vp-words', DR.el).value.trim();
   if (!DR.path) { drawerErr('vp-serr', 'Record or pick a clip first.'); return; } if (!name) { drawerErr('vp-serr', 'Give the voice a name.'); $('#vp-vname', DR.el).focus(); return; } if (!own) { drawerErr('vp-serr', 'Tick the box: this is your own voice, or you have permission to use it.'); return; } if (!words) { drawerErr('vp-serr', 'Type the exact words spoken in the clip.'); return; }
-  const r = await save({op: 'save_voice', path: DR.path, name, text: words, confirmed: true, consent: 'My own voice, or I have permission to use it.'}); if (r.ok === false) { drawerErr('vp-serr', r.error); return; }
-  S.voices = r.voices; drawVoice(); closeDrawer(); toast('ok', 'Voice saved', `${name} is in the library.`);
-  if (use) changeVoice(r.id);
+  const old = $('#vp-repl', DR.el); if (old) old.remove();
+  const r = await save({op: 'save_voice', path: DR.path, name, text: words, confirmed: true, rights: true, replace: !!replace, consent: 'My own voice, or I have permission to use it.'});
+  if (r.ok === false) { drawerErr('vp-serr', r.error); if (r.code === 'exists') { const b = document.createElement('div'); b.id = 'vp-repl'; b.className = 'vp-repl'; b.innerHTML = `<b>Replace this voice?</b><span>${r.used_in ? `${plural(r.used_in, 'video')} use it: ${esc((r.videos || []).map(v => v.title).join(', '))}. Their clips are marked stale when the sample changes.` : 'No video uses it yet.'}</span><div><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" id="vp-rep-y" data-need-server>Replace it</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="vp-rep-n" data-vs-offline-ok>Pick another name</button></div>`; $('#vp-serr', DR.el).after(b); $('#vp-rep-y', b).onclick = () => saveVoice(use, true); $('#vp-rep-n', b).onclick = () => { b.remove(); drawerErr('vp-serr', ''); const n = $('#vp-vname', DR.el); n.focus(); n.select(); }; b.animate && !reduced() && b.animate([{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 160}); } return; }
+  const cb = DR.o && DR.o.onSaved; if (alive() && S) { S.voices = r.voices; drawVoice(); } closeDrawer(); toast('ok', r.replaced ? 'Voice replaced' : 'Voice saved', `${name} is in the library.`); document.dispatchEvent(new CustomEvent('studio:voices', {detail: r})); cb && cb(r);
+  if (use && alive() && S) changeVoice(r.id);
 }
 
 // ------------------------------------------------------------------ polling, offline, keys
@@ -520,5 +524,5 @@ on(window, 'keydown', keys, true);
 if (Studio.conn) { Studio.conn.every('voice', poll, 1500, 1500); Studio.conn.on(() => { if (alive()) offlineDraw(); }); }
 on(document, 'studio:prefs', () => { if (!alive()) return; $('#vp-speed').textContent = speed() + '×'; if (au) au.playbackRate = speed(); });
 setInterval(() => { if (alive() && S && S.open && $('#vp-queue')) { drawClock(); drawQueue(); if (lt && lt.on) drawLT(); } }, 1000);
-Studio.voiceStep = {html, wire, _state: () => S, _lt: () => lt, _select: select};
+Studio.voiceStep = {openDrawer, html, wire, _state: () => S, _lt: () => lt, _select: select};
 Studio.addCommands && Studio.addCommands('voice', () => { const out = []; if (!alive() || !S || !S.open) return out; const off = !online(); out.push({label: 'Make this clip', hint: 'Voice · G', ok: !off && !runningNow(), why: off ? NEEDS : 'Clips are being made', run: () => makeClip(sel)}, {label: 'Make all clips that are left', hint: 'Voice', ok: !off && !runningNow() && S.paragraphs.some(p => !p.has_audio), why: off ? NEEDS : 'Nothing left or clips are being made', run: makeAll}, {label: 'Listen through', hint: 'Voice · L', ok: S.paragraphs.some(p => p.has_audio), why: 'Make a clip first', run: () => listenStart()}, {label: 'New voice…', hint: 'Voice', ok: !off, why: NEEDS, run: openDrawer}); return out; });
