@@ -502,6 +502,7 @@ async function apply(quiet) {
     paintHeader(); ID.fieldCache = null; paintPanel(ID.tab); if (ID.mode === 'full') paintForm(); paintStrip(); paintFooter();
     toast('ok', `${ID.sc.title} applied`, ID.scope === 'default' ? 'New videos start from these values.' : (ID.sc['x-owner'] === 'Settings' || ID.sc['x-owner'] === 'Library') ? 'Saved for the whole studio.' : 'Saved in this video.'); document.dispatchEvent(new CustomEvent('studio:applied', {detail: {section: ID.section, value: r.value}}));
     if (ID.scope === 'video') { try { refresh && refresh(true); const rb = document.getElementById('btn-reload'); rb && rb.click(); } catch (e) { /* page refresh is best effort */ } }
+    setTimeout(() => { if (ID.open && (document.activeElement === document.body || !document.activeElement)) ID.el.focus(); }, 80);          // Apply disables its button: keep focus inside so Esc still closes the panel
     return true;
   } catch (e) { VS.busy(b, false); Studio.fail && Studio.fail(); Studio.save && Studio.save('error', () => apply()); toast('bad', 'Not applied', 'The app did not answer. Your edits are kept here.'); return false; }
 }

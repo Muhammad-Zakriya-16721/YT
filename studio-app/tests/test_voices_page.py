@@ -117,4 +117,11 @@ voices.store.atomic_write_json = full
 r = act({"op": "rename", "id": "Cy", "name": "Cy full"})
 voices.store.atomic_write_json = orig
 check("disk full: rename says Not saved and why, old name stays", r["ok"] is False and "Not saved" in r["error"] and "full" in r["error"] and voices.load_voice(root, "Cy")["name"] != "Cy full", str(r))
+# a video whose voice was deleted: opening says what to do (not a raw error)
+from studio import models as M
+mm = M.Models(loaders={"voice": lambda: object(), "checker": lambda: object(), "aligner": lambda: object()})
+try:
+    mm.engine_factory(root)({"voice_id": "Gone_voice"}, root); check("video with a deleted voice: opening gives a human message", False)
+except ValueError as e:
+    check("video with a deleted voice: opening gives a human message", "Recently deleted" in str(e) and "Gone_voice" in str(e), str(e))
 print(f"ALL OK {n[0]} checks")

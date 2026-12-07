@@ -36,6 +36,9 @@ def waitf(pg, js, t=8000):
 def shot(pg, name, w=None, h=None):
     if w: pg.set_viewport_size({"width": w, "height": h or (1080 if w >= 1920 else 900)}); time.sleep(0.6)
     pg.screenshot(path=os.path.join(OUT, f"{name}_{w or pg.viewport_size['width']}.png"))
+def shots(pg, name):
+    for w in (1100, 1440, 1920): shot(pg, name, w)
+    pg.set_viewport_size({'width': 1440, 'height': 900}); time.sleep(0.4)
 def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
     ctx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce" if reduced else "no-preference", **kw)
     if init: ctx.add_init_script(init)
@@ -77,7 +80,7 @@ with sync_playwright() as pw:
         pg.locator('.vsp-row:nth-child(1) .vsp-play').click(); time.sleep(0.7)
         check("play: the row button plays the original sample (pressed, equaliser/pause state, no waveform drawn when idle)", pg.locator('.vsp-row:nth-child(1) .vsp-play.is-on').count() == 1 and pg.locator('.vsp-row:nth-child(1) .vsp-play').get_attribute("aria-pressed") == "true" and pg.evaluate("!document.querySelector('canvas, .vp-wave')"), pg.evaluate("[(() => { const a = Studio.pages.voices._au(); return a && [a.paused, a.src.slice(-30), a.error && a.error.code, a.readyState]; })(), document.querySelector('.vs-toast') && document.querySelector('.vs-toast').innerText, document.querySelector('.vsp-row .vsp-play').className, document.querySelector('.vsp-row .vsp-play').getAttribute('aria-pressed')]"))
         check("play: position moves in the detail player", float(pg.evaluate("getComputedStyle(document.querySelector('#vsp-pfill')).getPropertyValue('--p')") or 0) > 0 or tx(pg, "#vsp-pt").startswith("0:0") and tx(pg, "#vsp-pt") != "0:00 / 0:24", tx(pg, "#vsp-pt"))
-        shot(pg, "voices_playing", 1440)
+        shots(pg, "voices_playing")
         pg.locator('.vsp-row:nth-child(1) .vsp-play').click(); time.sleep(0.3)
         check("play: second click pauses", pg.locator('.vsp-play.is-on').count() == 0)
         pg.locator('.vsp-row:nth-child(2) .vsp-play').click(); time.sleep(0.6)
@@ -92,7 +95,6 @@ with sync_playwright() as pw:
         from studio import script_step_api as SSA
         check("default: the Script step's start data names it (new videos start with it)", SSA.init(S, root)["default_voice"] == "Narrator_v1")
         check("default: the default row is listed first", rows()[0] == "Narrator_v1", str(rows()))
-        pg.keyboard.press("d")  # row selected is Narrator_v1 (already default): nothing changes
         menu(pg, "Narrator_v2", "def"); time.sleep(0.6); check("default: menu entry sets it too", voices.default_voice(root) == "Narrator_v2")
         menu(pg, "Narrator_v1", "rename"); pg.wait_for_selector("#vsp-di"); pg.fill("#vsp-di", "Old take"); pg.keyboard.press("Enter"); time.sleep(0.8)
         check("rename: display name changes, id and folder stay, the video still finds the voice", "Old take" in tx(pg, '.vsp-row[data-id="Narrator_v1"] .vsp-nm') and os.path.exists(os.path.join(root, "voices", "Narrator_v1", "ref.wav")) and voices.load_voice(root, "Narrator_v1")["name"] == "Old take")
@@ -107,7 +109,7 @@ with sync_playwright() as pw:
     # ================================================================ delete, undo
     if want("delete"):
         go_voices(pg)
-        pg.locator('.vsp-row[data-id="Narrator_v2_copy"]').click(); pg.keyboard.press("Delete"); pg.wait_for_selector(".vsp-dlg"); shot(pg, "voices_delete_dialog", 1440)
+        pg.locator('.vsp-row[data-id="Narrator_v2_copy"]').click(); pg.keyboard.press("Delete"); pg.wait_for_selector(".vsp-dlg"); shots(pg, "voices_delete_dialog")
         check("delete: dialog says it moves to voices/_trash and can be undone", "voices/_trash" in tx(pg, ".vsp-dlg") and "undo" in tx(pg, ".vsp-dlg").lower())
         pg.locator(".vsp-dlg [data-ok]").dblclick(); time.sleep(1.0)
         check("delete: double click deletes once, folder moved to voices/_trash, not in the list", "Narrator_v2_copy" not in rows() and os.path.exists(os.path.join(root, "voices", "_trash", "Narrator_v2_copy", "ref.wav")) and len(os.listdir(os.path.join(root, "voices", "_trash"))) == 1)
@@ -116,10 +118,10 @@ with sync_playwright() as pw:
         check("undo: the voice is back, nothing left in _trash", "Narrator_v2_copy" in rows() and not os.listdir(os.path.join(root, "voices", "_trash")))
         pg.locator('.vsp-row[data-id="Narrator_v2"]').click(); pg.keyboard.press("Delete"); pg.wait_for_selector(".vsp-dlg")
         check("delete: a voice used by a video warns with the count and the title", "1 video" in tx(pg, ".vsp-dlg") and "Aqueducts" in tx(pg, ".vsp-dlg"), tx(pg, ".vsp-dlg")); pg.locator(".vsp-dlg [data-ok]").click(); time.sleep(0.6)
-        check("delete default: asks which voice becomes the default (choices are the other voices)", pg.locator(".vsp-dlg input[type=radio]").count() == 3 and "default" in tx(pg, ".vsp-dlg").lower()); shot(pg, "voices_choose_default", 1440)
+        check("delete default: asks which voice becomes the default (choices are the other voices)", pg.locator(".vsp-dlg input[type=radio]").count() == 3 and "default" in tx(pg, ".vsp-dlg").lower()); shots(pg, "voices_choose_default")
         pg.locator(".vsp-dlg input[type=radio]").nth(1).check(); pg.locator(".vsp-dlg [data-ok]").click(); time.sleep(1.0)
         check("delete default: voice moved, another is the default (exactly one)", "Narrator_v2" not in rows() and voices.default_voice(root) is not None and pg.locator(".vsp-def").count() == 1)
-        pg.locator("#vsp-trash").click(); pg.wait_for_selector(".vsp-dlg"); shot(pg, "voices_trash", 1440)
+        pg.locator("#vsp-trash").click(); pg.wait_for_selector(".vsp-dlg"); shots(pg, "voices_trash")
         check("recently deleted: lists the folder and Restore brings it back", "Narrator v2" in tx(pg, ".vsp-dlg")); pg.locator(".vsp-dlg [data-ok]").click(); time.sleep(0.9)
         check("recently deleted: restored voice listed again", "Narrator_v2" in rows() and pg.locator("#vsp-trash").is_hidden())
     # ================================================================ words, check, test, compare
@@ -131,23 +133,23 @@ with sync_playwright() as pw:
         check("words: Whisper suggestion not available here says why (no fake)", "Whisper" in tx(pg, "#vsp-werr") or pg.locator("#vsp-wguess").is_disabled(), tx(pg, "#vsp-werr"))
         S.voice_test_checker = lambda p: "soft documentary words as guessed"
         pg.locator("#vsp-wguess").click(); time.sleep(1.2)
-        check("words: a guess is labelled as a guess and is not saved", "guess" in tx(pg, ".vsp-guess").lower() and voices.load_voice(root, "Soft_documentary")["needs_transcript"] and pg.input_value("#vsp-wt").startswith("soft documentary")); shot(pg, "voices_words_guess", 1440)
+        check("words: a guess is labelled as a guess and is not saved", "guess" in tx(pg, ".vsp-guess").lower() and voices.load_voice(root, "Soft_documentary")["needs_transcript"] and pg.input_value("#vsp-wt").startswith("soft documentary")); shots(pg, "voices_words_guess")
         pg.fill("#vsp-wt", ""); pg.locator("#vsp-wok").click(); time.sleep(0.4); check("words: empty text cannot be confirmed", pg.locator("#vsp-werr").is_visible())
         pg.fill("#vsp-wt", "Soft documentary words as spoken."); pg.locator("#vsp-wok").click(); time.sleep(1.0)
         check("words: confirmed: chip flag gone, stored", not voices.load_voice(root, "Soft_documentary")["needs_transcript"] and "Words not confirmed" not in tx(pg, '.vsp-row[data-id="Soft_documentary"] .vsp-chips'))
         pg.locator("#vsp-chk").click(); time.sleep(1.2)
-        check("clip check: four chips from the saved sample, cached", pg.locator("#vsp-checks .vsp-cks .vs-chip").count() == 4 and os.path.exists(os.path.join(root, "voices", "Soft_documentary", "check.json"))); shot(pg, "voices_detail_checks", 1440)
+        check("clip check: four chips from the saved sample, cached", pg.locator("#vsp-checks .vsp-cks .vs-chip").count() == 4 and os.path.exists(os.path.join(root, "voices", "Soft_documentary", "check.json"))); shots(pg, "voices_detail_checks")
         pg.locator("#vsp-test").click(); waitf(pg, "document.querySelector('#vsp-out audio')", 15000); time.sleep(0.3)
-        check("test sentence: makes a clip with the voice (fake engine) and shows a player", pg.locator("#vsp-out audio").count() == 1 and pg.input_value("#vsp-sent").startswith("The water"), tx(pg, "#vsp-out")); shot(pg, "voices_test_done", 1440)
+        check("test sentence: makes a clip with the voice (fake engine) and shows a player", pg.locator("#vsp-out audio").count() == 1 and pg.input_value("#vsp-sent").startswith("The water"), tx(pg, "#vsp-out")); shots(pg, "voices_test_done")
         pg.locator("#vsp-cmpsel .vs-select__btn").click(); pg.locator('[data-vsp-list] [role=option]').first.click(); waitf(pg, "document.querySelectorAll('#vsp-out audio').length === 2", 15000); time.sleep(0.3)
-        check("compare: A and B clips and a Play A then B button", pg.locator("#vsp-out audio").count() == 2 and pg.locator("#vsp-ab").count() == 1); shot(pg, "voices_compare", 1440)
+        check("compare: A and B clips and a Play A then B button", pg.locator("#vsp-out audio").count() == 2 and pg.locator("#vsp-ab").count() == 1); shots(pg, "voices_compare")
         pg.fill("#vsp-sent", "x" * 100); S.voice_test_tts = None
         S_models = getattr(S, "models", None); time.sleep(2.2)
         check("engine offline: the next refresh disables the test with the reason (no fake result)", waitf(pg, "document.querySelector('#vsp-test') && document.querySelector('#vsp-test').disabled", 9000) and "not available" in tx(pg, "#vsp-why"), tx(pg, "#vsp-why"))
         S.voice_test_tts = FakeTTS()
     # ================================================================ new voice chooser + drawer reuse + same-name guard + rights
     if want("new"):
-        go_voices(pg); pg.keyboard.press("n"); pg.wait_for_selector(".vsp-dlg .vsp-card"); shot(pg, "voices_chooser", 1440)
+        go_voices(pg); pg.keyboard.press("n"); pg.wait_for_selector(".vsp-dlg .vsp-card"); shots(pg, "voices_chooser")
         check("new voice: N opens the chooser with Record and Import", pg.locator(".vsp-dlg .vsp-card").count() == 2)
         pg.locator('.vsp-dlg [data-choose="imp"]').click(); pg.wait_for_selector(".vp-drawer"); time.sleep(0.5)
         check("new voice: the drawer is the Voice step's (reused), import panel shown, no 'Save and use here'", pg.locator("#vp-saveuse").count() == 0 and pg.locator("#vp-imp").is_visible() and "WAV" in tx(pg, "#vp-imp"))
@@ -155,7 +157,7 @@ with sync_playwright() as pw:
         check("drawer: a 3 s sample is flagged (length check, 5 to 30 s)", "Length 3 s" in tx(pg, "#vp-checks") and pg.locator('#vp-checks .vp-chk[data-ok="0"]').count() >= 1)
         pg.fill("#vp-vname", "Narrator v3"); pg.fill("#vp-iwords", "Some words said."); pg.locator("#vp-save").click(); time.sleep(0.6)
         check("rights: saving without the rights box is refused in the drawer", "Tick the box" in tx(pg, "#vp-serr") and "Narrator_v3" not in [v["id"] for v in voices.list_voices(root)])
-        pg.fill("#vp-vname", "Narrator v1"); pg.locator("#vp-own").check(); pg.locator("#vp-save").click(); pg.wait_for_selector("#vp-repl", timeout=8000); shot(pg, "voices_replace_guard", 1440)
+        pg.fill("#vp-vname", "Narrator v1"); pg.locator("#vp-own").check(); pg.locator("#vp-save").click(); pg.wait_for_selector("#vp-repl", timeout=8000); shots(pg, "voices_replace_guard")
         check("same name: 'Replace this voice?' appears, nothing was overwritten yet", "Replace this voice?" in tx(pg, "#vp-repl") and voices.load_voice(root, "Narrator_v1")["prompt_text"].startswith("Older words"), tx(pg, "#vp-repl"))
         pg.locator("#vp-rep-n").click(); time.sleep(0.3); check("same name: Pick another name focuses the name field", pg.evaluate("document.activeElement && document.activeElement.id") == "vp-vname")
         pg.fill("#vp-vname", "Narrator v3"); pg.locator("#vp-save").click(); time.sleep(1.5)
@@ -168,6 +170,12 @@ with sync_playwright() as pw:
         check("hostile: a corrupt WAV is refused with a message, Save stays disabled", pg.locator("#vp-save").is_disabled() and pg.locator("#vp-checks .vp-merr").count() == 1, tx(pg, "#vp-checks"))
         pg.set_input_files("#vp-file", {"name": "notes.txt", "mimeType": "text/plain", "buffer": b"hello"}); time.sleep(0.5)
         check("hostile: a non-WAV file is refused", "Only WAV" in tx(pg, "#vp-ierr")); pg.keyboard.press("Escape"); time.sleep(0.4)
+        drop = "(name, type) => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(2000)], name, {type})); const l = document.querySelector('#vs-layer'); l.dispatchEvent(new DragEvent('dragenter', {dataTransfer: dt, bubbles: true})); l.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true})); }"
+        pg.evaluate(f"({drop})('x.mp3', 'audio/mpeg')"); time.sleep(0.6)
+        check("drop anywhere: a non-WAV file gives a clear toast and no drawer", pg.locator(".vp-drawer").count() == 0 and pg.locator(".vs-toast", has_text="Only WAV").count() >= 1)
+        pg.evaluate(f"({drop})('x.wav', 'audio/wav')"); pg.wait_for_selector(".vp-drawer", timeout=5000); time.sleep(0.5)
+        check("drop anywhere: a WAV file opens the New-voice drawer on Import", pg.locator("#vp-imp").is_visible()); pg.keyboard.press("Escape"); time.sleep(0.4)
+        menu(pg, "Narrator_v3", "copy"); time.sleep(0.5); check("menu: Copy voice id puts the id on the clipboard", pg.evaluate("navigator.clipboard.readText()") == "Narrator_v3")
     # ================================================================ keyboard, search, drop, inspector
     if want("keys"):
         go_voices(pg)
@@ -182,30 +190,32 @@ with sync_playwright() as pw:
         pg.keyboard.press("ArrowDown"); pg.keyboard.press("d"); time.sleep(0.8); check("keys: D sets the selected voice as default", voices.default_voice(root) == pg.locator(".vsp-row.is-sel").get_attribute("data-id"))
         pg.keyboard.press("?"); time.sleep(0.5); check("keys: ? overlay lists the page keys", pg.locator("#help-dlg [data-vsp-key]").count() == 7); pg.keyboard.press("Escape"); time.sleep(0.3)
         pg.evaluate("Studio.go('home')"); time.sleep(0.5); check("keys: leaving the page removes its help rows and key handling", pg.evaluate("document.querySelectorAll('#help-dlg [data-vsp-key]').length") == 0)
-        go_voices(pg); shot(pg, "voices_many", 1440)
-        pg.locator("#vsp-defs").click(); pg.wait_for_selector("#insp[data-open]", timeout=8000); time.sleep(0.8); shot(pg, "voices_defaults_inspector", 1440)
+        go_voices(pg); shots(pg, "voices_many")
+        pg.locator("#vsp-defs").click(); pg.wait_for_selector("#insp[data-open]", timeout=8000); time.sleep(0.8); shots(pg, "voices_defaults_inspector")
         check("inspector: opens as 'Voice defaults', scope strip hidden, form has Quality passes", tx(pg, "#insp-title") == "Voice defaults" and not pg.locator("#isc").is_visible() and "Quality passes" in tx(pg, "#ip-form"), tx(pg, "#insp-title"))
         check("inspector: Read docs / (i) present", pg.locator("#insp .ihelp, #insp [data-vs-info]").count() >= 1)
         inp = pg.locator("#ip-form input[type=text], #ip-form input[type=number], #ip-form input:not([type])").first; inp.fill("12"); inp.press("Tab"); time.sleep(0.4); pg.locator("#if-apply").click(); time.sleep(1.2)
         check("inspector: Apply saves the channel DEFAULT (defaults/voice.json steps=12), no video touched", (store.load_default(root, "voice") or {}).get("steps") == 12, str(store.load_default(root, "voice")))
-        pg.keyboard.press("Escape"); time.sleep(0.5)
+        pg.keyboard.press("Escape"); time.sleep(0.6)
+        check("inspector: Esc closes it after Apply", pg.locator("#insp[data-open]").count() == 0, pg.evaluate("[document.activeElement.tagName + '#' + document.activeElement.id, !!document.querySelector('.vs-modal:not([hidden])'), [...document.querySelectorAll('.vs-pop[data-open]')].map(x => x.id)]"))
+        if pg.locator("#insp[data-open]").count(): pg.locator("#insp-x").click(); time.sleep(0.5)
     # ================================================================ offline, corrupt, empty
     if want("states"):
         go_voices(pg)
         ctx.set_offline(True); waitf(pg, "Studio.conn && Studio.conn.state !== 'connected'", 15000); time.sleep(0.8)
         check("offline: New voice and Use for new videos are really disabled with a reason; playing a sample stays available", pg.locator("#vsp-new").is_disabled() and pg.locator(".vsp-use").first.is_disabled() and not pg.locator(".vsp-row .vsp-play").first.is_disabled() and bool(pg.locator("#vsp-new").get_attribute("data-vs-tip")), str(pg.locator("#vsp-new").get_attribute("data-vs-tip"))); pg.keyboard.press("n"); time.sleep(0.3); check("offline: N does nothing silently wrong (no chooser opens)", pg.locator(".vsp-dlg").count() == 0)
-        shot(pg, "voices_offline", 1440); ctx.set_offline(False); waitf(pg, "Studio.conn.state === 'connected'", 20000); time.sleep(1.0)
+        shots(pg, "voices_offline"); ctx.set_offline(False); waitf(pg, "Studio.conn.state === 'connected'", 20000); time.sleep(1.0)
         n_now = len(voices.list_voices(S.shared)); pg.evaluate("Studio.go('home')"); time.sleep(0.8);
         check("counts: Home sidebar, readiness popover, Voices list and Voice-step list agree on the voice count", tx(pg, "#hp-voices").startswith(f"{n_now} voices") and pg.evaluate("Studio.ui.act({op: 'voices'}).then(r => r.n)") == n_now and len(__import__("studio.voice_api", fromlist=["x"])._voice_list(S)) == n_now, tx(pg, "#hp-voices") + " | " + tx(pg, "#cp")[:200])
         go_voices(pg)
         open(os.path.join(root, "voices", "Extra_4", "voice.json"), "w").write("{broken")
         pg.evaluate("Studio.go('home')"); time.sleep(0.3); go_voices(pg)
-        check("corrupt voice.json: other voices listed, the damaged one is named, no crash", pg.locator(".vsp-broken").count() == 1 and "Extra_4" in tx(pg, ".vsp-broken") and pg.locator(".vsp-row").count() >= 5); shot(pg, "voices_broken", 1440)
+        check("corrupt voice.json: other voices listed, the damaged one is named, no crash", pg.locator(".vsp-broken").count() == 1 and "Extra_4" in tx(pg, ".vsp-broken") and pg.locator(".vsp-row").count() >= 5); shots(pg, "voices_broken")
         shutil.rmtree(os.path.join(root, "voices", "Extra_4"))
         moved = []
         for v in voices.list_voices(S.shared): moved.append(voices.trash_voice(S.shared, v["id"]))
         pg.evaluate("Studio.go('home')"); time.sleep(0.3); go_voices(pg)
-        check("empty: the chooser is shown inline, no list, drop zone hidden", pg.locator(".vsp-choose.is-inline").count() == 1 and pg.locator("#vsp-drop").is_hidden() and pg.locator("#vsp-trash").is_visible()); shot(pg, "voices_empty", 1440); shot(pg, "voices_empty", 1100); shot(pg, "voices_empty", 1920)
+        check("empty: the chooser is shown inline, no list, drop zone hidden", pg.locator(".vsp-choose.is-inline").count() == 1 and pg.locator("#vsp-drop").is_hidden() and pg.locator("#vsp-trash").is_visible()); shots(pg, "voices_empty"); shot(pg, "voices_empty", 1100); shot(pg, "voices_empty", 1920)
         for m in moved: voices.restore_voice(S.shared, m)
     if want("reduced"):
         ctx2, pg2 = open_page(b, reduced=True); go_voices(pg2); pg2.locator(".vsp-row:nth-child(1) .vsp-play").click(); time.sleep(0.8)
