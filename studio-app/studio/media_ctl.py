@@ -13,7 +13,7 @@ FITS = {"auto": "Auto", "fit": "Fit (whole picture)", "fill": "Fill (cover)"}
 MODES = {"": "Default (hold / loop)", "hold": "Hold the last frame", "loop": "Loop", "slow": "Slow down"}
 ORIGINS = {"": "choose...", "ai_chatgpt": "AI: ChatGPT", "ai_flow": "AI: Google Flow", "own": "My own (photo / drawing)", "other": "Other source (licence note needed)"}
 AI_CLASSES = {"": "choose...", "photoreal": "AI, photorealistic (could be mistaken for real)", "stylised": "AI, clearly stylised / illustration", "none": "Not AI"}
-CLAIMS = {"": "None", "legend": "Legend", "disputed": "Disputed", "speculation": "Speculation", "documented": "Documented (no tag)"}
+CLAIMS = {"": "None", "legend": "Legend", "disputed": "Disputed", "speculation": "Reconstruction", "documented": "Documented (no tag)"}
 
 
 def fmt_time(s):
