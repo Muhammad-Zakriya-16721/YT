@@ -945,6 +945,23 @@ def _split(vid):
     return ch, v
 
 
+# ------------------------------------------------------------------ name check for new videos (B1)
+def name_taken(root, shared, drive_root, channel, number, title):
+    """Why a NEW video may not use this channel/number/title, or None when the name is free. Checks the local folder in ANY state (a project, an archived stub, a leftover),
+    the Recently-deleted list, and the Drive folder (an archived or deleted video must never be overwritten by a new one)."""
+    d = store.video_dir(root, channel, number, title)
+    ch, v = os.path.basename(os.path.dirname(d)), os.path.basename(d)
+    label = f"EP{int(number):02d} '{title}' already exists in channel {channel}"
+    if os.path.exists(os.path.join(d, "project.json")) or os.path.exists(os.path.join(d, MANIFEST)):          # a project or an archived stub; a folder with neither is crash residue (new_video moves into it)
+        return label + ". Open it instead."
+    vid = f"{ch}/{v}"
+    if any(i["id"] == vid for i in trash_list(shared or root)):
+        return label + " (in Recently deleted). Restore it or pick another number or title."
+    if drive_root and os.path.exists(os.path.join(drive_root, "channels", ch, v)):
+        return label + " (on Drive only). Open it from Home or pick another number or title."
+    return None
+
+
 # ------------------------------------------------------------------ duplicate as blank script
 def duplicate_blank(root, vid, new_title=None, shared=None):
     """Copies title, voice, settings, pronunciations, paragraphs' TEXT (no audio, no media) into a new video folder with the next free episode number (free against the folders AND the trash, so an

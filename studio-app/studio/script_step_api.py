@@ -13,7 +13,7 @@ import re
 import threading
 import time
 
-from . import estimate, script_api, script_settings, store, textprep, voices
+from . import estimate, script_api, script_settings, storage, store, textprep, voices
 from .session import split_paragraphs
 
 MAX_BYTES = 1024 * 1024                       # the whole script, UTF-8 (same cap as a file import)
@@ -298,8 +298,9 @@ def _check_new(S, root, a):
     aspect = a.get("aspect") if a.get("aspect") in ("16:9", "9:16") else "16:9"
     if not errs.get("title") and ch and n and not errs.get("channel") and not errs.get("number"):
         try:
-            if os.path.exists(os.path.join(store.video_dir(S.root, ch, n, title), "project.json")):
-                errs["title"] = f"EP{n:02d} '{title}' already exists in channel {ch}. Change the number or the title."
+            why = storage.name_taken(S.root, S.shared, S.drive_root, ch, n, title)
+            if why:
+                errs["title"] = why
         except ValueError as e:
             errs["channel"] = str(e)
     return errs, paras, voice, aspect, ch, n, title, vid, cleaned

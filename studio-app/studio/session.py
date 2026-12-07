@@ -79,9 +79,9 @@ class Session:
         so a crash at any moment leaves no half video (the staging folder is removed at the next start). The rename is one atomic step on the same disk."""
         self._check_idle()
         d = store.video_dir(self.root, channel, number, title)
-        pj = os.path.join(d, "project.json")
-        if os.path.exists(pj):
-            raise ValueError(f"EP{int(number):02d} '{title}' already exists in channel {channel}. Open it instead.")
+        why = storage_mod.name_taken(self.root, self.shared, self.drive_root, channel, number, title)
+        if why:
+            raise ValueError(why)
         if settings is None:                                            # a saved channel default for the voice (Inspector, scope Default) is where a new video starts
             dv = store.load_default(self.shared, "voice")
             if dv:
@@ -100,7 +100,7 @@ class Session:
             store.atomic_write_json(os.path.join(stage, "look.json"), {"v": 1, "chosen": None, "copies": {}, "proposals": [], "banner_done": False})          # a new video is in the Look era (looks.py): Scenes waits for a look
             os.makedirs(os.path.dirname(d), exist_ok=True)
             if os.path.isdir(d):                                        # a leftover folder without a project file (older crash): move our files in, project file last
-                for name in ("script.txt", "project.json"):
+                for name in sorted(os.listdir(stage), key=lambda n: n == "project.json"):          # every staged file (format, look...), project file last
                     os.replace(os.path.join(stage, name), os.path.join(d, name))
                 shutil.rmtree(stage, ignore_errors=True)
             else:
