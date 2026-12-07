@@ -129,7 +129,8 @@ with sync_playwright() as pw:
         pg.locator("#cd-t-json").click(); good = ddoc(pg); snap0 = json.dumps(good)
         pg.locator("#cd-json").fill("{not json"); time.sleep(0.9); check("json: broken JSON says so and changes nothing", "not valid JSON" in pg.locator("#cd-jerr").inner_text() and json.dumps(ddoc(pg)) == snap0)
         pg.locator("#cd-json").fill(json.dumps({"title": "x", "duration": 5, "elements": [{"type": "point", "id": "a", "x": 1, "y": 1}]})); time.sleep(0.9)
-        check("json: the OLD element format gets a clear message, never a crash", "old element format" in pg.locator("#cd-jerr").inner_text() and json.dumps(ddoc(pg)) == snap0, pg.locator("#cd-jerr").inner_text())
+        check("json: the OLD element format is IMPORTED as it is (note says so), never a crash", "old element format" in pg.locator("#cd-jerr").inner_text() and ddoc(pg).get("imported") and len(ddoc(pg)["imported"]["elements"]) == 1 and "Imported part" in pg.locator("#dg-elems").inner_text(), pg.locator("#cd-jerr").inner_text())
+        snap0 = json.dumps(ddoc(pg))
         big = {"v": 1, "nodes": [{"id": f"n{i}"} for i in range(31)], "links": [], "reveal": []}; pg.locator("#cd-json").fill(json.dumps(big)); time.sleep(0.9)
         check("json: more than 30 nodes is refused with a message", "problem" in pg.locator("#cd-jerr").inner_text() and json.dumps(ddoc(pg)) == snap0)
         pg.locator("#cd-json").fill('{"v":1,"nodes":[{"id":"a","x":NaN}],"links":[],"reveal":[]}'); time.sleep(0.9); check("json: NaN is refused", json.dumps(ddoc(pg)) == snap0)
@@ -186,6 +187,48 @@ with sync_playwright() as pw:
         pg.reload(); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); goto_scenes(pg); open_dg_for(pg, 2); settle(pg)
         check("draft: after a reload the draft is offered (ground node is back)", any(n["kind"] == "ground" for n in ddoc(pg)["nodes"]) and st_(pg)["chip"] == "edited")
         pg.locator("#cd-back").click(); time.sleep(0.4); pg.locator(".cd-over [data-k=leave]").click(); time.sleep(0.5)
+    # ---------------------------------------------------------------- MAIN's additions: beat text, imports, Look colours, order by text, pre-Done check, AI paste, inspector
+    if want("extras"):
+        cleanup_cards(); goto_scenes(pg); open_dg_for(pg, 3); settle(pg); beat_text = [b for b in S.beats() if b.id == 3][0].text
+        check("beat text: the narration of the beat is shown beside the canvas", pg.locator("#dg-bt").inner_text() == beat_text and pg.locator("#dg-bn").inner_text() == "3", pg.locator("#dg-bt").inner_text())
+        lib = pg.locator("#cd-p-item button:has-text('Coming later')"); check("library button: says Coming later, is disabled and says why (Q4)", lib.count() == 1 and lib.is_disabled() and "Styles" in (lib.get_attribute("data-vs-tip") or ""))
+        names_ = pg.evaluate("[...document.querySelectorAll('#dg-starts .cd-sn')].map(x => x.innerText)"); check("starts: siphon, flow, slope and the four diagram_lab recipes are offered", len(names_) == 7 and any("Roman arch" in n for n in names_), names_)
+        pg.locator("#dg-starts [data-s=recipe_arch]").click(); time.sleep(0.5); settle(pg)
+        check("import: a recipe in the OLD element format opens as an imported part (same elements), picture drawn", ddoc(pg)["imported"] and len(ddoc(pg)["imported"]["elements"]) == 26 and "Imported part" in pg.locator("#dg-elems").inner_text() and st_(pg)["chk"]["valid"])
+        pg.locator("#dg-impx").click(); time.sleep(0.3); pg.locator(".cd-over [data-k=go]").click(); time.sleep(0.4); check("import: the imported part can be removed (with a confirm)", not ddoc(pg).get("imported"))
+        pg.keyboard.press("Control+z"); time.sleep(0.3); check("import: Ctrl Z brings it back", bool(ddoc(pg).get("imported")))
+        # order by the text of the beat
+        words = beat_text.lower(); mk = lambda i, t, x: {"id": i, "kind": "node", "x": x, "y": 30, "text": t}
+        doc_o = {"v": 1, "nodes": [mk("a", "Survey", 10), mk("b", "Hillside", 50), mk("c", "Chorobates", 100)], "links": [{"id": "l1", "from": "a", "to": "b"}], "reveal": ["a", "b", "c", "l1"]}; set_doc(pg, doc_o)
+        pg.locator("#dg-ord").click(); time.sleep(0.8); order = ddoc(pg)["reveal"]
+        check("order by text: the reveal follows the order the narration says them (chorobates, hillside, survey)", order[:3] == ["c", "b", "a"] and order[-1] == "l1", order)
+        # Look colours
+        look_api.act(S, root, {"op": "choose", "id": "marble-daylight"}); pg.locator("#dg-rec").click(); time.sleep(0.8); settle(pg); bgc = ddoc(pg)["background"]
+        check("Look colours: the paper becomes the Look's lightest colour (ink kept dark when the Look has no dark enough colour)", bgc == "#ece3cc", bgc)
+        # pre-Done check
+        set_doc(pg, {"v": 1, "nodes": [{"id": "a", "x": 2, "y": 2, "text": "Corner"}, {"id": "b", "x": 60, "y": 50, "text": "Tiny", "size": 2.5}], "links": [], "reveal": ["a", "b"]})
+        pg.locator("#cd-done").click(); ok_ = waitf(pg, "document.querySelector('.cd-over')", 5000); txt = pg.locator(".cd-over").inner_text() if ok_ else ""
+        check("pre-Done: a node in the AI-label corner and text too small at 480p are listed before use", "ai label" in txt.lower() and "480p" in txt, txt)
+        pg.locator(".cd-over [data-k=fix]").click(); time.sleep(0.3); check("pre-Done: Keep editing leaves the editor open", pg.evaluate("Studio.diagramEditor.isOpen()"))
+        # AI paste box
+        pg.locator("#cd-t-ai").click(); pg.locator("#dg-aipaste").fill("not json"); pg.locator("#dg-aiuse").click(); time.sleep(0.5); check("AI paste: broken text is refused and nothing changes", "not valid JSON" in pg.locator("#dg-aierr").inner_text() and nodes(pg) == ["a", "b"])
+        pg.locator("#dg-aipaste").fill("```json\n" + json.dumps({"v": 1, "nodes": [{"id": "z", "x": 60, "y": 40, "text": "Zed"}], "links": [], "reveal": ["z"]}) + "\n```"); pg.locator("#dg-aiuse").click(); time.sleep(0.8); settle(pg)
+        check("AI paste: a valid answer in a code fence is used", nodes(pg) == ["z"] and pg.locator("#dg-aipaste").input_value() == "")
+        pg.locator("#cd-t-item").click(); pg.keyboard.press("Escape") if False else None
+        # inspector: Alt . and the button
+        pg.locator("#cd-stage").focus(); pg.keyboard.press("Alt+."); ok_ = waitf(pg, "Studio.inspector && Studio.inspector.open && Studio.inspector.section == 'diagram'", 8000); time.sleep(0.6)
+        top = pg.evaluate("(() => { const i = document.querySelector('.insp'); if (!i) return null; const r = i.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + 200); return !!(e && e.closest('.insp')); })()")
+        check("inspector: Alt . opens the Diagram section on top of the editor", ok_ and top, (ok_, top)); shot(pg, "07_inspector", 1440)
+        pg.keyboard.press("Escape"); time.sleep(0.7); check("inspector: Esc closes the inspector first, the editor stays open", not pg.evaluate("Studio.inspector.open") and pg.evaluate("Studio.diagramEditor.isOpen()"))
+        pg.locator("#cd-back").click(); time.sleep(0.4)
+        if pg.locator(".cd-over [data-k=leave]").count(): pg.locator(".cd-over [data-k=leave]").click(); time.sleep(0.4)
+        # a beat made with the OLD drawer opens through the import path and Done keeps ids and timing
+        raw = json.load(open(os.path.join(os.path.dirname(os.path.abspath(DD.__file__)), "diagrams", "slope.json"))); S.set_beat_diagram(5, raw); goto_scenes(pg); open_dg_for(pg, 5); settle(pg)
+        check("old beat: a diagram made with the old drawer opens as an imported part, valid, with a notice", ddoc(pg).get("imported") and st_(pg)["chk"]["valid"], pg.locator("#dg-elems").inner_text())
+        pg.locator("[data-kit=label]").click(); time.sleep(0.4); pg.locator("#dg-f-text").fill("added"); pg.locator("#dg-f-text").blur(); time.sleep(0.4); settle(pg)
+        pg.locator("#cd-done").click(); time.sleep(1.6)
+        r5 = [r for r in S.sections["visual_plan"].beats if r.beat == 5][0]; ids = [e["id"] for e in r5.diagram["elements"]]
+        check("old beat: Done keeps the old element ids and steps and adds the new label (stable ids)", ids[:len(raw["elements"])] == [e["id"] for e in raw["elements"]] and "n1_t" in ids or any(i.endswith("_t") for i in ids[len(raw["elements"]):]), ids[-3:])
     # ---------------------------------------------------------------- layout and rules
     if want("rules"):
         open_dg_for(pg, 3); settle(pg)

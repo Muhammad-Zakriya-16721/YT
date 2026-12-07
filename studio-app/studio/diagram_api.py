@@ -69,8 +69,8 @@ def _png_url(im, fmt="PNG"):
 
 
 def _lints(doc, spec, warns):
-    """Chips for the editor: limits, contrast of colours against the background, plus the renderer's own warnings."""
-    out = list(warns)
+    """Chips for the editor: limits, contrast of colours against the background, the pre-Done warnings (safe-zone corners, small text at 480p), plus the renderer's own warnings."""
+    out = list(warns) + DD.precheck(doc, spec)[1]
     n, l = DD.counts(doc)
     els = len(spec["elements"]) if spec else 0
     if els >= SC.MAX_ELEMENTS * 0.85:
@@ -88,11 +88,24 @@ def _lints(doc, spec, warns):
     return out
 
 
+def _notes(raw, doc):
+    if DD.looks_old(raw) and doc is not None:
+        n = len((doc.get("imported") or {}).get("elements") or [])
+        return [f"This diagram is in the old element format. It was imported as it is ({n} elements, same timing); add nodes and links on top. The imported part is not editable here."]
+    return []
+
+
+def _starts(S, pal):
+    out = {k: DD.starting_point(k) for k in DD.STARTS}
+    out.update(DD.library_starts())
+    return {k: DD.recolour(v, pal)[0] for k, v in out.items()}
+
+
 def _check(S, doc_raw, strict, t=None, png=True):
     doc, errs = DD.validate(doc_raw, strict=False)
     if doc is None:
-        return {"ok": True, "valid": False, "doc": None, "errors": errs, "warnings": []}
-    res = {"ok": True, "doc": doc, "errors": errs, "warnings": [], "valid": False}
+        return {"ok": True, "valid": False, "doc": None, "errors": errs, "warnings": [], "notes": []}
+    res = {"ok": True, "doc": doc, "errors": errs, "warnings": [], "valid": False, "notes": _notes(doc_raw, doc)}
     if errs:
         return res
     spec, cerrs, warns = DD.compile_checked(doc)
@@ -119,16 +132,39 @@ def op_open(S, a):
     if row and row["kind"] == "diagram" and row.get("diagram"):
         if row.get("diagram_doc"):
             doc, src = row["diagram_doc"], "diagram"
-        else:
-            legacy = True
+        else:                                           # made with the old drawer: its element spec opens through the import path, nothing is lost
+            doc, _e = DD.from_elements(row["diagram"])
+            if doc is not None:
+                src, legacy = "imported", True
     if doc is None:
-        doc = DD.starting_point("flow")
+        doc = DD.recolour(DD.starting_point("flow"), pal)[0]
     designs, bad = DS.list_designs(S)
     W, H = _frame(S)
     return {"ok": True, "beat": {"n": beat, "text": b.text, "est_s": b.est_s}, "doc": doc, "source": src, "legacy": legacy, "draft": _read_draft(S, beat), "frame": {"w": W, "h": H, "aspect": "9:16" if H > W else "16:9"},
             "palette": {"colours": pal, "look": look_name, "names": SC.PALETTE}, "designs": [{"id": s["id"], "name": s["name"], "doc": s["doc"]} for s in designs], "bad_designs": bad,
-            "starts": {k: DD.starting_point(k) for k in DD.STARTS}, "pending": DS.pending(S), "limits": {"nodes": DD.MAX_NODES, "links": DD.MAX_LINKS, "elements": SC.MAX_ELEMENTS, "steps": SC.MAX_STEPS}, "kinds": list(DD.KINDS),
+            "starts": _starts(S, pal), "pending": DS.pending(S), "limits": {"nodes": DD.MAX_NODES, "links": DD.MAX_LINKS, "elements": SC.MAX_ELEMENTS, "steps": SC.MAX_STEPS}, "kinds": list(DD.KINDS),
             "sizes": DD.SIZE, "canvas": [SC.CW, SC.CH], "now": time.time(), "check": _check(S, doc, False)}
+
+
+def op_recolour(S, a):
+    doc, errs = DD.validate(a.get("doc"), strict=False)
+    if doc is None:
+        raise Bad(errs[0]["msg"])
+    pal, name = _palette(S)
+    new, changed = DD.recolour(doc, pal)
+    if not changed:
+        return {"ok": True, "changed": False, "doc": doc, "why": "The look has no pair of colours that read well together, or the diagram already uses them." if pal else "This video has no look yet: choose one on the Look page."}
+    return {"ok": True, "changed": True, "doc": new, "look": name}
+
+
+def op_order(S, a):
+    """Reveal order = the order the beat's narration mentions things (nodes by their text), links as soon as both ends are shown."""
+    doc, errs = DD.validate(a.get("doc"), strict=False)
+    if doc is None:
+        raise Bad(errs[0]["msg"])
+    b = _beat(S, int(a.get("beat") or 0))
+    new, n = DD.order_by_text(doc, b.text)
+    return {"ok": True, "doc": new, "mentioned": n, "nodes": len(doc["nodes"])}
 
 
 def op_check(S, a):
@@ -198,9 +234,11 @@ def op_done(S, a):
     doc, errs = DD.validate(a.get("doc"))
     if doc is None:
         raise Bad("The diagram has a problem: " + errs[0]["path"] + ": " + errs[0]["msg"])
-    spec, cerrs, _w = DD.compile_checked(doc)
-    if spec is None:
-        raise Bad("The diagram cannot be drawn: " + cerrs[0])
+    errs2, warns = DD.precheck(doc)
+    if errs2:
+        raise Bad("The diagram cannot be drawn: " + errs2[0])
+    if warns and not a.get("ack"):
+        return {"ok": True, "need_ack": True, "warnings": warns}
     r = SA.make_diagram_doc(S, beat, {"doc": doc, "mode": a.get("mode")})
     if r.get("ok") and not r.get("need_choice"):
         op_draft_clear(S, {"beat": beat})
@@ -264,7 +302,7 @@ def op_dup_next(S, a):
 
 
 OPS = {"open": op_open, "check": op_check, "frames": op_frames, "layout": op_layout, "fit": op_fit, "draft": op_draft, "draft_clear": op_draft_clear, "done": op_done, "png": op_png,
-       "design_save": op_design_save, "ai": op_ai, "dup_next": op_dup_next}
+       "design_save": op_design_save, "recolour": op_recolour, "order": op_order, "ai": op_ai, "dup_next": op_dup_next}
 
 
 def act(S, root, a):

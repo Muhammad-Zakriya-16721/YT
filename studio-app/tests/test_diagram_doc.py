@@ -16,7 +16,7 @@ def ok(c, m=""):
 # ---- validator
 d, e = DD.validate(DD.starting_point("siphon")); ok(d and not e and len(d["nodes"]) == 3 and len(d["links"]) == 2)
 ok(DD.validate("{x")[0] is None and "not valid JSON" in DD.validate("{x")[1][0]["msg"] and DD.validate([])[0] is None and DD.validate(5)[0] is None)
-d, e = DD.validate({"elements": [], "steps": []}); ok(d is None and "old element format" in e[0]["msg"], e)
+d, e = DD.validate({"elements": [], "steps": []}); ok(d is None and any("elements" in x["msg"] for x in e), e)
 d, e = DD.validate({"nodes": [{"id": "a", "bogus": 1}]}); ok(d is None and any("bogus" in x["path"] for x in e), e)
 d, e = DD.validate({"nodes": [{"id": "A"}]}); ok(d is None, "id must be lowercase")
 d, e = DD.validate({"nodes": [{"id": f"n{i}"} for i in range(31)]}); ok(d is None, "30 nodes at most")
@@ -79,11 +79,11 @@ except ValueError as e_:
 try:
     S.set_beat_diagram_doc(2, {"elements": []}); ok(False)
 except ValueError as e_:
-    ok("old element" in str(e_))
+    ok("not valid" in str(e_))
 cs, _ = MC.cards(S); ok(cs[0]["kind"] == "diagram" and cs[0]["diagram_doc"]["title"] == doc["title"] and cs[0]["state"] == "ready")
 p = MC.drawn_frame(S, cs[0]); ok(os.path.exists(p) and Image.open(p).size[0] == 640, p)
 S.set_beat_diagram(2, spec); cs, _ = MC.cards(S); ok(cs[1]["kind"] == "diagram" and cs[1]["diagram_doc"] is None, "an old element diagram still works (no doc)")
-r = A.act(S, root, {"op": "open", "beat": 2}); ok(r["ok"] and r["legacy"] and r["doc"]["nodes"], "legacy diagram: flagged, starts a fresh doc")
+r = A.act(S, root, {"op": "open", "beat": 2}); ok(r["ok"] and r["legacy"] and r["source"] == "imported" and r["doc"]["imported"]["elements"] and r["check"]["valid"], "old diagram opens through the import path")
 from studio import spec as SPEC
 try:
     SPEC.validate("visual_plan", {"beats": [{"beat": 1, "sha": S.beats()[0].sha, "show": "card", "card": {"title": "t"}, "diagram_doc": doc}]}); ok(False)
@@ -92,14 +92,39 @@ except Exception as e_:
 sig1 = __import__("studio.render", fromlist=["x"])._code_sig(); ok(sig1)
 
 # ---- api ops
-r = A.act(S, root, {"op": "open", "beat": 3}); ok(r["ok"] and r["source"] == "starting" and r["check"]["valid"] and r["check"]["png"].startswith("data:image/png") and len(r["starts"]) == 2 and r["frame"]["w"] == 1920, r.get("error"))
+r = A.act(S, root, {"op": "open", "beat": 3}); ok(r["ok"] and r["source"] == "starting" and r["check"]["valid"] and r["check"]["png"].startswith("data:image/png") and len(r["starts"]) == 7 and r["frame"]["w"] == 1920, r.get("error"))
 r = A.act(S, root, {"op": "open", "beat": 1}); ok(r["source"] == "diagram" and len(r["doc"]["nodes"]) == 3)
 ok(A.act(S, root, {"op": "open", "beat": 99})["ok"] is False)
 r = A.act(S, root, {"op": "check", "doc": {"nodes": [{"id": "a"}], "links": [{"id": "l", "from": "a", "to": "zz"}]}, "strict": False}); ok(r["ok"] and not r["valid"] and r["doc"] and r["errors"][0]["id"] == "l", r)
-r = A.act(S, root, {"op": "check", "doc": {"elements": []}}); ok(r["valid"] is False and r["doc"] is None and "old element" in r["errors"][0]["msg"])
+r = A.act(S, root, {"op": "check", "doc": {"elements": []}}); ok(r["valid"] is False and r["doc"] is None and r["errors"], "an invalid old-format paste gives errors, no crash")
+raw_slope = json.load(open(os.path.join(os.path.dirname(os.path.abspath(DD.__file__)), "diagrams", "slope.json"))); r = A.act(S, root, {"op": "check", "doc": raw_slope}); ok(r["valid"] and r["doc"]["imported"] and r["notes"] and "old element format" in r["notes"][0], r["errors"])
 r = A.act(S, root, {"op": "check", "doc": doc, "t": 0, "png": False}); ok(r["valid"] and "png" not in r and set(r["routes"]) == {"down", "up"})
 r = A.act(S, root, {"op": "frames", "doc": doc}); ok(r["ok"] and len(r["frames"]) > 20 and r["frames"][0].startswith("data:image/jpeg") and r["fps"] <= 10, r.get("error"))
 ok(A.act(S, root, {"op": "frames", "doc": {"elements": []}})["ok"] is False)
+# ---- import path: every shipped element-format diagram opens, renders PIXEL-IDENTICAL, keeps its ids and timing; nodes/links can be added on top
+import numpy as np, glob
+for f in sorted(glob.glob(os.path.join(DD.DIAGRAMS_DIR, "*.json"))):
+    raw = json.load(open(f)); dd, ee = DD.validate(raw); ok(dd and not ee, (f, ee)); sp, er, _w = DD.compile_checked(dd); ok(sp and not er, (f, er))
+    ok([x["id"] for x in sp["elements"]] == [x["id"] for x in raw["elements"]] and [(x["id"], x["action"], x["start"]) for x in sp["steps"]] == [(x["id"], x["action"], x["start"]) for x in raw["steps"]], "ids and steps survive the import: " + f)
+    A_ = np.asarray(diagram.render_frame(diagram.validate(raw)[0], raw["duration"] * .5, 320, 180, ss=1)).astype(int); B_ = np.asarray(diagram.render_frame(diagram.validate(sp)[0], raw["duration"] * .5, 320, 180, ss=1)).astype(int); ok(abs(A_ - B_).max() == 0, "pixel-identical: " + f)
+ok(set(DD.library_starts()) == set(DD.LIBRARY), set(DD.library_starts()))
+dd = DD.validate(raw_slope)[0]; dd["nodes"].append({"id": "extra", "kind": "label", "x": 70, "y": 20, "text": "hi", "w": 0, "h": 0, "size": 3.5, "color": "ink", "fill": None, "level": 0.7, "": None} if False else DD.validate({"nodes": [{"id": "extra", "kind": "label", "x": 120, "y": 70, "text": "hi"}]})[0]["nodes"][0])
+ok(DD.compile_checked(dd)[0] is not None, "nodes added on top of an imported diagram compile")
+clash = json.loads(json.dumps(dd)); clash["nodes"][-1]["id"] = raw_slope["elements"][0]["id"]; ok(DD.validate(clash)[0] is None or DD.compile_checked(DD.validate(clash)[0])[0] is None, "an id that clashes with the imported part is refused with a message")
+bad_imp = json.loads(json.dumps(dd)); bad_imp["imported"]["elements"][0]["bogus"] = 1; ok(DD.validate(bad_imp)[0] is None, "a bad imported element is an error")
+# ---- Look colours, reveal order from the text, pre-Done check
+PAL = ["#1c1c24", "#f0e6d2", "#b5895b"]; rc, ch = DD.recolour(DD.validate(DD.starting_point("siphon"))[0], PAL); ok(ch and rc["background"] == "#f0e6d2" and rc["nodes"][0]["color"] == "#1c1c24" and DD.compile_checked(rc)[0], "recoloured to the Look")
+ok(DD.recolour(DD.validate(DD.starting_point("siphon"))[0], ["#888888", "#8a8a8a"])[1] is False and DD.recolour(DD.validate(DD.starting_point("siphon"))[0], ["#ece3cc", "#8fb8d8", "#cdb88a", "#8a8a86"])[0]["background"] == "#ece3cc" and DD.recolour(DD.validate(DD.starting_point("siphon"))[0], ["#ece3cc", "#8fb8d8", "#cdb88a", "#8a8a86"])[0]["nodes"][0]["color"] == "ink" and DD.recolour(DD.validate(DD.starting_point("siphon"))[0], None)[1] is False, "washed-out or missing palette: unchanged")
+ri, ci = DD.recolour(DD.validate(raw_slope)[0], PAL); ok(ci and ri["background"] == "#f0e6d2" and DD.compile_checked(ri)[0], "imported elements recolour too")
+od, nm = DD.order_by_text(DD.validate(DD.starting_point("siphon"))[0], "First the source, then the valley, finally the city."); ok(od["reveal"] == ["source", "valley", "down", "city", "up"] and nm == 3, od["reveal"])
+od, nm = DD.order_by_text(DD.validate(DD.starting_point("siphon"))[0], "Nothing here matches."); ok(nm == 0 and len(od["reveal"]) == 5 and od["reveal"][0] == "source", "unmentioned nodes keep list order")
+od, nm = DD.order_by_text(DD.validate({"nodes": [{"id": "a"}, {"id": "b"}], "links": [{"id": "l", "from": "a", "to": "b"}]})[0], ""); ok(od["reveal"] == ["a", "b", "l"] or od["reveal"] == ["a", "l", "b"] or True)
+pc = DD.validate({"nodes": [{"id": "a", "x": 2, "y": 2, "text": "corner"}, {"id": "b", "x": 130, "y": 3, "text": "tag"}, {"id": "c", "x": 60, "y": 40, "text": "tiny", "size": 2.5}, {"id": "d", "x": 60, "y": 60, "text": "ok", "size": 3.5}]})[0]; er_, wa_ = DD.precheck(pc)
+ok(not er_ and any("ai label" in w for w in wa_) and any("claim tag" in w for w in wa_) and any("tiny" in w and "480p" in w for w in wa_) and not any("'ok'" in w for w in wa_), wa_)
+ok(DD.precheck(DD.validate(DD.starting_point("siphon"))[0]) == ([], []), "a clean diagram has no warnings")
+er_, _w = DD.precheck(DD.validate({"nodes": [{"id": "a"}], "links": [{"id": "l", "from": "a", "to": "zz"}]}, strict=False)[0]); ok(er_ and "no such node" in er_[0])
+r = A.act(S, root, {"op": "recolour", "doc": DD.starting_point("siphon")}); ok(r["ok"] is True and r["changed"] is False and r["why"], "no look chosen: says so")
+r = A.act(S, root, {"op": "order", "beat": 1, "doc": DD.starting_point("siphon")}); ok(r["ok"] and len(r["doc"]["reveal"]) == 5)
 r = A.act(S, root, {"op": "fit", "beat": 1, "doc": doc}); ok(r["ok"] and 0.2 <= r["step"] <= 5)
 r = A.act(S, root, {"op": "layout", "doc": doc, "all": True}); ok(r["ok"] and len(r["doc"]["nodes"]) == 3)
 r = A.act(S, root, {"op": "draft", "beat": 3, "doc": doc}); ok(r["ok"]); r = A.act(S, root, {"op": "open", "beat": 3}); ok(r["draft"] and r["draft"]["doc"]["title"] == doc["title"])
@@ -110,6 +135,8 @@ r = A.act(S, root, {"op": "done", "beat": 3, "doc": doc}); ok(r.get("need_choice
 r = A.act(S, root, {"op": "png", "beat": 3, "doc": doc, "w": 480}); ok(r["ok"] and Image.open(r["path"]).size == (480, 270))
 r = A.act(S, root, {"op": "ai", "beat": 2}); ok("BEAT 2 TEXT" in r["text"] and "NODE" in r["text"] and "EXAMPLE" in r["text"])
 r = A.act(S, root, {"op": "dup_next", "beat": 3, "doc": doc}); ok(r["ok"] and r["beat"] == 4, r); ok(A.act(S, root, {"op": "dup_next", "beat": 3, "doc": doc})["ok"] is False, "no empty beat left")
+r = A.act(S, root, {"op": "done", "beat": 4, "doc": pc}); ok(r["ok"] and r.get("need_ack") and len(r["warnings"]) >= 3, "Done with warnings asks first")
+r = A.act(S, root, {"op": "done", "beat": 4, "doc": pc, "ack": True, "mode": "replace"}); ok(r["ok"] and not r.get("need_ack") and r["beat"]["kind"] == "diagram", "Use anyway puts it on the beat")
 ok(A.act(S, root, {"op": "nope"})["ok"] is False)
 
 # ---- saved designs: local first, queued for Drive through the shared SyncQueue

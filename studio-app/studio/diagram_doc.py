@@ -4,9 +4,10 @@ Format 1:
   {"v":1,"name":"","title":"","duration":0,"background":"paper","label":"...","step":1.0,
    "nodes":[{"id","kind","x","y","w","h","text","size","color","fill","level"}],
    "links":[{"id","from","to","kind","label","thickness","route","flow","head","pressure","bend"}],
-   "reveal":[ids]}   (an id missing from 'reveal' is shown from the first frame; duration 0 = fit to the reveal)"""
+   "reveal":[ids], "imported":{"elements","steps"} (only for a diagram in the OLD element format: kept as it is)}   (an id missing from 'reveal' is shown from the first frame; duration 0 = fit to the reveal)"""
 import json
 import math
+import os
 import re
 from typing import Literal, Optional
 
@@ -83,6 +84,7 @@ class Doc(_B):
     nodes: list[Node] = Field(default_factory=list, max_length=MAX_NODES)
     links: list[Link] = Field(default_factory=list, max_length=MAX_LINKS)
     reveal: list[str] = Field(default_factory=list, max_length=S.MAX_STEPS)
+    imported: Optional[dict] = Field(None, description="Elements and steps of a diagram in the OLD element format, kept as they are (not editable here); the nodes and links are drawn on top.")
 
     _b = field_validator("background")(lambda cls, v: _col(v))
 
@@ -106,7 +108,9 @@ def validate(raw, strict=True):
     if not isinstance(raw, dict):
         return None, [_err("", "the diagram must be one JSON object")]
     if looks_old(raw):
-        return None, [_err("elements", "this is the old element format (elements/steps). The editor works with nodes and links: paste a nodes/links diagram, or start from a starting point")]
+        raw, errs = from_elements(raw)
+        if raw is None:
+            return None, errs
     try:
         d = Doc.model_validate(raw)
     except ValidationError as e:
@@ -114,6 +118,10 @@ def validate(raw, strict=True):
     if d.v != VERSION:
         return None, [_err("v", f"unknown diagram version {d.v} (this editor writes {VERSION})")]
     doc = d.model_dump(by_alias=True)
+    if doc["imported"] is not None:
+        doc["imported"], ierrs = _clean_imported(doc["imported"])
+        if doc["imported"] is None:
+            return None, ierrs
     errs = problems(doc)
     return (None if strict and errs else doc), errs
 
@@ -129,6 +137,9 @@ def problems(doc):
         if n["id"] in ids:
             errs.append({**_err(f"nodes.{i}.id", f"duplicate id '{n['id']}'"), "id": n["id"]})
         ids[n["id"]] = "node"
+    for e in (doc.get("imported") or {}).get("elements", []):
+        if e["id"] in ids:
+            errs.append({**_err("imported", f"imported element '{e['id']}' has the same id as a node or link"), "id": e["id"]})
     nid = set(ids)
     for i, l in enumerate(doc["links"]):
         if l["id"] in ids:
@@ -147,6 +158,26 @@ def problems(doc):
     if len(set(doc["reveal"])) != len(doc["reveal"]):
         errs.append(_err("reveal", "an id appears twice in the reveal order"))
     return errs
+
+
+def _clean_imported(imp):
+    els, steps = (imp or {}).get("elements") or [], (imp or {}).get("steps") or []
+    if not els:
+        return None, [_err("imported.elements", "needs at least one element")]
+    d, errs = S.parse({"title": "", "duration": S.MAX_SECONDS, "elements": els, "steps": steps})
+    if d is None:
+        return None, [_err("imported", m) for m in errs][:12]
+    return {"elements": [e.model_dump(by_alias=True, exclude_none=True) for e in d.elements], "steps": [t.model_dump(exclude_none=True) for t in d.steps]}, []
+
+
+def from_elements(raw):
+    """OLD element format (diagram_schema.Diagram) -> (doc, []) or (None, errors). The elements and steps are kept as they are in `imported` (ids and timings unchanged, so a diagram that rendered before
+    renders the same); title, duration, background and caption move to the top level. Nodes and links can then be added on top."""
+    d, errs = S.parse(raw)
+    if d is None:
+        return None, [_err("", m) for m in errs][:12]
+    return {"v": VERSION, "name": "", "title": d.title, "duration": d.duration, "background": d.background, "label": d.label, "step": 1.0, "nodes": [], "links": [], "reveal": [],
+            "imported": {"elements": [e.model_dump(by_alias=True, exclude_none=True) for e in d.elements], "steps": [t.model_dump(exclude_none=True) for t in d.steps]}}, []
 
 
 def counts(doc):
@@ -277,9 +308,14 @@ def compile_doc(doc):
     if errs:
         raise ValueError(errs[0]["path"] + ": " + errs[0]["msg"])
     by = {n["id"]: n for n in doc["nodes"]}
-    els, groups = [], {}
+    imp = doc.get("imported") or {"elements": [], "steps": []}
+    els, groups = [dict(e) for e in imp["elements"]], {}
+    taken = {e["id"] for e in els}
 
     def add(owner, el):
+        if el["id"] in taken:
+            raise ValueError(f"'{el['id']}' is also an id inside the imported part: rename the node or link")
+        taken.add(el["id"])
         els.append(el)
         groups.setdefault(owner, []).append(el["id"])
 
@@ -288,7 +324,7 @@ def compile_doc(doc):
         col, fill, k = n["color"], n["fill"], n["kind"]
         cx, cy = x + w / 2, y + h / 2
         if k in ("node", "tank"):
-            add(i, _el(type="rect", id=i, x=x, y=y, w=w, h=h, color=col, fill=fill or ("paper" if k == "node" else None), width=0.6, layer=2))
+            add(i, _el(type="rect", id=i, x=x, y=y, w=w, h=h, color=col, fill=fill or (doc["background"] if k == "node" else None), width=0.6, layer=2))
             if k == "tank":
                 add(i, _el(type="water", id=i + "_w", x=x, y=y, w=w, h=h, level=0.0, fill="water", color=col, width=0.6, layer=1))
         elif k == "valve":
@@ -326,7 +362,7 @@ def compile_doc(doc):
             lx, ly = _label_pos(pts, wd, l["label"], [box(n) for n in doc["nodes"]])
             add(i, _el(type="text", id=i + "_t", x=lx, y=ly, text=l["label"], size=3, color="gray", layer=5))
     order = [r for r in doc["reveal"]]
-    steps, t = [], 0.0
+    steps, t = [dict(x) for x in imp["steps"]], 0.0
     for rid in order:
         for eid in groups.get(rid, []):
             el = next(e for e in els if e["id"] == eid)
@@ -348,6 +384,8 @@ def compile_doc(doc):
                 if eid.endswith("_w"):
                     el["level"] = by[rid]["level"]
     last = max([s["start"] + s["duration"] for s in steps] or [0])
+    if not doc["nodes"] and not doc["links"]:
+        last = max(last, 0)
     dur = doc["duration"] or round(min(S.MAX_SECONDS, max(3.0, last + 1.5)), 2)
     if dur < last:
         raise ValueError(f"duration {dur:g}s ends before the reveal does ({last:g}s): raise it or set 0 to fit")
@@ -382,6 +420,108 @@ STARTS = {
              "links": [{"id": "pipe", "from": "a", "to": "b", "kind": "pipe", "label": "aqueduct", "thickness": 3, "route": "straight", "flow": True, "head": "end", "pressure": False, "bend": None}],
              "reveal": ["a", "pipe", "b"]},
 }
+
+
+# ------------------------------------------------------------------ starting points from files, Look colours, reveal order from the text, pre-Done check
+DIAGRAMS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "diagrams")
+LIBRARY = ("slope", "recipe_arch", "recipe_road", "recipe_timeline", "recipe_beam_vs_arch")      # element-format files shipped in studio/diagrams/, opened through the import path
+
+
+def library_starts():
+    """{key: doc} for the shipped element-format diagrams (slope + the four diagram_lab recipes), imported as they are."""
+    out = {}
+    for k in LIBRARY:
+        try:
+            with open(os.path.join(DIAGRAMS_DIR, k + ".json"), encoding="utf-8") as f:
+                d, e = validate(json.load(f))
+            if d is not None:
+                out[k] = d
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def _hex(c):
+    return S.PALETTE.get(c, c)
+
+
+def recolour(doc, palette):
+    """The video's Look on a diagram. The lightest Look colour becomes the paper (background and node fill). The ink becomes the darkest Look colour when the two read against each other (contrast >= 4.5);
+    otherwise the diagram keeps its own dark ink if THAT reads on the new paper; if nothing reads, the diagram is left as it is. Named colours 'paper', 'white' and 'ink' in nodes and imported elements
+    follow; everything else keeps its colour. Returns (new doc, changed bool)."""
+    from . import cards
+    cols = [c.lower() for c in (palette or []) if isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)]
+    if len(cols) < 2:
+        return doc, False
+    light, dark = max(cols, key=cards.lum), min(cols, key=cards.lum)
+    if cards.lum(light) < 0.35:                                     # the paper has to be a light colour
+        return doc, False
+    if cards.ratio(light, dark) >= 4.5:
+        ink = dark
+    elif cards.ratio(light, S.PALETTE["ink"]) >= 4.5:
+        ink = S.PALETTE["ink"]
+    else:
+        return doc, False
+    m = {"paper": light, "white": light}
+    if ink != S.PALETTE["ink"]:
+        m["ink"] = ink
+    new = json.loads(json.dumps(doc))
+    new["background"] = light if new["background"] in ("paper", "white") else m.get(new["background"], new["background"])
+    for n in new["nodes"]:
+        n["color"] = m.get(n["color"], n["color"]); n["fill"] = m.get(n["fill"], n["fill"]) if n["fill"] else None
+    for e in (new.get("imported") or {}).get("elements", []):
+        e["color"] = m.get(e.get("color"), e.get("color")); e["fill"] = m.get(e["fill"], e["fill"]) if e.get("fill") else e.get("fill")
+    return new, new != doc
+
+
+def order_by_text(doc, text):
+    """Reveal order = the order the beat text mentions things: nodes by the first position of their text in the narration (nodes the text does not mention keep their list order, after the mentioned ones);
+    a link is revealed as soon as both of its ends are. Returns (new doc, how many nodes the text mentioned)."""
+    low = (text or "").lower()
+    pos = {}
+    for n in doc["nodes"]:
+        words = [w for w in re.findall(r"[^\W_]+", (n["text"] or "").lower()) if len(w) >= 3]
+        hits = [low.find(w) for w in words if low.find(w) >= 0]
+        pos[n["id"]] = min(hits) if hits else None
+    seen = sorted((i for i in pos if pos[i] is not None), key=lambda i: pos[i])
+    rest = [n["id"] for n in doc["nodes"] if pos[n["id"]] is None]
+    order, shown = [], set()
+    pending = list(doc["links"])
+    for i in seen + rest:
+        order.append(i); shown.add(i)
+        for l in list(pending):
+            if l["from"] in shown and l["to"] in shown:
+                order.append(l["id"]); pending.remove(l)
+    order += [l["id"] for l in pending]
+    return {**doc, "reveal": order}, len(seen)
+
+
+MIN_TEXT_PX_480 = 16          # a text must be at least this many pixels high on a 854 x 480 frame (3.0 units); MAIN-decided, overrulable
+PX_PER_UNIT_480 = 854 / S.CW
+
+
+def precheck(doc, spec=None):
+    """-> (errors [str], warnings [str]) for the Done button: errors block, warnings ask. Errors: dangling or self links, compile / renderer errors. Warnings: a node inside the corner where Render writes
+    the AI label or the claim tag (cards.SAFE_ZONES, percent of the frame), text smaller than MIN_TEXT_PX_480 pixels at 480p."""
+    from . import cards
+    errs = [e["msg"] for e in problems(doc)]
+    if not errs:
+        sp, cerrs, warns = compile_checked(doc) if spec is None else (spec, [], [])
+        errs += cerrs
+    warns = []
+    for z in cards.SAFE_ZONES:
+        zx0, zy0, zx1, zy1 = z["x"] / 100 * S.CW, z["y"] / 100 * S.CH, (z["x"] + z["w"]) / 100 * S.CW, (z["y"] + z["h"]) / 100 * S.CH
+        for n in doc["nodes"]:
+            x, y, w, h = box(n)
+            if x < zx1 and x + w > zx0 and y < zy1 and y + h > zy0:
+                warns.append(f"'{n['text'] or n['id']}' is inside the {z['name'].lower()} corner: Render may write over it")
+    for n in doc["nodes"]:
+        if n["text"] and n["size"] * PX_PER_UNIT_480 < MIN_TEXT_PX_480:
+            warns.append(f"'{n['text'][:24]}' will be only {n['size'] * PX_PER_UNIT_480:.0f} px high at 480p (aim for {MIN_TEXT_PX_480} or more: size {MIN_TEXT_PX_480 / PX_PER_UNIT_480:.1f})")
+    for e in (doc.get("imported") or {}).get("elements", []):
+        if e["type"] in ("text", "counter") and e.get("size", 3.5) * PX_PER_UNIT_480 < MIN_TEXT_PX_480:
+            warns.append(f"imported text '{e['id']}' will be only {e.get('size', 3.5) * PX_PER_UNIT_480:.0f} px high at 480p")
+    return errs, warns
 
 
 def schema_text():

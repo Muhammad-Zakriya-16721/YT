@@ -1,0 +1,73 @@
+{
+ "$id": "card",
+ "title": "Card",
+ "x-owner": "Card editor",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-doc": "card-editor",
+ "x-task": "Write the layered title card for beat {beat} of the video \"{video}\". Return only JSON.",
+ "x-intro": "The card of one beat: a stack of layers (background, text, pictures, shapes, icons) and its animation. The Card editor edits the same document; this is its advanced form.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "v": {
+   "type": "integer",
+   "default": 1,
+   "description": "Always 1: the version of the card format.",
+   "x-label": "Format",
+   "x-help": "Always 1: the version of the card format.",
+   "minimum": 1,
+   "maximum": 1
+  },
+  "name": {
+   "type": "string",
+   "default": "",
+   "description": "The name of the saved style this card came from (empty if none).",
+   "x-label": "Style name",
+   "x-help": "The name of the saved style this card came from (empty if none).",
+   "maxLength": 60
+  },
+  "style": {
+   "type": "string",
+   "default": "",
+   "description": "The id of the saved style this card follows (empty if none).",
+   "x-label": "Style id",
+   "x-help": "The id of the saved style this card follows (empty if none).",
+   "maxLength": 80
+  },
+  "animation": {
+   "type": "object",
+   "default": {
+    "in": "fade",
+    "ms": 400,
+    "hold": 0
+   },
+   "description": "How the card appears: in (none, fade, rise), ms (how long) and hold (seconds it stays still). Edit it in JSON.",
+   "x-label": "Animation",
+   "x-help": "How the card appears: in (none, fade, rise), ms (how long) and hold (seconds it stays still). Edit it in JSON.",
+   "additionalProperties": true,
+   "x-widget": "json"
+  },
+  "layers": {
+   "type": "array",
+   "default": [
+    {
+     "type": "background",
+     "id": "bg"
+    }
+   ],
+   "description": "The stack from the bottom: the first is the background. Up to 40. Each has a type (background, text, image, shape, icon) and its own fields; see the Card editor docs for the format.",
+   "x-label": "Layers",
+   "x-help": "The stack from the bottom: the first is the background. Up to 40. Each has a type (background, text, image, shape, icon) and its own fields; see the Card editor docs for the format.",
+   "items": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "minItems": 1,
+   "maxItems": 40,
+   "x-widget": "json"
+  }
+ }
+}
