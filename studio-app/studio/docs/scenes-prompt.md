@@ -1,4 +1,6 @@
 title: Prompt for your image AI
-The prompt is built from the look of the video and the text of this beat. The part you can change is shown; the hidden instructions of the tool are added when the prompt is copied and are never shown here.
+The prompt is built from the look of the video and the text of this beat. The part you can change is shown here. The hidden instructions of the tool are added only when you copy the prompt: they are never shown on this page (you can read them in Advanced settings).
 
-In this part of the step the prompt is read only. Copying it, making variants and pasting a prompt another AI wrote for this beat come in the next part.
+Copy prompt (key C) puts the whole prompt on the clipboard. Image AI and Video AI have their own instructions, so switch the tab to the tool you use. Copying remembers which look the prompt used: if you change the look later, the beats you copied are marked as out of date and "Copy again" copies them with the new look.
+
+"Copy prompts for the N missing" copies one numbered text for every beat that still needs media, in beat order.

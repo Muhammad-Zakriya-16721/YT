@@ -603,8 +603,9 @@ def op_many_plan(S, a):
     files, reals = [], []
     for f in fl:
         name = os.path.basename(str((f or {}).get("name") or "")) or "file"
-        real = MA.safe_upload((f or {}).get("path"))
-        reason = "that upload was not found: drop the file again" if real is None else _validate_file(real)
+        pre = str((f or {}).get("reason") or "")[:200]                 # the page refused it before uploading (too big, empty, not a picture or clip)
+        real = None if pre else MA.safe_upload((f or {}).get("path"))
+        reason = pre or ("that upload was not found: drop the file again" if real is None else _validate_file(real))
         files.append({"name": name, "ok": not reason, "reason": reason})
         reals.append(real)
     rows = assign(cs, files)
@@ -718,6 +719,11 @@ def op_make_diagram(S, a):
     return make_diagram(S, int(a.get("beat") or 0), a)
 
 
+def op_diagram_ai(S, a):
+    from . import diagram_schema as DS
+    return {"ok": True, "text": DS.instructions()}
+
+
 def op_diagram_example(S, a):
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "diagrams", "slope.json")
     with open(p, encoding="utf-8") as f:
@@ -726,7 +732,7 @@ def op_diagram_example(S, a):
 
 OPS = {"drop": op_drop, "use_existing": op_use_existing, "library": op_library, "use_library": op_use_library, "undo": op_undo, "purge": op_purge, "remove": op_remove, "tag": op_tag, "ptype": op_ptype,
        "source": op_source, "adjust": op_adjust, "prompt": op_prompt, "copy": op_copy, "copy_many": op_copy_many, "override": op_override, "override_clear": op_override_clear, "tool": op_tool,
-       "many_plan": op_many_plan, "many_apply": op_many_apply, "many_undo": op_many_undo, "make_card": op_make_card, "make_diagram": op_make_diagram, "diagram_example": op_diagram_example,
+       "many_plan": op_many_plan, "many_apply": op_many_apply, "many_undo": op_many_undo, "make_card": op_make_card, "make_diagram": op_make_diagram, "diagram_example": op_diagram_example, "diagram_ai": op_diagram_ai,
        "delete_unused": op_delete_unused}
 
 

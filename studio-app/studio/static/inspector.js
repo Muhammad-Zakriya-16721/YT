@@ -554,7 +554,7 @@ function updateAdv() {
 }
 Studio.openInspector = (section, ctx, opts) => openInspector(section, ctx, opts); Studio.updateAdv = updateAdv; Studio.inspector = ID;
 Studio.sectionDocs = docsAsText; Studio.schemas = SCHEMAS;
-function openFromAdv() { const b = $d('adv'); if (!b || b.disabled || !b.dataset.section) return; openInspector(b.dataset.section, {}, {opener: b}); }
+function openFromAdv() { const b = $d('adv'); if (!b || b.disabled || !b.dataset.section) return; openInspector(b.dataset.section, b.dataset.section === 'beat' && window.Studio.scenesStep && Studio.scenesStep._cur && Studio.scenesStep._cur() ? {beat: Studio.scenesStep._cur()} : {}, {opener: b}); }
 if ($d('adv')) { $d('adv').onclick = openFromAdv; }
 on(document, 'keydown', e => { if (e.altKey && e.key === '.' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (ID.open) { const t = $i('.itab[aria-selected=true]'); t && t.focus(); } else openFromAdv(); } });
 Studio.addCommands('inspector', () => Object.keys(SCHEMAS).map(n => { const a = sectionAvail(n); return {g: 'Open', label: `Open ${sectionTitle(n)} settings`, hint: 'Inspector', ok: a.ok, why: a.why, run: () => openInspector(n, {}, {opener: document.activeElement})}; }));

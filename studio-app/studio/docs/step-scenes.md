@@ -2,4 +2,6 @@ title: Scenes step
 section: beat
 Give every beat a picture, clip, title card or diagram. Your own media comes first; archive search is on hold and shown disabled.
 
-Advanced (Alt .) opens the settings of one beat. Pick the beat at the top of the panel.
+Add media by dropping, pasting (Ctrl V), choosing a file (U), using a Library file, or making a card or diagram. "Upload many" spreads several files over the beats. Copy prompt (C) copies the prompt for your image or video AI with the look of the video.
+
+Advanced (Alt .) opens the settings of the beat in focus. Keys: J and K move, Shift J jumps to the next beat that needs media, T opens the on-screen tag, 1 to 4 pick the filter.
