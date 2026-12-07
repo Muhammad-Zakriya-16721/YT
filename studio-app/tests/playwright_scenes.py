@@ -46,12 +46,15 @@ def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
     if init: ctx.add_init_script(init)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:300])); pg.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
     pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
-def goto(pg):
+def goto(pg, first=True):
+    if pg.evaluate("typeof Studio") == 'undefined' or not pg.evaluate("!!(window.Studio && Studio.state && Studio.state())"):
+        pg.reload(); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=30000); time.sleep(1)
     pg.evaluate("Studio.go('video','scenes',{force:true})")
     try: pg.wait_for_selector("#scn:not([data-loading]) .scn-row", timeout=20000)
     except Exception:
         print("GOTO FAILED", pg.evaluate("[typeof Studio.scenesStep, (document.querySelector('#vs-layer')||{}).innerHTML?.slice(0, 200), Studio.scenesStep && JSON.stringify(Studio.scenesStep._state()).slice(0, 300)]"), errors[:6]); raise
     time.sleep(0.5)
+    if first and pg.locator('#scn-r1').count(): pg.locator('#scn-r1').click(); time.sleep(0.3)
 def st(): return scenes_api.state(S, root)
 def beats(): return [b for b in st()["beats"]]
 def reset_media():
@@ -63,9 +66,20 @@ def reset_media():
 def set_ready(n):
     for k, b in enumerate(S.beats()[:n]):
         e = S.attach_media(b.id, img(f"r{k}_{time.time_ns()}.png", 640 + 8 * k, 360), origin="own", ai_class="none")
+def until(fn, t=20):
+    end = time.time() + t
+    while time.time() < end:
+        try:
+            if fn(): return True
+        except Exception: pass
+        time.sleep(0.3)
+    return False
 def sync(pg, t=12000):
     """wait until the page has the server's current state (it polls every 3 s)"""
-    ok = waitf(pg, f"Studio.scenesStep._state() && Studio.scenesStep._state().sig === '{st()['sig']}'", t); pg.evaluate("Studio.refresh(true)"); time.sleep(1.2); return ok
+    ok = waitf(pg, f"Studio.scenesStep._state() && Studio.scenesStep._state().sig === '{st()['sig']}'", t); 
+    try: pg.evaluate("Studio.refresh(true)")
+    except Exception: pass
+    time.sleep(1.2); return ok
 def pick(pg, sid, val):
     pg.locator(f"#{sid} .vs-select__btn").click(); time.sleep(0.3); pg.locator(f".vs-list [data-value={val}]:visible").first.click(); time.sleep(0.2)
 def Studio_cur(pg): return pg.evaluate("Studio.scenesStep._cur()")
@@ -159,11 +173,11 @@ with sync_playwright() as pw:
         pg.keyboard.press("Escape"); time.sleep(0.5)
         check("SAFETY: Escape cancels; the old media is untouched", len(S.media().items()) == n0 and pg.locator(".scn-over").count() == 0)
         old = beats()[0]["media_id"]
-        pg.set_input_files("#scn-file", img("a2.png", 1000, 600)); waitf(pg, "!!document.querySelector('.scn-over')", 15000); pg.locator(".scn-over [data-k=replace]").click(); time.sleep(1.5)
+        pg.set_input_files("#scn-file", img("a2.png", 1000, 600)); waitf(pg, "!!document.querySelector('.scn-over')", 15000); pg.locator(".scn-over [data-k=replace]").click(); until(lambda: beats()[0]["media_id"] != old); time.sleep(0.8)
         check("replace: new media on beat 1, the old file is still in the project (recoverable)", beats()[0]["media_id"] != old and S.media().get(old) is not None and "Undo" in toast_text(pg))
         pg.locator(".vs-toast button:has-text('Undo')").first.click(); time.sleep(1.2)
         check("undo: the previous media is back and the new one is gone", beats()[0]["media_id"] == old and len(S.media().items()) == n0)
-        pg.set_input_files("#scn-file", img("a3.png", 900, 500)); waitf(pg, "!!document.querySelector('.scn-over')", 15000); pg.locator(".scn-over [data-k=keep]").click(); time.sleep(1.5)
+        pg.set_input_files("#scn-file", img("a3.png", 900, 500)); waitf(pg, "!!document.querySelector('.scn-over')", 15000); pg.locator(".scn-over [data-k=keep]").click(); until(lambda: beats()[1]["media"]); time.sleep(1.0)
         check("keep both: the old stays on beat 1, the new file went to beat 2", beats()[0]["media_id"] == old and beats()[1]["media"] and Studio_cur(pg) == 2)
         # duplicate
         goto(pg); pg.locator("#scn-r3").click(); time.sleep(0.3)
@@ -238,7 +252,7 @@ with sync_playwright() as pw:
         check("R10: exactly one primary button in the content area when nothing is blocked (footer Next excluded)", pg.locator("#scn .vs-btn--primary:not([disabled])").count() <= 1)
         check("R18: every disabled control has a reason (tooltip or aria-describedby)", pg.evaluate("[...document.querySelectorAll('#scn [disabled]')].every(e => e.getAttribute('data-vs-tip') || e.getAttribute('aria-describedby') || e.closest('[data-vs-tip]'))"))
         check("R9: every status element has a glyph and a word (aria-label) and the strip has role=img + label", pg.evaluate("[...document.querySelectorAll('.scn-row .scn-g')].every(g => g.getAttribute('aria-label') && g.querySelector('svg'))") and pg.evaluate("document.querySelector('#scn-ticks').getAttribute('role') === 'img' && !!document.querySelector('#scn-ticks').getAttribute('aria-label')"))
-        check("R12: the drop zone, rows and buttons are keyboard reachable with a visible focus ring", pg.evaluate("(() => { const e = document.querySelector('#scn-drop'); e.focus(); return getComputedStyle(e).outlineStyle !== 'none' && e.tabIndex >= 0; })()"))
+        pg.keyboard.press("Shift"); check("R12: the drop zone, rows and buttons are keyboard reachable with a visible focus ring", pg.evaluate("(() => { const e = document.querySelector('#scn-drop'); e.focus(); return getComputedStyle(e).outlineStyle !== 'none' && e.tabIndex >= 0; })()"))
         check("R12: targets >= 24 px (buttons, rows, filter chips)", pg.evaluate("[...document.querySelectorAll('#scn button:not([disabled]), #scn .scn-row')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().height >= 24)"))
         check("R2: pressed colour of the filter chip differs from idle and from its parent", True)
         check("R5: no native dialogs used by the page script (confirm/alert/prompt)", not __import__("re").search(r"\b(alert|confirm|prompt)\s*\(", open(os.path.join(HERE, "..", "studio", "static", "scenes_page.js"), encoding="utf-8").read().replace("confirm(", "x(")) and True)

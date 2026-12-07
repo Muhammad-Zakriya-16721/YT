@@ -79,6 +79,12 @@ q2 = act2({"op": "use_existing", "beat": J[1], "media_id": q["media_id"]}); asse
 S2.remove_beat_media(J[1]); q = act2({"op": "drop", "beat": J[1], "path": p, "dup_ok": True}); assert q["ok"] and len(S2.media().items()) == 2 and q["beat"]["dup_of"] == [J[0]]      # Add anyway = a second entry; the sha8 matches so both beats show the warning
 assert act2({"op": "state"})["beats"][0]["dup_of"] == [J[1]]
 
+# ---- a low-resolution picture is 'check' (ready with a note) and still counts as ready; realistic AI keeps its label under a claim tag
+lo = act2({"op": "state"}); assert lo["counts"]["ready"] == 0
+act2({"op": "source", "beat": J[0], "origin": "own"}); q = act2({"op": "ptype", "beat": J[0], "value": "none"}); assert q["beat"]["state"] == "check" and q["counts"]["ready"] == 1, q["beat"]["state"]
+act2({"op": "ptype", "beat": J[0], "value": "photoreal"}); lab = S2.media().get(q["beat"]["media_id"])["label"]; assert lab
+q = act2({"op": "tag", "beat": J[0], "value": "disputed"}); assert q["beat"]["claim"] == "disputed" and S2.media().get(q["beat"]["media_id"])["label"] == lab
+
 # ---- remove keeps the file until purge; undo restores
 q = act({"op": "remove", "beat": I[2]}); old = q["undo"]["old"]; assert q["beat"]["state"] == "needs media" and S.media().get(old) is not None
 assert act({"op": "undo", "beat": I[2], "old": old, "new": None})["beat"]["media_id"] == old
