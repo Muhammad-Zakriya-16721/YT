@@ -135,6 +135,25 @@ orph = S.import_media(F.png(src, "orph.png", "640x363")); used = act({"op": "sta
 st = act({"op": "state"}); assert [u["id"] for u in st["unused"]] == [orph["id"]] and st["unused"][0]["name"]
 q = act({"op": "delete_unused", "ids": [used, orph["id"], "nope"]}); assert q["deleted"] == 1 and S.media().get(used) and S.media().get(orph["id"]) is None and act({"op": "state"})["unused"] == []
 
+# ---- upload many + disk full part-way: what went in stays, the rest says why (never a silent half result)
+for b in I: S.clear_beat(b)
+for e in list(S.media().items()): S.media().remove(e["id"])
+pl = act({"op": "many_plan", "files": [{"path": F.png(src, f"d{k}.png", "640x36%d" % k), "name": f"d{k}.png"} for k in range(3)]}); rr = [{"path": r["path"], "name": r["name"], "beat": r["beat"]} for r in pl["rows"]]
+orig_imp = S.import_media; calls = {"n": 0}
+def flaky(path, **kw):
+    calls["n"] += 1
+    if calls["n"] == 2: raise OSError(28, "No space left on device")
+    return orig_imp(path, **kw)
+S.import_media = flaky
+try: ap = act({"op": "many_apply", "rows": rr})
+finally: S.import_media = orig_imp
+assert ap["ok"] and len(ap["added"]) == 1 and len(ap["skipped"]) == 2 and ap["skipped"][0]["reason"].startswith("Not saved") and "not tried" in ap["skipped"][1]["reason"], ap
+# every (i) id used by the page has a docs page
+import re as _re
+ids = set(_re.findall(r"'(scenes-[a-z]+)'", open(os.path.join(os.path.dirname(__file__), "..", "studio", "static", "scenes_page.js"), encoding="utf-8").read())) | {"step-scenes"}
+docs = os.path.join(os.path.dirname(__file__), "..", "studio", "docs")
+assert ids and all(os.path.exists(os.path.join(docs, i + ".md")) for i in ids), [i for i in ids if not os.path.exists(os.path.join(docs, i + ".md"))]
+
 # ---- fix-first 4: kill -9 while scenes_ui.json is being rewritten -> the file is always whole JSON (atomic temp + rename), never half written
 helper = os.path.join(tempfile.mkdtemp(), "writer.py")
 open(helper, "w").write(f"""import sys, os, json

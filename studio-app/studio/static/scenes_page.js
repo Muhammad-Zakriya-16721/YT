@@ -182,9 +182,13 @@ function mainHtml(b) {
   <section class="scn-sec scn-cand" aria-labelledby="scn-cb"><h2 class="vs-cap" id="scn-cb">Search candidates for this beat</h2>
     <div class="scn-held" role="note">${U().xi('lock', 15)}<span><b>Search comes later.</b> Your own pictures, clips, Library files and cards come first. This area will show licence-safe candidates.</span>${dis('scn-cuse', 'Use', SEARCH_HOLD)}</div></section>`;
 }
+const keepFocus = fn => {                      // a redraw (state refresh) must not throw the keyboard focus away: put it back on the same control (by id)
+  const a = document.activeElement, id = a && a.id && a.closest && a.closest('#scn-main, #scn-side') ? a.id : ''; fn();
+  if (id) { const n = document.getElementById(id); if (n && !n.disabled && document.activeElement !== n && !(dlg || drw)) n.focus({preventScroll: true}); }
+};
 function drawMain() {
   const b = beatOf(cur), m = $('#scn-main'); if (!b) { m.innerHTML = S.beats.length ? '' : `<div class="scn-closed"><h1 class="scn-h1">No beats yet</h1><p class="scn-lede">The script is split into beats when you press Start process in the Script step.</p><button class="vs-btn vs-btn--secondary" type="button" data-a="edit-text" data-vs-offline-ok>Go to Script</button></div>`; return; }
-  const top = m.scrollTop; m.innerHTML = mainHtml(b); VS.init(m); m.scrollTop = top; wireMain(b); applyOnline();
+  const top = m.scrollTop; keepFocus(() => { m.innerHTML = mainHtml(b); VS.init(m); m.scrollTop = top; wireMain(b); applyOnline(); });
 }
 function wireMain(b) {
   const tag = $('#scn-tag'), pt = $('#scn-pt');
@@ -233,7 +237,7 @@ function sideHtml(b) {
 }
 async function drawSide() {
   const b = beatOf(cur), s = $('#scn-side'); if (!b) { s.innerHTML = ''; return; }
-  const top = s.scrollTop; s.innerHTML = sideHtml(b); VS.init(s); s.scrollTop = top;
+  const top = s.scrollTop; keepFocus(() => { s.innerHTML = sideHtml(b); VS.init(s); s.scrollTop = top; });
   const or = $('#scn-or'); if (or) or.addEventListener('vs:change', e => { if (e.detail.value && e.detail.value !== (b.media.origin || '')) opBeat({op: 'source', beat: b.beat, origin: e.detail.value}, 'Source saved'); });
   const li = $('#scn-lic'); if (li) li.addEventListener('change', () => opBeat({op: 'source', beat: b.beat, licence_note: li.value}, 'Licence note saved'));
   const lb = $('#scn-lab'); if (lb) lb.addEventListener('change', () => opBeat({op: 'source', beat: b.beat, label: lb.value}, 'Label saved'));
@@ -414,14 +418,14 @@ async function clearOverride() { const b = beatOf(cur); if (!b) return; const r 
 
 // ------------------------------------------------------------------ drawer shell (small makers) and busy dialog
 let drw = null;
-function closeDrawer(ret) { if (!drw) return; const d = drw; drw = null; document.removeEventListener('keydown', d.key, true); d.el.classList.remove('is-open'); const gone = () => d.el.remove(); if (VS.reduced()) gone(); else setTimeout(gone, 220); const r = ret || d.ret; if (r && r.isConnected) r.focus(); }
+function closeDrawer(ret) { if (!drw) return; const d = drw; drw = null; document.removeEventListener('keydown', d.key, true); d.el.classList.remove('is-open'); const gone = () => d.el.remove(); if (VS.reduced()) gone(); else setTimeout(gone, 220); const r = ret || (d.ret && d.ret.isConnected ? d.ret : (d.ret && d.ret.id && document.getElementById(d.ret.id))); if (r && r.isConnected) r.focus(); }
 function openDrawer(o) {
   closeDrawer(); closeDlg(null); const ret = document.activeElement, el = document.createElement('div'); el.className = 'scn-drw-wrap';
   el.innerHTML = `<div class="scn-drw-scrim"></div><aside class="scn-drw" role="dialog" aria-modal="true" aria-labelledby="scn-drt"><div class="scn-over__h"><h2 id="scn-drt">${esc(o.title)}${o.info ? info(o.info[0], o.info[1]) : ''}</h2><button class="vs-ibtn" type="button" id="scn-drx" aria-label="Close">${U().xi('close', 16)}</button></div><div class="scn-drw__b col">${o.body}</div><div class="scn-drw__f">${o.buttons.map(([k, l, c]) => `<button class="vs-btn vs-btn--${c}" type="button" data-k="${k}">${esc(l)}</button>`).join('')}</div></aside>`;
   document.body.appendChild(el); VS.init(el);
   const key = e => { if (dlg) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDrawer(); } else if (e.key === 'Tab') { const f = [...el.querySelectorAll('button:not([disabled]),input,textarea')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1) + f.length) % f.length].focus(); } };
   document.addEventListener('keydown', key, true); drw = {el, key, ret}; el.querySelector('#scn-drx').onclick = () => closeDrawer(); el.querySelector('.scn-drw-scrim').onclick = () => closeDrawer();
-  requestAnimationFrame(() => el.classList.add('is-open')); const f1 = el.querySelector('[data-first]') || el.querySelector('input,textarea'); if (f1) setTimeout(() => f1.focus(), 30);
+  requestAnimationFrame(() => el.classList.add('is-open')); const f1 = el.querySelector('[data-first]') || el.querySelector('input,textarea'); if (f1) setTimeout(() => { if (drw && drw.el === el) f1.focus(); }, 30);
   el.querySelectorAll('.scn-drw__f button').forEach(b => b.onclick = () => o.on(b.dataset.k, el, b)); return el;
 }
 function drwErr(el, text) { const e = el.querySelector('.scn-err[role=alert]'); if (e) { e.textContent = text || ''; e.hidden = !text; } }
@@ -559,7 +563,7 @@ function unmountHelpKeys() { document.querySelectorAll('[data-scn-key]').forEach
 function typing(t) { return !!(t && t.closest && (t.closest('input,textarea,select,[contenteditable=true]') || t.isContentEditable)); }
 function keys(e) {
   if (!alive() || dlg || drw || document.querySelector('.scn-over,.scn-drw-wrap') || !S) return; const t = e.target;
-  if (typing(t) || e.ctrlKey || e.metaKey || e.altKey) return; if (document.querySelector('.vs-layer [role=listbox]:not([hidden]), .vs-modal[open]')) return;
+  if (typing(t) || e.ctrlKey || e.metaKey || e.altKey) return; if ([...document.querySelectorAll('.vs-layer [role=listbox]:not([hidden]), .vs-modal[open]')].some(x => x.getClientRects().length)) return;       // an open list / modal (a hidden command palette keeps its list in the DOM)
   const k = e.key;
   if (k === 'J' || (k === 'j' && e.shiftKey)) { e.preventDefault(); e.stopPropagation(); jumpNeeding(); }
   else if (k === 'j') { e.preventDefault(); e.stopPropagation(); step(1); }
@@ -578,7 +582,7 @@ on(window, 'paste', e => {
 });
 on(window, 'dragover', e => { if (alive() && e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !e.target.closest('#scn-drop')) e.preventDefault(); });
 on(window, 'drop', e => { if (alive() && e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !e.target.closest('#scn-drop')) e.preventDefault(); });
-on(window, 'beforeunload', e => { if (alive() && (up && !up.err)) { e.preventDefault(); e.returnValue = ''; } });
+on(window, 'beforeunload', e => { if (alive() && ((up && !up.err) || manyBusy)) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('scenes', poll, 3000, 3000); Studio.conn.on(() => { if (alive() && S) { applyOnline(); } }); }
 Studio.scenesStep = {html, wire, _state: () => S, _cur: () => cur, _openInspector: () => Studio.openInspector && Studio.openInspector('beat', {beat: cur}, {})};
 Studio.addCommands && Studio.addCommands('scenes', () => { const out = []; if (!alive() || !S) return out; const off = !online(); out.push({label: 'Next beat that needs media', hint: 'Scenes · Shift J', ok: !!S.next, why: 'Every beat has media', run: jumpNeeding}, {label: 'Choose a file for beat ' + cur, hint: 'Scenes · U', ok: !off, why: NEEDS, run: () => { const f = $('#scn-file'); if (f) f.click(); }},

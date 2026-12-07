@@ -640,9 +640,13 @@ def op_many_apply(S, a):
         raise Bad(err.text)
     state = {c["beat"]: c["state"] for c in cs}
     added, skipped, ids = [], [], []
+    stop = False
     for r in rows[:MANY_MAX]:
         beat, name = int((r or {}).get("beat") or 0), os.path.basename(str((r or {}).get("name") or "")) or "file"
         real = MA.safe_upload((r or {}).get("path"))
+        if stop:
+            skipped.append({"name": name, "reason": "not tried: an earlier file could not be saved"})
+            continue
         if real is None:
             skipped.append({"name": name, "reason": "that upload was not found"})
             continue
@@ -660,6 +664,10 @@ def op_many_apply(S, a):
                 S.media().update(e["id"], label=M.default_label(e["kind"], "photoreal"))
         except (M.MediaError, ValueError) as ex:
             skipped.append({"name": name, "reason": str(ex)})
+            continue
+        except OSError as ex:                                   # disk full / read-only: say so, add nothing more, keep what already went in (the reply lists both)
+            skipped.append({"name": name, "reason": f"Not saved: {U.from_exception(ex).text}"})
+            stop = True
             continue
         state[beat] = MC.READY
         added.append({"beat": beat, "name": name, "id": e["id"]})
