@@ -1,4 +1,4 @@
-# Questions asked via AskUserQuestion; the answers came from MAIN on the user's behalf (user away), so they are MAIN-decided and overrulable
+# Questions asked via AskUserQuestion; the 3 answers were relayed by MAIN and CONFIRMED by the USER as their own choice (2026-12-07): USER-approved
 1. On-screen tag mapping -> ONE select, two fields; stored value `speculation` shown as Reconstruction; render word changed to Reconstruction (render.CLAIM_TAGS, media_ctl.CLAIMS: single constants, no test pinned it).
 2. "Keep both" -> new file goes to the next empty beat; not offered when no beat is empty (Replace / Cancel only).
 3. Counter wording -> "9 / 14 ready" + second line "N need media, M blocked".
