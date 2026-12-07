@@ -1,19 +1,43 @@
-"""BUG-9: the Colab notebooks print a full-tab link (proxyPort) with a 404 note, use a taller iframe, and offer an OPTIONAL SHARE cell (share=True + random password, never stored). Default stays share=False."""
+"""Colab notebooks, CURRENT design (rewritten v3-20, B8): colab_app.ipynb = share link + login (primary), cell 3 BLOCKS (safe close on Stop: flush + flush_and_unmount), log file, constraints mechanism
+(no pins), GPU/Python check first, backup = own no-login instance on port 7861 (never a proxy link). Both copies (studio-app/ and deliver/) and the full-test notebook must parse.
+This checks the TEXT of the cells; real Colab behaviour is UNVERIFIED (user test)."""
 import ast, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", "..")
-def cells(path):
-    nb = json.load(open(path, encoding="utf-8")); return ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
-for path in (os.path.join(ROOT, "deliver", "colab_app.ipynb"), os.path.join(HERE, "..", "colab_app.ipynb"), os.path.join(ROOT, "deliver", "colab_full_test.ipynb"), os.path.join(HERE, "..", "colab_full_test.ipynb")):
-    src = cells(path); allsrc = "\n".join(src); name = os.path.relpath(path, ROOT)
-    for c in src: ast.parse("\n".join(l for l in c.splitlines() if not l.startswith("!")))              # every code cell still parses
-    launch = [c for c in src if "serve_kernel_port_as_iframe" in c]; assert launch, name
-    h = [int(m) for c in launch for m in re.findall(r"serve_kernel_port_as_iframe\(7860, height='(\d+)'\)", c)]; assert h and min(h) >= 1400, (name, h)       # taller iframe
-    assert "kernel.proxyPort(7860" in allsrc and "target=\"_blank\"" in allsrc, name                                                                    # a clickable full-tab link
-    assert "404 Not Found" in allsrc and "Claude" in allsrc, name                                                                                       # says what to do if it 404s
-    assert re.search(r"share=False", "\n".join(launch)) and "share=True" not in "\n".join(launch), name                                               # default: no public link
-    share = [c for c in src if "share=True" in c]; assert len(share) == 1, (name, len(share))
-    sc = share[0]; assert re.search(r"^SHARE = False", sc, re.M) and re.search(r"^if SHARE:", sc, re.M), name                                           # optional, off by default
-    assert "secrets.token_urlsafe" in sc and "auth=(" in sc and "PASSWORD" in sc, name
-    assert not re.search(r"open\([^)]*['\"]w", sc) and "environ" not in sc and ".write(" not in sc and "json.dump" not in sc, name                       # the password is printed, never stored
-    assert sc.rindex("share=True") > sc.index("if SHARE:"), name                                                                                         # share only inside the guard
+def nb(path): return json.load(open(path, encoding="utf-8"))["cells"]
+def code_cells(path): return ["".join(c["source"]) for c in nb(path) if c["cell_type"] == "code"]
+def md_cells(path): return ["".join(c["source"]) for c in nb(path) if c["cell_type"] == "markdown"]
+def parses(src):
+    ast.parse("\n".join(l for l in src.splitlines() if not l.startswith(("!", "%"))))
+
+for path in (os.path.join(ROOT, "deliver", "colab_app.ipynb"), os.path.join(HERE, "..", "colab_app.ipynb")):
+    name = os.path.relpath(path, ROOT); cs = code_cells(path); allsrc = "\n".join(cs); intro = "\n".join(md_cells(path))
+    for c in cs: parses(c)
+    assert len(cs) == 5, (name, len(cs))                                         # setup, models, launch, backup, close
+    setup, models, launch, backup, close = cs
+    # first step: GPU and Python checks come BEFORE the install, each with a plain sentence
+    assert setup.index("nvidia-smi") < setup.index("pip") and "NO GPU on this runtime" in setup, name
+    assert re.search(r"sys\.version_info >= \(3, 13\)", setup) and "Python 3.10 to 3.12" in setup and setup.index("version_info") < setup.index("pip"), name
+    # install: constraints mechanism, no pins added (USER: mechanism only), plain fallback, candidate freeze never overwrites constraints.txt
+    assert "constraints.txt" in setup and "'-c', CONS" in setup and "the plain install runs instead" in setup, name
+    assert not re.search(r"voxcpm\s*==", allsrc) and "gradio==6.32.0" in setup and "fastapi<0.140" in setup, name
+    assert "constraints.candidate.txt" in launch and not re.search(r"open\(f?'[^']*constraints\.txt'\s*,\s*'w", allsrc), name
+    # launch: share link + login gate, password new each run and never stored, then BLOCKS; Stop = safe close
+    assert "share=True" in launch and "login=('studio', PASSWORD)" in launch and "auth=(" not in allsrc, name
+    assert "secrets.token_urlsafe" in launch and not re.search(r"open\([^)]*PASSWORD", launch) and "environ" not in launch, name
+    assert re.search(r"try:\s*\n\s*demo\.block_thread\(\)", launch) and "finally:" in launch, name
+    fin = launch[launch.index("finally:"):]
+    assert "hub.flush(300)" in fin and "drive.flush_and_unmount()" in fin and fin.index("hub.flush(300)") < fin.index("flush_and_unmount"), name
+    assert "RotatingFileHandler" in launch and "show_error=True" in launch and "studio.log" in launch, name          # C7
+    assert "prevent_thread_lock=True" in launch, name
+    # backup: OWN instance, no login, own port, share copy closed first, in-page box only, never a proxy link, honest about what is unknown
+    assert "share=False" in backup and "login=None" in backup and "server_port=7861" in backup and "share=True" not in backup, name
+    assert backup.index("demo.close()") < backup.index("app.launch("), name
+    assert "serve_kernel_port_as_iframe(7861" in backup and "UNVERIFIED" in backup and "NO password" in (backup + intro), name
+    assert "proxyPort" not in allsrc and "serve_kernel_port_as_window" not in allsrc and "_blank" not in allsrc, name
+    # closing cell: flush + unmount + result line
+    assert "hub.flush(300)" in close and "flush_and_unmount()" in close and "safe to close" in close, name
+    # first markdown cell: paid plan line, stamp, how to close
+    assert "paid Colab plan" in intro and "compute-unit" in intro and "Last full Colab test" in intro and "UNVERIFIED" in intro and "Stop" in intro, name
+for path in (os.path.join(ROOT, "deliver", "colab_full_test.ipynb"), os.path.join(HERE, "..", "colab_full_test.ipynb")):
+    for c in code_cells(path): parses(c)                                           # the full-test notebook (built by make_full.py, not changed here) still parses
 print("test_fix_7 OK")

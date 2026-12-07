@@ -183,7 +183,7 @@ def pbs(pg): return pg.evaluate("Studio.promptsPage._state()")
 
 if want("page"):
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
         ctx, pg = open_page(b, 1440, 900, permissions=PERM)
         clear_ov(); pa(op="prefs", beat=3)
         goto(pg, first=False)
@@ -294,7 +294,7 @@ if want("page"):
 
 if want("gates"):
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
         ctx, pg = open_page(b, 1440, 900, permissions=PERM); clear_ov(); pa(op="prefs", beat=2); open_pb(pg)
         # fill the paste result so the largest layout is measured: errors + replace rows
         scenes_api.act(S, root, {"op": "override", "beat": 1, "tool": "image", "text": "My own engraving prompt for the first beat, long enough to count."})

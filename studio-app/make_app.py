@@ -5,8 +5,15 @@ with contextlib.redirect_stdout(io.StringIO()):
 md, code = m.md, m.code
 
 SETUP = code('''
-!pip install -q voxcpm soundfile gradio==6.32.0 "fastapi<0.140" pydantic psutil
-import os, sys, zipfile, time, json, traceback
+# STEP 0, before the long install: GPU and Python version, each with one plain sentence (hardening C10, R2)
+import os, sys, subprocess, zipfile, time, json, traceback
+_g = subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True) if __import__('shutil').which('nvidia-smi') else None
+if _g is None or _g.returncode != 0 or 'GPU' not in _g.stdout:
+    raise SystemExit('NO GPU on this runtime. Runtime > Change runtime type > pick a T4 or L4 GPU, Save, then Runtime > Run all again.')
+print('GPU:', _g.stdout.strip().splitlines()[0])
+if sys.version_info >= (3, 13):
+    raise SystemExit(f'This runtime uses Python {sys.version_info.major}.{sys.version_info.minor}, but the voice model needs Python 3.10 to 3.12 (VoxCPM README). Pick an older runtime version if Colab offers one (UNVERIFIED that it does), or tell Claude.')
+print('Python', sys.version.split()[0])
 from google.colab import drive
 drive.mount('/content/drive')
 ROOT = '/content/drive/MyDrive/VoxCPM_Studio'
@@ -16,6 +23,17 @@ os.makedirs('/content/core', exist_ok=True)
 zipfile.ZipFile(ZIP).extractall('/content/core')
 sys.path.insert(0, '/content/core')
 print('ready; studio files:', len(os.listdir('/content/core/studio')))
+# Install (hardening C5, USER: mechanism only). If constraints.txt exists (in the zip or in VoxCPM_Studio/) the install uses it; if that fails, today's plain line runs.
+# No versions are pinned here. UNVERIFIED on Colab: after a good run the launch cell saves VoxCPM_Studio/constraints.candidate.txt (pip freeze); rename it to constraints.txt to start using it.
+PKGS = ['voxcpm', 'soundfile', 'gradio==6.32.0', 'fastapi<0.140', 'pydantic', 'psutil']
+CONS = next((c for c in ('/content/core/constraints.txt', f'{ROOT}/constraints.txt') if os.path.exists(c)), None)
+def _pip(extra=()): return subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', *PKGS, *extra]).returncode
+if CONS:
+    print('installing with constraints:', CONS)
+    if _pip(['-c', CONS]) != 0:
+        print('The pinned install failed, so the plain install runs instead (your constraints.txt is probably out of date).'); assert _pip() == 0, 'pip install failed'
+else:
+    assert _pip() == 0, 'pip install failed (read the red text above)'
 import torch
 assert torch.cuda.is_available(), 'NO GPU on this runtime. Runtime > Change runtime type > pick a T4 or L4 GPU, Save, then Runtime > Run all again.'
 print('GPU:', torch.cuda.get_device_name(0))
@@ -24,14 +42,17 @@ print('GPU:', torch.cuda.get_device_name(0))
 APP = [md("""
 # Voice Studio (the app)
 
-Runtime > Run all, with a **GPU** (L4 if you can; T4 works). Cell 2 loads the voice model (about 2 minutes), cell 3 opens the app below.
-Cell 3 prints a public link and a password (user `studio`, new each run): open the link in a NEW tab and sign in. If the link does not work, run the next cell (same app inside this page).
+Last full Colab test of the notebook: 2026-12-02 (an older app version); this version has NOT been tested on Colab yet (UNVERIFIED). Install pins: gradio 6.32.0, fastapi below 0.140.
+Use a paid Colab plan with a positive compute-unit balance: Colab's FAQ says free-tier runtimes that mainly serve a web UI can be terminated at any time.
+
+Runtime > Run all, with a **GPU** (L4 if you can; T4 works). Cell 2 loads the voice model (about 2 minutes), cell 3 opens the app and then **keeps running**: that is on purpose (it keeps Colab from idling out and it is the safe close).
+Cell 3 prints a public link and a password (user `studio`, new each run): open the link in a NEW tab and sign in.
 Everything you create is saved on this runtime's disk and copied to `My Drive/VoxCPM_Studio/channels/...` in the background;
 voices and saved styles live directly in `VoxCPM_Studio/voices` and `VoxCPM_Studio/presets`.
-**Before you close the tab or stop the runtime, run the last cell** (it finishes the Drive copy).
+**To close: press Stop on cell 3** (wait until it says the Drive copy finished), then close the tab. The last cell does the same check again.
+If the share link does not work: Stop cell 3, then run the backup cell (an in-page copy WITHOUT a password).
 If Colab resets, run the notebook again: your videos are brought back from Drive automatically.
 """), SETUP, code('''
-import torch
 from studio import app, store, models as M
 print('GPU:', torch.cuda.get_device_name(0))
 LOCAL = '/content/studio_local'
@@ -44,24 +65,63 @@ storage.mark_drive(ROOT, mount_point='/content/drive')     # proves Drive is rea
 hub = storage.SyncHub(LOCAL, ROOT)
 sync_factory = hub.queue_for
 '''), code('''
-import secrets
+# LAUNCH + KEEP RUNNING. This cell does not finish while the app is open: Stop = safe close (copies everything to Drive, then flushes the Drive mount).
+import secrets, logging, logging.handlers, shutil
 PASSWORD = secrets.token_urlsafe(9)          # new every run; shown only here, never saved
+LOG = f'{LOCAL}/studio.log'                  # server errors go to this file AND to this cell (C7); a copy lands on Drive at close
+_h = logging.handlers.RotatingFileHandler(LOG, maxBytes=2_000_000, backupCount=2); _h.setFormatter(logging.Formatter('%(asctime)s %(name)s %(levelname)s %(message)s'))
+for _n in ('studio', 'uvicorn', 'uvicorn.error', 'gradio', 'fastapi'): logging.getLogger(_n).addHandler(_h); logging.getLogger(_n).setLevel(logging.INFO)
+logging.getLogger('studio').addHandler(logging.StreamHandler())
 # The Wikimedia contact (settings.json on Drive) is read by the app and never printed; this only says whether the file is there.
 print('settings.json on Drive:', 'found' if os.path.exists(f'{ROOT}/settings.json') else 'NOT found (image search from Wikimedia will say so)')
 S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT, hub=hub, drive_root=ROOT,
-                     server_port=7860, share=True, login=('studio', PASSWORD), prevent_thread_lock=True, quiet=True)
+                     server_port=7860, share=True, login=('studio', PASSWORD), prevent_thread_lock=True, quiet=False, show_error=True)
 URL = getattr(demo, 'share_url', None)
 print('Open this link in a NEW browser tab:', URL or '(no share link was created: copy everything this cell printed and tell Claude)')
 print('Username: studio    Password:', PASSWORD)
 print('The login page appears first. After signing in, open your video from the list.')
+print('Leave this cell running. Press Stop on this cell to close safely.')
+# freeze list of THIS working install, saved next to the zip; never replaces constraints.txt (UNVERIFIED until a real run; rename it yourself after a good run)
+try:
+    _f = subprocess.run([sys.executable, '-m', 'pip', 'freeze'], capture_output=True, text=True).stdout
+    if _f.strip(): open(f'{ROOT}/constraints.candidate.txt', 'w').write(_f); print('saved pip freeze to VoxCPM_Studio/constraints.candidate.txt')
+except Exception as e: print('could not save constraints.candidate.txt:', repr(e)[:150])
+from google.colab import drive
+try:
+    demo.block_thread()
+except KeyboardInterrupt:
+    print('Stopping...')
+finally:
+    print('Copying to Drive (up to 5 minutes)...')
+    print('all files copied to the Drive folder:', hub.flush(300), '| still waiting:', hub.pending_total())
+    try: shutil.copy(LOG, f'{ROOT}/studio.log')
+    except Exception as e: print('log not copied:', repr(e)[:120])
+    try:
+        drive.flush_and_unmount(); print('Drive upload finished. It is safe to close this tab now.')
+    except Exception as e:
+        print('Drive could NOT be flushed:', repr(e)[:200], '| do not stop the runtime yet; run the last cell and tell Claude.')
 '''), code('''
-# BACKUP (only if the share link above does not work): the same app inside this notebook page. It also shows the login page first (same password).
-from google.colab import output
-output.serve_kernel_port_as_iframe(7860, height='1500')
+# BACKUP, only if the share link does not work. Stop the launch cell first. This starts a SECOND copy of the app inside this notebook page:
+# own port 7861, NO password, no public link. The share copy is closed first (two copies must never write the same folder).
+# UNVERIFIED: Colab does not document who can open this in-page address; do not rely on it being private to you.
+from google.colab import drive, output
+drive.mount('/content/drive')                                      # the launch cell unmounted Drive when you stopped it
+storage.mark_drive(ROOT, mount_point='/content/drive')
+try: demo.close()
+except Exception as e: print('share copy was already closed:', repr(e)[:100])
+S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT, hub=hub, drive_root=ROOT,
+                     server_port=7861, share=False, login=None, prevent_thread_lock=True, quiet=True)
+output.serve_kernel_port_as_iframe(7861, height='1500')
+print('The app is in the box above (no password). A new-tab link for it does not work (404); use the box.')
 '''), code('''
-# run this before closing the tab: finishes copying to Drive
-print('all copied:', hub.flush(300), '| not on Drive yet:', hub.pending_total())
-print('Drive copy finished')
+# run this before closing the tab if you did not stop the launch cell: finishes copying to Drive
+from google.colab import drive
+print('all files copied to the Drive folder:', hub.flush(300), '| still waiting:', hub.pending_total())
+if os.path.ismount('/content/drive'):
+    try: drive.flush_and_unmount(); print('Drive upload finished. It is safe to close this tab now.')
+    except Exception as e: print('Drive could NOT be flushed:', repr(e)[:200], '| do not stop the runtime yet; tell Claude.')
+else:
+    print('Drive was already closed by the launch cell. Nothing more to do.')
 ''')]
 
 TEST = [md("""
