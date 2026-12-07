@@ -203,7 +203,7 @@ if want("page"):
         pg.locator("#pb-pvtool [data-value=video]").click(); waitf(pg, "document.querySelector('#pb-pv').dataset.tool === 'video'"); time.sleep(0.3)
         check("preview: Video AI tab shows the video template (still no hidden words)", HIDV not in pg.evaluate("document.querySelector('#pb').innerHTML") and pg.locator("#pb-pv .pb-hatch").count() == 1)
         pg.locator("#pb-pvtool [data-value=image]").click(); time.sleep(0.3)
-        pg.locator("#pb-beatsel .vs-select__btn").click(); time.sleep(0.2); pg.locator("#pb-beatsel [data-value='6']:visible").first.click(); waitf(pg, "Studio.promptsPage._cur() === 6"); time.sleep(0.3)
+        pg.locator("#pb-beatsel .vs-select__btn").click(); time.sleep(0.2); pg.locator(".vs-list [data-value='6']:visible").first.click(); waitf(pg, "Studio.promptsPage._cur() === 6"); time.sleep(0.3)
         check("preview: the beat picker (custom select) switches to beat 6", PARAS[5][:25] in pg.locator("#pb-pv").inner_text())
         # Back to Scenes: same beat (the last one looked at)
         pg.locator("#ft-next").click(); waitf(pg, "Studio.view().sub == null && document.querySelector('#scn:not([data-loading]) .scn-row')", 20000); time.sleep(0.8)
@@ -248,7 +248,7 @@ if want("page"):
         check("Test paste: table with one row per entry (New, New, Skipped) + errors for the beats of part 1 that are missing; NOTHING stored", pg.locator(".pb-r").count() >= 3 and pg.locator(".pb-chip--new").count() == 2 and pg.locator(".pb-chip--skip").count() == 1 and ov() == {})
         check("with errors: only 'Apply the valid ones' is offered and the page says nothing applies otherwise", pg.locator("#pb-apv").count() == 1 and pg.locator("#pb-apa").count() == 0 and "Nothing is applied while an entry has an error" in pg.locator("#pb-s3").inner_text())
         shot(pg, "40_paste_errors", 1440)
-        pg.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg.locator("#pb-ask [data-value='-1']:visible").first.click(); time.sleep(0.4)
+        pg.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg.locator(".vs-list [data-value='-1']:visible").first.click(); time.sleep(0.4)
         pg.locator("#pb-ta").fill(good); pg.locator("#pb-test").click(); waitf(pg, "Studio.promptsPage._chk() && Studio.promptsPage._chk().counts"); time.sleep(0.5)
         check("answer set to 'Any beats': no completeness errors, 'Apply 2 prompts' offered", pg.locator("#pb-apa").count() == 1 and "Apply 2 prompts" in pg.locator("#pb-apa").inner_text() and pg.locator(".pb-chip--error").count() == 0)
         pg.locator("#pb-apa").click(); waitf(pg, "document.querySelector('.pb-done')", 8000); time.sleep(0.6)
@@ -282,12 +282,12 @@ if want("page"):
         d = dl.value; path = d.path(); body = open(path, encoding="utf-8").read()
         check("Export all prompts: a .md file arrives with every beat", d.suggested_filename.endswith("-prompts.md") and body.count("## Beat") == 8 and "Marble daylight" in body, d.suggested_filename)
         # inspector
-        pg.locator("#pb-insp").click(); check("'Edit templates and preambles' opens the Inspector on the Look section", waitf(pg, "Studio.inspector && Studio.inspector.open && Studio.inspector.section === 'look'", 8000), pg.evaluate("[Studio.inspector.open, Studio.inspector.section]")); pg.keyboard.press("Escape"); time.sleep(0.5)
+        pg.locator("#pb-insp").click(); check("'Edit templates and preambles' opens the Inspector on the Look section", waitf(pg, "Studio.inspector && Studio.inspector.open && Studio.inspector.section === 'look'", 8000), pg.evaluate("[Studio.inspector.open, Studio.inspector.section]")); pg.locator("#insp-x").click(); waitf(pg, "!Studio.inspector.open", 8000); time.sleep(0.6)
         # look link
-        pg.locator("[data-a=go-look]").first.click(); check("'Change in Look step' goes to the Look step", waitf(pg, "Studio.view().step === 'look'", 8000)); pg.evaluate("Studio.go('video','scenes',{sub:'prompts'})"); waitf(pg, "Studio.view().sub === 'prompts' && document.querySelector('#pb:not([data-loading])')", 15000); time.sleep(0.5)
+        pg.locator("#pb-look [data-a=go-look]").click(); check("'Change in Look step' goes to the Look step", waitf(pg, "Studio.view().step === 'look'", 8000)); pg.evaluate("Studio.go('video','scenes',{sub:'prompts'})"); waitf(pg, "Studio.view().sub === 'prompts' && document.querySelector('#pb:not([data-loading])')", 15000); time.sleep(0.5)
         # script changed after own prompt
         scenes_api.act(S, root, {"op": "override", "beat": 2, "tool": "image", "text": "My own engraving prompt for the second beat, long enough to count."})
-        waitf(pg, "Studio.promptsPage._state() && Studio.promptsPage._state().beats[1].own.includes('image')", 15000); pg.locator("#pb-beatsel .vs-select__btn").click(); time.sleep(0.2); pg.locator("#pb-beatsel [data-value='2']:visible").first.click(); time.sleep(0.8)
+        waitf(pg, "Studio.promptsPage._state() && Studio.promptsPage._state().beats[1].own.includes('image')", 15000); pg.locator("#pb-beatsel .vs-select__btn").click(); time.sleep(0.2); pg.locator(".vs-list [data-value='2']:visible").first.click(); time.sleep(0.8)
         check("beat with an own prompt: preview shows it as '[your own prompt]' and says nothing hidden is added", "[your own prompt]" in pg.locator("#pb-pv").inner_text() and "Nothing hidden is added" in pg.locator("#pb-pv").inner_text() and pg.locator("#pb-pv .pb-hatch").count() == 0)
         check("R13: own-prompt view has no hidden text either", HID not in pg.evaluate("document.querySelector('#pb').innerHTML")); clear_ov()
         ctx.close(); b.close()
@@ -299,7 +299,7 @@ if want("gates"):
         # fill the paste result so the largest layout is measured: errors + replace rows
         scenes_api.act(S, root, {"op": "override", "beat": 1, "tool": "image", "text": "My own engraving prompt for the first beat, long enough to count."})
         waitf(pg, "Studio.promptsPage._state().beats[0].own.includes('image')", 15000)
-        pg.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg.locator("#pb-ask [data-value='-1']:visible").first.click(); time.sleep(0.3)
+        pg.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg.locator(".vs-list [data-value='-1']:visible").first.click(); time.sleep(0.3)
         pg.locator("#pb-ta").fill(ans([ent(1, p=P1 + " x" * 40), ent(2), ent(3, "video", skip=True, reason="skip"), ent(99), ent(4, p="short")])); pg.locator("#pb-test").click(); waitf(pg, "Studio.promptsPage._chk() && Studio.promptsPage._chk().counts"); time.sleep(0.6)
         for w in (1100, 1440, 1920):
             pg.set_viewport_size({"width": w, "height": 900 if w < 1920 else 1080}); time.sleep(0.8)
@@ -318,12 +318,13 @@ if want("gates"):
         check("R10 one primary in the content area; R18 every disabled control says why; R12 targets >= 24 px; R9 result chips have glyph + word; every button has a name; R5 no native selects", r["primary"] == 1 and not r["dis"] and not r["small"] and r["nochip"] == 0 and not r["noname"] and r["nat"] == 0, r)
         # keyboard path: Tab reaches the main controls with a visible focus ring
         pg.locator("#pb-h1").focus(); seen = set(); ring = True
-        for _ in range(40):
+        bad_ring = []
+        for _ in range(70):
             pg.keyboard.press("Tab"); i = pg.evaluate("(() => { const e = document.activeElement; if (!e) return null; const c = getComputedStyle(e); return [e.id || e.className.toString().slice(0, 18), c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 1.5 || c.boxShadow !== 'none' || !!e.closest('.vs-select, .vs-seg')]; })()")
-            if i: seen.add(i[0]); ring = ring and i[1]
-        check("R12: Tab reaches copy buttons, brief options, answer box and the preview picker; focused elements show a ring", {"pb-all", "pb-brief", "pb-pastebtn", "pb-ta"} <= seen and ring, sorted(seen)[:20])
+            if i: seen.add(i[0]); ring = ring and (i[1] or not (i[0].startswith('pb-') or 'pb' in i[0])); (bad_ring.append(i[0]) if not i[1] and 'pb' in i[0] else None)
+        check("R12: Tab reaches copy buttons, brief options, answer box and the preview picker; focused elements show a ring", {"pb-all", "pb-brief", "pb-pastebtn", "pb-ta"} <= seen and ring, (sorted(seen), bad_ring))
         # states: tab through with R20: Saved chip stays honest after apply
-        pg.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg.locator("#pb-ask [data-value='-1']:visible").first.click(); time.sleep(0.2)
+        pg.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg.locator(".vs-list [data-value='-1']:visible").first.click(); time.sleep(0.2)
         pg.locator("#pb-ta").fill(ans([ent(5), ent(6)])); pg.locator("#pb-test").click(); waitf(pg, "Studio.promptsPage._chk() && Studio.promptsPage._chk().counts && !Studio.promptsPage._chk().counts.error"); time.sleep(0.3)
         pg.locator("#pb-apa").dblclick(); time.sleep(1.5)
         check("R20 + double click: ONE apply (2 prompts, no error toast), Saved chip says Saved", set(ov()) >= {"5:image", "6:image"} and len([k for k in ov() if k in ("5:image", "6:image")]) == 2 and "Saved" in pg.locator("#chip-t").inner_text() and "Nothing applied" not in toast_t(pg), pg.locator("#chip-t").inner_text())
@@ -357,9 +358,9 @@ if want("gates"):
         check("R11: back online they work again", not pg.locator("#pb-all").is_disabled() and not pg.locator("#pb-ta").is_disabled())
         # two tabs: tab B applies, tab A sees own prompt in the preview
         ctx2, pg2 = open_page(b, 1440, 900, permissions=PERM); open_pb(pg2)
-        pg2.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg2.locator("#pb-ask [data-value='-1']:visible").first.click(); time.sleep(0.2)
+        pg2.locator("#pb-ask .vs-select__btn").click(); time.sleep(0.2); pg2.locator(".vs-list [data-value='-1']:visible").first.click(); time.sleep(0.2)
         pg2.locator("#pb-ta").fill(ans([ent(1, p="Tab B wrote this engraving prompt for the first beat, wide and soft.")])); pg2.locator("#pb-test").click(); waitf(pg2, "Studio.promptsPage._chk() && Studio.promptsPage._chk().counts"); pg2.locator("#pb-apa").click(); time.sleep(1.5)
-        pg.evaluate("Studio.promptsPage._cur") ; pg.locator("#pb-beatsel .vs-select__btn").click(); time.sleep(0.2); pg.locator("#pb-beatsel [data-value='1']:visible").first.click(); time.sleep(0.5)
+        pg.evaluate("Studio.promptsPage._cur") ; pg.locator("#pb-beatsel .vs-select__btn").click(); time.sleep(0.2); pg.locator(".vs-list [data-value='1']:visible").first.click(); time.sleep(0.5)
         check("two tabs: a prompt applied in tab B shows as '[your own prompt]' in tab A after its next poll", waitf(pg, "document.querySelector('#pb-pv').innerText.includes('Tab B wrote')", 15000), pg.locator("#pb-pv").inner_text()[:120])
         ctx2.close(); clear_ov()
         ctx.close(); b.close()

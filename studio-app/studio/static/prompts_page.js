@@ -111,7 +111,7 @@ function s3Html() {
     const [w, ic] = CHIP[r.status], key = `${r.beat}:${r.tool}`;
     const dec = r.status === 'replace' ? seg('pb-d-' + r.beat + '-' + r.tool, `Beat ${r.beat} ${r.tool}: keep or replace`, [['keep', 'Keep'], ['replace', 'Replace']], decisions[key] || 'keep') : '';
     const notes = [...r.errors, ...r.warns].map(x => `<span class="pb-n${r.errors.includes(x) ? ' is-err' : ''}">${esc(x)}</span>`).join('') || (r.status === 'skip' ? `<span class="pb-n">${esc(r.reason || 'skipped by the AI')}</span>` : '');
-    return `<tr class="pb-r pb-r--${r.status}" data-key="${esc(key)}"><td class="pb-c1">${r.beat == null ? '?' : r.beat}</td><td>${esc(r.tool || '?')}</td><td><span class="pb-chip pb-chip--${r.status}">${U().xi(ic, 12)}<span>${w}</span></span></td><td class="pb-pt" title="${esc(r.prompt)}">${esc(r.prompt.slice(0, 110))}${r.prompt.length > 110 ? '…' : ''}</td><td class="pb-c1">${r.chars || ''}</td><td class="pb-nt">${dec}${notes}</td></tr>`;
+    return `<tr class="pb-r pb-r--${r.status}" data-key="${esc(key)}"><td class="pb-c1">${r.beat == null ? '?' : r.beat}</td><td>${esc(r.tool || '?')}</td><td><span class="pb-chip pb-chip--${r.status}">${U().xi(ic, 12)}<span>${w}</span></span></td><td class="pb-pt" title="${esc(r.prompt)}">${esc(r.prompt.slice(0, 110))}${r.prompt.length > 110 ? '…' : ''}</td><td class="pb-c1">${r.chars || ''}</td><td><div class="pb-nt">${dec}${notes}</div></td></tr>`;
   }).join('');
   const sum = [c.new && `${c.new} new`, c.replace && `${c.replace} would replace your own`, c.skip && `${c.skip} skipped`, c.error && `${c.error} with errors`].filter(Boolean).join(' · ');
   const act = c.error ? `<button class="vs-btn vs-btn--secondary vs-btn--sm pb-apply" id="pb-apv" type="button" data-a="apply-valid" data-need-server ${nok ? '' : 'disabled data-vs-tip="No entry is valid yet"'}>Apply the ${nok} valid ${nok === 1 ? 'one' : 'ones'}</button><span class="pb-faint">Nothing is applied while an entry has an error, unless you choose this.</span>` : `<button class="vs-btn vs-btn--secondary vs-btn--sm pb-apply" id="pb-apa" type="button" data-a="apply" data-need-server ${nok ? '' : 'disabled data-vs-tip="Nothing new to apply"'}>${U().xi('ready', 14)}<span>Apply ${plural(nok, 'prompt')}</span><kbd>Ctrl Enter</kbd></button>`;
@@ -121,7 +121,7 @@ function s3Html() {
 }
 function drawSteps(which) {
   const m = {s1: s1Html, s2: s2Html, s3: s3Html};
-  (which || ['s1', 's2', 's3']).forEach(k => { const el = $('#pb-' + k); if (!el) return; if (k === 's2' && $('#pb-ta')) { const ta = $('#pb-ta'), st = [ta.value, ta.selectionStart]; el.innerHTML = m[k](); const n = $('#pb-ta'); n.value = st[0]; try { n.setSelectionRange(st[1], st[1]); } catch (e) { /* none */ } } else el.innerHTML = m[k](); VS.init(el); });
+  (which || ['s1', 's2', 's3']).forEach(k => { const el = $('#pb-' + k); if (!el) return; if (k === 's1' && el.dataset.h === m[k]()) return; if (k === 's1') el.dataset.h = m[k](); if (k === 's2' && $('#pb-ta')) { const ta = $('#pb-ta'), st = [ta.value, ta.selectionStart]; el.innerHTML = m[k](); const n = $('#pb-ta'); n.value = st[0]; try { n.setSelectionRange(st[1], st[1]); } catch (e) { /* none */ } } else el.innerHTML = m[k](); VS.init(el); });
   wireSteps(); applyOnline(); countTa();
 }
 function countTa() { const ta = $('#pb-ta'), c = $('#pb-cnt'); if (ta && c) c.textContent = ta.value ? plural(ta.value.length, 'character') : ''; }
@@ -155,12 +155,14 @@ async function drawPreview() {
 
 // ------------------------------------------------------------------ data + drawing
 function drawAll() {
-  R.root.removeAttribute('data-loading');
+  R.root.removeAttribute('data-loading'); R.root.dataset.fresh = '1'; setTimeout(() => { if (R && R.root) delete R.root.dataset.fresh; }, 700);
   drawTop(); drawSteps(); const sd = $('#pb-side'); sd.innerHTML = sideHtml(); VS.init(sd); wireSide(); drawPreview(); applyOnline(); Studio.refreshFoot && Studio.refreshFoot();
 }
+const setHtml = (el, h) => { if (!el || el.dataset.h === h) return false; el.dataset.h = h; el.innerHTML = h; return true; };          // no redraw (no flicker, no lost focus) when nothing changed
 function drawTop() {
-  $('#pb-look').innerHTML = lookHtml(); $('#pb-tpl').innerHTML = tplHtml(); $('#pb-toolw').innerHTML = toolHtml(); $('#pb-btns').innerHTML = btnsHtml();
-  const tw = $('#pb-tooltabs'); VS.init($('#pb-main')); if (tw) tw.addEventListener('vs:change', async e => { if (e.detail.value === S.tool) return; S.tool = e.detail.value; await call({op: 'prefs', tool: S.tool}); if (!alive()) return; drawTop(); Studio.refreshFoot && Studio.refreshFoot(); });
+  setHtml($('#pb-look'), lookHtml()); setHtml($('#pb-tpl'), tplHtml()); setHtml($('#pb-btns'), btnsHtml());
+  const tw0 = $('#pb-toolw'); if (setHtml(tw0, toolHtml())) { VS.init(tw0); tw0.querySelector('#pb-tooltabs').addEventListener('vs:change', async e => { if (e.detail.value === S.tool) return; S.tool = e.detail.value; await call({op: 'prefs', tool: S.tool}); if (!alive()) return; drawTop(); Studio.refreshFoot && Studio.refreshFoot(); }); }
+  applyOnline();
 }
 async function refresh(force) {
   const r = await call({op: 'state', sig: force ? '' : S && S.sig, force: !!force}); if (!alive()) return;
@@ -246,9 +248,9 @@ function wireSide() {
 }
 function wireSteps() {
   const v = $('#pb-var'), sc = $('#pb-scope'), sz = $('#pb-size'), ls = $('#pb-list'), ak = $('#pb-ask');
-  const changed = () => { clearTimeout(planT); planT = setTimeout(async () => { await doPlan(); if (!alive()) return; drawSteps(['s1', 's2']); $('#pb-btns').innerHTML = btnsHtml(); applyOnline(); }, 220); };
+  const changed = () => { clearTimeout(planT); planT = setTimeout(async () => { await doPlan(); if (!alive()) return; drawSteps(['s1', 's2']); setHtml($('#pb-btns'), btnsHtml()); applyOnline(); }, 220); };
   if (v) v.addEventListener('vs:change', e => { opt.variant = e.detail.value; copiedParts.clear(); changed(); });
-  if (sc) sc.addEventListener('vs:change', e => { opt.scope = e.detail.value; copiedParts.clear(); doPlan().then(() => { if (alive()) { drawSteps(['s1', 's2']); $('#pb-btns').innerHTML = btnsHtml(); applyOnline(); const l = $('#pb-list'); if (l && opt.scope === 'list') l.focus(); } }); });
+  if (sc) sc.addEventListener('vs:change', e => { opt.scope = e.detail.value; copiedParts.clear(); doPlan().then(() => { if (alive()) { drawSteps(['s1', 's2']); setHtml($('#pb-btns'), btnsHtml()); applyOnline(); const l = $('#pb-list'); if (l && opt.scope === 'list') l.focus(); } }); });
   if (sz) sz.addEventListener('vs:change', e => { opt.size = +e.detail.value; copiedParts.clear(); changed(); });
   if (ls) ls.addEventListener('input', () => { opt.list = ls.value; copiedParts.clear(); changed(); });
   if (ak) ak.addEventListener('vs:change', e => { askPart = +e.detail.value; if (chk) { chk = null; drawSteps(['s3']); } });
