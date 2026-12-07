@@ -86,3 +86,4 @@
 .scn-railtop{min-width:0}
 .scn-mval .vs-select,.scn-fld .vs-select{width:100%;min-width:0;max-width:100%}.scn-mval .vs-select__btn{max-width:100%}
 .scn-mval .vs-select__label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.scn-fld .vs-select__label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

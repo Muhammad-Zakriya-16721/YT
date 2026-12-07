@@ -18,3 +18,9 @@ Part 2 (8.2):
 Outside the page:
 15. Before Review unlocks, an automatic licence check lists beats with empty Source/Licence. Needs a rule decision.
 16. "Scenes sample pack": 14 small test images named 01_... for trying upload-many on Colab.
+Added by 8.1:
+17. Unused media (left by a replace/remove whose toast never ended) is never listed or cleaned: add "Unused media" with Restore/Delete (needs rules).
+18. Multi-file drop currently refuses with a message; part 2 (upload many) should take it.
+19. "Edit beat text" only links to the Script step; an inline edit would need re-split rules.
+20. After an upload the page waits for Source/Picture type; remembering the last used origin per video as a one-click default (never silent).
+BUILT from the list: 1 (toast action "Next beat that needs media" + Shift J), 2, 3 (undo for replace/remove), 8. NOT built: 5, 6, 7.
