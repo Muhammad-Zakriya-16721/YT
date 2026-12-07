@@ -121,3 +121,9 @@ Reports in `notes/drafts/{colab,bugs,audit,ux,repos,ideas,skills,colabsheet}/`. 
 - All other findings: as stated in each report's own labels (not re-run by MAIN).
 Proposed fix session v3-20 "hardening" (not started, needs user go): B1-B4, B6, B7, B10, B12, B16; Colab cell C3/C4/C5/C7/C8/C10 + R2 Python guard; UX-01..10; test_fix_7 rewrite; hook for sleep-free tests.
 Open USER questions: see chat 2026-12-07 (C1 paid plan, Library 1-day Drive delete, R13 export preamble, Variants, Starting look on Script form, disabled-vs-hidden, voice speed/normalisation, Short reuse clips).
+
+## 2026-12-07 night: v3-20 and v3-11 merged
+- v3-20 hardening verified by MAIN (own runs): run_all 93/93; scenes 81, scenes2 87, card 102, prompts 89, inspector 163, voice 163 (first run had 4 console 'Connection errored out' lines, rerun clean: flaky), look 122, storage 113, shell3 298, script_step 200. B1 repro now refused (new video over archived/deleted); B2 guard `vidguard.py` mutation-checked (disabling it fails test_hardening_vidguard); B3 damaged media.json now moved aside. Screenshots viewed: Script start form (Starting look select), Prompt builder footer/Export label.
+- v3-11 diagram verified by MAIN after merge on top of 20: run_all 94/94; diagram 96/96, card 102, scenes2 87, prompts 89, script_step 199/200 once (2000-paragraph timing check) then 200/200 on rerun = flaky, UNVERIFIED cause.
+- MAIN fix: v3-11 was NOT covered by the v3-20 tab guard (diagram_ui/diagram_page.js did not use vidguard/Studio.guard): added + `test_hardening_vidguard_diagram.py` (mutation-checked).
+- Skipped by 20 (open): UX-11,14,15,18-22, B13-B15, persistent C8 banner. Not built by 11: Make GIF (session 12), 9:16, strip of other beats, Library kind, safe-zone overlay.
