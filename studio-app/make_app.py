@@ -25,6 +25,7 @@ APP = [md("""
 # Voice Studio (the app)
 
 Runtime > Run all, with a **GPU** (L4 if you can; T4 works). Cell 2 loads the voice model (about 2 minutes), cell 3 opens the app below.
+Cell 3 prints a public link and a password (user `studio`, new each run): open the link in a NEW tab and sign in. If the link does not work, run the next cell (same app inside this page).
 Everything you create is saved on this runtime's disk and copied to `My Drive/VoxCPM_Studio/channels/...` in the background;
 voices and saved styles live directly in `VoxCPM_Studio/voices` and `VoxCPM_Studio/presets`.
 **Before you close the tab or stop the runtime, run the last cell** (it finishes the Drive copy).
@@ -43,31 +44,20 @@ storage.mark_drive(ROOT, mount_point='/content/drive')     # proves Drive is rea
 hub = storage.SyncHub(LOCAL, ROOT)
 sync_factory = hub.queue_for
 '''), code('''
+import secrets
+PASSWORD = secrets.token_urlsafe(9)          # new every run; shown only here, never saved
+# The Wikimedia contact (settings.json on Drive) is read by the app and never printed; this only says whether the file is there.
+print('settings.json on Drive:', 'found' if os.path.exists(f'{ROOT}/settings.json') else 'NOT found (image search from Wikimedia will say so)')
 S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT, hub=hub, drive_root=ROOT,
-                     server_port=7860, share=False, prevent_thread_lock=True, quiet=True)
-from google.colab import output
-from IPython.display import display, HTML
-output.serve_kernel_port_as_iframe(7860, height='1500')      # taller than before; the app also fits a full browser tab (link below)
-try:
-    URL = output.eval_js("google.colab.kernel.proxyPort(7860)")
-    display(HTML('<p><b>Bigger window:</b> <a href="' + URL + '" target="_blank">open the app in its own browser tab</a></p>'))
-    print('Full-tab link:', URL)
-    print('If that link shows "404 Not Found" in a new tab, tell Claude (this Colab then only serves the app inside this notebook page). Use the optional SHARE cell below instead.')
-except Exception as e:
-    print('Could not build the full-tab link:', repr(e)[:200], '- tell Claude. The app above still works.')
+                     server_port=7860, share=True, login=('studio', PASSWORD), prevent_thread_lock=True, quiet=True)
+URL = getattr(demo, 'share_url', None)
+print('Open this link in a NEW browser tab:', URL or '(no share link was created: copy everything this cell printed and tell Claude)')
+print('Username: studio    Password:', PASSWORD)
+print('The login page appears first. After signing in, open your video from the list.')
 '''), code('''
-# OPTIONAL: a public full-tab link (gradio share=True), protected by a random password. Set SHARE = True and run this cell. Default: off.
-# Anyone who has BOTH the link and the password can use the app and download files of the project folder. The password is only printed here, never saved.
-SHARE = False
-if SHARE:
-    import secrets
-    PASSWORD = secrets.token_urlsafe(9)
-    demo.close()
-    S, demo = app.launch(LOCAL, models.engine_factory(ROOT, sync_factory), models=models, shared=ROOT, hub=hub, drive_root=ROOT,
-                         server_port=7860, share=True, auth=('studio', PASSWORD), prevent_thread_lock=True, quiet=True)
-    print('Open this link in a new tab:', getattr(demo, 'share_url', None) or '(no share link was created: tell Claude what this cell printed above)')
-    print('Username: studio    Password:', PASSWORD)
-    print('Open your video again from the list at the top of the page (this is a new session of the app).')
+# BACKUP (only if the share link above does not work): the same app inside this notebook page. It also shows the login page first (same password).
+from google.colab import output
+output.serve_kernel_port_as_iframe(7860, height='1500')
 '''), code('''
 # run this before closing the tab: finishes copying to Drive
 print('all copied:', hub.flush(300), '| not on Drive yet:', hub.pending_total())
