@@ -83,3 +83,4 @@ body.cd-on{overflow:hidden}
 .cd-stage:focus-visible{outline:2px solid var(--vs-clay2);outline-offset:3px}
 body.cd-on .vs-toasts{left:auto!important;right:380px;z-index:9100}
 @media (max-width:1180px){body.cd-on .vs-toasts{right:340px}}
+.cd .vs-ibtn{flex:none;min-width:28px}.cd-step .cd-in{min-width:0;flex:1}
