@@ -301,7 +301,7 @@ function openCompare() {
   d.innerHTML = `<div class="lp-over__c"><div class="lp-over__h"><h2 id="lp-cmp-t">Compare two looks${info('Builds the same beat text with two looks side by side. Nothing is saved or copied.', 'look-compare')}</h2><button class="vs-ibtn" type="button" id="lp-cmp-x" aria-label="Close">${U().xi('close', 16)}</button></div>
   <div class="lp-over__sel">${sel('lp-ca', cmp.a)}${sel('lp-cb', cmp.b)}<label class="lp-fld"><span class="lp-lab">Beat</span><input class="lp-in lp-in--s" id="lp-cbeat" type="number" min="1" max="${S.beats || 1}" value="${testBeat}"></label></div><div class="lp-over__cols" id="lp-cols" aria-live="polite"></div></div>`;
   document.body.appendChild(d); VS.init(d); d.querySelector('#lp-cmp-x').onclick = closeCompare; d.querySelector('#lp-cmp-x').focus();
-  d.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.vs-layer [role=listbox]:not([hidden])')) { e.preventDefault(); e.stopPropagation(); closeCompare(); } });
+  d.addEventListener('keydown', e => { if (e.key === 'Escape' && ![...document.querySelectorAll('.vs-layer [role=listbox]:not([hidden])')].some(x => x.getClientRects().length)) { e.preventDefault(); e.stopPropagation(); closeCompare(); } });
   d.querySelector('#lp-ca').addEventListener('vs:change', e => { cmp.a = e.detail.value; runCompare(); }); d.querySelector('#lp-cb').addEventListener('vs:change', e => { cmp.b = e.detail.value; runCompare(); });
   d.querySelector('#lp-cbeat').onchange = e => { testBeat = Math.max(1, Math.min(S.beats || 1, +e.target.value || 3)); runCompare(); };
   runCompare();
@@ -351,7 +351,7 @@ function keys(e) {
   if (!alive() || confirmEl || document.querySelector('.lp-over')) return; const t = e.target;
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && S && S.open) { if (saveT || draft) { e.preventDefault(); e.stopPropagation(); flush(); } return; }
   if (t && (t.closest('input,textarea,select,[contenteditable=true]') || t.isContentEditable)) return;
-  if (e.ctrlKey || e.metaKey || e.altKey) return; if (document.querySelector('.vs-layer [role=listbox]:not([hidden]), .vs-modal[open]')) return; if (!S || !S.open) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if ([...document.querySelectorAll('.vs-layer [role=listbox]:not([hidden]), .vs-modal[open]')].some(x => x.getClientRects().length)) return; if (!S || !S.open) return;
   const k = e.key.toLowerCase();
   if (/^[1-9]$/.test(k)) { const row = S.saved[+k - 1]; if (row) { e.preventDefault(); e.stopPropagation(); choose(row.id); } }
   else if (k === 't') { e.preventDefault(); e.stopPropagation(); const b = $('#lp-test1'); if (!b.disabled) runTest(false); else if (b.dataset.vsTip) toast('info', 'Cannot test now', b.dataset.vsTip); }

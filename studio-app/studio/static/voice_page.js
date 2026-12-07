@@ -490,8 +490,8 @@ async function poll() {
 function offlineDraw() { if (!alive() || !S || !S.open) return; syncNeeds(); drawVoice(); drawSide(); drawActs(); drawPlayerNote(); drawTakes(); drawQueue(); drawCombo(); R.root.dataset.off = online() ? '' : '1'; }
 function keys(e) {
   if (!alive() || DR.open || document.querySelector('.vp-confirm')) return; const t = e.target; if (t && (t.closest('input,textarea,select,[contenteditable=true]') || t.isContentEditable)) { if (editing && t.id === 'vp-ta' && (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey)))) { e.preventDefault(); e.stopPropagation(); e.key === 'Escape' ? cancelEdit() : saveEdit(); } return; }
-  if (editing && e.key === 'Escape' && !document.querySelector('.vs-layer [role=listbox]:not([hidden])')) { e.preventDefault(); e.stopPropagation(); cancelEdit(); return; }
-  if (e.ctrlKey || e.metaKey || e.altKey) return; if (document.querySelector('.vs-layer [role=listbox]:not([hidden]), .vs-modal[open]')) return; if (!S || !S.open) return;
+  if (editing && e.key === 'Escape' && ![...document.querySelectorAll('.vs-layer [role=listbox]:not([hidden])')].some(x => x.getClientRects().length)) { e.preventDefault(); e.stopPropagation(); cancelEdit(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if ([...document.querySelectorAll('.vs-layer [role=listbox]:not([hidden]), .vs-modal[open]')].some(x => x.getClientRects().length)) return; if (!S || !S.open) return;
   const k = e.key.toLowerCase(), hit = f => { e.preventDefault(); e.stopPropagation(); f(); };
   if (k === 'g') hit(() => { const b = $('#vp-make'); if (!b.disabled) makeClip(sel); else if (b.dataset.vsTip) toast('info', 'Cannot make this clip now', b.dataset.vsTip); });
   else if (k === 'h') hit(() => heardSet('ok')); else if (k === 'r') hit(() => { const p = para(sel); if (p && p.has_audio) heardSet('redo'); });
