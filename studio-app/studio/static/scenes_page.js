@@ -439,7 +439,8 @@ async function runMaker(kind, b, el, btn, mode) {
   if (r.ok === false) { drwErr(el, r.error); return; } makerDone(r, b.beat, kind);
 }
 function openCard() {
-  const b = beatOf(cur); if (!b || !online()) return; if (Studio.cardEditor && !window.__noCardEditor) { Studio.cardEditor.open({beat: b.beat}); return; }                        // session 10: the full Card editor replaces this small drawer (kept as the fallback) const c = b.kind === 'card' && b.card || {title: '', text: ''};
+  const b = beatOf(cur); if (!b || !online()) return; if (Studio.cardEditor && !window.__noCardEditor) { Studio.cardEditor.open({beat: b.beat}); return; } // session 10: the full Card editor replaces this small drawer (kept as the fallback)
+  const c = b.kind === 'card' && b.card || {title: '', text: ''};
   const el = openDrawer({title: b.kind === 'card' ? `Edit the card on beat ${b.beat}` : `Make a card for beat ${b.beat}`, info: ['A title card is drawn by the app on a plain background: a big title and one small line. It counts as this beat\'s visual. Example: title "Rome, 312 BC", line "The first aqueduct".', 'scenes-cards'],
     body: `<label class="scn-fld"><span class="scn-lab">Title</span><input class="scn-in" id="scn-ct" type="text" maxlength="80" data-first value="${esc(c.title)}" placeholder="Rome, 312 BC" aria-describedby="scn-ctn"></label><span class="scn-cnt vs-num" id="scn-ctn" aria-live="off"></span>
     <label class="scn-fld"><span class="scn-lab">Small line (optional)</span><textarea class="scn-ta" id="scn-cx" rows="3" maxlength="120" placeholder="The first aqueduct">${esc(c.text)}</textarea></label><span class="scn-cnt vs-num" id="scn-cxn"></span>
