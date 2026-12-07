@@ -9,6 +9,8 @@ const VS = window.VS;
 const $ = (s, e = root) => e.querySelector(s), $d = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const Studio = window.Studio = window.Studio || {};
+// ONE string table for words that must not drift between pages (UX-03). Unbuilt features say T.later; nothing says 'session' or names a build step.
+Studio.T = Studio.T || {later: 'Coming later'};
 const toast = (tone, title, body) => Studio.toast({kind: tone === 'bad' ? 'error' : tone, title, text: body || ''});
 let S = null;                                   // last full state (video list, sections) merged with the last poll
 // ================================================================ Studio.conn: THE connection manager (one heartbeat, one poller registry; nothing else may poll)
@@ -192,7 +194,7 @@ Studio.toast = function (o) {
   if (o.action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'vs-btn vs-btn--secondary vs-btn--sm st-act'; b.textContent = o.action.label; b.onclick = () => { o.action.fn(); n.dismiss(); }; n.querySelector('div').appendChild(b); }
   liveT.set(key, n);
   const alive = () => [...liveT.values()].filter(x => x.isConnected && !x._gone);
-  while (alive().length > 4) alive()[0].dismiss();
+  while (alive().length > 2) alive()[0].dismiss();                                  // UX-01: at most 2 at once (older ones go; they stay in the bell list)
   clearBtn(); return n;
 };
 function liveToasts() { return [...liveT.values()].filter(x => x.isConnected && !x._gone); }
@@ -273,7 +275,7 @@ function layerFor() {
   if (view.page === 'video' && (view.step === 'home' || view.preview) && Studio.pageHtml) return Studio.pageHtml(view, P);
   if (view.page === 'video' && (view.step === 'review' || (view.step === 'look' && (view.preview || !Studio.lookStep)))) {
     const k = view.step, n = STEPKEYS.indexOf(k) + 1, nx = STEPKEYS[n];
-    return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
+    return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>${Studio.T.later}. It never blocks the next step.</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
   }
   if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) return Studio.scriptStep.html();                     // session 4: the Script step is its own page file (script_step.js)
   if (view.sub === 'prompts' && Studio.promptsPage) return Studio.promptsPage.html();                                                              // session 9: Scenes - Prompt builder (prompts_page.js)
@@ -365,7 +367,7 @@ function drawRow2() {
     prevStates[s.key] = s.state;
     b.dataset.state = s.state; b.setAttribute('aria-selected', sel); b.setAttribute('aria-label', label); b.tabIndex = sel ? 0 : -1;
     b.removeAttribute('aria-disabled');          // a locked tab is not disabled: it opens the read-only Preview (its label says so)
-    if (lock) { b.setAttribute('data-vs-tip', (s.reason || 'Locked') + '. Opens a preview.'); } else { if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', 'Built in a later session. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
+    if (lock) { b.setAttribute('data-vs-tip', (s.reason || 'Locked') + '. Opens a preview.'); } else { if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', Studio.T.later + '. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
   });
   $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b><span class="lg"> of ${d.total} done</span><span class="sm">/${d.total}</span>`; $d('stat').setAttribute('aria-label', `${d.done_n} of ${d.total} steps done`); if (d.steps.some(x => x.state === 'notbuilt')) $d('stat').setAttribute('data-vs-tip', 'Review and Package are not built yet, so this counter tops out at 6 for now.'); else $d('stat').removeAttribute('data-vs-tip');
   moveInd('st-ind', 'steps', $d('s-' + view.step));
@@ -398,7 +400,7 @@ function drawFoot() {
   $d('ft-next-l').textContent = label; next.disabled = !en; next.dataset.target = blank ? '__create' : (nx.key || '');
   if (!en) { next.setAttribute('data-vs-tip', why); next.setAttribute('aria-describedby', 'ft-why-t'); } else { next.removeAttribute('data-vs-tip'); next.removeAttribute('aria-describedby'); }
   const i = STEPKEYS.indexOf(view.step), prev = i > 0 ? STEPKEYS[i - 1] : null, bk = prev && unlocked(prev);
-  back.disabled = !bk; back.dataset.target = bk ? prev : ''; back.setAttribute('data-vs-tip', bk ? `Back to ${LAB[prev]}` : 'This is the first step'); if (!bk) back.setAttribute('aria-describedby', 'ft-why-t'); else back.removeAttribute('aria-describedby');
+  back.hidden = !!sf; back.disabled = !bk; back.dataset.target = bk ? prev : ''; back.setAttribute('data-vs-tip', bk ? `Back to ${LAB[prev]}` : 'This is the first step'); if (!bk) back.setAttribute('aria-describedby', 'ft-why-t'); else back.removeAttribute('aria-describedby');
   $d('ft-why').hidden = en && bk; $d('ft-why-t').textContent = !en ? why : !bk ? 'This is the first step' : '';
   next.querySelector('kbd').hidden = !en;
 }

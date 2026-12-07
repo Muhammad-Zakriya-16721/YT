@@ -1,7 +1,7 @@
 // ================================================================ Library page (IA v3 session 18; spec/library.md, mockup V3_22). Runs inside shell.js's scope (act, esc, xi, VS, Studio, conn, toast, $d).
 // All data lives on the server (library.py: <shared>/library/). This file draws it and sends one `act` per action. Cards and Diagrams have no library yet: their chips say why.
 (() => {
-const KINDS = [['image', 'Pictures'], ['video', 'Clips'], ['gif', 'GIFs']], LATER = [['card', 'Cards', 'Cards arrive with the Card editor session'], ['diagram', 'Diagrams', 'Diagrams arrive with the Diagram editor session']];
+const KINDS = [['image', 'Pictures'], ['video', 'Clips'], ['gif', 'GIFs']], LATER = [['card', 'Cards', Studio.T.later], ['diagram', 'Diagrams', Studio.T.later]];
 const LIC_GLYPH = {'CC0': 'done', 'Public domain': 'done', 'CC BY': 'done', 'Own': 'done', 'AI-made': 'info', 'Other': 'warn'};
 const PAGE_N = 50, base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
 const fileURL = p => p ? base() + '/gradio_api/file=' + p.split('/').map(encodeURIComponent).join('/') : '';
@@ -80,7 +80,7 @@ function paintDetail() {
     <dl class="kv"><dt>Source</dt><dd>${esc(it.source)}</dd><dt>Licence</dt><dd>${licChip(it)} ${VS.infoBtn('CC0 and Public domain need no credit. CC BY needs author, title and link. Other is a licence you wrote yourself and is shown as unverified until you check it.', 'library-licence')}</dd>
       <dt>Credit</dt><dd>${credit}</dd><dt>Used in</dt><dd>${it.used_n ? esc(it.used_text) : 'No video yet'}</dd><dt>Size</dt><dd class="mono">${it.w && it.h ? it.w + ' x ' + it.h + ' · ' : ''}${it.duration ? Math.round(it.duration) + ' s · ' : ''}${mb(it.size)}</dd></dl>
     <div class="btns"><button class="vs-btn vs-btn--secondary fx" id="lbd-use" type="button" ${can ? '' : `disabled aria-describedby="lbd-why" data-vs-tip="${esc(whyNoUse())}"`}>Use in a beat…</button>
-      <button class="vs-btn vs-btn--secondary" type="button" disabled data-vs-tip="The GIF studio arrives in a later session" aria-label="GIF: the GIF studio arrives in a later session">GIF</button></div>${can ? '' : `<p class="why" id="lbd-why">${whyNoUse()}</p>`}
+      <button class="vs-btn vs-btn--secondary" type="button" disabled data-vs-tip="${Studio.T.later}" aria-label="GIF: ${Studio.T.later}">GIF</button></div>${can ? '' : `<p class="why" id="lbd-why">${whyNoUse()}</p>`}
     <div class="btns"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="lbd-edit" type="button">Edit licence</button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="lbd-del" type="button">Delete…</button></div>
     ${settingsBtn()}<p class="note">Deleting asks for confirmation and warns when the file is used in a video. Licence and credit travel with the file into every Package.</p>`;
   $('#lbd-use').onclick = () => useDialog(it.id); $('#lbd-edit').onclick = () => addDialog(null, it); $('#lbd-del').onclick = () => delDialog(it); wireSettings();

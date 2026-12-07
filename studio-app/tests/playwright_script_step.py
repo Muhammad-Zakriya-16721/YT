@@ -101,7 +101,7 @@ with sync_playwright() as pw:
         check("blank: no video exists on disk and none is open", video_count() == 0 and pg.evaluate("Studio.state().open") is False)
         check("blank: Start process is disabled and says why (R18)", pg.is_disabled("#ft-next") and "Paste a script first" in (pg.get_attribute("#ft-next", "data-vs-tip") or ""))
         check("blank: footer reads Ready, never a green Done (acceptance 3 as ruled)", "Ready" in pg.inner_text("#ft-1") and not vis(pg, "#ft-1 .tone-ok"))
-        check("blank: Look select says Not built yet and is disabled with its reason; Propose 3 looks disabled with reason", pg.is_disabled("#ss-look .vs-select__btn") and pg.is_disabled("#ss-looks") and "built in a later session" in pg.inner_text("#ss-look-why") and pg.get_attribute("#ss-looks", "aria-describedby") == "ss-look-why")
+        check("blank: Starting look is a live select of saved looks (UX-02): enabled, no dead 'Propose 3 looks' button, note names the Look step, no build-process wording", not pg.is_disabled("#ss-look .vs-select__btn") and pg.locator("#ss-looks").count() == 0 and "Look step" in pg.inner_text("#ss-look-why") and "session" not in pg.inner_text("#ss-look-why").lower())
         check("blank: channel and number are in the side panel (data model needs them)", vis(pg, "#ss-ch") and vis(pg, "#ss-no"))
         for w, h in ((1100, 900), (1440, 900), (1920, 1080)):
             pg.set_viewport_size({"width": w, "height": h}); time.sleep(0.7)

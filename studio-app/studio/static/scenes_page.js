@@ -9,7 +9,7 @@ const U = () => Studio.ui;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-offline-ok ');
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
-const NEEDS = 'Needs the server', SEARCH_HOLD = 'Search comes later', NEXT_SESSION = 'Built in the next session', LATER = 'Built in a later session', NOT_DEF = 'Not specified yet';
+const NEEDS = 'Needs the server', SEARCH_HOLD = 'Search comes later', NEXT_SESSION = (window.Studio && Studio.T && Studio.T.later) || 'Coming later', LATER = NEXT_SESSION, NOT_DEF = 'Not specified yet';
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 const toast = (kind, title, text, o) => Studio.toast && Studio.toast(Object.assign({kind, title, text: text || ''}, o || {}));
 const base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');

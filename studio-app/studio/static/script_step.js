@@ -43,6 +43,7 @@ function parse(text) {
 const wordsOf = t => { const x = t.replace(PAUSE, ' ').trim(); return x ? x.split(/\s+/).length : 0; };
 // ------------------------------------------------------------------ page HTML
 const seg = (id, label, opts, val, dis) => `<div class="vs-seg" data-vs="seg" role="radiogroup" aria-label="${esc(label)}" id="${id}"><i class="vs-seg__thumb"></i>${opts.map(([k, l]) => `<button class="vs-seg__opt" type="button" role="radio" data-value="${k}" aria-checked="${k === val}"${dis ? ' disabled' : ''}>${esc(l)}</button>`).join('')}</div>`;
+const lastLook = () => { const I = M.I || {}; return (I.looks || []).some(x => x.id === I.last_look) ? I.last_look : ''; };
 const selectHtml = (id, label, opts, val, ph) => `<div class="vs-select" data-vs="select" id="${id}" data-placeholder="${esc(ph || 'Choose')}"><span class="vs-select__label">${esc(label)}</span>
   <button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button>
   <div class="vs-list">${opts.map(o => `<div role="option" data-value="${esc(o.v)}"${o.v === val ? ' data-selected' : ''}${o.label ? ` data-label="${esc(o.label)}"` : ''}>${o.html}</div>`).join('')}</div></div>`;
@@ -54,6 +55,7 @@ function html() {
 function bodyHtml() {
   const open = M.mode === 'open', I = M.I;
   const chans = I.channels.map(c => ({v: c.name, html: esc(c.name) + `<small>next number ${c.next}</small>`, label: c.name})); chans.push({v: '__new', html: '+ New channel…', label: 'New channel'});
+  const looks = [{v: '', html: 'No look yet (choose in Look)', label: 'No look yet'}].concat((I.looks || []).map(x => ({v: x.id, label: x.name, html: esc(x.name)})));
   const voices = [{v: '', html: 'No voice yet (choose in Voice)', label: 'No voice yet'}].concat(I.voices.map(v => ({v: v.id, label: v.id, html: esc(v.id) + `<small>${v.consent ? 'consent noted' : 'no consent note'} · ${v.ready ? 'words confirmed' : 'needs transcript'}</small>`})));
   const chVal = chans.some(c => c.v === M.channel) ? M.channel : (M.channel ? '__new' : '');
   const vtitle = open ? M.vtitle : M.title;
@@ -80,8 +82,7 @@ function bodyHtml() {
       <div class="vs-help" id="ss-ch-h" hidden></div>
       <div class="ss-grp"><div class="vs-cap">Format ${info('16:9 is a normal video. 9:16 is a vertical short (up to 3 minutes). You can change it later in Render.', 'script-format')}</div>${seg('ss-fmt', 'Format', [['16:9', '16:9 video'], ['9:16', '9:16 short']], open ? M.vaspect : M.aspect)}</div>
       <div class="ss-grp">${selectHtml('ss-vo', 'Narrator voice', voices, open ? M.vvoice : M.voice, 'Choose a voice')}<div class="vs-help" id="ss-vo-h"${open ? '' : ' hidden'}>${open ? 'Change the narrator in the Voice step.' : ''}</div></div>
-      <div class="ss-grp"><div class="ss-look">${selectHtml('ss-look', 'Starting look', [{v: '', html: 'Not built yet', label: 'Not built yet'}], '', 'Not built yet')}
-        <button class="vs-btn vs-btn--secondary vs-btn--sm" id="ss-looks" type="button" disabled aria-describedby="ss-look-why">Propose 3 looks</button></div><p class="ss-note" id="ss-look-why">The Look step comes after Voice and defines the picture style used in every AI prompt. It is built in a later session.</p></div>
+      <div class="ss-grp"><div class="ss-look">${selectHtml('ss-look', 'Starting look', looks, open ? '' : (M.look || ''), 'No look yet')}</div><p class="ss-note" id="ss-look-why">${open ? 'Change the look in the Look step.' : 'Sets the picture style used in every AI prompt. You can still change it in the Look step.'}</p></div>
       <div class="ss-grp ss-what" id="ss-what"><div class="vs-cap">${open ? 'This video' : 'What happens when you press Start'}</div>
         ${open ? `<p class="ss-note" id="ss-open-note">Saved in this video as you type. A paragraph that already has a voice clip goes stale when its words change and is remade in Voice.</p>` : `<ol class="ss-steps"><li>The video is created and saved to Drive.</li><li>You land on Voice with the paragraphs ready.</li><li>Make clips one by one or all at once, then continue.</li></ol>`}</div>
       <button class="vs-btn vs-btn--ghost vs-btn--sm ss-adv" id="ss-adv" type="button" data-vs-offline-ok>${ico('sliders')}Script settings: splitting, hints, Start options</button></aside>
@@ -348,7 +349,7 @@ async function start() {
   const s = Object.assign({}, M.I.settings || {});
   if (s.split_on_start && !M.splitAsked) { M.splitAsked = true; const r = await call({op: 'split', text: ta.value, max_words: M.maxWords}); if (r.ok && r.suggestions.some(x => !x.one_sentence)) { M.startAfterSplit = true; await openSplit(); toast('info', 'Review the splits, then press Start process again'); return; } }
   M.splitAsked = false; M.starting = true; M.phase = 1; M.startErr = ''; M.nonce = M.nonce || (Date.now() + '-' + Math.random().toString(36).slice(2)); footerSync(); showNotice();
-  const fields = {channel: M.channel, number: M.number, title: M.title, voice: M.voice, aspect: M.aspect, text: ta.value, clean: false, nonce: M.nonce};
+  const fields = {channel: M.channel, number: M.number, title: M.title, voice: M.voice, look: M.look, aspect: M.aspect, text: ta.value, clean: false, nonce: M.nonce};
   let r = await call(Object.assign({op: 'check'}, fields));
   if (r.ok) { M.phase = 2; footerSync(); r = await call(Object.assign({op: 'create'}, fields)); }
   if (!r.ok) { M.starting = false; footerSync(); showErrors(r); return; }
@@ -364,17 +365,18 @@ function showErrors(r) {
   const e = r.errors || {}; let first = null;
   const set = (id, hid, m, wrap) => { const h = $(hid); if (h) { h.textContent = m; h.hidden = false; h.setAttribute('data-err', ''); } const w = wrap && $(wrap); if (w) w.setAttribute('data-invalid', ''); first = first || id; };
   if (e.title) set('#ss-title', '#ss-title-h', e.title, '#ss-title-w'); if (e.channel) set(M.channel && $('#ss-ch') ? '#ss-ch button' : '#ss-chnew-in', '#ss-ch-h', e.channel, '#ss-chnew'); if (e.number) set('#ss-no', '#ss-ch-h', e.number);
-  if (e.voice) set('#ss-vo button', '#ss-vo-h', e.voice); if (e.text) { M.startErr = e.text; showNotice(); if (e.para != null) gotoPara(e.para); first = first || '#ss-ta'; }
+  if (e.voice) set('#ss-vo button', '#ss-vo-h', e.voice); if (e.look) set('#ss-look button', '#ss-look-why', e.look); if (e.text) { M.startErr = e.text; showNotice(); if (e.para != null) gotoPara(e.para); first = first || '#ss-ta'; }
   if (!Object.keys(e).length) { M.startErr = r.error || 'The video could not be created.'; showNotice(); }
   const t = first && $(first); if (t) t.focus();
 }
 // ------------------------------------------------------------------ side panel + fields
 function paintSide() {
   if (M.mode !== 'new' || !$('#ss-side')) return;
-  const want = {title: M.title, channel: M.channel, number: M.number, voice: M.voice, aspect: M.aspect};     // the controls' own change handlers rewrite M while they are driven below
+  const want = {title: M.title, channel: M.channel, number: M.number, voice: M.voice, look: M.look, aspect: M.aspect};     // the controls' own change handlers rewrite M while they are driven below
   const t = $('#ss-title'); if (t && t.value !== want.title) t.value = want.title;
   const ch = $('#ss-ch'); if (ch) { const opts = $$('[role=option]', ch), has = opts.some(o => o.dataset.value === want.channel), val = has ? want.channel : (want.channel ? '__new' : ''); const target = opts.find(o => o.dataset.value === val); if (target && ch.dataset.value !== val) target.click(); const chn = $('#ss-chnew'); chn.hidden = val !== '__new'; if (val === '__new') $('#ss-chnew-in').value = want.channel; }
   const vo = $('#ss-vo'); if (vo) { const o = $$('[role=option]', vo).find(x => x.dataset.value === want.voice); if (o && vo.dataset.value !== want.voice) o.click(); }
+  const lo = $('#ss-look'); if (lo) { const o = $$('[role=option]', lo).find(x => x.dataset.value === (want.look || '')); if (o && lo.dataset.value !== (want.look || '')) o.click(); }
   const f = $('#ss-fmt'); if (f) { const bt = $$('[role=radio]', f).find(x => x.dataset.value === want.aspect); if (bt && bt.getAttribute('aria-checked') !== 'true') bt.click(); }
   Object.assign(M, want, {numberTouched: true}); const no = $('#ss-no'); if (no) no.value = want.number;
 }
@@ -387,6 +389,7 @@ function wireSide() {
     ch.addEventListener('vs:change', () => { showNew(); clearInv(null, '#ss-ch-h'); dirtyFields(); }); chi.addEventListener('input', () => { M.channel = chi.value; clearInv(null, '#ss-ch-h'); dirtyFields(); });
     no.addEventListener('input', () => { M.numberTouched = true; M.number = Math.max(1, Math.min(999, parseInt(no.value, 10) || 1)); clearInv(null, '#ss-ch-h'); dirtyFields(); });
     $('#ss-vo').addEventListener('vs:change', e => { M.voice = e.detail.value || ''; dirtyFields(); });
+    const lkSel = $('#ss-look'); if (lkSel) lkSel.addEventListener('vs:change', e => { M.look = e.detail.value || ''; dirtyFields(); });
     if (ch.dataset.value === '__new') chn.hidden = false;
   }
   $('#ss-fmt').addEventListener('vs:change', async e => {
@@ -423,7 +426,7 @@ async function wire(layer) {
       if (fresh && M.I.draft && M.I.draft.text.trim()) { const s = await call({op: 'draft_stash'}); if (s.ok && s.stash) M.stash = s.stash; M.I.draft = null; store.del(LS_DRAFT); }
       const d = M.I.draft, loc = readBackup(); let use = d;
       if (loc && !fresh && (!d || (loc.ts > (d.saved_ts || 0) + 0.5 && loc.text !== d.text))) { use = Object.assign({}, loc, {fromLocal: true}); }
-      Object.assign(M, {text: '', title: '', channel: '', number: (M.I.channels[0] || {next: 1}).next, aspect: '16:9', voice: '', look: ''});
+      Object.assign(M, {text: '', title: '', channel: '', number: (M.I.channels[0] || {next: 1}).next, aspect: '16:9', voice: '', look: lastLook()});          // UX-02: the default is the look used last
       if (use) Object.assign(M, {text: use.text || '', title: use.title || '', channel: use.channel || '', number: use.number || 1, aspect: use.aspect || '16:9', voice: use.voice || '', look: use.look || ''});
       else if (M.I.channels.length) { /* no channel is chosen for the person: the select shows its placeholder */ }
       M.pos = use && !use.fromLocal ? {caret: use.caret || 0, top: use.scroll || 0} : null; M.lastTs = d ? d.saved_ts || 0 : 0; M.numberTouched = !!use;
@@ -450,7 +453,7 @@ function buildPage(layer) {
   if (ro) ro.disconnect(); if (window.ResizeObserver) { let w0 = 0, rq = 0; ro = new ResizeObserver(() => { const w = mirror.clientWidth; if (w === w0) return; w0 = w; cancelAnimationFrame(rq); rq = requestAnimationFrame(remeasure); }); ro.observe(mirror); __mine.push(() => ro && ro.disconnect()); }
   if (enterAnim && !reduced()) { body.animate([{opacity: 0, transform: 'translateY(6px)'}, {opacity: 1, transform: 'none'}], {duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)'}); }
   if (M.mode === 'open') { const vb = $('#ss-vo .vs-select__btn'); if (vb) { vb.disabled = true; vb.setAttribute('aria-describedby', 'ss-vo-h'); } }
-  const lk = $('#ss-look .vs-select__btn'); if (lk) { lk.disabled = true; lk.setAttribute('aria-describedby', 'ss-look-why'); }
+  const lk = $('#ss-look .vs-select__btn'); if (lk && M.mode === 'open') { lk.disabled = true; lk.setAttribute('aria-describedby', 'ss-look-why'); }
   wireSide();
   ta.addEventListener('input', () => { clearErr(); onEdit(); });
   ta.addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') { markCur(); caretVisible(); } });

@@ -545,8 +545,8 @@ function openDoc(id) {
 }
 const ID_title = n => sectionTitle(n) + ' settings';
 VS.onDoc = openDoc;
-const SECTION_OF_STEP = {script: 'script', voice: 'voice', scenes: 'beat', subtitles: 'subtitle_style', render: 'render'};
-const NO_SECTION_WHY = {look: 'Look settings arrive with the Look session', review: 'The Review step has no advanced settings yet', package: 'Package settings arrive with the Package session'};
+const SECTION_OF_STEP = {script: 'script', voice: 'voice', look: 'look', scenes: 'beat', subtitles: 'subtitle_style', render: 'render'};          // UX-04: look added (a Look inspector exists)
+const NO_SECTION_WHY = {review: 'The Review step has no advanced settings yet', package: 'Coming later'};
 function sectionAvail(section) { if (section === 'script' || section === 'app_prefs' || section === 'library') return conn.state !== 'connected' ? {ok: false, why: 'The server is not reachable'} : {ok: true}; const open = !!(window.Studio.state && Studio.state() && Studio.state().open); if (!open) return {ok: false, why: NEEDS_VIDEO_WHY}; if (conn.state !== 'connected') return {ok: false, why: 'The server is not reachable'}; return {ok: true}; }
 function updateAdv() {
   const b = $d('adv'); if (!b) return; const st = view.page === 'video' ? view.step : null, sec = SECTION_OF_STEP[st], why = view.page !== 'video' ? 'Open a video step to see its advanced settings' : sec ? (sectionAvail(sec).ok ? '' : sectionAvail(sec).why) : NO_SECTION_WHY[st] || '';

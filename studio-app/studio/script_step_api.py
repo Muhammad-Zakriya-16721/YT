@@ -13,7 +13,7 @@ import re
 import threading
 import time
 
-from . import estimate, script_api, script_settings, storage, store, textprep, voices
+from . import estimate, looks as looks_mod, script_api, script_settings, storage, store, textprep, voices
 from .session import split_paragraphs
 
 MAX_BYTES = 1024 * 1024                       # the whole script, UTF-8 (same cap as a file import)
@@ -321,11 +321,23 @@ def create(S, root, a):
         errs, paras, voice, aspect, ch, n, title, vid, cleaned = _check_new(S, root, a)
         if errs:
             return {"ok": False, "errors": errs}
+        lid = a.get("look") if isinstance(a.get("look"), str) and a.get("look") else None
+        if lid:                                                                  # UX-02: a saved look picked at create; checked BEFORE anything is made
+            try:
+                looks_mod.get_saved(S.shared, lid)
+            except (OSError, ValueError, KeyError):
+                return {"ok": False, "errors": {"look": "That look was not found. Pick another or choose one later in the Look step."}}
         try:
             S.new_video(ch, n, title, paras, vid, voice_sig=voices.signature(voice) if voice else None, aspect=aspect)
         except ValueError as e:
             return {"ok": False, "errors": {"title": str(e)}}
         note = None
+        if lid:                                                                  # sets project.look (look.json `chosen`), the same as choosing it on the Look page; the gate for Scenes is then satisfied
+            try:
+                looks_mod.choose(S, lid=lid)
+                store.save_default(S.shared, "last_look", {"id": lid})
+            except (OSError, ValueError, KeyError) as e:
+                note = f"The video was created, but the starting look could not be set ({e}). Choose it in the Look step."
         try:
             draft_clear(root)
         except Bad:
@@ -358,9 +370,20 @@ def create_demo(S, root, a):
 
 
 # ---------------------------------------------------------------- state
+def last_look(shared):
+    """The saved look the user started their last new video with (UX-02), or None when it is gone. Stored as a channel default, so it follows the Drive folder."""
+    d = store.load_default(shared, "last_look")
+    lid = d.get("id") if isinstance(d, dict) else None
+    try:
+        return lid if lid and looks_mod.get_saved(shared, lid) else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def init(S, root):
     """Everything the page needs at once."""
     out = {"open": bool(S.dir), "channels": script_api._channels(root), "voices": script_api._voices(S), "default_voice": voices.default_voice(S.shared), "settings": script_settings.read(S.shared),
+           "looks": [{"id": x["id"], "name": x["name"]} for x in looks_mod.list_saved(S.shared)[0]], "last_look": last_look(S.shared),
            "limits": {"bytes": MAX_BYTES, "paras": MAX_PARAS, "para_chars": MAX_PARA_CHARS}}
     if S.dir:
         out["video"] = video(S)

@@ -129,7 +129,7 @@ body.studio-home .sh-tabs{visibility:hidden}
 .st-po[aria-selected=true]{background:rgba(208,138,92,.14);box-shadow:inset 2px 0 0 var(--vs-clay)}
 .st-pal__f{margin-top:10px;font-size:11px;color:var(--vs-faint)}
 .sh-retry{background:none;border:0;color:var(--vs-warn);font:12px var(--vs-ui);cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:0}
-#st-clear.st-clear{position:fixed!important;left:20px;right:auto;top:auto}
+#st-clear.st-clear{position:fixed!important;left:auto;right:16px;top:auto}
 .st-row .vs-seg{--vs-seg-min:0px}
 /* Gradio's own error toast would sit on top of our header; the Reconnecting banner says the same thing in our style */
 .toast-wrap{display:none!important}

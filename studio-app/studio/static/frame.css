@@ -89,7 +89,8 @@ body.vs-layer-on .gradio-container{visibility:hidden}
 .ft .why{display:flex;align-items:center;gap:8px;color:var(--vs-warn);font-size:12px;margin-right:4px;max-width:340px}
 .ft .next kbd{margin-left:6px}
 /* a blocked Next stays legible: tinted, text at full strength, not 40 % opacity (R18) */
-.ft .vs-btn[disabled],.ft .vs-btn[aria-disabled=true]{opacity:1;background:rgba(255,244,228,.06);color:var(--vs-mute);border-color:var(--vs-line2);cursor:not-allowed}
+.ft .vs-btn[disabled],.ft .vs-btn[aria-disabled=true]{opacity:1;background:transparent;color:var(--vs-mute);border:1px dashed var(--vs-line2);cursor:not-allowed;box-shadow:none}          /* UX-05: dashed + no fill = inert (label contrast kept for R18) */
+.ft #ft-next[disabled]{text-decoration:none;font-style:italic}
 .vs-btn[disabled],.vs-ibtn[disabled]{cursor:not-allowed}
 /* menus */
 .menu3{padding:6px;min-width:260px}.menu3 .mh{display:flex;align-items:center;justify-content:space-between;padding:4px 10px 6px;color:var(--vs-faint);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
@@ -154,7 +155,7 @@ body[data-sp-mode=script] .sp-os{grid-template-columns:280px minmax(0,1fr)}
 .vsh :is(button,[role=link],a):focus-visible,.ft :is(button,a):focus-visible{outline:2px solid var(--vs-clay2);outline-offset:2px}
 
 /* toasts and the clear-all button sit ABOVE the footer, never on its status text */
-.vs-toasts{bottom:calc(var(--vs-bot,0px) + 16px)!important}
+.vs-toasts{bottom:calc(var(--vs-bot,0px) + 16px)!important;left:auto!important;right:16px}          /* UX-01: right side, over the side panel; the page content stays readable */
 .st-clear{bottom:calc(var(--vs-bot,0px) + 20px)}          /* no !important: shell.js places the button ABOVE the toast stack with an inline bottom (it used to sit on the lowest toast) */
 a.vs-btn{text-decoration:none}
 @media(min-width:1500px){.kcmd{width:190px}.sw{width:250px}}

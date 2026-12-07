@@ -286,8 +286,9 @@ on(window, 'keydown', keys, true);
 if (Studio.conn) { Studio.conn.every('prompts', poll, 3000, 3000); Studio.conn.on(() => { if (alive() && S) applyOnline(); }); }
 const footState = v => {
   if (v.sub !== 'prompts') return null; const n = S ? noPrompt(S.tool) : 0;
-  const lead = 'Done', text = S && S.look ? 'Look: ' + S.look.name : S ? 'No look chosen yet' : 'Loading';
-  return {tone: S && !S.look ? 'warn' : 'ok', lead: S && !S.look ? 'Note' : lead, text, line2: S ? (n ? `<b>Missing</b> ${esc(plural(n, 'beat'))} without a prompt not yet copied (optional).` : '<b>Note</b> every beat that needs media has a prompt copied or its own.') : '', label: 'Back to Scenes', target: 'scenes'};
+  const need = S ? S.beats.filter(b => b.need).length : 0;                                                                // UX-07: the lead says what the page is about (prompts), never a blanket 'Done'
+  const lead = S ? `${need - n} of ${need}` : 'Loading', text = S ? 'beats have a prompt' + (S.look ? ' · Look: ' + S.look.name : ' · no look chosen yet') : '';
+  return {tone: S && !S.look ? 'warn' : n ? 'info' : 'ok', lead, text, line2: S ? (n ? `<b>Optional</b> ${esc(plural(n, 'beat'))} still without a prompt copied. Copy them when you are ready.` : '<b>Note</b> every beat that needs media has a prompt copied or its own.') : '', label: 'Back to Scenes', target: 'scenes'};
 };
 Studio.subFoot = footState;
 Studio.promptsPage = {html, wire, _state: () => S, _cur: () => cur, _chk: () => chk};

@@ -44,7 +44,7 @@ async function call(a, o) {
 // ------------------------------------------------------------------ page HTML
 function html() {
   return `<div class="vsp" id="vsp"><section class="vsp-main" aria-label="Voice library"><header class="vsp-h"><div class="vsp-ht"><div class="vs-cap">Global · Voices ${info('Every voice here is shared by all videos. A voice is one clean sample of a person who agreed, plus the exact words they said in it. Narration copies the sample: that is why the words must be confirmed.', 'voices-page')}</div><h1>Voice library</h1>
-    <p class="vsp-lead">One primary action: New voice opens a chooser (record or import a WAV). Everything here is shared by all videos.</p></div>
+    <p class="vsp-lead">New voice opens a chooser (record or import a WAV). Everything here is shared by all videos.</p></div>
     <div class="vsp-hb"><button class="vs-btn vs-btn--ghost" id="vsp-trash" type="button" data-vs-offline-ok hidden>${I('trash')}<span>Recently deleted</span><b class="vsp-n" id="vsp-trash-n"></b></button><button class="vs-btn vs-btn--primary" id="vsp-new" type="button">${I('plus')}<span>New voice</span></button></div></header>
     <div class="vsp-bar" id="vsp-bar" hidden><div class="vs-field vsp-q"><input class="vs-field__ctl" id="vsp-q" placeholder=" " type="search" autocomplete="off" aria-label="Search voices" data-vs-tip="Press / to search"><label class="vs-field__label" for="vsp-q">Search voices</label></div><span class="vsp-health" id="vsp-health"></span></div>
     <div class="vsp-colw"><div class="vsp-col col" id="vsp-col" tabindex="-1"><div id="vsp-body" aria-live="polite"></div>

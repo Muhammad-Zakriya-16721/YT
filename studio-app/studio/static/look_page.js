@@ -287,7 +287,7 @@ async function checkPaste() {
   const t = $('#lp-ta').value; if (!t.trim()) { showErrs({errors: [{path: '', msg: 'Paste a description or JSON first.'}]}); return; }
   const b = $('#lp-check'); b.setAttribute('aria-busy', 'true'); const r = await save({op: 'paste', text: t}); b.removeAttribute('aria-busy'); if (!alive()) return;
   if (r.ok === false) { showErrs({errors: [{path: '', msg: r.error}]}); return; }
-  showErrs(r); if (r.applied) { S = r.state; draft = null; $('#lp-ta').value = ''; drawAll(true); runTest(true); toast('ok', r.proposed ? 'Proposals added' : 'Look filled in', ''); }
+  showErrs(r); if (r.applied) { S = r.state; draft = null; $('#lp-ta').value = ''; drawAll(true); runTest(true); }                       // UX-01: the result line under the box already says it (no toast)
 }
 async function copyAI(count) { const r = await call({op: 'instructions', count}); if (r.ok === false) { toast('error', 'Could not build the instructions', r.error || ''); return; } copyOut(r.text, count === 3 ? 'Instructions for 3 looks copied. Paste the AI answer on the right.' : 'AI instructions copied. Paste its answer below.'); }
 

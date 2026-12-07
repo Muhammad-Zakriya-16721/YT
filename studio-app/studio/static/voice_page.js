@@ -19,7 +19,7 @@ const WORD = {'no audio': 'no audio', queued: 'queued', generating: 'making', 't
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const NEEDS = 'Needs the server';
 const chip = (st, glyphOnly) => { const [tone, g] = GLYPH[st] || ['neutral', null]; const ic = g === 'working' ? '<span class="vs-working__eq vp-eq" aria-hidden="true"><i></i><i></i><i></i></span>' : g ? VS.icon(g, 13) : ''; const w = WORD[st] || st;
-  return glyphOnly ? `<span class="vs-chip vp-chip-g" data-tone="${tone}" data-st="${st}" role="img" aria-label="${w}" title="${w}">${ic}</span>` : `<span class="vs-chip" data-tone="${tone}" data-st="${st}">${ic}${w}</span>`; };
+  return glyphOnly ? `<span class="vs-chip vp-chip-g" data-tone="${tone}" data-st="${st}" role="img" aria-label="${w}" title="${w}">${ic}</span>` : `<span class="vs-chip" data-tone="${tone}" data-st="${st}" title="${w}">${ic}<span class="vp-cw">${w}</span></span>`; };
 const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-offline-ok ');          // the docs are embedded in the page: (i) works with the server stopped
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;

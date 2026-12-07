@@ -14,6 +14,7 @@ from . import store
 STEPS = ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package")
 LABELS = {"script": "Script", "voice": "Voice", "look": "Look", "scenes": "Scenes", "subtitles": "Subtitles", "review": "Review", "render": "Render", "package": "Package"}
 NOT_BUILT = {"review"}                            # session 15 deletes this entry (session 7 removed "look")
+COMING_LATER = "Coming later"                       # ONE string for an unbuilt feature (UX-03); the JS twin is Studio.T.later in shell.js
 NEVER_DONE = {"package"}                          # session 17 gives Package its 5-item checklist
 RENDER_FILES = ("draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4")
 BLANK = {"exists": False, "paras": 0, "audio_ok": 0, "audio_stale": 0, "audio_failed": 0, "audio_running": False, "heard": 0,
@@ -75,7 +76,7 @@ def derive(f):
         missing["render"].append({"text": "render a draft", "step": "render"})
     for k in NOT_BUILT:
         done[k] = False
-        text[k] = "Built in a later session"
+        text[k] = COMING_LATER
     for k in NEVER_DONE:
         done[k] = False
         text[k] = "Available after the Package step is built"
@@ -139,9 +140,9 @@ def hints(steps, f):
          "look": ("Choose a look: it goes into every picture prompt. Scenes opens when it is chosen." if f["look_gate"] else "This video was made before the Look step. Pick a look if you want one, or continue to Scenes."),
          "scenes": "Give each beat a picture, clip or card. Your own media comes first; archive search is on hold.",
          "subtitles": "Choose a caption style and apply it. Next is Render.",
-         "review": "The Review step is built in a later session. Continue to Render.",
+         "review": COMING_LATER + ". Continue to Render.",
          "render": "Render a draft first, watch it, then make the final.",
-         "package": "Title, description and credits are built here. This step is completed in a later session."}
+         "package": COMING_LATER + ": title, description and credits."}
     return h
 
 

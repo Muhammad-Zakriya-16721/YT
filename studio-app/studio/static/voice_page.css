@@ -18,7 +18,8 @@
 .vp-item[aria-selected="true"]{color:var(--vs-text);background:rgba(255,244,228,.07);box-shadow:inset 2px 0 0 var(--vs-clay)}
 .vp-item__n{font-size:11px;color:var(--vs-faint)}
 .vp-item__t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;overflow-wrap:break-word;word-break:normal;hyphens:manual}
-.vp-item .vs-chip{font-size:11px;padding:2px 8px 2px 6px;gap:4px}.vp-chip-g{padding:3px 6px!important}
+.vp-item .vs-chip{font-size:11px;padding:2px 8px 2px 6px;gap:4px}
+@media (max-width:1279px){.vp-item .vp-cw{display:none}.vp-item .vs-chip{padding:3px 6px}}          /* UX-09: icon-only chips (word in the tooltip and the row's aria-label) so the text gets the width */.vp-chip-g{padding:3px 6px!important}
 .vp-eq{display:inline-flex;height:11px}
 .vp-empty{margin:12px 6px;color:var(--vs-faint);font-size:12px}
 .vp-main{padding:22px clamp(20px,2.5vw,36px) 32px;display:flex;flex-direction:column;gap:14px;min-width:0}
