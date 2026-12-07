@@ -33,6 +33,20 @@ function dlg(id, label, inner) {
   m = document.createElement('div'); m.className = 'vs-modal'; m.id = id; m.hidden = true; m.innerHTML = `<div class="vs-scrim"></div><div class="vs-dialog stdlg" role="dialog" aria-label="${esc(label)}">${inner}</div>`; document.body.appendChild(m); VS.init(m); return m;
 }
 const note = (m, t, bad) => { const e = m.querySelector('.msg'); if (e) { e.textContent = t || ''; e.hidden = !t; e.dataset.bad = bad ? '1' : ''; } };
+// B5 (v3-20): archive runs as a background job on the server; this starts it and polls until it ends (progress text via onTick). Resolves like the old one-request answer:
+// {ok, done[], failed[], bytes, asked} (ok = nothing failed; error = the first failure).
+Studio.archiveJob = async (ids, onTick) => {
+  const r0 = await act({op: 'sto_archive_bg', ids}).catch(() => ({ok: false, error: 'The app did not answer.'})); if (!r0.ok) return r0;
+  for (let miss = 0; ;) {
+    const r = await act({op: 'sto_archive_poll'}).catch(() => null);
+    if (!r || !r.ok) { if (++miss > 60) return {ok: false, error: 'The app stopped answering. The archive may still be running: check Home in a minute.'}; await new Promise(x => setTimeout(x, 1500)); continue; }
+    miss = 0; if (onTick) onTick(r); const s = r.status;
+    if (s && s.state === 'error') return {ok: false, error: s.error || 'The archive stopped.'};
+    if (s && s.state !== 'running') return {ok: !(ids.length === 1 && r.failed.length), error: r.failed.length ? r.failed[0].error : '', done: r.done, failed: r.failed, bytes: r.bytes, asked: r.asked};
+    await new Promise(x => setTimeout(x, 700));
+  }
+};
+const tickText = (w, ids) => r => { const s = r.status || {}; const t = w && w.querySelector('span:nth-child(2)'); if (t && s.n) t.textContent = `Copying and checking files on Drive… ${s.i} of ${s.n}` + (ids > 1 ? ` (video ${Math.min(ids, r.done.length + r.failed.length + 1)} of ${ids})` : ''); };
 const call = async (a, m) => { try { const r = await act(a); if (r && r.ok === false) { note(m, r.error, 1); } return r; } catch (e) { note(m, 'The app did not answer. Nothing was changed. Try again when the connection chip says Connected.', 1); return {ok: false}; } };
 
 ST.archive = (p) => {
@@ -45,7 +59,7 @@ ST.archive = (p) => {
   const go = m.querySelector('#sto-arch-go'), w = m.querySelector('#sto-arch-w');
   go.onclick = async () => {
     VS.busy(go, true); go.disabled = true; m.querySelector('#sto-arch-x').disabled = true; note(m, ''); VS.working(w, true); Studio.save && Studio.save('saving');
-    const r = await call({op: 'sto_archive', id: p.id}, m); VS.working(w, false); VS.busy(go, false); go.disabled = false; m.querySelector('#sto-arch-x').disabled = false;
+    const r = await Studio.archiveJob([p.id], tickText(w, 1)); if (!r.ok) note(m, r.error, 1); VS.working(w, false); VS.busy(go, false); go.disabled = false; m.querySelector('#sto-arch-x').disabled = false;
     if (r.ok) { Studio.save && Studio.save('ok'); VS.close(m); toast('ok', 'Archived', `${p.title}: Drive holds an exact copy. ${size(r.bytes)} freed here.`); document.dispatchEvent(new CustomEvent('studio:storage-changed')); }
     else { Studio.save && Studio.save('error', null, 'archive refused'); go.querySelector('span').textContent = 'Try again'; }
   };
@@ -206,7 +220,7 @@ function archiveAll() {
     <div class="vs-working" id="sto-all-w" hidden role="status"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Copying and checking files on Drive…</span><span class="vs-working__t"></span></div>
     <div class="acts"><button class="vs-btn vs-btn--ghost" type="button" data-vs-close id="sto-all-x">Cancel</button><button class="vs-btn vs-btn--primary" type="button" id="sto-all-go">${xi('cloud', 14)}<span>Archive ${list.length}</span></button></div>`);
   VS.open(m, document.activeElement); const go = m.querySelector('#sto-all-go'), w = m.querySelector('#sto-all-w');
-  go.onclick = async () => { go.disabled = true; m.querySelector('#sto-all-x').disabled = true; VS.working(w, true); const r = await call({op: 'sto_archive_finished'}, m); VS.working(w, false); go.disabled = false; m.querySelector('#sto-all-x').disabled = false; if (!r.ok) return; VS.close(m); toast(r.failed.length ? 'warn' : 'ok', `Archived ${r.done.length} of ${r.asked}`, r.failed.length ? r.failed.map(f => f.error).join(' ') : 'Drive holds an exact copy of each.'); ST.settingsLoad(); };
+  go.onclick = async () => { go.disabled = true; m.querySelector('#sto-all-x').disabled = true; VS.working(w, true); const r = await Studio.archiveJob(list.map(v => v.id), tickText(w, list.length)); if (!r.ok && !r.done) note(m, r.error, 1); VS.working(w, false); go.disabled = false; m.querySelector('#sto-all-x').disabled = false; if (!r.ok) return; VS.close(m); toast(r.failed.length ? 'warn' : 'ok', `Archived ${r.done.length} of ${r.asked}`, r.failed.length ? r.failed.map(f => f.error).join(' ') : 'Drive holds an exact copy of each.'); ST.settingsLoad(); };
 }
 function wireCard(c) {
   const dis = b => b.getAttribute('aria-disabled') === 'true';

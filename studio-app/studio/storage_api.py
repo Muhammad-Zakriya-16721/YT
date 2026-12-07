@@ -128,7 +128,7 @@ def _finished(S, root, vid):
 
 
 # ------------------------------------------------------------------ actions
-def archive(S, root, vid, summary=None):
+def archive(S, root, vid, summary=None, progress=None):
     d = _vdir(S, root, vid)
     if summary is None:
         try:
@@ -136,9 +136,52 @@ def archive(S, root, vid, summary=None):
             summary = home_api.summary_of(dd)
         except Exception:
             summary = None
-    r = storage.archive_video(root, S.drive_root, d, busy=_busy(S, vid), is_open=(vid == _vid(S)), summary=summary, still_closed=lambda: vid != _vid(S))
+    r = storage.archive_video(root, S.drive_root, d, busy=_busy(S, vid), is_open=(vid == _vid(S)), summary=summary, progress=progress, still_closed=lambda: vid != _vid(S))
     S.log_event("ok", f"Archived {vid.split('/')[1]}: Drive holds an exact copy, {r['bytes'] // 1048576} MB freed here.")
     return r
+
+
+def archive_bg(S, root, ids):
+    """B5 (v3-20): archive one or more videos as ONE background job (the same job class as restore), so the web request returns at once and a slow Drive copy cannot time it out.
+    Poll with `sto_archive_poll`. Each video is still archived by `archive()` (copy, read back, verify, only then remove); a failed one is listed, the others continue."""
+    ids = [i for i in (ids or []) if isinstance(i, str)]
+    if not ids:
+        raise storage.StorageError("Nothing to archive.")
+    if job_running(S):
+        raise storage.StorageError("A job is running. Archive after it finishes.")
+    jobs = _arch_jobs(S)
+    if jobs.running():
+        raise storage.StorageError("An archive is already running. Wait for it to finish.")
+    ok, why = storage.drive_ok(root, S.drive_root)
+    if not ok:
+        raise storage.StorageError(why)
+    res = {"done": [], "failed": [], "bytes": 0, "current": None, "asked": len(ids)}
+    S._arch_res = res
+
+    def run(prog, cancel):
+        for vid in ids:
+            res["current"] = vid
+            try:
+                r = archive(S, root, vid, progress=prog)
+                res["done"].append(vid)
+                res["bytes"] += r.get("bytes", 0)
+            except (storage.StorageError, ValueError, OSError) as e:
+                res["failed"].append({"id": vid, "error": str(e)})
+        res["current"] = None
+    jobs.start("archive", run)
+    return archive_poll(S)
+
+
+def _arch_jobs(S):
+    if getattr(S, "archives", None) is None:
+        S.archives = storage.RestoreJobs()
+    return S.archives
+
+
+def archive_poll(S):
+    st = _arch_jobs(S).status("archive")
+    res = getattr(S, "_arch_res", None) or {"done": [], "failed": [], "bytes": 0, "current": None, "asked": 0}
+    return {"status": st, **res}
 
 
 def restore_start(S, root, vid):
@@ -282,6 +325,10 @@ def act(S, root, a):
             return state(S, root)
         if op == "sto_archive":
             return {"ok": True, **archive(S, root, a.get("id"))}
+        if op == "sto_archive_bg":
+            return {"ok": True, **archive_bg(S, root, a.get("ids"))}
+        if op == "sto_archive_poll":
+            return {"ok": True, **archive_poll(S)}
         if op == "sto_archive_many":
             if job_running(S):
                 raise storage.StorageError("A job is running. Archive after it finishes.")

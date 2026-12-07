@@ -197,7 +197,7 @@ let hSig2 = '';
 Studio.homeTitle = id => ((H && H.projects.find(p => p.id === id)) || {}).title || null;
 async function bulkArchive(ids) {
   let ok = 0, bad = [];
-  for (const id of ids) { const r = await Studio.ui.act({op: 'sto_archive', id}).catch(() => ({ok: false, error: 'The app did not answer.'})); if (r.ok) ok++; else bad.push((H.projects.find(x => x.id === id) || {}).title + ': ' + r.error); }
+  for (const id of ids) { const r = await Studio.archiveJob([id]); if (r.ok) ok++; else bad.push((H.projects.find(x => x.id === id) || {}).title + ': ' + r.error); }
   Studio.toast({kind: bad.length ? 'warn' : 'ok', title: `Archived ${ok} of ${ids.length}`, text: bad.length ? bad.join(' ') : 'Drive holds an exact copy of each.', timeout: bad.length ? 0 : 5000}); picked.clear(); load();
 }
 document.addEventListener('studio:storage-changed', () => { if (active() && kind(cur()) === 'home') load(); }); __mine.push(() => { });
