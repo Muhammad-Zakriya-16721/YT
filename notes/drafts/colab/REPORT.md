@@ -10,7 +10,8 @@ Sources (fetched 2026-12-07; dates as shown):
 - [MDN-COOKIE] https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie (modified 2026-09-01)
 - [MDN-CLIP] https://developer.mozilla.org/en-US/docs/Web/API/Clipboard_API (modified 2026-11-27)
 - [PYPI] https://pypi.org/pypi/{gradio,fastapi,starlette,voxcpm}/json (read 2026-12-07)
-Not reachable: `colab.research.google.com/notebooks/io.ipynb` returned only a sign-in stub; `github.com/googlecolab/colabtools/tree/main/google/colab/output` refused (robots.txt). So `serve_kernel_port_as_iframe` internals, its iframe `allow=` list and `files.upload/download` limits stay UNVERIFIED. Plain curl to google/gradio hosts is blocked by this sandbox's proxy; pages were read with the web-fetch tool.
+- [UTIL] https://github.com/googlecolab/colabtools/blob/main/google/colab/output/_util.py (stored copy 2026-09-18; module docstring "Private utility functions.", so not a public contract)
+Not reachable: `colab.research.google.com/notebooks/io.ipynb` returned only a sign-in stub; the colabtools `output/` folder listing refused (robots.txt). `files.upload/download` limits stay UNVERIFIED. Plain curl to google/gradio hosts is blocked by this sandbox's proxy; pages were read with the web-fetch tool.
 
 ## TOP 10
 
@@ -42,7 +43,10 @@ Not reachable: `colab.research.google.com/notebooks/io.ipynb` returned only a si
 - Official: [MDN-FA] 'none' = "This resource may not be embedded." [MDN-COOKIE] Lax excludes "navigations inside <iframe> elements" and fetch() requests when cross-site.
 - VERIFIED: the login page cannot render in any iframe. UNVERIFIED: the iframe's origin (colabtools source not readable), so whether the cookie would also be dropped depends on it being cross-site to colab.research.google.com.
 - Failure: share link fails, user runs the backup cell, sees a blocked frame; no way in.
-- Fix (pick, see Q2): allow framing only by Colab origins on /login and use `SameSite=None; Secure` for the iframe case, or launch the backup on the Colab proxy without the gate (make_full.py:213 already does that, share=False). Note [GLAUNCH]: "When localhost is not accessible (e.g. Google Colab), setting share=False is not supported." yet make_full's iframe run passed on 2026-12-02 (CLAUDE.md Status), so the proxy path works in practice.
+- USER ruling 2026-12-07 (Q2): option A with conditions: the no-login copy is its OWN instance, never `share=True`; the public share link keeps the login gate.
+- What that means in code (proposal, not built): today the backup cell only frames the SAME instance (port 7860, share + gate). A no-login backup must be a separate `app.launch(..., share=False, login=None, server_port=7861)`. Two live instances on one project folder = two Sessions writing the same files (UNVERIFIED as safe), so the backup cell should first `demo.close()` the share instance (make_full.py:243 already does the reverse: close, then relaunch with share).
+- Who can reach the Colab proxy URL: the only official sentence found is in [UTIL], docstring of the DEPRECATED `serve_kernel_port_as_window`: "The URL will only be valid for the current user while the notebook is open in Colab." The iframe helper creates nothing unless `google.colab.kernel.accessAllowed` is true ([UTIL] JS). No Colab doc states the proxy URL is reachable ONLY by the signed-in owner for the iframe path: **UNVERIFIED**. User decides whether the backup cell stays.
+- [GLAUNCH] also says: "When localhost is not accessible (e.g. Google Colab), setting share=False is not supported." Yet the share=False iframe run passed on real Colab 2026-12-02 (CLAUDE.md Status): works in practice, not supported on paper.
 
 ### C3 (high) Idle timeout runs while you use the app
 - Ours: `make_app.py:52` `prevent_thread_lock=True`: the cell ends right after launch.
@@ -96,8 +100,8 @@ Not reachable: `colab.research.google.com/notebooks/io.ipynb` returned only a si
 
 ### C12 (low) Clipboard inside the iframe: fallbacks present, grant unknown
 - Official [MDN-CLIP]: "The HTTP Permissions-Policy permissions clipboard-read and clipboard-write must be granted for <iframe> elements that access the clipboard." Firefox/Safari: writing needs transient activation.
-- Whether Colab's iframe grants them: UNVERIFIED (source not readable). Share-link tab is top-level https, so not affected.
-- Ours: every API call has a manual fallback: `inspector.js:354`, `look_page.js:56-61`, `prompts_page.js:205-207`, `script_page.js:83`, `media_cards.js:19-22`, `scenes_page.js:375-380`; image paste uses the paste event (`scenes_page.js:582`), which needs no permission. No fix; add to the Colab test.
+- VERIFIED [UTIL]: `serve_kernel_port_as_iframe` sets `iframe.allow` to a list that includes 'clipboard-read' and 'clipboard-write'. Share-link tab is top-level https, so not affected either.
+- Ours: every API call also has a manual fallback: `inspector.js:354`, `look_page.js:56-61`, `prompts_page.js:205-207`, `script_page.js:83`, `media_cards.js:19-22`, `scenes_page.js:375-380`; image paste uses the paste event (`scenes_page.js:582`). No fix needed.
 
 ### C13 (low) 500 MB uploads through the tunnel unproven
 - Ours: `app.py:262` `max_file_size="500mb"`; `media.py:21`. [GLAUNCH] "If None, no limit is set." Tunnel request limits: no official source found, UNVERIFIED.
@@ -115,7 +119,7 @@ OK (checked, no finding): gate session 12 h (`gate.py:9`) matches the free 12 h 
 
 ## Questions for the user (rulings I will not override)
 - Q1: Do you keep a paid plan with a positive compute-unit balance when using the share link? If not, C1 is the top risk of the whole setup.
-- Q2: Backup cell (C2): (a) app inside the page WITHOUT login on the Colab proxy (like make_full), or (b) keep login and allow Colab to frame /login? Recommend (a): fewer moving parts, proven on 2026-12-02.
+- Q2: ANSWERED 2026-12-07: (a) separate no-login instance, never share=True; share link keeps the gate. Open part: owner-only access of the proxy URL is UNVERIFIED (see C2); user decides whether the backup cell stays.
 - Q3: `library.py:345-347` deletes Library files from Drive for good after one day in `.trash`. Rulings for videos and styles say the Drive copy is never deleted. Is the Library meant to differ?
 
 ## Ideas (proposals only; nothing built)
