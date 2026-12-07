@@ -36,7 +36,7 @@ def check(name, ok, extra=""):
     checks.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name, extra if not ok or extra else "")
 def want(name): return not ONLY or ONLY in name
 def waitf(pg, js, t=8000):
-    try: pg.wait_for_function(js, timeout=t); return True
+    try: pg.wait_for_function("(() => { try { return !!(" + js + "); } catch (e) { return false; } })()", timeout=t); return True      # a page that is mid-navigation has no Studio yet: not an error
     except Exception: return False
 def shot(pg, name, w=None, h=None):
     if w: pg.set_viewport_size({"width": w, "height": h or (1080 if w >= 1920 else 900)}); time.sleep(0.7)
@@ -255,7 +255,7 @@ with sync_playwright() as pw:
         check("palette: 'Copy the prompt of beat N' and the other Scenes commands are listed", "Copy the prompt of beat 4" in lst); pg.keyboard.press("Escape"); time.sleep(0.4)
         pg.keyboard.press("Control+k"); time.sleep(0.5); pg.keyboard.type("go to beat 6"); time.sleep(0.5); pg.keyboard.press("Enter"); time.sleep(0.8)
         check("palette: 'Go to beat 6' moves the page to beat 6", pg.evaluate("Studio.scenesStep._cur()") == 6)
-        pg.locator("#scn-r2").click(timeout=4000); pg.locator("#scn-r2").focus()
+        pg.locator("#scn-r2").click(timeout=4000); waitf(pg, "Studio.scenesStep._cur() === 2 && Studio.conn.state === 'connected'", 6000); time.sleep(0.8); pg.locator("#scn-r2").focus()      # let the redraw after the click finish, or it eats the key
         with pg.expect_file_chooser(timeout=5000) as fc: pg.keyboard.press("u")
         check("keys: U opens the file chooser for the focused beat", fc.value is not None)
         pg.locator("#scn-r2").focus(); pg.keyboard.press("s"); time.sleep(0.4); check("keys: S explains why search is not available instead of doing nothing", "Search comes later" in toast_text(pg))
