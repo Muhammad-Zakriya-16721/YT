@@ -40,3 +40,12 @@ def check_clip(samples, sr):
         issues.append(("warn", f"low sample rate: {sr} Hz"))
     return {"duration": round(dur, 2), "peak": round(peak, 3), "clipped": round(clipped, 5), "silent": round(silent, 3),
             "speech_db": round(speech_db, 1), "noise_db": round(noise_db, 1), "issues": issues, "ok": not issues}
+
+
+def rows(c, sr=None):
+    """The checks as rows for the pages (same rows in the new-voice drawer and on the Voices page)."""
+    quiet = not (c["speech_db"] - c["noise_db"] < 25 and c["speech_db"] > -60)
+    return [{"id": "length", "ok": 5 <= c["duration"] <= 30, "label": f"Length {c['duration']:.0f} s", "note": "5 to 30 s works best"},
+            {"id": "clipping", "ok": c["clipped"] <= 0.001, "label": "No clipping" if c["clipped"] <= 0.001 else f"Clipping {c['clipped'] * 100:.2f}% of samples", "note": "keep the level below the limit"},
+            {"id": "level", "ok": c["peak"] >= 0.1, "label": "Level good" if c["peak"] >= 0.1 else "Very quiet", "note": f"peak {c['peak']:.2f}"},
+            {"id": "noise", "ok": quiet, "label": "Background quiet" if quiet else "Background noise", "note": f"{c['speech_db'] - c['noise_db']:.0f} dB between speech and background"}]

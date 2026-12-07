@@ -84,6 +84,7 @@ function contHtml() {
 }
 function connHtml() { const [tone, w] = CONN[(Studio.conn && Studio.conn.state) || 'connected'] || CONN.connected; return `<div class="cn" data-tone="${tone}">${U().xi(tone === 'ok' ? 'done' : 'warn', 16)}<span><b>${w}</b></span></div>`; }
 const nVoices = () => voices == null ? 'Voices' : `${voices} voice${voices === 1 ? '' : 's'} saved`;
+document.addEventListener('studio:voicecount', e => { voices = e.detail.n; const v = document.querySelector('#hp-voices'); if (v) v.textContent = nVoices(); });          // Voices page changed the count
 function homeHtml() {
   const c = counts(), segs = [['all', 'All'], ['active', 'Active'], ['done', 'Done']];
   return `<div class="hp${animate ? ' hp-enter' : ''}"><main class="hpm" aria-label="Your videos"><div class="hphead"><div><div class="vs-cap sec">Welcome back ${info('Every video is listed here with its eight steps. Click a row to open it where you stopped.', 'home-list')}</div><h1>Your videos</h1></div>

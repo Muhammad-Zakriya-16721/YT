@@ -7,7 +7,7 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
-from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui
+from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui, voices_ui
 from .session import Session, split_paragraphs, whole_number
 
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
@@ -57,6 +57,7 @@ def build(root, S: Session, models=None):
         home = home_ui.layout(S, root)
         script_step_ui.layout(S, root)                              # the Script step page (drawn into the frame's page layer for step 'script')
         voice_ui.layout(S, root)                                    # the Voice step page (drawn into the frame's page layer for step 'voice')
+        voices_ui.layout(S, root)                                   # the Voices page (global tab, v3-06)
         look_ui.layout(S, root)                                     # the Look step page (step 'look')
         reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
         # Hidden triggers the shell's connection manager clicks when a job state changes. They replace the old always-on gr.Timer(1.0), which fired a Gradio event every
@@ -69,20 +70,6 @@ def build(root, S: Session, models=None):
             with gr.Tab("Script"):
                 script_ui.layout(S, root)
 
-
-            # ------------------------------------------------ voices
-            with gr.Tab("Voices"):
-                gr.Markdown("Clone-only. Use your own voice, or a person who agreed. The transcript must be exactly what is said in the clip.")
-                v_file = gr.Audio(type="filepath", label="Clip (wav, 10–30 s, clean)")
-                with gr.Row():
-                    v_name = gr.Textbox(label="Voice name")
-                    v_consent = gr.Textbox(label="Consent note (whose voice, and that they agreed)")
-                v_text = gr.Textbox(lines=3, label="Words in the clip")
-                v_suggest = gr.Button("Suggest words with Whisper (needs models loaded)")
-                v_played = gr.Checkbox(label="I played the clip and compared the words", value=False)
-                v_save = gr.Button("Save voice", variant="primary")
-                v_list = gr.Dataframe(headers=["Voice", "Words confirmed", "Clip issues"], interactive=False)
-                v_refresh = gr.Button("Refresh")
 
             # ------------------------------------------------ subtitles
             with gr.Tab("Subtitles"):
@@ -173,26 +160,6 @@ def build(root, S: Session, models=None):
 
         for btn, box, sec in ((sub_ai, sub_ai_box, "subtitle_style"), (vis_ai, vis_ai_box, "scene_plan"), (pk_ai, pk_ai_box, "package")):
             btn.click(lambda s=sec: S.docs(s), None, box)
-
-        def v_rows():
-            return [[v["id"], "yes" if not v["needs_transcript"] else "NO", "; ".join(map(str, v.get("clip_issues") or [])) or "none"] for v in voices.list_voices(S.shared)]
-        v_refresh.click(v_rows, None, v_list)
-
-        def do_vsave(f, n, c, t, played):
-            if not f:
-                raise ValueError("add a clip")
-            if not played:
-                raise ValueError("play the clip and compare the words, then tick the box")
-            v = voices.save_voice(S.shared, n, f, prompt_text=t, consent_note=c)
-            voices.set_transcript(S.shared, v["id"], t, True)
-            return f"Saved voice '{v['id']}'"
-        v_save.click(_safe(do_vsave), [v_file, v_name, v_consent, v_text, v_played], status).then(v_rows, None, v_list)
-
-        def do_suggest(f):
-            if not models:
-                raise ValueError("the speech models are not available in this run")
-            return models.get("checker")(f)                      # reloads the checker when it was unloaded (first call can take a few seconds)
-        v_suggest.click(_safe(do_suggest), v_file, v_text)
 
         def section_loader(sec, box):
             return lambda: (need_video(), S.get_json(sec))[1]
@@ -289,12 +256,12 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     demo.queue()
     # Gradio serves (and moves into its cache) only files under the cwd, the temp dir and allowed_paths. The project folder (Colab: /content/studio_local) is usually none of
     # those, so contact sheets and final.mp4 never showed. Allow the project folder only; anything else on disk stays refused.
-    allowed = [os.path.abspath(root), os.path.abspath(os.path.join(shared or root, "library"))] + [p for p in (kw.pop("allowed_paths", None) or [])]
+    allowed = [os.path.abspath(root), os.path.abspath(os.path.join(shared or root, "library")), os.path.abspath(os.path.join(shared or root, "voices"))] + [p for p in (kw.pop("allowed_paths", None) or [])]
     kw.setdefault("max_file_size", "500mb")                           # uploads of the user's own pictures, GIFs and clips (media.MAX_BYTES)
     kw.setdefault("ssr_mode", False)                                   # the Node SSR proxy sits in front of the gate otherwise
     kw["app_kwargs"] = {**(kw.get("app_kwargs") or {}), **gate.app_kwargs(*(login or (None, None)))}
     from starlette.middleware import Middleware                                  # audio files: short private cache + Accept-Ranges on 206 (headers only)
     kw["app_kwargs"]["middleware"] = list(kw["app_kwargs"].get("middleware") or []) + [Middleware(audio_serving.CacheHeaders)]
 
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + voices_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

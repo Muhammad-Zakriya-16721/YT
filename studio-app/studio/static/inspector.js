@@ -133,8 +133,9 @@ async function openInspector(section, ctx, opts) {
   ID.opener = opts.opener || document.activeElement; ID.section = section; ID.ctx = ctx || {}; ID.sc = SCHEMAS[section]; ID.scope = 'video'; ID.tab = opts.tab || 'form'; ID.open = true; ID.loading = true; ID.data = null;
   ID.undo = []; ID.redo = []; ID.text = ''; ID.jerr = null; ID.state = 'loading'; ID.ai = ID.ai || {}; ID.answer = null; ID.hq = '';
   $i('#insp-owner').textContent = `${(ID.sc['x-owner'] || '').toUpperCase()}`; $i('#insp-title').textContent = ID.sc.title; ID.el.setAttribute('aria-label', ID.sc.title);
-  $i('#isc').hidden = !(ID.sc['x-scopes'] || []).includes('default'); $i('#isc').nextElementSibling.hidden = $i('#isc').hidden;
+  $i('#isc').hidden = !(ID.sc['x-scopes'] || []).includes('default'); $i('#isc').nextElementSibling.hidden = $i('#isc').hidden; [$i('#isc'), $i('#isc').nextElementSibling].forEach(x => x.style.removeProperty('display'));
   const first = $i('#isc [data-value=video]'); first && first.click();
+  if (ID.ctx.defaults) { const dflt = $i('#isc [data-value=default]'); dflt && dflt.click(); [$i('#isc'), $i('#isc').nextElementSibling].forEach(x => x.style.setProperty('display', 'none', 'important')); $i('#insp-title').textContent = 'Voice defaults'; }          // Voices page: the channel default only (no video needed)
   ID.el.hidden = false; ID.scrim.hidden = false; document.body.classList.add('insp-open');
   setMode(ID.mode === 'full' ? 'full' : baseMode(), true); void ID.el.offsetWidth; ID.el.setAttribute('data-open', ''); ID.scrim.setAttribute('data-open', '');
   setTab(ID.tab, false, true); paintAll();
@@ -501,6 +502,7 @@ async function apply(quiet) {
     paintHeader(); ID.fieldCache = null; paintPanel(ID.tab); if (ID.mode === 'full') paintForm(); paintStrip(); paintFooter();
     toast('ok', `${ID.sc.title} applied`, ID.scope === 'default' ? 'New videos start from these values.' : (ID.sc['x-owner'] === 'Settings' || ID.sc['x-owner'] === 'Library') ? 'Saved for the whole studio.' : 'Saved in this video.'); document.dispatchEvent(new CustomEvent('studio:applied', {detail: {section: ID.section, value: r.value}}));
     if (ID.scope === 'video') { try { refresh && refresh(true); const rb = document.getElementById('btn-reload'); rb && rb.click(); } catch (e) { /* page refresh is best effort */ } }
+    setTimeout(() => { if (ID.open && (document.activeElement === document.body || !document.activeElement)) ID.el.focus(); }, 80);          // Apply disables its button: keep focus inside so Esc still closes the panel
     return true;
   } catch (e) { VS.busy(b, false); Studio.fail && Studio.fail(); Studio.save && Studio.save('error', () => apply()); toast('bad', 'Not applied', 'The app did not answer. Your edits are kept here.'); return false; }
 }

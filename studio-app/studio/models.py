@@ -157,7 +157,10 @@ class Models:
 
         def make(proj, d):
             self.get("voice")                                           # opening a video needs the voice model ready (reloads it when it was unloaded)
-            voice = voices.load_voice(shared_root, proj["voice_id"])
+            try:
+                voice = voices.load_voice(shared_root, proj["voice_id"])
+            except (OSError, KeyError, ValueError):                       # deleted (moved to voices/_trash), renamed folder or damaged voice.json: say what to do, never a raw path error
+                raise ValueError(f"This video's voice '{proj['voice_id']}' is not in the voice library any more (deleted, or its file is damaged). Restore it in Voices > Recently deleted, then open the video again.")
             voices.make_tts(self.get("voice"), voice)                   # validates the voice (confirmed transcript) now, like before
             return jobs.Engine(proj, d, self.tts_for(voice), self.checker_proxy(), self.aligner_proxy(), sync_factory(d) if sync_factory else None)
         return make

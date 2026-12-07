@@ -144,6 +144,12 @@ def _mark_applied(S, section, preset):
 def get(S, a):
     section, ctx = a.get("section"), a.get("ctx") or {}
     sch = _schema(section)
+    if section == "voice" and ctx.get("defaults"):             # Voices page (v3-06): the channel DEFAULT only, no video needed
+        cd = channel_default(S, section)
+        sd = schema_default(section)
+        val = st.merge_defaults(sch, dict(cd or {}))
+        return {"ok": True, "section": section, "value": val, "extra": {}, "schema_default": sd, "channel_default": cd, "overrides_default": False, "history": [], "presets": preset_list(S, section),
+                "applied_preset": None, "preambles": [], "video": "", "can_default": True, "defaults_only": True}
     value, extra = read_value(S, section, ctx)
     cd = channel_default(S, section) if "default" in sch.get("x-scopes", []) else None
     applied = None if section in GLOBAL_SECTIONS else _read(_applied_path(S), {}).get(section)

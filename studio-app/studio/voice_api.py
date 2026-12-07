@@ -474,10 +474,7 @@ def check_clip(S, a):
     if not len(x):
         raise Bad("That clip is empty.")
     c = clipcheck.check_clip(x, sr)
-    rows = [{"id": "length", "ok": 5 <= c["duration"] <= 30, "label": f"Length {c['duration']:.0f} s", "note": "5 to 30 s works best"},
-            {"id": "clipping", "ok": c["clipped"] <= 0.001, "label": "No clipping" if c["clipped"] <= 0.001 else f"Clipping {c['clipped'] * 100:.2f}% of samples", "note": "keep the level below the limit"},
-            {"id": "level", "ok": c["peak"] >= 0.1, "label": "Level good" if c["peak"] >= 0.1 else "Very quiet", "note": f"peak {c['peak']:.2f}"},
-            {"id": "noise", "ok": not (c["speech_db"] - c["noise_db"] < 25 and c["speech_db"] > -60), "label": "Background quiet" if not (c["speech_db"] - c["noise_db"] < 25 and c["speech_db"] > -60) else "Background noise", "note": f"{c['speech_db'] - c['noise_db']:.0f} dB between speech and background"}]
+    rows = clipcheck.rows(c, sr)
     return {"ok": True, "duration": c["duration"], "sr": sr, "rows": rows, "good": c["ok"], "issues": [m for _, m in c["issues"]]}
 
 
@@ -493,13 +490,22 @@ def save_new_voice(S, a):
         raise Bad("Tick the box: this is your own voice, or you have permission to use it.")
     if not path or not os.path.isfile(path):
         raise Bad("The clip did not arrive. Record or pick it again.")
+    if a.get("rights") is False:
+        raise Bad("Tick the box: this is your own voice, or you have permission to use it.")
+    vid = voices.voice_exists(S.shared, name)
+    if vid and not a.get("replace"):                           # the same name REPLACES a voice (voices.save_voice): never silently
+        used = voices.used_by(S.root).get(vid, [])
+        return {"ok": False, "code": "exists", "id": vid, "used_in": len(used), "videos": used[:5], "existing": voices.load_voice(S.shared, vid).get("name") or vid, "error": f"A voice called '{voices.load_voice(S.shared, vid).get('name') or vid}' already uses this name" + (f" and {len(used)} video{'s use' if len(used) != 1 else ' uses'} it." if used else ".") + " Replace it, or pick another name."}
+    first = not voices.list_voices(S.shared)
     try:
         v = voices.save_voice(S.shared, name, path, prompt_text=text, consent_note=note)
         if text:
             v = voices.set_transcript(S.shared, v["id"], text, bool(a.get("confirmed")))
     except ValueError as e:
         raise Bad(str(e))
-    return {"ok": True, "id": v["id"], "ready": not v["needs_transcript"], "voices": _voice_list(S)}
+    if first and not voices.default_voice(S.shared):
+        voices.set_default_voice(S.shared, v["id"])           # the first voice is the default until the person picks another
+    return {"ok": True, "id": v["id"], "ready": bool(v.get("prompt_text") and v.get("prompt_text_confirmed")), "replaced": bool(vid), "voices": _voice_list(S)}
 
 
 # ---------------------------------------------------------------- dispatcher
