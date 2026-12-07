@@ -23,3 +23,4 @@
 .dg-beat{border:1px solid var(--vs-line);border-radius:var(--vs-r3);background:var(--vs-raise);padding:10px 12px;max-width:100%}.dg-beat p{margin:4px 0 0;color:var(--vs-text);max-height:4.4em;overflow:auto}
 .dg-imp{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0 0;padding:8px 10px;border:1px dashed var(--vs-line3);border-radius:var(--vs-r2);color:var(--vs-mute);font-size:12px}.dg-imp span{display:flex;gap:6px;align-items:flex-start}
 body.cd-on .insp-scrim{z-index:9090}body.cd-on .insp{z-index:9100}
+.dg .cd-srow{min-width:0;overflow:hidden;box-sizing:border-box}.dg .cd-sn{min-width:0;flex:1;text-align:left}
