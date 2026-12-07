@@ -2,7 +2,7 @@
 Cost S/M/L and risk are estimates (UNVERIFIED).
 | # | Idea | Status | Notes |
 |---|---|---|---|
-| 1 | Starting points (siphon, flow) | BUILT (2) | recolouring with the Look and the `research/diagram_lab` recipes: NOT BUILT (M) |
+| 1 | Starting points | BUILT (7: siphon, flow, slope, 4 `research/diagram_lab` recipes imported as they are; copies in `studio/diagrams/recipe_*.json`) | recoloured to the Look when the Look has a light colour (lum >= 0.35) and an ink that reads (contrast >= 4.5, else the diagram keeps its own dark ink) |
 | 2 | Look palette + contrast warnings | BUILT | Look colours appear as swatches beside the renderer's PALETTE names; node colour vs background contrast < 3 gives a chip (reuses `cards.ratio`). Mapping Look colours onto PALETTE names: not needed, '#rrggbb' is accepted by the renderer |
 | 3 | Safe-zone overlay (AI label, claim tag) | NOT BUILT (S) | Render's corner zones for a diagram frame were not verified; the card editor's `SAFE_ZONES` are percent of the card frame |
 | 4 | Reveal timing fitted to the beat | BUILT (Fit to beat, from the beat's estimated seconds) | per-word timings (spec idea) NOT BUILT |
@@ -22,3 +22,11 @@ Cost S/M/L and risk are estimates (UNVERIFIED).
 | 18 | Multi-select, crossing-reduction in auto-layout, curved elbow routing | NOT BUILT (M-L) | see `notes/research/diagram_oss_2026.md` |
 | 19 | Make GIF | disabled with a reason (session 12) | |
 | 20 | History tab keeps this editing session only | as card editor | |
+| 21 | Import path for old element diagrams | BUILT (MAIN condition 1) | pixel-identical, ids/steps kept; the imported part is read-only in the editor (Remove button) |
+| 22 | Beat text beside the canvas | BUILT | |
+| 23 | Pre-Done check | BUILT | errors block (dangling link, renderer errors), warnings ask (AI-label / claim-tag corner, text < 16 px at 480p: my threshold, overrulable) |
+| 24 | Paste-from-AI box | BUILT (Ask AI tab) | |
+| 25 | Default reveal order from the beat text | BUILT | applied when a starting point is loaded and by the "Order by the text" button; matching = words of 3+ letters of a node's text found in the narration (no stemming: UNVERIFIED for inflected words) |
+| 26 | Inspector sections `diagram` and `card` + Alt . + button in both editors | BUILT | the inspector shows the diagram/card SAVED on the beat, not the editor's unsaved draft (a toast says so); the command palette entry "Open Diagram settings" opens beat 1 (no beat context there) |
+| 27 | Tombstone/delete of designs | NOT BUILT (session 14) | |
+| 28 | Editing imported elements (convert a rect/text to a node) | NOT BUILT (M-L) | would need element -> node heuristics |

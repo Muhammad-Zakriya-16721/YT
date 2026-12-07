@@ -175,6 +175,7 @@ open(os.path.join(local, "styles", "diagrams", "elements.json"), "w").write(json
 os.unlink(os.path.join(local, "styles", "diagrams", "elements.json")); os.unlink(os.path.join(local, "styles", "diagrams", "broken.json"))
 DS.save(S, doc, "Third"); hub2 = storage.SyncHub(local, drive); S.hub = hub2; hub2.adopt_local(); ok(hub2.pending_total() >= 1, "pending survives a restart")
 hub2.flush(); local2 = tempfile.mkdtemp(); hub3 = storage.SyncHub(local2, drive); hub3.pull_shared("diagrams"); ok(os.path.exists(os.path.join(local2, "styles", "diagrams", "inverted-siphon.json")), "a fresh runtime pulls designs from Drive")
+local3 = tempfile.mkdtemp(); storage.SyncHub(local3, drive).adopt_local(); ok(os.path.exists(os.path.join(local3, "styles", "diagrams", "inverted-siphon.json")), "the restart path (adopt_local) pulls designs too")
 shutil.rmtree(drive); sid4 = DS.save(S, doc, "Offline one"); ok(os.path.exists(os.path.join(local, "styles", "diagrams", sid4 + ".json")) and DS.pending(S) >= 1, "offline: saved locally, queued")
 ro = tempfile.mkdtemp(); os.chmod(ro, 0o500); S.root = ro
 if os.geteuid() != 0:
@@ -183,4 +184,18 @@ if os.geteuid() != 0:
     except ValueError as e_:
         ok(str(e_).startswith("Not saved"))
 S.root = local
+# disk full: Not saved (design and draft), nothing half-written is listed
+from studio import store as _store
+_orig = _store.atomic_write_json
+def _full(*a, **k):
+    raise OSError(28, "No space left on device")
+S2, root2 = mk()
+_store.atomic_write_json = _full
+try:
+    DS.save(S, doc, "Full disk"); ok(False)
+except ValueError as e_:
+    ok(str(e_) == "Not saved: No space left on device", str(e_))
+r = A.act(S2, root2, {"op": "draft", "beat": 1, "doc": doc}); ok(r["ok"] is False and r["error"].startswith("Not saved"), r)
+_store.atomic_write_json = _orig
+ok(not any("full-disk" in f for f in os.listdir(os.path.join(local, "styles", "diagrams"))), "no partial design file")
 print(f"test_diagram_doc: {N[0]} checks OK")
