@@ -77,9 +77,9 @@ function drawDoc(ctx, doc, W, H, o) {
         });
       }
     } else if (L.type === 'shape') {
-      const bw = L.w / 100 * W, bh = L.h / 100 * H, x0 = cx - bw / 2, y0 = cy - bh / 2, sw = L.stroke ? L.stroke_w * unit : 0; ctx.beginPath();
-      if (L.shape === 'ellipse') ctx.ellipse(cx, cy, bw / 2, bh / 2, 0, 0, Math.PI * 2); else { const r = L.shape === 'rect' ? Math.min(L.radius * unit, bw / 2, bh / 2) : 0; if (r > 0) ctx.roundRect(x0, y0, bw, bh, r); else ctx.rect(x0, y0, bw, bh); }
-      if (L.fill) { ctx.fillStyle = L.fill; ctx.fill(); } if (sw > 0) { ctx.strokeStyle = L.stroke; ctx.lineWidth = sw; ctx.stroke(); }
+      const bw = L.w / 100 * W, bh = L.h / 100 * H, sw = L.stroke ? L.stroke_w * unit : 0;
+      const path = i => { const x0 = cx - bw / 2 + i, y0 = cy - bh / 2 + i, w = bw - 2 * i, h = bh - 2 * i; ctx.beginPath(); if (L.shape === 'ellipse') ctx.ellipse(cx, cy, Math.max(w / 2, 0.1), Math.max(h / 2, 0.1), 0, 0, Math.PI * 2); else { const r = L.shape === 'rect' ? Math.min(L.radius * unit, bw / 2, bh / 2) : 0; if (r > 0) ctx.roundRect(x0, y0, w, h, Math.max(r - i, 0)); else ctx.rect(x0, y0, w, h); } };
+      if (L.fill) { path(0); ctx.fillStyle = L.fill; ctx.fill(); } if (sw > 0) { path(sw / 2); ctx.strokeStyle = L.stroke; ctx.lineWidth = sw; ctx.stroke(); }   // the outline lies INSIDE the box, as the Python renderer draws it
     } else if (L.type === 'icon') {
       const sz = L.size * unit, x0 = cx - sz / 2, y0 = cy - sz / 2, p = q => [x0 + q[0] / 100 * sz, y0 + q[1] / 100 * sz]; ctx.fillStyle = L.color; ctx.strokeStyle = L.color;
       for (const it of ((icons[L.icon] || {}).items || [])) {
@@ -396,7 +396,7 @@ function styleDone(r, nm) { if (r.ok === false) { Studio.save && Studio.save('er
 async function applyAll() {
   const n = E.cards.filter(c => c.beat !== E.beat).length; if (!n) { toast('info', 'No other cards yet', 'Make cards on other beats first.', {key: 'cd-all'}); return; }
   const c = await openDlg({title: `Give ${n} other card${n === 1 ? '' : 's'} this look?`, body: 'Backgrounds, fonts, colours and decorations come from this card. Each card keeps its own texts and pictures. This cannot be undone in one step.', buttons: [['go', `Apply to ${n} card${n === 1 ? '' : 's'}`, 'primary'], ['cancel', 'Cancel', 'ghost']], first: 'cancel'}); if (c !== 'go') return;
-  const r = await call({op: 'apply_all', doc: E.doc, except: E.beat}); if (r.ok === false) { toast('error', 'Not applied', r.error); return; } toast('ok', `Look applied to ${r.beats.length} card${r.beats.length === 1 ? '' : 's'}`, 'Beats ' + r.beats.join(', ')); await refreshStrip();
+  const r = await call({op: 'apply_all', doc: E.doc, except: E.beat}); if (r.ok === false) { toast('error', 'Not applied', r.error); return; } toast(r.skipped && r.skipped.length ? 'info' : 'ok', `Look applied to ${r.beats.length} card${r.beats.length === 1 ? '' : 's'}`, 'Beats ' + r.beats.join(', ') + (r.skipped && r.skipped.length ? '. Not changed: beat ' + r.skipped.map(x => x.beat).join(', ') + ' (' + r.skipped[0].why.slice(0, 80) + ')' : '')); await refreshStrip();
 }
 async function dupNext() { if (!online()) return; await flushDraft(); const r = await call({op: 'dup_next', beat: E.beat, doc: E.doc}); if (r.ok === false) { toast('info', 'Not copied', r.error); return; } toast('ok', 'Copied to beat ' + r.beat, 'Edit it from the strip below.'); await refreshStrip(); }
 async function refreshStrip() { const r = await call({op: 'open', beat: E.beat}); if (r.ok && E) { E.cards = r.cards; E.styles = r.styles; drawStrip(); drawStyles(); } }

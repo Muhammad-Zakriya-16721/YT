@@ -148,6 +148,8 @@ def op_done(S, a):
     reg = S._media_by_id()
     b = _beat(S, beat)
     for mid in cards.media_ids(doc):
+        if mid not in reg:
+            raise Bad(f"A picture on this card is not in this video any more ({mid}): choose another picture or delete the layer.")
         st, why = MC.media_problem(S, reg.get(mid), beat, b.est_s, render.frame_size(S.get("render")))
         if st == MC.BLOCKED:
             raise Bad(f"A picture on this card is not ready ({mid}): {why}")
@@ -201,15 +203,18 @@ def op_apply_all(S, a):
     if style is None:
         raise Bad("The style is not valid.")
     cs, _ = MC.cards(S)
-    done = []
+    done, skipped = [], []
     for c in cs or []:
         if c["kind"] == "card" and c.get("card"):
             tgt = c["card"].get("doc") or cards.from_title_text(c["card"]["title"], c["card"]["text"])
             if int(a.get("except") or 0) == c["beat"]:
                 continue
-            S.set_beat_card_doc(c["beat"], CS.apply_style(tgt, style))
-            done.append(c["beat"])
-    return {"ok": True, "beats": done}
+            try:
+                S.set_beat_card_doc(c["beat"], CS.apply_style(tgt, style))
+                done.append(c["beat"])
+            except ValueError as e:                                       # e.g. a picture that was removed: that card keeps its old look, the rest go on
+                skipped.append({"beat": c["beat"], "why": str(e)})
+    return {"ok": True, "beats": done, "skipped": skipped}
 
 
 def op_dup_next(S, a):

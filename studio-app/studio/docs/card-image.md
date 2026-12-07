@@ -1,0 +1,2 @@
+title: Pictures on a card
+An image layer shows a picture already added to this video, or one from your Library (it is copied into the video first, with its source and licence, so credits still work). If the picture is removed later the card shows a hatched box and cannot be used until you choose another or delete the layer. Pictures that still need their source or AI label set in Scenes block the card too.
