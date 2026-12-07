@@ -265,8 +265,8 @@ def diff_against(orig, cur, tol=0.005):
 
 
 def accept_word(orig, cur, j):
-    """Put word j of cur back to the aligned times (the aligned word at the same index when the lists have the same length, else the nearest with the same core text). -> new list or raises."""
-    ref = None
+    """Put word j of cur back to the aligner's word: its text AND times (the aligned word at the same index when the lists have the same length, else the nearest with the same core text).
+    -> new list or raises Bad."""
     if len(orig) == len(cur):
         ref = orig[j]
     else:
@@ -275,7 +275,7 @@ def accept_word(orig, cur, j):
     if ref is None:
         raise Bad("This word has no aligned original (it was split or typed new). Reset the paragraph, or set the times by hand.")
     out = [list(w) for w in cur]
-    out[j][1], out[j][2] = ref[1], ref[2]
+    out[j] = [ref[0], ref[1], ref[2]]
     return check_list(sorted_ok(out))
 
 

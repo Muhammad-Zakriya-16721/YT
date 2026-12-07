@@ -7,7 +7,7 @@ import os
 import gradio as gr
 
 from . import assets, media_ui, spec, store, visuals_ui, voices
-from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui, voices_ui, scenes_ui, card_ui, diagram_ui, prompts_ui
+from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui, voices_ui, scenes_ui, card_ui, diagram_ui, prompts_ui, subtitle_ui
 from .session import Session, split_paragraphs, whole_number
 
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
@@ -63,6 +63,7 @@ def build(root, S: Session, models=None):
         diagram_ui.layout(S, root)                                  # the full-screen Diagram editor (opened from Scenes)
         scenes_ui.layout(S, root)                                   # the Scenes step page (step 'scenes')
         prompts_ui.layout(S, root)                                  # Scenes - Prompt builder (sub page of 'scenes')
+        subtitle_ui.layout(S, root)                                 # the Subtitles step page (step 'subtitles', v3-13)
         reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
         # Hidden triggers the shell's connection manager clicks when a job state changes. They replace the old always-on gr.Timer(1.0), which fired a Gradio event every
         # second forever and produced the repeated "Could not parse server response" toasts when the tunnel answered with an HTML error page.
@@ -74,22 +75,6 @@ def build(root, S: Session, models=None):
             with gr.Tab("Script"):
                 script_ui.layout(S, root)
 
-
-            # ------------------------------------------------ subtitles
-            with gr.Tab("Subtitles"):
-                sub_json = gr.Code(language="json", lines=18, label="Caption style (JSON)")
-                with gr.Row():
-                    sub_load = gr.Button("Reload from video")
-                    sub_apply = gr.Button("Apply", variant="primary")
-                    sub_prev = gr.Button("Preview look")
-                with gr.Row():
-                    preset_dd = gr.Dropdown([], label="Saved styles", allow_custom_value=True)
-                    preset_name = gr.Textbox(label="Save as")
-                    preset_load = gr.Button("Load")
-                    preset_save = gr.Button("Save current")
-                sub_img = gr.Image(label="Preview", interactive=False)
-                sub_ai = gr.Button("Copy AI instructions")
-                sub_ai_box = gr.Textbox(lines=8, buttons=["copy"], label="AI instructions: subtitle_style")
 
             # ------------------------------------------------ visuals
             with gr.Tab("Visuals"):
@@ -158,21 +143,21 @@ def build(root, S: Session, models=None):
 
         def reload_sections():
             cur = f"{S.project['channel']}/{S.project['folder']}" if S.dir else None
-            return [S.get_json("subtitle_style") if S.dir else "", S.get_json("scene_plan") if S.dir else "", S.get_json("render") if S.dir else "", S.get_json("package") if S.dir else "",
+            return [S.get_json("scene_plan") if S.dir else "", S.get_json("render") if S.dir else "", S.get_json("package") if S.dir else "",
                     gr.update(choices=list_videos(root), value=cur)]
-        reload_btn.click(reload_sections, None, [sub_json, plan_json, render_json, pk_json, video_pick])
+        reload_btn.click(reload_sections, None, [plan_json, render_json, pk_json, video_pick])
 
-        for btn, box, sec in ((sub_ai, sub_ai_box, "subtitle_style"), (vis_ai, vis_ai_box, "scene_plan"), (pk_ai, pk_ai_box, "package")):
+        for btn, box, sec in ((vis_ai, vis_ai_box, "scene_plan"), (pk_ai, pk_ai_box, "package")):
             btn.click(lambda s=sec: S.docs(s), None, box)
 
         def section_loader(sec, box):
             return lambda: (need_video(), S.get_json(sec))[1]
-        for sec, box, ld in (("subtitle_style", sub_json, sub_load), ("scene_plan", plan_json, plan_load), ("render", render_json, None), ("package", pk_json, None)):
+        for sec, box, ld in (("scene_plan", plan_json, plan_load), ("render", render_json, None), ("package", pk_json, None)):
             if ld is not None:
                 ld.click(_safe(section_loader(sec, box)), None, box)
-        open_btn.click(lambda: [S.get_json("subtitle_style") if S.dir else "", S.get_json("scene_plan") if S.dir else "",
+        open_btn.click(lambda: [S.get_json("scene_plan") if S.dir else "",
                                 S.get_json("render") if S.dir else "", S.get_json("package") if S.dir else ""], None,
-                       [sub_json, plan_json, render_json, pk_json])
+                       [plan_json, render_json, pk_json])
 
         def applier(sec):
             def f(t):
@@ -180,14 +165,8 @@ def build(root, S: Session, models=None):
                 r = S.apply_paste(t, default_section=sec)
                 return "\n".join(r)
             return _safe(f)
-        for sec, box, btn in (("subtitle_style", sub_json, sub_apply), ("scene_plan", plan_json, plan_apply), ("render", render_json, render_apply), ("package", pk_json, pk_apply)):
+        for sec, box, btn in (("scene_plan", plan_json, plan_apply), ("render", render_json, render_apply), ("package", pk_json, pk_apply)):
             btn.click(applier(sec), box, status)
-
-        sub_prev.click(_safe(lambda: (need_video(), S.style_preview())[1]), None, sub_img)
-        preset_save.click(_safe(lambda n: (need_video(), S.save_preset("subtitle_style", n), f"Saved style '{n}'")[2]), preset_name, status).then(
-            lambda: gr.update(choices=S.presets("subtitle_style") if S.dir else []), None, preset_dd)
-        preset_load.click(_safe(lambda n: (need_video(), S.load_preset("subtitle_style", n), f"Loaded style '{n}'")[2]), preset_dd, status).then(
-            _safe(lambda: S.get_json("subtitle_style")), None, sub_json)
 
         def do_tl():
             need_video()
@@ -272,5 +251,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     from starlette.middleware import Middleware                                  # audio files: short private cache + Accept-Ranges on 206 (headers only)
     kw["app_kwargs"]["middleware"] = list(kw["app_kwargs"].get("middleware") or []) + [Middleware(audio_serving.CacheHeaders)]
 
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + subtitle_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

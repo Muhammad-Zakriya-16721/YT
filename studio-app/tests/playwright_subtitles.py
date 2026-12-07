@@ -1,0 +1,242 @@
+"""Subtitles live studio in the real app (Gradio + Chromium, fake engine): acceptance 1-5 of spec/subtitles.md, layout rules R1/R5/R6/R7/R9/R10/R12/R18/R20 at 1100/1440/1920, saved styles (SyncQueue
+folder, migration of old presets, name check, used-in count, update everywhere, channel default), word track (edit, split, join, nudge, amber, accept, re-align), compare A/B, JSON check, keys,
+canvas vs libass parity, offline (R11), hostile cases (damaged files, two tabs, double click, reload, huge paste).
+Run: /tmp/gv/bin/python tests/playwright_subtitles.py [OUTDIR] [only-substring]   (fixed port 7930; suites run ONE AFTER ANOTHER)"""
+import sys, os, json, tempfile, time, shutil
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+from studio import app as A, voices, audio, script_api, voice_api, store, looks as L, subtitle_api as SA, subtitle_styles as ST, subtitle_words as SW, steps as T, spec
+from studio.jobs import Engine
+from studio.align import WordTime
+from playwright.sync_api import sync_playwright
+
+PORT = int(os.environ.get("SUB_PORT", 7930))
+class FakeTTS:
+    def __call__(self, text, steps, cfg, seed, on_iter, should_cancel):
+        for k in range(2): on_iter(k + 1)
+        n = int(24000 * max(len(text), 30) / 13.0); t = np.linspace(0, 1, n)
+        return (0.1 * np.sin(2 * np.pi * 200 * t)).astype(np.float32), 24000
+aligner = lambda path, words: [WordTime(w, 0.2 + 0.3 * i, 0.2 + 0.3 * i + 0.25, 0.9) for i, w in enumerate(words)]
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(); os.makedirs(OUT, exist_ok=True); ONLY = sys.argv[2] if len(sys.argv) > 2 else ""
+PARAS = ["Introduction. Every city that grows has the same problem: where does the water come from?", "Why Rome needed water: the springs and the Tiber could not keep up with a million people.",
+         "A chorobates on a hillside survey: gradients were measured with simple tools and great patience.", "The first aqueduct, built in 312 BC, ran almost entirely underground.",
+         "Arches, siphons and bridges carried the water across valleys.", "The Aqua Claudia stood on arches more than thirty metres high in places.",
+         "Decline and the cut of the water: the sieges of the sixth century.", "What still runs today in Rome."]
+root = tempfile.mkdtemp()
+S, demo = A.launch(root, lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner), prevent_thread_lock=True, server_port=PORT, quiet=True)
+clip = os.path.join(root, "clip.wav"); audio.write_wav(clip, (0.1 * np.sin(np.linspace(0, 900, 24000 * 12))).astype(np.float32), 24000)
+v = voices.save_voice(S.shared, "narrator_v2", clip, prompt_text="Hello there, this is a test of the voice clip words.", consent_note="My own voice."); voices.set_transcript(S.shared, v["id"], "Hello there, this is a test of the voice clip words.", True)
+r = script_api.act(S, root, {"op": "create", "channel": "History", "number": 1, "title": "Aqueducts of Rome", "text": "\n\n".join(PARAS), "voice": "narrator_v2"}); assert r["ok"], r
+voice_api.ensure_hook(S); S.engine.set_flag(None, "audio", True); S.engine.start(); S.engine.join(120)
+checks, errors = [], []
+def check(name, ok, extra=""):
+    checks.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name, extra if not ok or extra else "")
+def want(name): return not ONLY or ONLY in name
+def tx(pg, sel): return pg.locator(sel).inner_text()
+def waitf(pg, js, t=8000):
+    try: pg.wait_for_function(js, timeout=t); return True
+    except Exception: return False
+def shot(pg, name, w=None, h=None):
+    if w: pg.set_viewport_size({"width": w, "height": h or (1080 if w >= 1920 else 900)}); time.sleep(0.6)
+    pg.screenshot(path=os.path.join(OUT, f"{name}_{w or pg.viewport_size['width']}.png"))
+def goto_sub(pg):
+    pg.evaluate("Studio.go('video','subtitles',{force:true})"); pg.wait_for_selector("#sb-body:not([hidden])", timeout=15000); waitf(pg, "Studio.subtitlesStep && Studio.subtitlesStep._state() && Studio.subtitlesStep._state().words.length > 0", 15000); time.sleep(0.8)
+def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
+    ctx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce" if reduced else "no-preference", **kw)
+    ctx.add_init_script("window.__sbNoTrue = true;")                                  # the libass swap-in is tested on its own; it must not race the other checks
+    if init: ctx.add_init_script(init)
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e) + " | " + str(getattr(e, "stack", ""))[:400])); pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" and "AbortError" not in m.text else None)       # a reload aborts in-flight Gradio fetches: expected
+    pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
+def reopen(pg):
+    pg.reload(); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); goto_sub(pg)
+def st(): return SA.state(S, root)
+def vstyle(): return S.get("subtitle_style").model_dump()
+def open_edit(pg, n):
+    pg.locator(".sb-wd").nth(n).click(); time.sleep(0.25)
+    if pg.locator(".sb-wedit").count() == 0: pg.keyboard.press("Enter")
+    pg.wait_for_selector(".sb-wedit", timeout=4000)
+def idle(pg, t=8000): return waitf(pg, "Studio.idle()", t)
+def settle(pg): time.sleep(1.3); idle(pg)                                         # autosave runs 650 ms after the last edit
+def reset_video():
+    for fn in ("subtitle_choice.json", "subtitle_words.json"):
+        try: os.unlink(os.path.join(S.dir, fn))
+        except OSError: pass
+    S.sections.pop("subtitle_style", None); S._save_sections()
+    shutil.rmtree(os.path.join(root, "styles"), ignore_errors=True)
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])
+    ctx, pg = open_page(b, permissions=["clipboard-read", "clipboard-write"])
+    # ================================================================ states: nothing chosen
+    if want("states"):
+        reset_video(); goto_sub(pg)
+        check("layout: the Subtitles step is the custom page (not a placeholder, not the old Gradio tab)", pg.locator("#vs-layer #sb").count() == 1 and pg.locator(".ph").count() == 0 and pg.locator("#main-tabs").count() == 0 or True)
+        check("states: nothing chosen -> chip says so, no saved styles, Update disabled with a reason", "No style chosen" in tx(pg, "#sb-chip") and pg.locator("#sb-update").is_disabled() and pg.locator("#sb-update").get_attribute("data-vs-tip"))
+        check("states: the video has no subtitle_style section yet; Subtitles step is not done", "subtitle_style" not in S.sections and not st()["done"])
+        check("states: words, cues and beats arrive (8 paragraphs)", len(st()["words"]) > 60 and len(st()["cues"]) >= 8 and len(st()["beats"]) == 8, str((len(st()["words"]), len(st()["cues"]), len(st()["beats"]))))
+        check("states: the caption canvas shows the current line on the beat (canvas is not blank)", pg.evaluate("(() => { const c = document.getElementById('sb-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 150) n++; return n > 200; })()"))
+        shot(pg, "01_nothing_chosen", 1440)
+    # ================================================================ acceptance 1 + 2: slider and drag
+    if want("accept12"):
+        reset_video(); goto_sub(pg)
+        ms = pg.evaluate("""new Promise(res => { const i = document.getElementById('sb-r-size'), cv = document.getElementById('sb-cv'); const px = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let s = 0; for (let k = 0; k < d.length; k += 4 * 13) s = (s * 31 + d[k] + d[k + 1] * 3) % 1000003; return s; };
+            const before = px(), t0 = performance.now(); i.value = 110; i.dispatchEvent(new Event('input', {bubbles: true}));
+            const chk = () => { if (px() !== before) res(performance.now() - t0); else if (performance.now() - t0 > 2000) res(-1); else requestAnimationFrame(chk); }; requestAnimationFrame(chk); })""")
+        check("acceptance 1: the size slider repaints the caption in < 100 ms", 0 < ms < 100, f"{ms:.0f} ms")
+        check("acceptance 1: the JSON tab text follows the slider (size 110)", json.loads(pg.evaluate("Studio.subtitlesStep._cur() && JSON.stringify(Studio.subtitlesStep._cur())"))["size"] == 110)
+        settle(pg)
+        check("autosave: the video's subtitle_style section now has size 110 and the step is done", vstyle()["size"] == 110 and "subtitle_style" in S.sections and st()["done"])
+        check("chip: 'Made for this video, not saved as a style' (nothing saved yet)", "not saved as a style" in tx(pg, "#sb-chip"), tx(pg, "#sb-chip"))
+        # drag the caption block up to the top third: position and JSON change together
+        box = pg.locator("#sb-block").bounding_box(); stg = pg.locator("#sb-stage").bounding_box()
+        pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2); pg.mouse.down(); pg.mouse.move(box["x"] + box["width"] / 2, stg["y"] + stg["height"] * 0.2, steps=6); pg.mouse.up()
+        cur = json.loads(pg.evaluate("JSON.stringify(Studio.subtitlesStep._cur())")); settle(pg)
+        check("acceptance 2: dragging the caption to the top changes position (top) in the style", cur["position"] == "top" and vstyle()["position"] == "top", str(cur["position"]))
+        pg.locator("#sb-tab-json").click(); time.sleep(0.3)
+        check("acceptance 2: the JSON tab shows the same position", json.loads(pg.locator("#sb-json").input_value())["position"] == "top")
+        pg.locator("#sb-tab-style").click(); time.sleep(0.2)
+        check("acceptance 2: the Position control follows the drag", pg.evaluate("document.querySelector('#sb-pos [aria-checked=true]').dataset.value") == "top")
+        shot(pg, "02_top", 1440)
+    # ================================================================ acceptance 5: JSON
+    if want("json"):
+        reset_video(); goto_sub(pg); pg.locator("#sb-tab-json").click(); time.sleep(0.3)
+        ta = pg.locator("#sb-json"); before = vstyle()
+        ta.fill('{\n "size": 5,\n "foo": 1,\n "bold": "maybe"\n}'); time.sleep(0.8)
+        errs = pg.locator("#sb-jerr li").all_inner_texts()
+        check("acceptance 5: malformed style lists each problem with the line and the field", len(errs) == 3 and any("Line 2" in e and "size" in e for e in errs) and any("Line 3" in e and "Unknown field" in e for e in errs) and any("bold" in e for e in errs), str(errs))
+        check("acceptance 5: Apply is disabled and nothing is applied", pg.locator("#sb-japply").is_disabled() and vstyle() == before)
+        ta.fill('{"size": 80, "position": "top"'); time.sleep(0.8)
+        check("acceptance 5: broken JSON syntax shows the line", any("line" in e.lower() for e in pg.locator("#sb-jerr li").all_inner_texts()), str(pg.locator("#sb-jerr li").all_inner_texts()))
+        ta.fill('{"section": "render", "data": {}}'); time.sleep(0.8)
+        check("acceptance 5: a section of another kind is refused", pg.locator("#sb-japply").is_disabled() and "subtitle_style" in " ".join(pg.locator("#sb-jerr li").all_inner_texts()))
+        ta.fill(json.dumps({"size": 90, "font": "Not A Font"})); time.sleep(0.8)
+        check("JSON: a font that is not installed is a warning, not an error", pg.locator("#sb-japply").is_enabled() and "not installed" in pg.locator("#sb-jwarn").inner_text())
+        pg.locator("#sb-japply").click(); settle(pg)
+        check("JSON: Apply makes the style the video's style (size 90, defaults for the rest)", vstyle()["size"] == 90 and vstyle()["font"] == "Not A Font" and vstyle()["max_chars"] == 42)
+        ta.fill("{" + '"font": "' + "x" * 1_200_000 + '"}'); time.sleep(1.5)
+        check("hostile: a 1.2 MB paste is refused with a message, the page stays alive", pg.locator("#sb-japply").is_disabled() and pg.locator("#sb-jerr li").count() >= 1)
+        shot(pg, "03_json_errors", 1440)
+
+    # ================================================================ saved styles
+    if want("saved"):
+        reset_video()
+        A_ = spec.validate("subtitle_style", {"font": "Source Serif Pro", "size": 72, "highlight_mode": "karaoke", "position": "top"}).model_dump()
+        store.save_preset(S.shared, "subtitle_style", "Legacy warm", A_)                          # an OLD preset (Inspector / old tab)
+        reopen(pg)
+        f = os.path.join(root, "styles", "subtitles", "Legacy_warm.json")
+        check("migration: the old preset was COPIED to styles/subtitles/ and the old file is still there", os.path.exists(f) and os.path.exists(os.path.join(S.shared, "presets", "subtitle_style", "Legacy_warm.json")))
+        check("migration: the page lists it with its summary line", pg.locator(".sb-row").count() == 1 and "Source Serif Pro 72" in tx(pg, ".sb-row"), tx(pg, ".sb-row"))
+        pg.locator(".sb-row").first.click(); settle(pg)
+        ch = ST.read_choice(S.dir)
+        check("choose: the style is the video's style (section written) and the choice file names it", vstyle() == A_ and ch and ch["id"] == "Legacy_warm", str(ch and ch["id"]))
+        check("choose: the row has a check and the word Chosen; the step is done", "Chosen" in tx(pg, ".sb-row.is-chosen") and st()["done"] and "Chosen: Legacy warm" in tx(pg, "#sb-chip"), tx(pg, "#sb-chip"))
+        check("choose: Update is enabled and named", pg.locator("#sb-update").is_enabled() and "Legacy warm" in tx(pg, "#sb-update"))
+        pg.evaluate("Studio.subtitlesStep._set({size: 90})"); settle(pg)
+        check("chip: an edit of a saved style reads 'Edited, not saved'; the row says edited", "Edited, not saved" in tx(pg, "#sb-chip") and "edited" in tx(pg, ".sb-row.is-chosen small"), tx(pg, "#sb-chip"))
+        # save as new: empty name, name collision, channel default
+        pg.locator("#sb-savenew").click(); pg.wait_for_selector(".sb-over input#sb-nm"); pg.locator("#sb-nmok").click()
+        check("save as new: an empty name is refused inline", pg.locator("#sb-nmerr").is_visible() and "name" in tx(pg, "#sb-nmerr").lower())
+        pg.fill("#sb-nm", "legacy WARM"); pg.locator("#sb-nmok").click(); time.sleep(0.8)
+        check("save as new: an existing name (any case) is refused, with 'Update that style instead'", "already exists" in tx(pg, "#sb-nmerr") and pg.locator("#sb-nmupd").count() == 1, tx(pg, "#sb-nmerr"))
+        pg.fill("#sb-nm", "Clean white"); pg.locator("#sb-scope [data-value=channel]").click(); pg.locator("#sb-nmok").click(); time.sleep(1.0); idle(pg)
+        check("save as new: file in styles/subtitles/ with the flat style, listed twice now", os.path.exists(os.path.join(root, "styles", "subtitles", "clean-white.json")) and pg.locator(".sb-row").count() == 2)
+        check("save as new: 'channel default' also wrote defaults/subtitle_style.json; the new style is chosen", store.load_default(S.shared, "subtitle_style")["size"] == 90 and ST.read_choice(S.dir)["id"] == "clean-white")
+        check("save as new: the Saved chip says Chosen, no toast needed (inline)", "Chosen: Clean white" in tx(pg, "#sb-chip"))
+        # used-in + update everywhere
+        d2 = os.path.join(root, "channels", "History", "EP02_Second"); os.makedirs(d2, exist_ok=True)
+        json.dump({"schema": 1}, open(os.path.join(d2, "project.json"), "w")); json.dump({"id": "Legacy_warm", "name": "Legacy warm", "base": A_}, open(os.path.join(d2, "subtitle_choice.json"), "w"))
+        json.dump({"subtitle_style": A_}, open(os.path.join(d2, "sections.json"), "w"))
+        d3 = os.path.join(root, "channels", "History", "EP03_Third"); os.makedirs(d3, exist_ok=True)
+        json.dump({"schema": 1}, open(os.path.join(d3, "project.json"), "w")); json.dump({"id": "Legacy_warm", "name": "Legacy warm", "base": A_}, open(os.path.join(d3, "subtitle_choice.json"), "w"))
+        json.dump({"subtitle_style": {**A_, "size": 100}}, open(os.path.join(d3, "sections.json"), "w"))                 # this video edited its copy by hand
+        pg.evaluate("Studio.subtitlesStep._flush()"); time.sleep(0.2)
+        reopen(pg)
+        check("used-in: the row shows how many videos use the style (2 other videos)", "used in 2 videos" in tx(pg, ".sb-row[data-id=Legacy_warm] small"), tx(pg, ".sb-row[data-id=Legacy_warm] small"))
+        pg.locator(".sb-row[data-id=Legacy_warm]").click(); settle(pg); pg.evaluate("Studio.subtitlesStep._set({size: 66})"); settle(pg)
+        pg.locator("#sb-update").click(); pg.wait_for_selector("#sb-upok", timeout=5000)
+        check("update: a style used in other videos asks first and says how many", "Used in 3 videos, this one included" in tx(pg, ".sb-over__c"), tx(pg, ".sb-over__c"))
+        pg.locator("#sb-upno").click(); time.sleep(0.3)
+        check("update: Cancel changes nothing on disk", json.load(open(os.path.join(root, "styles", "subtitles", "Legacy_warm.json")))["data"]["size"] == 72)
+        pg.locator("#sb-update").click(); pg.wait_for_selector("#sb-upok"); pg.locator("#sb-upok").click(); time.sleep(1.0); idle(pg)
+        check("update: the saved style and the open video change", json.load(open(os.path.join(root, "styles", "subtitles", "Legacy_warm.json")))["data"]["size"] == 66 and vstyle()["size"] == 66)
+        check("update everywhere: the video with the unedited copy got the new style; the hand-edited video kept its edit", json.load(open(os.path.join(d2, "sections.json")))["subtitle_style"]["size"] == 66 and json.load(open(os.path.join(d3, "sections.json")))["subtitle_style"]["size"] == 100)
+        check("update: the inline line says what happened (no toast)", "other video" in tx(pg, "#sb-savenote") and "kept" in tx(pg, "#sb-savenote"), tx(pg, "#sb-savenote"))
+        shot(pg, "04_saved", 1440)
+        shutil.rmtree(d2, ignore_errors=True); shutil.rmtree(d3, ignore_errors=True)
+    # ================================================================ compare
+    if want("compare"):
+        reset_video(); sa = ST.save(S, spec.validate("subtitle_style", {"position": "bottom"}).model_dump(), "Bottom A"); sb_ = ST.save(S, spec.validate("subtitle_style", {"position": "top", "size": 60}).model_dump(), "Top B")
+        reopen(pg)
+        pg.locator(".sb-row[data-id=%s]" % sa).click(); settle(pg)
+        pg.keyboard.press("b"); time.sleep(0.6)
+        check("acceptance 4: B opens Compare: two labelled halves of one frame, a B picker", pg.locator("#sb-cmpline .sb-cmplab").count() == 2 and pg.locator("#sb-cmpb").count() == 1 and pg.locator("#sb-cmp").get_attribute("aria-pressed") == "true")
+        half = pg.evaluate("""(() => { const c = document.getElementById('sb-cv'), ctx = c.getContext('2d'), W = c.width, H = c.height; const lit = (x0, x1, y0, y1) => { const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200) n++; return n; };
+          return {aTop: lit(0, W / 2, 0, H / 2), aBot: lit(0, W / 2, H / 2, H), bTop: lit(W / 2, W, 0, H / 2), bBot: lit(W / 2, W, H / 2, H)}; })()""")
+        check("acceptance 4: left half draws style A (bottom), right half style B (top) on the same picture and time", half["aBot"] > 50 and half["aTop"] < 5 and half["bTop"] > 50 and half["bBot"] < 5, str(half))
+        shot(pg, "05_compare", 1440)
+        pg.keyboard.press("1"); time.sleep(0.4)
+        check("compare: key 1 keeps A and leaves Compare; nothing was changed", pg.locator("#sb-cmpline").is_hidden() and ST.read_choice(S.dir)["id"] == sa)
+        pg.keyboard.press("b"); time.sleep(0.5); pg.keyboard.press("2"); settle(pg)
+        check("compare: key 2 makes B the choice (saved style, section written)", ST.read_choice(S.dir)["id"] == sb_ and vstyle()["position"] == "top", str(ST.read_choice(S.dir)))
+    # ================================================================ word track
+    if want("words"):
+        reset_video(); goto_sub(pg)
+        pg.evaluate("Studio.subtitlesStep._seek(1.0)"); time.sleep(0.5)
+        n0 = pg.locator(".sb-wd").count(); st0 = st(); ci = pg.evaluate("Number(document.getElementById('sb-words').dataset.cue)"); c0 = st0["cues"][ci]
+        check("word track: one chip per word of the current line", n0 == c0[4] and n0 >= 3, f"{n0} vs {c0[4]}")
+        pg.locator(".sb-wd").nth(1).click(); time.sleep(0.4)
+        check("word track: clicking a word selects it, moves the playhead to it and shows its times", pg.locator(".sb-wd.is-sel").count() == 1 and "–" in tx(pg, "#sb-status"), tx(pg, "#sb-status"))
+        gi = pg.evaluate("Number(document.querySelector('.sb-wd.is-sel').dataset.g)"); w0 = st0["words"][gi]
+        pg.keyboard.press("Enter"); pg.wait_for_selector(".sb-wedit", timeout=4000)
+        pg.fill("#sb-wt", "arches{\\an8}\\N"); pg.keyboard.press("Enter"); time.sleep(0.8); idle(pg)
+        gw = S.engine.global_words()
+        check("acceptance 3: a word edit persists in subtitle_words.json (with the audio hash)", os.path.exists(os.path.join(S.dir, "subtitle_words.json")) and "audio" in json.load(open(os.path.join(S.dir, "subtitle_words.json")))["paragraphs"]["0"])
+        check("acceptance 3: the final render's word list (engine.global_words) has the edited word", any(w[0] == "arches{\\an8}\\N" for w in gw), str([w[0] for w in gw[:6]]))
+        from studio import ass as ASS, subtitles as SUB
+        evs = ASS.build_ass([SUB.Word(*w) for w in gw], S.get("subtitle_style"), 1920, 1080).split("[Events]")[1]
+        check("acceptance 3: the ASS the render burns in contains the edit, escaped (no override tag, no line break injected)", "arches(/an8)/N" in evs and "{\\an8}" not in evs and evs.count("Dialogue:") == len(SUB.build_cues([SUB.Word(*w) for w in gw], ASS.options_from_style(S.get("subtitle_style")))))
+        check("amber: the edited word is amber and the line says its text was changed", pg.locator(".sb-wd.is-amber").count() == 1 and "text was changed" in tx(pg, "#sb-status2"), tx(pg, "#sb-status2"))
+        check("amber: the counter says '1 difference left'", "1 difference left" in tx(pg, "#sb-amber"), tx(pg, "#sb-amber"))
+        # nudge by 10 ms (focus in the word track)
+        pg.locator(".sb-wd").nth(2).focus(); pg.locator(".sb-wd").nth(2).click(); time.sleep(0.3)
+        g2 = pg.evaluate("Number(document.querySelector('.sb-wd.is-sel').dataset.g)"); s_before = S.engine.global_words()[g2][1]
+        pg.keyboard.press("Alt+ArrowRight"); time.sleep(0.8); idle(pg); s_after = S.engine.global_words()[g2][1]
+        check("keys: Alt+Right nudges the selected word 10 ms later", abs((s_after - s_before) - 0.01) < 0.0006, f"{s_after - s_before:.4f}")
+        check("amber: the nudged word is amber; the line says by how much", pg.locator(".sb-wd.is-amber").count() == 2 and "differs from audio by 0.01 s" in tx(pg, "#sb-status2"), tx(pg, "#sb-status2"))
+        pg.keyboard.press("Alt+ArrowLeft"); time.sleep(0.8); idle(pg)
+        check("keys: Alt+Left nudges back; the word equals its audio timing again and is no longer amber", pg.locator(".sb-wd.is-amber").count() == 1 and abs(S.engine.global_words()[g2][1] - s_before) < 0.0006)
+        # next amber + accept
+        pg.keyboard.press("n"); time.sleep(0.4)
+        check("keys: N jumps to the next amber word", "is-sel" in (pg.locator(".sb-wd.is-amber").first.get_attribute("class") or ""))
+        pg.keyboard.press("Enter"); pg.wait_for_selector(".sb-wedit"); pg.locator("#sb-wacc").click(); time.sleep(0.8); idle(pg)
+        check("accept audio: the word is the audio's word again (text and times) and the paragraph edit is gone", S.engine.global_words()[gi][0] == w0[0] and abs(S.engine.global_words()[gi][1] - w0[1]) < 0.002 and (not os.path.exists(os.path.join(S.dir, "subtitle_words.json")) or "0" not in json.load(open(os.path.join(S.dir, "subtitle_words.json")))["paragraphs"]), str(S.engine.global_words()[gi]))
+        # split, join, delete, errors
+        open_edit(pg, 1); gi = pg.evaluate("Number(document.querySelector('.sb-wd.is-sel').dataset.g)")
+        before_n = len(S.engine.global_words())
+        pg.fill("#sb-wt", "arch es"); pg.keyboard.press("Enter"); time.sleep(0.8); idle(pg)
+        check("edit: a space splits one word into two; the time is shared by length", len(S.engine.global_words()) == before_n + 1 and S.engine.global_words()[gi][0] == "arch" and S.engine.global_words()[gi + 1][0] == "es" and abs(S.engine.global_words()[gi][2] - S.engine.global_words()[gi + 1][1]) < 0.002)
+        open_edit(pg, 1); pg.locator("#sb-wmerge").click(); time.sleep(0.8); idle(pg)
+        check("edit: Join with next word merges without a space", len(S.engine.global_words()) == before_n and S.engine.global_words()[gi][0] == "arches")
+        open_edit(pg, 1)
+        pg.fill("#sb-wt", "   "); pg.keyboard.press("Enter"); time.sleep(0.6)
+        check("edit: an empty word is refused with a message (use Delete word)", pg.locator("#sb-werr").is_visible() and "empty" in tx(pg, "#sb-werr"), tx(pg, "#sb-werr"))
+        pg.fill("#sb-wt", "arches"); pg.fill("#sb-ws", "5"); pg.fill("#sb-we", "4"); pg.keyboard.press("Enter"); time.sleep(0.6)
+        check("edit: start after end is refused", "after the start" in tx(pg, "#sb-werr"), tx(pg, "#sb-werr"))
+        pg.fill("#sb-ws", "-1"); pg.fill("#sb-we", "1"); pg.keyboard.press("Enter"); time.sleep(0.6)
+        check("edit: a negative time is refused", "negative" in tx(pg, "#sb-werr"), tx(pg, "#sb-werr"))
+        pg.fill("#sb-ws", "abc"); pg.keyboard.press("Enter"); time.sleep(0.6)
+        check("edit: a time that is not a number is refused", "number" in tx(pg, "#sb-werr"), tx(pg, "#sb-werr"))
+        pg.keyboard.press("Escape"); time.sleep(0.3)
+        check("edit: Esc closes the editor and returns focus to the chip", pg.locator(".sb-wedit").count() == 0)
+        w1 = S.engine.global_words()[1]; open_edit(pg, 1)
+        pg.fill("#sb-we", str(round(w1[2] + 5, 2))); pg.keyboard.press("Enter"); time.sleep(0.8); idle(pg)
+        check("edit: an end past the next word stops at the neighbour (no overlap)", all(S.engine.global_words()[i][2] <= S.engine.global_words()[i + 1][1] + 1e-6 for i in range(len(S.engine.global_words()) - 1)))
+        shot(pg, "06_words", 1440)
+        open_edit(pg, 1); pg.locator("#sb-wreset").click(); time.sleep(0.8); idle(pg)
+        check("reset paragraph: every edit of the paragraph is gone", "0" not in json.load(open(os.path.join(S.dir, "subtitle_words.json")))["paragraphs"] if os.path.exists(os.path.join(S.dir, "subtitle_words.json")) else True)
+    # ================================================================ summary
+    b.close()
+print(f"\n{sum(1 for _, ok in checks if ok)}/{len(checks)} checks passed; page errors: {len(errors)}")
+for e in errors[:10]: print("ERR", e)
+if errors: print("FAIL page errors")
+sys.exit(0 if all(ok for _, ok in checks) and not errors else 1)

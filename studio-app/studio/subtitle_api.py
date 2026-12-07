@@ -317,10 +317,10 @@ def true_frame(S, style, beat, t, aspect, width=1280):
     with open(assy, "w", encoding="utf-8") as f:
         f.write(ass.build_ass(shifted, m, W, H))
     if pic and pic["path"]:
-        src = ["-loop", "1", "-framerate", "1", "-i", pic["path"]]
+        src = ["-loop", "1", "-framerate", "25", "-i", pic["path"]]
         vf = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
     else:
-        src = ["-f", "lavfi", "-i", f"color=c=0x{DARK[1:]}:s={W}x{H}:r=1"]
+        src = ["-f", "lavfi", "-i", f"color=c=0x{DARK[1:]}:s={W}x{H}:r=25"]
         vf = ""
     vf += render.ass_filter(assy)
     tmp = out + ".part.png"
@@ -452,6 +452,49 @@ def derive_short(style):
     s.update(size=min(140, int(round(s["size"] * 1.35))), position="middle", max_lines=1, max_chars=24, margin_h=60, bold=True)
     s["outline_width"] = max(s["outline_width"], 4.0)
     return _model(s).model_dump()
+
+
+# ------------------------------------------------------------------ the combined audio (episode.wav) and its waveform
+def episode_audio(S, n=700):
+    """{have, path, v, duration, peaks, stale}. Peaks are cached by file size + mtime in <video>/subtitles_peaks.json."""
+    p = os.path.join(S.dir, "episode.wav")
+    if not os.path.isfile(p):
+        return {"have": False, "why": "The combined audio (episode.wav) is made when the Voice step finishes. Finish Voice to play along."}
+    stt = os.stat(p)
+    clips = [os.path.getmtime(store.safe_join(S.dir, q["audio_file"])) for q in S.engine.p["paragraphs"] if q.get("audio_file") and os.path.exists(store.safe_join(S.dir, q["audio_file"]))]
+    stale = bool(clips) and max(clips) > stt.st_mtime + 1
+    cf = os.path.join(S.dir, "subtitles_peaks.json")
+    try:
+        with open(cf, encoding="utf-8") as f:
+            c = json.load(f)
+        if c.get("size") == stt.st_size and c.get("m") == stt.st_mtime and c.get("n") == n:
+            return {"have": True, "path": p, "v": int(stt.st_mtime), "duration": c["dur"], "peaks": c["p"], "stale": stale}
+    except (OSError, ValueError, AttributeError):
+        pass
+    from . import audio
+    import numpy as np
+    x, sr = audio.read_wav(p)
+    dur = len(x) / sr if sr else 0.0
+    if not len(x):
+        return {"have": False, "why": "The combined audio is empty."}
+    k = max(1, len(x) // n)
+    a = np.abs(x[:k * n]).reshape(-1, k).max(axis=1) if len(x) >= n else np.abs(x)
+    top = float(a.max()) or 1.0
+    peaks = [round(float(v) / top, 3) for v in a]
+    try:
+        store.atomic_write_json(cf, {"size": stt.st_size, "m": stt.st_mtime, "n": n, "dur": round(dur, 3), "p": peaks})
+    except OSError:
+        pass
+    return {"have": True, "path": p, "v": int(stt.st_mtime), "duration": round(dur, 3), "peaks": peaks, "stale": stale}
+
+
+def field_docs():
+    from . import schematools as st
+    sch = st.load("subtitle_style")
+    out = []
+    for k, p in sch["properties"].items():
+        out.append({"key": k, "label": p.get("x-label") or k, "help": p.get("description") or "", "group": p.get("x-group") or "", "example": p.get("x-example") or "", "type": p.get("type") or "object"})
+    return out
 
 
 # ------------------------------------------------------------------ state
@@ -638,8 +681,9 @@ def act(S, root, a):
             m = _model(a.get("style") or {})
             others = ST.used_by(S, sid, S.dir)
             if others and not a.get("confirm"):
-                n = len(others) + (1 if (ST.read_choice(S.dir) or {}).get("id") == sid else 0)
-                return {"ok": False, "need_confirm": True, "used": n, "error": f"Used in {n} video{'s' if n != 1 else ''}. Update changes it in all of them (a video where you edited the style by hand keeps its edit). Update anyway?"}
+                mine = (ST.read_choice(S.dir) or {}).get("id") == sid
+                n = len(others) + (1 if mine else 0)
+                return {"ok": False, "need_confirm": True, "used": n, "error": f"Used in {n} video{'s' if n != 1 else ''}{', this one included' if mine else ''}. Update changes it in all of them (a video where you edited the style by hand keeps its edit). Update anyway?"}
             name = (a.get("name") or old["name"]).strip()
             try:
                 ST.save(S, m.model_dump(), name, "update", sid)
@@ -676,6 +720,10 @@ def act(S, root, a):
             return {"ok": True, "style": derive_short(_model(a.get("style") or {}).model_dump())}
         if op == "export":
             return _export(S, a)
+        if op == "audio":
+            return {"ok": True, **episode_audio(S)}
+        if op == "docs":
+            return {"ok": True, "fields": field_docs()}
         if op == "ai":
             return {"ok": True, "text": S.docs("subtitle_style") + "\n\nCURRENT STYLE OF THIS VIDEO (flat JSON, keep this shape)\n" + json.dumps(S.get("subtitle_style").model_dump(), indent=2)}
         if op == "dismiss_notice":
@@ -737,6 +785,22 @@ def _word_op(S, root, op, a):
         SW.write(S.dir, d)
         _later_files(S)
         return _ok(S, root, accepted=n)
+    if op == "word_accept_line":
+        by = {}
+        for pj, k in (a.get("words") or []):
+            if not isinstance(pj, int) or not isinstance(k, int):
+                raise Bad("Bad word list.")
+            by.setdefault(pj, []).append(k)
+        for pj, ks in by.items():
+            _para(S, {"pi": pj})
+            c2, r2 = current_local(S, pj)
+            for k in sorted(ks):
+                try:
+                    c2 = SW.accept_word(r2, c2, k)
+                except SW.Bad:
+                    pass
+            _commit(S, pj, c2, r2)
+        return _ok(S, root)
     pi = _para(S, a)
     cur, raw = current_local(S, pi)
     idx = a.get("idx")

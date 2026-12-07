@@ -153,10 +153,21 @@ def write_choice(S, sid, name, base, scope="video"):
     S._enq(CHOICE)
 
 
+def video_dirs(root):
+    """Every video folder on this machine (a folder with project.json). Not looks.video_dirs: that one only lists videos that already have a look.json."""
+    base = os.path.join(root, "channels")
+    for ch in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        cd = os.path.join(base, ch)
+        for v in sorted(os.listdir(cd)) if os.path.isdir(cd) else []:
+            d = os.path.join(cd, v)
+            if os.path.isfile(os.path.join(d, "project.json")):
+                yield d
+
+
 def used_counts(S):
     """{style id: number of videos on this machine that chose it}. Reads only the small choice file of each video."""
     out = {}
-    for d in L.video_dirs(S.root) if os.path.isdir(os.path.join(S.root, "channels")) else []:
+    for d in video_dirs(S.root):
         try:
             with open(os.path.join(d, CHOICE), encoding="utf-8") as f:
                 sid = json.load(f).get("id")
@@ -170,7 +181,7 @@ def used_counts(S):
 def used_by(S, sid, skip_dir=None):
     """[(video dir, choice dict)] of the other videos that chose style `sid`."""
     out = []
-    for d in L.video_dirs(S.root) if os.path.isdir(os.path.join(S.root, "channels")) else []:
+    for d in video_dirs(S.root):
         if skip_dir and os.path.abspath(d) == os.path.abspath(skip_dir):
             continue
         try:
