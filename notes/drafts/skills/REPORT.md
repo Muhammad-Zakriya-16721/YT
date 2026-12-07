@@ -43,3 +43,8 @@ VERIFIED `research/phase1_plan_v1.md:89`: 02-visual-plan, 03-pick (judge a candi
 - Q6 Running examples: reuse 01's Pont du Gard (engineering) and Archimedes (legend) excerpts in every skill? Recommend: yes.
 
 Not checked: other branches (v3-10-card, briefs-draft); the app's Ask AI text in the running UI; whether `spec.validate('visual_plan')` works from a CLI one-liner.
+
+## Update 2026-12-07 (after user answers)
+- USER: staged order (02 now, 04 after session 11 ruling, 03/05 after video 1); reuse 01's two excerpts as examples.
+- Draft written: `notes/drafts/skills/02-visual-plan.md`. Example A JSON validated with `spec.validate('visual_plan')` (11 records); example B is a table, not validated.
+- New facts found while drafting: (a) media beats cannot be written by an AI (app-made media_id), so 02 leaves them out of the JSON and lists them for 07 (`visual/plan.py:51`, `compile.py:51-53`). (b) Pasting a visual_plan replaces the whole section, undo depth 1 (`session.py:254-258`): a re-plan can drop the user's media records. (c) 01's examples now split into 14 and 12 beats, not 11 (`visual/beats.py` at a0fe532); 01 text is stale there. (d) Beat ids are not persistent (`visual/beats.py:13`), unlike master_plan_v3 step 1.
