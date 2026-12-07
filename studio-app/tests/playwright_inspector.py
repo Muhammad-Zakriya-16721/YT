@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     goto(pg, "script"); adv = pg.evaluate("(() => { const b = document.getElementById('adv'); return {d: b.disabled, tip: b.getAttribute('data-vs-tip'), why: document.getElementById('adv-why').textContent}; })()")
     check("Advanced is ENABLED on Script and opens the Script settings (session 4 added section `script`)", not adv["d"] and "Script settings" in adv["tip"], str(adv))      # UPDATED in session 4: it used to be disabled
     goto(pg, "package"); adv = pg.evaluate("(() => { const b = document.getElementById('adv'); return {d: b.disabled, tip: b.getAttribute('data-vs-tip'), why: document.getElementById('adv-why').textContent}; })()")
-    check("Advanced is disabled on Package with a reason (R18)", adv["d"] and "arrive" in adv["tip"] and adv["why"] == adv["tip"], str(adv))
+    check("Advanced is disabled on Package with a reason (R18)", adv["d"] and "Coming later" in adv["tip"] and adv["why"] == adv["tip"], str(adv))
     goto(pg, "voice"); check("Advanced is enabled on Voice", not pg.evaluate("document.getElementById('adv').disabled") and pg.evaluate("document.getElementById('adv').dataset.section") == "voice")
     pg.focus("#adv"); pg.keyboard.press("Alt+."); time.sleep(0.9); check("Alt . opens the Voice inspector", is_open(pg) and pg.evaluate("Studio.inspector.section") == "voice")
     check("dialog role + label + title", pg.evaluate("(() => { const e = document.getElementById('insp'); return e.getAttribute('role') === 'dialog' && e.getAttribute('aria-label') === 'Voice settings'; })()"))

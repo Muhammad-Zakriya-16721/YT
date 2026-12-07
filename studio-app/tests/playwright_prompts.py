@@ -220,7 +220,7 @@ if want("page"):
         time.sleep(1.2)
         check("footer: 'beats without a prompt' count drops to 0 after copying (and the Scenes stale bookkeeping is the same)", "every beat that needs media" in pg.locator("#ft-2").inner_text() and not pg.locator("#ft-2").inner_text().startswith("Missing"), pg.locator("#ft-2").inner_text())
         pg.locator("#pb-tooltabs [data-value=video]").click(); time.sleep(0.8)
-        check("tool tab Video AI: footer counts beats without a VIDEO prompt (8), button copies the video text", "8 beats without a prompt" in pg.locator("#ft-2").inner_text())
+        check("tool tab Video AI: footer counts beats without a VIDEO prompt (8), button copies the video text", "8 beats still without a prompt" in pg.locator("#ft-2").inner_text())
         pg.locator("#pb-all").click(); waitf(pg, "document.querySelector('#pb-all').classList.contains('is-done')", 8000); c = clip(pg)
         check("Copy all (video): starts with 'Make one video clip' and holds the VIDEO hidden lines", c.startswith("Make one video clip") and HIDV in c)
         pg.locator("#pb-tooltabs [data-value=image]").click(); time.sleep(0.5)
@@ -345,7 +345,7 @@ if want("gates"):
         check("R7: reduced motion: no running animation over 100 ms on the builder", anim == 0, anim)
         # no look
         L.txn(S, lambda d: d.pop("chosen", None)); pg.evaluate("Studio.refresh(true)"); waitf(pg, "Studio.promptsPage._state() && Studio.promptsPage._state().look === null", 15000); time.sleep(1.0)
-        check("no look: the card says so with a Look-step button, copy buttons are disabled WITH the reason, footer notes it", "No look chosen yet" in pg.locator("#pb-look").inner_text() and pg.locator("#pb-all").is_disabled() and "Choose a look" in (pg.locator("#pb-all").get_attribute("data-vs-tip") or "") and pg.locator("#pb-brief").is_disabled() and "No look" in pg.locator("#ft-1").inner_text(), pg.locator("#ft-1").inner_text())
+        check("no look: the card says so with a Look-step button, copy buttons are disabled WITH the reason, footer notes it", "No look chosen yet" in pg.locator("#pb-look").inner_text() and pg.locator("#pb-all").is_disabled() and "Choose a look" in (pg.locator("#pb-all").get_attribute("data-vs-tip") or "") and pg.locator("#pb-brief").is_disabled() and "no look" in pg.locator("#ft-1").inner_text().lower(), pg.locator("#ft-1").inner_text())
         check("no look: preview says choose a look (link), no error, still 1 primary", "Choose one in the Look step" in pg.locator("#pb-pv").inner_text() and pg.evaluate("document.querySelectorAll('#pb-main .vs-btn--primary').length") == 1)
         shot(pg, "42_no_look", 1440)
         look_api.act(S, root, {"op": "choose", "id": "marble-daylight"}); pg.evaluate("Studio.refresh(true)"); waitf(pg, "Studio.promptsPage._state().look", 15000); time.sleep(0.8)
