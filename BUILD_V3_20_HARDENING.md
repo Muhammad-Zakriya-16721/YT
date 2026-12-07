@@ -1,0 +1,25 @@
+# BUILD_V3_20_HARDENING: fix session (not in the 19). Branch `v3-20-hardening` off CURRENT origin/main. Self-contained.
+
+## 0. HARD RULE 0b (USER, verbatim in spirit)
+Never guess, assume, or silently pick. Verify in code/docs or ask the USER with `AskUserQuestion` (max 4/call, recommendation first). Label every claim VERIFIED / UNVERIFIED. Direct short reports. Mutation-check every new test (break the fix, test must fail). Tests: plain scripts, run each new browser suite 3x, no fixed sleeps, chromium `launch(executable_path="/opt/pw-browsers/chromium", args=["--no-sandbox"])`, venv `/tmp/gv/bin/python` if present else create one. Foreground commands <= 590 s. Token stop ~300k: state the cut at START; do in the order below.
+Read first: `CLAUDE.md`, `notes/ORCHESTRATION_V3.md` (end), `design/ia_v3/RULES.md`, `notes/FEATURE_CHECKLIST_V3.md`, and the reports on origin/main: `notes/drafts/bugs/REPORT.md` (+ `repro/`), `notes/drafts/colab/REPORT.md`, `notes/drafts/ux/REPORT.md`, `notes/drafts/audit/REPORT.md`, `notes/drafts/repos/REPORT.md`. Re-verify each finding on current main before fixing (MAIN reproduced B1, B2, B3 on 20da1fd; others are the report's own labels).
+Parallel: session v3-11 (Diagram editor) runs at the same time. Keep diffs small and separate hunks in shared files; do not reformat.
+
+## 1. Scope, in priority order
+A. DATA LOSS (each with a regression test that fails without the fix):
+ - B1 `name_taken()` helper used by both create paths (local folder any state, trash item, Drive folder): refuse with "already exists (on Drive only / in Recently deleted)". B10 leftover branch moves every staged file.
+ - B2 video-id guard: every page write sends the video path it loaded; server refuses "This tab shows another video. Reload." on mismatch (one check per api module).
+ - B3/B4/B19 one shared `read_json(path, default, damaged="aside")` (move bad file to `.damaged`, refuse the write with a clear message); use in media, scenes_api, script_api, inspector_api, session media prefs, shell_api, steps, library. Fuzz test: truncate each JSON file of a video, every op refuses instead of overwriting.
+ - B6 unique temp names on Drive for archive and sync; B7 lock `failed`; B16 schema type check; B17 skip bad preset; B12 `launch()` refuses share=True without non-empty login.
+B. COLAB (edit `studio-app/make_app.py`, regenerate `colab_app.ipynb`; do NOT touch `make_full.py` output except to keep tests green):
+ - C3 final launch step blocks (`demo.block_thread()` in try/finally: `hub.flush(300)`, `drive.flush_and_unmount()`); stopping it = safe close. C4 closing cell flushes and prints the result; UI wording "copied to Drive (upload finishes at close)". C5 ask the USER before pinning (constraints.txt from a real `pip freeze` cannot be made here: write the mechanism, mark UNVERIFIED). C7 log file + debug in the blocking cell. C8 Drive listing error per channel -> banner, app still starts. C10 `nvidia-smi` and R2 Python < 3.13 check as the FIRST step with a plain sentence. R7 "last tested" stamp line.
+ - Backup cell (USER ruling 2026-12-07, Colab test): share link + login stays primary. Backup = in-page box only, its OWN no-login instance (`share=False`, own port, close the share instance first), never a new-tab proxy link (it 404s: remove it). Owner-only access of the in-page proxy URL is UNVERIFIED: say so in the cell text.
+ - USER: paid plan / positive compute-unit balance: yes. Put one line about that in the first cell.
+ - Rewrite `tests/test_fix_7_notebooks.py` for the current design (B8) so run_all is green.
+C. UX (screenshots 1100 and 1440 before/after for each): UX-01 toasts (move off content, cap 2, no toast for text already shown inline), UX-02 Script "Starting look" = USER-approved: pick a saved look at create, default = last used look, sets project.look (check how Look pre-gate rule treats it), UX-03 one string table, no build-process wording ("session", "One primary action:"), unbuilt features say "Coming later", UX-04 `look` in SECTION_OF_STEP, UX-05 disabled Next clearly inert, UX-06 disk bar = (total-free)/total, UX-07 Prompt builder footer honest, UX-08..UX-10, UX-16 focus ring (R12). Skip UX-11..22 unless budget remains; list what you skipped.
+D. Decisions already made by the USER: Export prompts keeps the hidden preamble but the Export button/file header must say so (label it). Free Colab not a concern.
+E. Not in scope (write to `notes/suggestions/hardening.md` if you see more): B5 archive as background job (ask USER if budget remains), B9 sleep removal (only in suites you touch), B20/B21 refactors, all ideas lists.
+
+## 2. Gates
+`python3 tests/run_all.py` green (all, including the rewritten notebook test); new tests mutation-checked; every changed page re-shot; checklist A-D rows; report `notes/reports/v3-20-hardening.md` (what fixed, VERIFIED/UNVERIFIED, skipped, risks, Colab check list for the USER). Honest saving (R20). Append own notes only; do not edit `research/`.
+Commits end with: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` and `Claude-Session: <your session url>`. No PRs. Never read/print/commit the Wikimedia contact email.
