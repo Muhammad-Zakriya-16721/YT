@@ -171,7 +171,7 @@ function mainHtml(b) {
   <input type="file" id="scn-file" accept="image/*,video/*,.gif,.webp,.mp4,.mov,.webm" hidden aria-label="Choose a file for this beat" tabindex="-1"><input type="file" id="scn-files" multiple accept="image/*,video/*,.gif,.webp,.mp4,.mov,.webm" hidden aria-label="Choose several files to spread over the beats" tabindex="-1">
   <div class="scn-acts"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-choose" type="button" data-need-server>${U().xi('upload', 14)}<span>Choose file</span></button>
     <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-lib" type="button" data-need-server ${S.library ? '' : 'disabled data-vs-tip="The Library is empty. Add files on the Library page."'}>${U().xi('lib', 14)}<span>From Library${S.library ? ' (' + S.library + ')' : ''}</span></button>
-    ${dis('scn-again', 'Search again', SEARCH_HOLD, 'search')}${dis('scn-builder', 'Prompt builder', NEXT_SESSION, 'spark')}
+    ${dis('scn-again', 'Search again', SEARCH_HOLD, 'search')}<button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-builder" type="button" data-a="builder" data-vs-offline-ok>${U().xi('spark', 14)}<span>Prompt builder</span><kbd>B</kbd></button>
     <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-card" type="button" data-a="card" data-need-server>${U().xi('cards', 14)}<span>${b.kind === 'card' ? 'Edit the card' : 'Make a card'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-diag" type="button" data-a="diagram" data-need-server>${U().xi('diagram', 14)}<span>${b.kind === 'diagram' ? 'Edit the diagram' : 'Make a diagram'}</span></button>${dis('scn-gif', 'Make a GIF', LATER, 'film')}
     ${b.media ? `<button class="vs-btn vs-btn--ghost vs-btn--sm scn-rm" id="scn-rm" type="button" data-need-server>${U().xi('trash', 14)}<span>Remove media</span></button>` : ''}</div>
   ${adjustHtml(b)}
@@ -381,6 +381,7 @@ async function clipCopy(pending) {
   const ta = document.createElement('textarea'); ta.value = r.text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove();
   return ok ? r : {ok: false, error: 'The browser did not allow copying. Click inside the page once and try again.'};
 }
+Studio.clipCopy = clipCopy;          // shared with the Prompt builder page (one clipboard routine)
 function mergeStale(sb, sig) {
   sb = sb || []; S.look.stale_beats = sb; S.look.stale = sb.length; if (sig) S.sig = sig; S.beats.forEach(b => { b.stale_copy = sb.includes(b.beat); });
   drawList(); const bc = $('#scn-bmany') && $('#scn-bmany').parentNode; if (bc) { const miss = S.counts.need; const old = $('#scn-bcopy'), oldA = $('#scn-bagain'); if (old) old.remove(); if (oldA) oldA.remove(); const t = document.createElement('div'); t.innerHTML = bulkCopy(miss); const first = $('#scn-bmany'); [...t.children].forEach(x => bc.insertBefore(x, first)); VS.init(bc); applyOnline(); }
@@ -540,6 +541,7 @@ function wire(layer) {
     else if (k === 'banner-done') save({op: 'banner_done'}).then(r => { if (alive() && r.ok !== false) { S.banner = false; const x = $('#scn-banner'); if (x) x.remove(); } });
     else if (k === 'retry' && up && up.file) { const f2 = up.file, bt = up.beat; up = null; giveFiles([f2], bt); }
     else if (k === 'dismiss-up') { up = null; drawMain(); }
+    else if (k === 'builder') Studio.go('video', 'scenes', {sub: 'prompts'});
     else if (k === 'copy') copyBeat();
     else if (k === 'copy-missing') copyMany('missing');
     else if (k === 'copy-stale') copyMany('stale');
@@ -558,7 +560,7 @@ function wire(layer) {
   const whyEl = document.createElement('span'); whyEl.className = 'vs-sr'; root.appendChild(whyEl);
   VS.init(root); refresh(true);
 }
-const HELP_KEYS = [['J / K', 'Next / previous beat (Scenes)'], ['Shift J', 'Next beat that needs media (Scenes)'], ['C', 'Copy the prompt of this beat (Scenes)'], ['U', 'Choose a file for this beat (Scenes)'], ['S', 'Search: comes later, shows why (Scenes)'], ['T', 'On-screen tag of this beat (Scenes)'], ['Ctrl V', 'Paste an image from the clipboard onto this beat (Scenes)'], ['1 to 4', 'Filter beats: All, Need media, Blocked, Cards (Scenes)']];
+const HELP_KEYS = [['J / K', 'Next / previous beat (Scenes)'], ['Shift J', 'Next beat that needs media (Scenes)'], ['C', 'Copy the prompt of this beat (Scenes)'], ['B', 'Open the Prompt builder (Scenes)'], ['U', 'Choose a file for this beat (Scenes)'], ['S', 'Search: comes later, shows why (Scenes)'], ['T', 'On-screen tag of this beat (Scenes)'], ['Ctrl V', 'Paste an image from the clipboard onto this beat (Scenes)'], ['1 to 4', 'Filter beats: All, Need media, Blocked, Cards (Scenes)']];
 function mountHelpKeys() { const dl = document.querySelector('#help-dlg .sh-rows'); if (!dl || dl.querySelector('[data-scn-key]')) return; HELP_KEYS.forEach(([k, d]) => { const r = document.createElement('div'); r.dataset.scnKey = '1'; r.innerHTML = `<dt>${esc(k)}</dt><dd>${esc(d)}</dd>`; dl.appendChild(r); }); }
 function unmountHelpKeys() { document.querySelectorAll('[data-scn-key]').forEach(e => e.remove()); }
 function typing(t) { return !!(t && t.closest && (t.closest('input,textarea,select,[contenteditable=true]') || t.isContentEditable)); }
@@ -570,6 +572,7 @@ function keys(e) {
   else if (k === 'j') { e.preventDefault(); e.stopPropagation(); step(1); }
   else if (k === 'k' || k === 'K') { e.preventDefault(); e.stopPropagation(); step(-1); }
   else if (k === 't' || k === 'T') { e.preventDefault(); e.stopPropagation(); const x = $('#scn-tag .vs-select__btn'); if (x && !x.disabled) { x.focus(); x.click(); } else toast('info', 'Add media first', 'The on-screen tag belongs to the picture.'); }
+  else if (k === 'b' || k === 'B') { e.preventDefault(); e.stopPropagation(); Studio.go('video', 'scenes', {sub: 'prompts'}); }
   else if (k === 'c' || k === 'C') { e.preventDefault(); e.stopPropagation(); copyBeat(); }
   else if (k === 'u' || k === 'U') { e.preventDefault(); e.stopPropagation(); if (!online()) toast('warn', 'Not connected', NEEDS); else { const f = $('#scn-file'); if (f) f.click(); } }
   else if (k === 's' || k === 'S') { e.preventDefault(); e.stopPropagation(); toast('info', SEARCH_HOLD, 'Add your own file, a Library file or a card for now.', {key: 'scn-search'}); }

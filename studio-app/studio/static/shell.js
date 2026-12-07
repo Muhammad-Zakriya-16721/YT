@@ -253,8 +253,8 @@ function go(page, step, o) {
     else if (step !== 'home' && P && P.open && !o.force && !unlocked(step)) preview = true;               // a locked step opens its read-only Preview (session 3), never an edit page
     if (P && !P.open && step !== 'script' && !o.force) step = 'script';
   }
-  const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true;
-  if (firstDone) { try { sessionStorage.setItem('vs-route', JSON.stringify({page, step: view.step, vid: (P && P.current) || null})); } catch (e) { /* private window */ } }          // F5 returns to this page
+  const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true; if (o.sub && page === 'video' && step === 'scenes' && !preview) view.sub = o.sub;           // v3-09: Scenes sub page (Prompt builder)
+  if (firstDone) { try { sessionStorage.setItem('vs-route', JSON.stringify({page, step: view.step, sub: view.sub || null, vid: (P && P.current) || null})); } catch (e) { /* private window */ } }          // F5 returns to this page
   document.body.dataset.page = page; document.body.dataset.step = view.step || ''; document.body.dataset.spMode = step === 'voice' ? 'voice' : 'script';
   document.body.classList.toggle('studio-home', page === 'home');
   const layer = layerFor();
@@ -274,6 +274,7 @@ function layerFor() {
     return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>This step is built in a later session. It never blocks the next one.</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
   }
   if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) return Studio.scriptStep.html();                     // session 4: the Script step is its own page file (script_step.js)
+  if (view.sub === 'prompts' && Studio.promptsPage) return Studio.promptsPage.html();                                                              // session 9: Scenes - Prompt builder (prompts_page.js)
   if (view.page === 'video' && view.step === 'scenes' && !view.preview && Studio.scenesStep) return Studio.scenesStep.html();                       // session 8.1: the Scenes step is its own page file (scenes_page.js)
   if (view.page === 'video' && view.step === 'look' && !view.preview && Studio.lookStep) return Studio.lookStep.html();                              // session 7: the Look step is its own page file (look_page.js)
   if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) return Studio.voiceStep.html();                       // session 5: the Voice step is its own page file (voice_page.js)
@@ -284,7 +285,7 @@ function layerFor() {
   return '';
 }
 const LAB_PAGE = k => (PAGES.find(p => p[0] === k) || [0, k])[1];
-function wireLayer() { if (view.page === 'video' && view.step === 'scenes' && !view.preview && Studio.scenesStep) { Studio.scenesStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'look' && !view.preview && Studio.lookStep) { Studio.lookStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) { Studio.voiceStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) { Studio.scriptStep.wire($d('vs-layer')); return; } if (Studio.pages && Studio.pages[view.page]) { Studio.pages[view.page].wire($d('vs-layer')); return; } if (Studio.pageWire && $d('vs-layer').querySelector('#hp-root')) Studio.pageWire($d('vs-layer'), view); $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dmo = l.querySelector('#fr-demo'); if (dmo) dmo.onclick = () => { if (Studio.createDemo) Studio.createDemo(dmo); }; const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
+function wireLayer() { if (view.sub === 'prompts' && Studio.promptsPage) { Studio.promptsPage.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'scenes' && !view.preview && Studio.scenesStep) { Studio.scenesStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'look' && !view.preview && Studio.lookStep) { Studio.lookStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'voice' && !view.preview && Studio.voiceStep) { Studio.voiceStep.wire($d('vs-layer')); return; } if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) { Studio.scriptStep.wire($d('vs-layer')); return; } if (Studio.pages && Studio.pages[view.page]) { Studio.pages[view.page].wire($d('vs-layer')); return; } if (Studio.pageWire && $d('vs-layer').querySelector('#hp-root')) Studio.pageWire($d('vs-layer'), view); $d('vs-layer').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => goVideo(b.dataset.goStep)); const l = $d('vs-layer'); const nv = l.querySelector('#fr-new'); if (nv) nv.onclick = () => newVideo(); const dmo = l.querySelector('#fr-demo'); if (dmo) dmo.onclick = () => { if (Studio.createDemo) Studio.createDemo(dmo); }; const dm = l.querySelector('#fr-x'); if (dm) dm.onclick = () => { store.set('vs-firstrun-off', '1'); go('home'); }; }
 // ---- first run (spec palette_firstrun): shown on Home while there are no videos
 const showFirstRun = () => Q !== null && Q.length === 0 && store.get('vs-firstrun-off') !== '1';
 let ready = {voices: null};
@@ -377,7 +378,7 @@ $d('hint-x').onclick = () => { store.set(hintKey(), '1'); drawHint(); fitTop(); 
 // ---- footer: Done / Missing / Next from the SAME derived state as row 2
 function drawFoot() {
   const on = view.page === 'video' && view.step !== 'home' && P && P.steps; foot.hidden = !on; fitTop(); if (!on) return;
-  const s = stepOf(view.step); if (!s) return; const f = s.footer, nx = f.next || s.next;
+  const s = stepOf(view.step); if (!s) return; const f = s.footer; let nx = f.next || s.next;
   const gl = {ok: sg('done'), warn: sg('attn'), info: VS.icon('info', 16)}[f.tone]; $d('ft-g').innerHTML = gl;
   $d('ft-1').innerHTML = `<b class="tone-${f.tone}">${esc(f.lead)}</b> ${esc(f.text)}`;
   const miss = f.missing.map(m => `<button type="button" data-go-step="${m.step}">${esc(m.text)}</button>`).join('; ');
@@ -386,8 +387,10 @@ function drawFoot() {
   // clean sentences per state: "Missing a; b." / "Note ..." , then "Optional ... ." , then "Next ... ." (no stray punctuation, nothing doubled)
   $d('ft-2').innerHTML = [miss ? `<b>Missing</b> ${miss}.` : f.note ? `<b>Note</b> ${esc(f.note)}` : '', opt ? `<b>Optional</b> ${opt}.` : '', !miss && !f.note && nx2 ? `<b>Next</b> ${nx2}${/[.!?]$/.test(nx2) ? '' : '.'}` : ''].filter(Boolean).join(' ');
   $d('ft-2').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => go('video', b.dataset.goStep));
+  const sf = view.sub && Studio.subFoot ? Studio.subFoot(view) : null;           // v3-09: a sub page (Prompt builder) writes its own footer lines and a Back button
+  if (sf) { $d('ft-g').innerHTML = {ok: sg('done'), warn: sg('attn'), info: VS.icon('info', 16)}[sf.tone] || sg('done'); $d('ft-1').innerHTML = `<b class="tone-${sf.tone || 'ok'}">${esc(sf.lead)}</b> ${esc(sf.text)}`; $d('ft-2').innerHTML = sf.line2 || ''; nx = {key: sf.target, label: sf.label, enabled: true}; }
   const blank = !P.open && view.step === 'script', next = $d('ft-next'), back = $d('ft-back'), off = conn.state !== 'connected';
-  let label = nx.key ? `Next: ${nx.label}` : 'Last step', en = nx.enabled, why = nx.enabled ? '' : (nx.reason || '');
+  let label = sf ? sf.label : nx.key ? `Next: ${nx.label}` : 'Last step', en = nx.enabled, why = nx.enabled ? '' : (nx.reason || '');
   if (blank) { label = 'Start process'; en = !off; why = off ? 'The server is not reachable' : ''; }
   else if (en && off && view.step === 'script') { /* navigation is local: still allowed */ }
   $d('ft-next-l').textContent = label; next.disabled = !en; next.dataset.target = blank ? '__create' : (nx.key || '');
@@ -453,7 +456,7 @@ async function newVideo(kind) {
     if (kind === 'short') toast('info', 'New short: the format is set to 9:16 when the video is created.');
   } catch (e) { toast('bad', 'The server did not answer. Nothing was started.'); }
 }
-Studio.newVideo = newVideo; Studio.refresh = refresh; Studio.reloadPages = reloadPages; Studio.go = (p, st, o) => go(p, st, o); Studio.view = () => Object.assign({}, view); Studio.state = () => P;
+Studio.newVideo = newVideo; Studio.refreshFoot = () => { try { drawFoot(); } catch (e) { /* frame not ready */ } }; Studio.refresh = refresh; Studio.reloadPages = reloadPages; Studio.go = (p, st, o) => go(p, st, o); Studio.view = () => Object.assign({}, view); Studio.state = () => P;
 $d('mi-video').onclick = () => newVideo(); $d('mi-short').onclick = () => newVideo('short'); $d('mi-import').onclick = () => { closePops(); window.studioPaste(); };
 // ---- poll: ONE cheap answer drives rows, footer, switcher and every job (render, search, voice). No gr.Timer anywhere.
 function toast2(title, nx) { Studio.toast({kind: 'ok', title, text: `Next: ${nx.label}`, action: {label: `Continue to ${nx.label}`, fn: () => go('video', nx.key)}}); }
@@ -493,7 +496,7 @@ function start() {
   let r = null; try { r = JSON.parse(sessionStorage.getItem('vs-route') || 'null'); } catch (e) { r = null; }          // F5 / reconnect: back to the page and step you were on (same video only)
   const sameVid = !!r && (r.vid || null) === (P.current || null);
   if (r && r.page !== 'video' && PAGES.some(p => p[0] === r.page)) go(r.page);
-  else if (r && r.page === 'video' && sameVid && (r.step === 'home' ? P.open : STEPKEYS.includes(r.step) && (P.open || r.step === 'script'))) go('video', r.step, {noFocus: true});
+  else if (r && r.page === 'video' && sameVid && (r.step === 'home' ? P.open : STEPKEYS.includes(r.step) && (P.open || r.step === 'script'))) go('video', r.step, {noFocus: true, sub: r.sub});
   else if (P.open) go('video', P.steps.current, {force: true}); else go('home');
   act({op: 'voices'}).then(r => { ready.voices = r.n; }).catch(() => { }); loadProjects();
 }

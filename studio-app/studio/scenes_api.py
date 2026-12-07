@@ -520,16 +520,34 @@ def op_copy_many(S, a):
     return {"ok": True, "text": head + "\n\n" + "\n\n".join(parts), "n": len(pick), "beats": [c["beat"] for c in pick], "overrides": n_ov, "stale_beats": sorted(_stale(S, tool)), "sig": _sig(S)}
 
 
-def op_override(S, a):
-    beat, tool = int(a.get("beat") or 0), _tool(a)
-    cs, c = _row(S, beat)
-    t = check_override(a.get("text"))
+def set_overrides(S, items):
+    """Store own prompts: items = [(beat, tool, text-or-None)]; None removes. ONE atomic write (also used by the Prompt builder paste-in). Returns [{beat, tool, prev}] (the old values) so the caller can offer Undo."""
+    cs, err = MC.cards(S)
+    if err:
+        raise Bad(err.text)
+    by = {c["beat"]: c for c in cs}
+    prev = []
     with store.UI_LK:
         d = _prefs(S)
-        o = d.get("overrides") if isinstance(d.get("overrides"), dict) else {}
-        o[f"{beat}:{tool}"] = {"text": t, "sha": _tsha(c)}
+        o = dict(d.get("overrides")) if isinstance(d.get("overrides"), dict) else {}
+        for beat, tool, text in items:
+            if beat not in by:
+                raise Bad(f"the script has no beat {beat}")
+            k = f"{beat}:{tool}"
+            prev.append({"beat": beat, "tool": tool, "prev": o.get(k)})
+            if text is None:
+                o.pop(k, None)
+            else:
+                o[k] = {"text": text, "sha": _tsha(by[beat])}
         store.atomic_write_json(os.path.join(S.dir, PREFS), dict(d, overrides=o))
     S._enq(PREFS)
+    return prev
+
+
+def op_override(S, a):
+    beat, tool = int(a.get("beat") or 0), _tool(a)
+    _row(S, beat)
+    set_overrides(S, [(beat, tool, check_override(a.get("text")))])
     return _changed(S, beat, U.Msg("ok", f"Beat {beat}: your own prompt is used."))
 
 
