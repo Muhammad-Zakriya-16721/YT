@@ -45,8 +45,8 @@ function paintFilters() {
 function row(it) {
   const sub = [it.source, it.licence === 'Other' ? null : it.licence, it.kind_label === 'Pictures' ? null : it.kind_label].filter(Boolean).join(' · ');
   return `<li class="lbr" tabindex="${L.sel === it.id ? 0 : -1}" data-id="${it.id}" aria-current="${L.sel === it.id}"><img class="th" alt="" loading="lazy" src="${fileURL(L.shared + it.poster)}" onerror="this.style.visibility='hidden'">
-    <div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(sub)}</div></div>${licChip(it)}<span class="chp use" data-vs-tip="${esc(it.used_text || 'Not used in any video')}">Used in ${it.used_n}</span>
-    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-use="${it.id}" ${canUse() ? '' : `disabled data-vs-tip="${esc(whyNoUse())}"`}>Use in…</button></li>`;
+    <div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(sub)}</div></div>${licChip(it)}<span class="use-t" data-vs-tip="${esc(it.used_text || 'Not used in any video')}">Used in ${it.used_n}</span>
+    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-use="${it.id}" ${canUse() ? '' : `disabled data-vs-tip="${esc(whyNoUse())}"`}>Add to a beat…</button></li>`;
 }
 const canUse = () => !!(Studio.state() && Studio.state().open), whyNoUse = () => 'Open a video first: the file is copied into that video';
 function paintList() {

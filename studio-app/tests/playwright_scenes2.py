@@ -219,7 +219,7 @@ with sync_playwright() as pw:
     # ================================================================ makers
     if want("make"):
         reset_media(); goto(pg); sync(pg); pg.locator("#scn-r1").click(); time.sleep(0.3)
-        check("makers: GIF stays disabled with its reason, the Prompt builder button is enabled (session 9); bulk 'Make cards & diagrams' disabled with a reason", "later session" in pg.locator("#scn-gif").get_attribute("data-vs-tip") and pg.locator("#scn-builder").is_enabled() and pg.locator("#scn-bmake").is_disabled() and "own text" in pg.locator("#scn-bmake").get_attribute("data-vs-tip"))
+        check("makers: GIF stays disabled with its reason, the Prompt builder button is enabled (session 9); bulk 'Make cards & diagrams' disabled with a reason", "Coming later" in pg.locator("#scn-gif").get_attribute("data-vs-tip") and pg.locator("#scn-builder").is_enabled() and pg.locator("#scn-bmake").is_disabled() and "own text" in pg.locator("#scn-bmake").get_attribute("data-vs-tip"))
         pg.locator("#scn-card").click(); pg.wait_for_selector(".scn-drw.scn-drw, .scn-drw", timeout=5000); time.sleep(0.5); shot(pg, "26_card_drawer", 1440)
         check("card drawer: opens as a dialog, focus is in the Title box, Esc/close/Cancel are available", pg.evaluate("document.activeElement.id") == "scn-ct" and pg.locator(".scn-drw[role=dialog][aria-modal=true]").count() == 1)
         pg.locator(".scn-drw [data-k=save]").click(); time.sleep(0.8); check("card drawer: an empty title is refused with the reason inside the drawer; nothing changed", "title" in txt(pg, ".scn-drw .scn-err").lower() and beats()[0]["kind"] != "card")

@@ -32,6 +32,7 @@
 .lbs .chp.ok{color:var(--vs-ok);border-color:rgba(147,181,122,.4)}
 .lbs .chp.warn{color:var(--vs-warn);border-color:rgba(214,162,74,.5);background:repeating-linear-gradient(135deg,rgba(214,162,74,.12) 0 4px,transparent 4px 8px)}
 .lbs .chp.use{color:var(--vs-text)}
+.lbs .use-t{font-size:12px;color:var(--vs-mute);white-space:nowrap}          /* UX-13: plain text, not a chip that looks like the button next to it */
 .lbm .ft2{display:flex;align-items:center;justify-content:space-between;padding:12px 0 16px;font:12px var(--vs-mono);color:var(--vs-faint)}
 .lbd .ph{margin-top:10px;aspect-ratio:16/9;border:1px solid var(--vs-line2);border-radius:8px;overflow:hidden;background:var(--vs-sunk);display:grid;place-items:center;max-width:none;padding:0}
 .lbd .ph img{width:100%;height:100%;object-fit:contain;display:block}

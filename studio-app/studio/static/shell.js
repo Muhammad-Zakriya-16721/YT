@@ -468,7 +468,7 @@ $d('mi-video').onclick = () => newVideo(); $d('mi-short').onclick = () => newVid
 function toast2(title, nx) { Studio.toast({kind: 'ok', title, text: `Next: ${nx.label}`, action: {label: `Continue to ${nx.label}`, fn: () => go('video', nx.key)}}); }
 function applyState(st) {
   const prev = P; P = st; S = Object.assign(S || {}, st);
-  if (prev && prev.current === P.current && P.open && view.page === 'video') { const a = prev.steps.steps.find(x => x.key === view.step), c = stepOf(view.step); if (a && c && !a.done && c.done && c.next && c.next.enabled) toast2(`${LAB[view.step]} is done`, c.next); }
+  if (prev && prev.current === P.current && P.open && view.page === 'video') { const a = prev.steps.steps.find(x => x.key === view.step), c = stepOf(view.step); if (a && c && !a.done && c.done && c.next && c.next.enabled) { const nb = $d('ft-next'); if (nb && nb.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) nb.animate([{transform: 'scale(1)'}, {transform: 'scale(1.06)'}, {transform: 'scale(1)'}], {duration: 360, easing: 'ease-out'}); } }          // UX-12: the footer already says Next; one pulse instead of a toast with a third 'continue' button
   if (prev && !prev.open && P.open && blankStart && !switching && view.page === 'video' && view.step === 'script') { blankStart = false; if (pendingShort) { pendingShort = false; act({op: 'format', aspect: '9:16'}).catch(() => { }); } go('video', 'voice'); }
   if (P.open) { blankStart = false; }
   if (prev && prev.current !== P.current) { if (P.current !== lastVid) { lastVid = P.current; Studio.title(P.title); } visTick(); loadProjects(); }
