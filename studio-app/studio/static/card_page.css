@@ -84,3 +84,5 @@ body.cd-on{overflow:hidden}
 body.cd-on .vs-toasts{left:auto!important;right:380px;z-index:9100}
 @media (max-width:1180px){body.cd-on .vs-toasts{right:340px}}
 .cd .vs-ibtn{flex:none;min-width:28px}.cd-step .cd-in{min-width:0;flex:1}
+.cd-tab{white-space:nowrap}@media (max-width:1180px){.cd-tab{padding:8px 7px;font-size:12.5px}.cd-tabs{padding:10px 10px 0}}
+.cd-chip{max-width:46ch;overflow:hidden;text-overflow:ellipsis}.cd-chip span{overflow:hidden;text-overflow:ellipsis}

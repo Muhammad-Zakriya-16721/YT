@@ -405,7 +405,7 @@ async function switchBeat(n) { if (!online()) return; await flushDraft(); const 
 async function done(mode) {
   if (!online()) return; const b = $('#cd-done'); b.setAttribute('aria-busy', 'true'); clearTimeout(draftT); const r = await call({op: 'done', beat: E.beat, doc: E.doc, mode}); b.removeAttribute('aria-busy'); if (!E) return;
   if (r.need_choice) { const c = await openDlg({title: `Beat ${E.beat} already has media`, body: 'The card would replace it. The old file is kept until the Undo message goes away.', buttons: [['replace', 'Replace with the card', 'primary'], ['cancel', 'Cancel', 'ghost']], first: 'cancel'}); if (c === 'replace') return done('replace'); return; }
-  if (r.ok === false) { const el = $('#cd-doneerr'); chip('error', (r.error || '').replace(/^Not saved:\s*/i, '').split('. ')[0].slice(0, 90)); toast('error', 'Card not used', r.error); return; }
+  if (r.ok === false) { toast('error', 'Card not used', r.error); return; }
   chip('used'); const cb = E.onDone, beat = E.beat; E.baseline = E.json(); close(true); if (cb) cb(r, beat); document.dispatchEvent(new CustomEvent('studio:card-done', {detail: {beat, reply: r}}));
 }
 async function back() {
