@@ -614,18 +614,31 @@ def _stub_manifest(rdir):
     return legacy_manifest(rdir)
 
 
-def sync_stubs(root, drive_root, skip_ids=()):
+def sync_stubs(root, drive_root, skip_ids=(), errors=None):
     """After a runtime reset /content is empty. Create an archived stub (manifest.json only) for every Drive video this runtime does not have, so Home lists it without restoring it.
     Videos made before manifests existed (project.json only) get a stub too. Videos deleted by the user (Drive manifest `deleted_at`) are NOT stubbed (they are listed in Recently deleted).
-    Videos present locally are left alone. Returns the ids created."""
+    Videos present locally are left alone. Returns the ids created. A Drive listing that fails (Colab: OSError 5 on a big folder) is appended to `errors` as "channel: reason" and that
+    channel is skipped; the app still starts (C8)."""
     ok, _ = drive_ok(root, drive_root)
     if not ok:
         return []
     made = []
     base = os.path.join(drive_root, "channels")
-    for ch in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+    try:
+        chans = sorted(os.listdir(base)) if os.path.isdir(base) else []
+    except OSError as e:
+        if errors is not None:
+            errors.append(f"channels: {e.strerror or e}")
+        return made
+    for ch in chans:
         cdir = os.path.join(base, ch)
-        for v in sorted(os.listdir(cdir)) if os.path.isdir(cdir) else []:
+        try:
+            vids = sorted(os.listdir(cdir)) if os.path.isdir(cdir) else []
+        except OSError as e:
+            if errors is not None:
+                errors.append(f"{ch}: {e.strerror or e}")
+            continue
+        for v in vids:
             vid = f"{ch}/{v}"
             ldir = os.path.join(root, "channels", ch, v)
             if vid in skip_ids or os.path.exists(ldir) or not os.path.isdir(os.path.join(cdir, v)):

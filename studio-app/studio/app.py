@@ -246,7 +246,10 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
         models.on_use = lambda k: S.idle.touch("model:" + k)
     if S.drive_root:
         from . import storage
-        storage.sync_stubs(root, S.drive_root, skip_ids={i["id"] for i in storage.trash_list(S.shared)})      # Drive videos this runtime does not have: listed from their manifest, not restored
+        errs = []
+        storage.sync_stubs(root, S.drive_root, skip_ids={i["id"] for i in storage.trash_list(S.shared)}, errors=errs)      # Drive videos this runtime does not have: listed from their manifest, not restored
+        if errs:                                                                                                           # C8: one flaky Drive listing must not stop the app
+            S.log_event("bad", "Some Drive videos could not be listed (" + "; ".join(errs[:3]) + "). The rest is shown. Restart the app to try again.")
         if hub is not None:
             hub.adopt_local()                                                                              # saved pending lists + a comparison with Drive: files lost in a crash are queued again
             hub.start()

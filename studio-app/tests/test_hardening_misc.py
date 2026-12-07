@@ -33,4 +33,16 @@ assert store.list_presets(d, "voice") == ["Good", "Other"], store.list_presets(d
 for bad in (None, ("", "x"), ("u", ""), ("u", "  "), ("u",), 5):
     try: appmod.launch(tempfile.mkdtemp(), None, share=True, login=bad); raise SystemExit(f"share=True accepted login={bad!r}")
     except ValueError as e: assert "login" in str(e), e
+# C8: a Drive listing error in one channel is reported and skipped; the other channels are still listed (the app starts)
+r2, d2 = tempfile.mkdtemp(), tempfile.mkdtemp(); storage.ALLOW_SAME_DEVICE = True; storage.mark_drive(d2)
+os.makedirs(d2 + "/channels/Good/EP01_A"); os.makedirs(d2 + "/channels/Bad")
+json.dump({"format": storage.FORMAT, "title": "A", "channel": "Good", "files": []}, open(d2 + "/channels/Good/EP01_A/manifest.json", "w"))
+_ld = os.listdir
+def _flaky(p):
+    if str(p).endswith("Bad"): raise OSError(5, "Input/output error")
+    return _ld(p)
+os.listdir = _flaky
+try: errs = []; made = storage.sync_stubs(r2, d2, errors=errs)
+finally: os.listdir = _ld
+assert made == ["Good/EP01_A"] and errs == ["Bad: Input/output error"], (made, errs)
 print("hardening misc OK")
