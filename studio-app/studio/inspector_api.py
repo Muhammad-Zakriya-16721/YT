@@ -122,7 +122,10 @@ def preset_list(S, section):
                 used[name] = used.get(name, 0) + 1
     out = []
     for n in store.list_presets(S.shared, section):
-        out.append({"name": n, "used": used.get(n, 0), "value": store.load_preset(S.shared, section, n)})
+        try:
+            out.append({"name": n, "used": used.get(n, 0), "value": store.load_preset(S.shared, section, n)})
+        except (OSError, ValueError, KeyError, TypeError):                          # B17: a damaged preset is skipped
+            continue
     return out
 
 

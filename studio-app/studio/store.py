@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tempfile
+import uuid
 import threading
 import time
 import wave
@@ -132,8 +133,9 @@ def load_project(path):
         data = json.load(f)
     if not isinstance(data, dict):
         raise ValueError("project file is not a project object")                 # valid JSON of another kind ('[]', '5'): was an AttributeError that crashed the Home list
-    if data.get("schema", 0) > SCHEMA:
-        raise ValueError(f"project file is from a newer version (schema {data['schema']})")
+    sc = data.get("schema", 0)
+    if not isinstance(sc, int) or isinstance(sc, bool) or sc > SCHEMA:                # B16: a text schema ("1") was a TypeError that no caller catches
+        raise ValueError(f"project file is from a newer version or has a bad schema ({sc!r})")
     return data
 
 
@@ -318,6 +320,11 @@ class SyncQueue:
             self._save_pending()
         return queued
 
+    def failed_counts(self):
+        """Copy of the failure counters, taken under the queue lock (B7: the copy thread changes the dict while the status poll reads it)."""
+        with self._lk:
+            return list(self.failed.values())
+
     def enqueue(self, rel):
         safe_join(self.local, rel)
         with self._lk:
@@ -352,7 +359,7 @@ class SyncQueue:
                     self.pending.remove(rel) if rel in self.pending else None
                     self.skipped.append(rel)
                 continue
-            tmp = os.path.join(os.path.dirname(dst), ".tmp_" + os.path.basename(dst))
+            tmp = os.path.join(os.path.dirname(dst), ".tmp_" + uuid.uuid4().hex[:10] + "_" + os.path.basename(dst))      # unique (B6)
             with self._lk:
                 ver = self._ver.get(rel, 0)
             try:
@@ -376,7 +383,8 @@ class SyncQueue:
                     self.done.append(rel)
                     self.failed.pop(rel, None)
             except Exception as e:                                       # any failure (not only OSError) keeps the file queued and the loop alive
-                self.failed[rel] = self.failed.get(rel, 0) + 1
+                with self._lk:                                           # B7: `failed` is read by the status poll on another thread
+                    self.failed[rel] = self.failed.get(rel, 0) + 1
                 self.last_error = f"{type(e).__name__}: {e}"
                 try:
                     os.remove(tmp)
@@ -481,7 +489,10 @@ def list_presets(root, kind):
     out = []
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if f.endswith(".json"):
-            out.append(load_project(os.path.join(d, f))["name"])
+            try:
+                out.append(load_project(os.path.join(d, f))["name"])
+            except (OSError, ValueError, KeyError, TypeError):                       # B17: one damaged preset must not break the list; it is skipped (the file stays where it is)
+                continue
     return out
 
 

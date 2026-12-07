@@ -236,6 +236,8 @@ def build(root, S: Session, models=None):
 
 def launch(root, make_engine, models=None, shared=None, login=None, drive_root=None, hub=None, **kw):
     """login = (user, password) turns the own login gate on (gate.py); None = no gate (local runs, tests). /healthz answers either way. share=True is the only working Colab link."""
+    if kw.get("share") and not (isinstance(login, (tuple, list)) and len(login) == 2 and all(isinstance(x, str) and x.strip() for x in login)):
+        raise ValueError("share=True needs a login (user, password), both not empty: a public link without a password would give everyone your files.")          # B12: the gate fails open otherwise
     S = Session(root, make_engine, shared)
     # storage session (v3-19): Drive = the shared folder when it is not the local one (Colab: root=/content/studio_local, shared=Drive), or an explicit drive_root; hub = durable per-video sync queues
     S.drive_root = drive_root if drive_root is not None else (shared if shared and os.path.abspath(shared) != os.path.abspath(root) else None)

@@ -12,6 +12,7 @@ import os
 import shutil
 import threading
 import time
+import uuid
 
 from . import store
 
@@ -306,7 +307,7 @@ def _unchanged(vdir, m):
 def _copy_verified(src, dst, copy=shutil.copy2, expect_sha=None, aside=None):
     """Copy beside the target, check size and sha256 of what arrived (and, when given, that it is the EXPECTED content), then rename. Raises OSError on any difference: the temp file is
     removed and an existing `dst` is never touched."""
-    tmp = os.path.join(os.path.dirname(dst), ".tmp_" + os.path.basename(dst))
+    tmp = os.path.join(os.path.dirname(dst), ".tmp_" + uuid.uuid4().hex[:10] + "_" + os.path.basename(dst))      # unique: the sync thread and an archive never share a temp name (B6)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     try:
         copy(src, tmp)
@@ -1207,5 +1208,5 @@ class SyncHub:
         with self.lock:
             per = {os.path.relpath(d, os.path.abspath(self.root)).replace(os.sep, "/").removeprefix("channels/"): len(q.pending) for d, q in self.queues.items() if q.pending}
             errs = [q.last_error for q in self.queues.values() if q.last_error and q.pending]
-            failing = sum(1 for q in self.queues.values() for n in q.failed.values() if n >= 3)
+            failing = sum(1 for q in self.queues.values() for n in q.failed_counts() if n >= 3)
         return {"pending": sum(per.values()), "per_video": per, "last_error": errs[0] if errs else None, "failing": failing, "running": bool(self._thread)}
