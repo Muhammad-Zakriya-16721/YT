@@ -417,30 +417,45 @@ def contrast(S, style, beat, aspect, lines):
 
 
 # ------------------------------------------------------------------ pacing combo and derived styles
+def _wrap_flags(probs):
+    return [m for _c, m in probs if "lines" in m or "line of" in m or "long" in m]
+
+
 def fix_pacing(style, words):
-    """Try the smallest changes that clear the flags: one more line, wider lines, longer maximum cue. Reading speed that is too high cannot be fixed by wrapping: it is reported.
-    -> {"style", "changes": [str], "before": n, "after": n, "left": [messages]}."""
-    cur = json.loads(json.dumps(style))
-    _c, probs0 = build(words, _model(cur))
+    """Clear the flags that wrapping can clear: too many lines, a line longer than the limit, a cue longer than the maximum. The smallest single change wins (one more line, wider lines, longer
+    cue); if no single change is enough, the three are combined step by step. A reading speed that is too high cannot be fixed by wrapping (it follows how fast the voice speaks): it is
+    reported, never hidden by raising max_cps. -> {"style", "changes": [str], "before": n flagged cues, "after": n, "left": [messages]}."""
+    base = json.loads(json.dumps(style))
+    _c, probs0 = build(words, _model(base))
     n0 = len({c for c, _m in probs0})
-    changes = []
-    tried = [("max_lines", lambda v: v + 1, 3), ("max_chars", lambda v: min(v + 6, 70), 70), ("max_dur", lambda v: min(v + 1.0, 12.0), 12.0)]
-    for key, step, cap in tried:
-        for _ in range(8):
-            _c, probs = build(words, _model(cur))
-            fl = [m for _c2, m in probs if "lines" in m or "line of" in m or "long" in m]
-            if not fl or cur[key] >= cap:
+    ladders = [("max_lines", [v for v in range(base["max_lines"] + 1, 4)]), ("max_chars", [v for v in range(base["max_chars"] + 2, 71, 2)]),
+               ("max_dur", [round(base["max_dur"] + k * 0.5, 1) for k in range(1, 2 * int(12 - base["max_dur"]) + 1)])]
+    cur = json.loads(json.dumps(base))
+
+    def clears(st):
+        return not _wrap_flags(build(words, _model(st))[1])
+    if _wrap_flags(probs0):
+        done = False
+        for key, vals in ladders:
+            for v in vals:
+                t = {**base, key: v}
+                if clears(t):
+                    cur, done = t, True
+                    break
+            if done:
                 break
-            old = cur[key]
-            cur[key] = step(cur[key])
-            if cur[key] == old:
-                break
-            _c3, p3 = build(words, _model(cur))
-            if len({c for c, _m in p3}) >= len({c for c, _m in probs}) and key != "max_lines":
-                cur[key] = old
-                break
-        if cur[key] != style[key]:
-            changes.append(f"{key} {style[key]} -> {cur[key]}")
+        if not done:                                                     # combine: more lines first, then wider, then longer cues
+            t = dict(base)
+            for key, vals in ladders:
+                for v in vals:
+                    t[key] = v
+                    if clears(t):
+                        done = True
+                        break
+                if done:
+                    break
+            cur = t if done else {**base, **{k: (v[-1] if v else base[k]) for k, v in ladders}}
+    changes = [f"{k} {base[k]} -> {cur[k]}" for k in ("max_lines", "max_chars", "max_dur") if cur[k] != base[k]]
     _c, probs1 = build(words, _model(cur))
     left = sorted({m for _c2, m in probs1})
     return {"style": cur, "changes": changes, "before": n0, "after": len({c for c, _m in probs1}), "left": left[:6]}
@@ -626,8 +641,9 @@ def _limit(S, pi):
 
 def reconcile(S):
     paras = [(i, _audio_abs(S, i) if S.engine.p["paragraphs"][i].get("audio_file") else None) for i in range(len(S.engine.p["paragraphs"]))]
+    raws = {i: [[str(t), float(a), float(b)] for t, a, b in (q.get("words") or [])] for i, q in enumerate(S.engine.p["paragraphs"])}
     try:
-        return SW.reconcile(S.dir, paras)
+        return SW.reconcile(S.dir, paras, raws)
     except store.DamagedFile:
         return []
 
@@ -742,7 +758,8 @@ def act(S, root, a):
             d = SW.read(S.dir)
             gone = SW.drop_paragraph(d, pi)
             if gone:
-                SW.add_notice(d, pi, "realigned", f"Paragraph {pi + 1} was aligned again, so your {len(gone.get('words') or [])} word edits there were replaced.", len(gone.get("words") or []))
+                n_ = SW.edit_count(current_local(S, pi)[1], gone.get("words") or [])
+                SW.add_notice(d, pi, "realigned", f"Paragraph {pi + 1} was aligned again, so your {n_} word edit{'s' if n_ != 1 else ''} there {'were' if n_ != 1 else 'was'} replaced.", n_)
                 SW.write(S.dir, d)
             S.engine.redo(pi, "subs")
             S.engine.start()

@@ -304,8 +304,14 @@ def add_notice(data, pi, kind, text, n=0):
     data["notices"] = ([x for x in data["notices"] if not (x.get("pi") == pi and x.get("kind") == kind)] + [{"pi": pi, "kind": kind, "text": text, "n": n, "at": int(time.time())}])[-20:]
 
 
-def reconcile(d, paragraphs):
-    """Drop the edits of paragraphs whose clip changed (or went away). paragraphs: [(index, abs_audio_path or None)]. -> list of dropped indexes (a notice is written for each)."""
+def edit_count(raw, words):
+    """How many words of a stored list differ from the aligner's words (the number the user sees as 'edits')."""
+    return sum(1 for x in diff_against(raw, words) if x) if raw else len(words)
+
+
+def reconcile(d, paragraphs, raws=None):
+    """Drop the edits of paragraphs whose clip changed (or went away). paragraphs: [(index, abs_audio_path or None)]; raws: {index: aligner words} to count real edits.
+    -> list of dropped indexes (a notice is written for each)."""
     data = read(d)
     gone = []
     cur = {str(i): p for i, p in paragraphs}
@@ -313,7 +319,7 @@ def reconcile(d, paragraphs):
         rec = data["paragraphs"][k]
         p = cur.get(k)
         if p is None or audio_hash(p) != rec.get("audio"):
-            n = len(rec.get("words") or [])
+            n = edit_count((raws or {}).get(int(k)) if k.isdigit() else None, rec.get("words") or [])
             data["paragraphs"].pop(k)
             gone.append(int(k) if k.isdigit() else k)
             add_notice(data, int(k) if k.isdigit() else -1, "remade",

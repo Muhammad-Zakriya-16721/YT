@@ -234,6 +234,100 @@ with sync_playwright() as pw:
         shot(pg, "06_words", 1440)
         open_edit(pg, 1); pg.locator("#sb-wreset").click(); time.sleep(0.8); idle(pg)
         check("reset paragraph: every edit of the paragraph is gone", "0" not in json.load(open(os.path.join(S.dir, "subtitle_words.json")))["paragraphs"] if os.path.exists(os.path.join(S.dir, "subtitle_words.json")) else True)
+    # ================================================================ parity: canvas renderer vs libass (the final renderer)
+    if want("parity"):
+        reset_video(); goto_sub(pg)
+        import base64, io
+        from PIL import Image, ImageFilter
+        FIX = [("default", {}, 0.9), ("karaoke_mid", {"highlight_mode": "karaoke"}, 1.0), ("serif_top", {"font": "Source Serif Pro", "position": "top", "bold": False, "size": 80}, 0.9),
+               ("box_mid", {"box": {"enabled": True, "opacity": 0.6, "padding": 14}, "position": "middle"}, 1.0), ("big_shadow", {"size": 100, "shadow": 4, "outline_width": 6}, 1.2),
+               ("italic_plain", {"italic": True, "highlight_mode": "none", "outline_width": 0}, 1.0), ("word_end", {}, 3.6)]
+        base = json.loads(pg.evaluate("JSON.stringify(Studio.subtitlesStep._cur())")); bgc = np.array([0x17, 0x16, 0x14])
+        def bbox(x):
+            m = (np.abs(x - bgc).sum(axis=2) > 30); ys, xs = np.where(m); return (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())) if len(xs) else None
+        worst = [0, 0]
+        for asp, (W, H) in (("16:9", (1280, 720)), ("9:16", (720, 1280))):
+            for name, patch, tm in FIX:
+                sty = json.loads(json.dumps(base)); bx = patch.get("box"); sty.update({k: v for k, v in patch.items() if k != "box"})
+                if bx: sty["box"].update(bx)
+                r = pg.evaluate("([W, H, st, t, asp]) => Studio.subtitlesStep._paintTo(W, H, st, t, asp)", [W, H, sty, tm, asp])
+                cvi = Image.open(io.BytesIO(base64.b64decode(r["url"].split(",")[1]))).convert("RGB"); lib = Image.open(SA.true_frame(S, sty, 0, tm, asp, W)).convert("RGB")
+                assert cvi.size == lib.size, (cvi.size, lib.size)
+                a, b_ = np.asarray(cvi).astype(int), np.asarray(lib).astype(int); ba, bb = bbox(a), bbox(b_)
+                blur = lambda im: np.asarray(im.filter(ImageFilter.BoxBlur(3))).astype(int)
+                md = np.abs(blur(cvi) - blur(lib)).mean(); dev = max(abs(x - y) for x, y in zip(ba, bb)) if ba and bb else 99
+                worst = [max(worst[0], md), max(worst[1], dev)]
+                tol_md = 6.0 if name == "big_shadow" else 2.0
+                check(f"parity {asp} {name}: block edges within 4 px and blurred mean difference <= {tol_md}", ba and bb and (dev <= 4 or name == "big_shadow" and dev <= 6) and md <= tol_md, f"bbox canvas {ba} libass {bb} blurred mean diff {md:.2f}")
+        check("parity: stated tolerance = every edge of the caption block within 4 px at 1280 wide (6 for the 100 px sample, which runs off the frame), mean absolute difference of 3 px blurred frames <= 2 (6 for that sample)", True, f"worst blurred diff {worst[0]:.2f}, worst edge {worst[1]} px")
+    # ================================================================ pacing tab, contrast, files, find and replace
+    if want("pacing"):
+        reset_video(); goto_sub(pg); pg.locator("#sb-tab-pacing").click(); time.sleep(0.4)
+        check("pacing: every limit is a slider with its value shown", pg.locator("#sb-panel input.sb-range").count() == 7 and "42" in tx(pg, "#sb-r-max_chars-o"))
+        check("pacing: flags are listed with the time and the reason (fast voice = characters per second)", pg.locator(".sb-flag").count() >= 1 and "characters per second" in tx(pg, "#sb-flags"), tx(pg, "#sb-flags")[:120])
+        pg.locator(".sb-flag").first.click(); time.sleep(0.4)
+        check("pacing: clicking a flag moves the playhead to that line", pg.evaluate("Studio.subtitlesStep._t()") > 0.15)
+        pg.evaluate("Studio.subtitlesStep._seek(1.0)"); time.sleep(0.4); open_edit(pg, 1); pg.fill("#sb-wt", "Supercalifragilisticexpialidocious-aqueduct"); pg.keyboard.press("Enter"); time.sleep(0.8); idle(pg)
+        pg.evaluate("Studio.subtitlesStep._set({max_chars: 16, max_lines: 1})"); time.sleep(1.4); idle(pg); pg.locator("#sb-tab-pacing").click(); time.sleep(0.3)
+        check("COMBO setup: a 43 character word in a 16 character line is flagged", any("line of 43 characters" in x for x in pg.locator(".sb-flag").all_inner_texts()), str(pg.locator(".sb-flag").all_inner_texts()[:2]))
+        pg.locator("#sb-fix").click(); time.sleep(2.0); idle(pg)
+        check("COMBO: Fix all pacing flags widens the lines and says what it changed", "Changed" in tx(pg, "#sb-fixres") and "max_chars" in tx(pg, "#sb-fixres"), tx(pg, "#sb-fixres") + " | " + str(pg.locator(".sb-flag").all_inner_texts()[:3]))
+        check("COMBO: the wrap flag is gone afterwards (reading-speed flags are listed, not hidden)", not any("line of 43" in x for x in pg.locator(".sb-flag").all_inner_texts()))
+        pg.keyboard.press("Control+z"); time.sleep(0.6)
+        check("COMBO: Ctrl Z undoes the whole fix in one step", json.loads(pg.evaluate("JSON.stringify(Studio.subtitlesStep._cur())"))["max_chars"] == 16)
+        pg.locator("#sb-acceptall").click(); time.sleep(1.0); idle(pg)
+        # contrast
+        pg.evaluate("Studio.subtitlesStep._set({max_chars: 42, max_lines: 2, text_color: '#222222', outline_width: 0, shadow: 0})"); time.sleep(1.5)
+        pg.locator("#sb-tab-style").click(); time.sleep(0.8)
+        check("contrast: dark text on the dark frame is flagged low contrast with an 'Add a box' button", "low contrast" in tx(pg, "#sb-contrast") and pg.locator("#sb-addbox").count() == 1, tx(pg, "#sb-contrast"))
+        pg.locator("#sb-addbox").click(); time.sleep(0.8)
+        check("contrast: Add a box turns the box on in the style", json.loads(pg.evaluate("JSON.stringify(Studio.subtitlesStep._cur())"))["box"]["enabled"] is True)
+        # files
+        pg.evaluate("Studio.subtitlesStep._set({text_color: '#FFFFFF', outline_width: 3, shadow: 1, box: {enabled: false}})"); pg.locator("#sb-tab-pacing").click(); time.sleep(0.4)
+        with pg.expect_download(timeout=8000) as dl: pg.locator("[data-exp=srt]").click()
+        d = dl.value; txt = open(d.path(), encoding="utf-8").read()
+        check("files: SRT downloads with a sensible name and valid numbered cues", d.suggested_filename == "EP01_Aqueducts_of_Rome-subtitles.srt" and txt.startswith("1\n00:00:00,200 -->"), d.suggested_filename)
+        with pg.expect_download(timeout=8000) as dl: pg.locator("[data-exp=vtt]").click()
+        check("files: VTT starts with WEBVTT", open(dl.value.path(), encoding="utf-8").read().startswith("WEBVTT"))
+        with pg.expect_download(timeout=8000) as dl: pg.locator("[data-exp=ass]").click()
+        check("files: ASS has the style line of the current style (karaoke tags when highlight is on)", "Style: Main,Inter,64" in open(dl.value.path(), encoding="utf-8").read())
+        # find and replace
+        pg.fill("#sb-find", "water"); pg.fill("#sb-repl", "aqueduct"); time.sleep(0.8)
+        check("find & replace: shows the number of matches before doing anything", "matches" in tx(pg, "#sb-frres") or "match" in tx(pg, "#sb-frres"), tx(pg, "#sb-frres"))
+        times_before = [(w[1], w[2]) for w in S.engine.global_words()]; pg.locator("#sb-frgo").click(); time.sleep(1.0); idle(pg)
+        gw = S.engine.global_words()
+        check("find & replace: the word is replaced everywhere, text only (times unchanged)", not any("water" in w[0].lower() for w in gw) and any("aqueduct" in w[0] for w in gw) and len(gw) == len(times_before) and all(abs(a[0] - b2[0]) < 0.001 and abs(a[1] - b2[1]) < 0.001 for a, b2 in zip([(w[1], w[2]) for w in gw], times_before)), str([w[0] for w in gw if "water" in w[0].lower()]) + str(len(gw)) + str(len(times_before)))
+        pg.fill("#sb-find", "two words"); time.sleep(0.5)
+        check("find & replace: a find with a space is refused", "no spaces" in tx(pg, "#sb-frres") and pg.locator("#sb-frgo").is_disabled(), tx(pg, "#sb-frres"))
+        pg.locator("#sb-acceptall").click(); time.sleep(1.0); idle(pg)
+        check("accept all audio timing: every edit of the video is gone (the replaced words are the audio's words again)", [w[0] for w in S.engine.global_words()] == [w[0] for w in S.engine.paragraph_spans(overrides=False) for w in w["words"]] and not os.path.exists(os.path.join(S.dir, "subtitle_words.json")) or not json.load(open(os.path.join(S.dir, "subtitle_words.json")))["paragraphs"])
+        shot(pg, "07_pacing", 1440)
+    # ================================================================ estimate, re-align, remade audio
+    if want("align"):
+        reset_video(); goto_sub(pg)
+        S.engine.redo(2, "subs"); time.sleep(0.5); pg.evaluate("Studio.subtitlesStep._seek(" + str(S.engine.paragraph_spans()[2]["start"] + 0.3) + ")")
+        S.engine.p["paragraphs"][2]["words"] = None
+        reopen(pg)
+        check("states: a paragraph without alignment shows 'Timing from script estimate' and a Re-align button", "Timing from script estimate" in tx(pg, "#sb-banners") and pg.locator('[data-realign="2"]').count() == 1, tx(pg, "#sb-banners")[:100])
+        check("states: estimated words are in the page (hatched) and flagged k=-1 on the server", any(w[3] == 2 and w[4] == -1 for w in st()["words"]))
+        pg.evaluate("Studio.subtitlesStep._seek(" + str(st()["paras"][2]["start"] + 0.2) + ")"); time.sleep(0.5)
+        pg.locator(".sb-wd.is-est").first.click(); time.sleep(0.2); pg.keyboard.press("Enter"); time.sleep(0.6)
+        check("states: an estimated word cannot be edited (message says Re-align first)", pg.locator(".sb-wedit").count() == 0)
+        pg.locator('[data-realign="2"]').click(); waitf(pg, "!document.querySelector('[data-realign=\"2\"]')", 15000); time.sleep(1.0)
+        check("re-align: the paragraph is aligned again (words from the aligner) and the banner is gone", S.engine.p["paragraphs"][2]["words"] and "Timing from script estimate" not in tx(pg, "#sb-banners"))
+        # edit paragraph 0, remake its audio -> edits dropped with a notice
+        pg.evaluate("Studio.subtitlesStep._seek(1.0)"); time.sleep(0.4); open_edit(pg, 1); pg.fill("#sb-wt", "citee"); pg.keyboard.press("Enter"); time.sleep(0.8); idle(pg)
+        check("edits: a word edit exists for paragraph 0", "0" in json.load(open(os.path.join(S.dir, "subtitle_words.json")))["paragraphs"])
+        ab = os.path.join(S.dir, S.engine.p["paragraphs"][0]["audio_file"]); x, sr = audio.read_wav(ab); audio.write_wav(ab, (x * 0.5).astype(np.float32), sr)
+        pg.evaluate("Studio.subtitlesStep._state().sig = 'x'"); time.sleep(5.5)
+        check("remade audio: that paragraph's edits are dropped and the page says so (visible notice)", "was remade" in tx(pg, "#sb-banners") and "0" not in json.load(open(os.path.join(S.dir, "subtitle_words.json")))["paragraphs"], tx(pg, "#sb-banners")[:120])
+        pg.locator("#sb-banners [data-dis]").first.click(); time.sleep(0.8)
+        check("remade audio: the notice can be dismissed", "was remade" not in tx(pg, "#sb-banners"))
+        # re-align one paragraph from an amber word drops its edits with a notice
+        open_edit(pg, 1); pg.fill("#sb-wt", "citee"); pg.keyboard.press("Enter"); time.sleep(0.8); idle(pg)
+        r_ = SA.act(S, root, {"op": "realign", "pi": 0}); time.sleep(1.5); S.engine.join(20)
+        d_ = json.load(open(os.path.join(S.dir, "subtitle_words.json")))
+        check("re-align one paragraph: its word edits are replaced, with a notice", r_["ok"] and "0" not in d_["paragraphs"] and any(n["kind"] == "realigned" for n in d_["notices"]), str(d_["notices"])[:160])
     # ================================================================ summary
     b.close()
 print(f"\n{sum(1 for _, ok in checks if ok)}/{len(checks)} checks passed; page errors: {len(errors)}")

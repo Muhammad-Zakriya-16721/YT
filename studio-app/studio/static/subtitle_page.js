@@ -455,7 +455,7 @@ async function fixPacing() {
   const b = $('#sb-fix'); VS.busy && VS.busy(b, true); const r = await call({op: 'fix_pacing', style: cur()}); VS.busy && VS.busy(b, false); if (r.ok === false) { toastErr(r.error); return; }
   const out = $('#sb-fixres');
   if (!r.changes.length) { out.textContent = r.before ? `Nothing to change by wrapping. ${r.left.length ? 'Still flagged: ' + r.left.join('; ') + '. A reading speed that is too high needs a longer line or a slower voice.' : ''}` : 'No line is flagged: nothing to fix.'; return; }
-  setStyleAll(r.style); out.textContent = `Changed ${r.changes.join(', ')}: ${r.before} flagged lines before, ${r.after} after.${r.left.length ? ' Left: ' + r.left.join('; ') + '.' : ''} Ctrl Z undoes it.`;
+  setStyleAll(r.style); const out2 = $('#sb-fixres'); if (out2) out2.textContent = `Changed ${r.changes.join(', ')}: ${r.before} flagged lines before, ${r.after} after.${r.left.length ? ' Left: ' + r.left.join('; ') + '.' : ''} Ctrl Z undoes it.`;
 }
 async function exportFile(kind) {
   const r = await call({op: 'export', kind, style: cur()}); if (r.ok === false) { toastErr(r.error); return; } EK.download(new Blob([r.text], {type: 'text/plain;charset=utf-8'}), r.name); toastOk(`${kind.toUpperCase()} downloaded`, `${plural(r.cues, 'line')} in ${r.name}`);
@@ -718,4 +718,11 @@ async function poll() { if (!alive() || polling || document.hidden || !S || !S.o
 on(window, 'keydown', keys, true);
 on(window, 'beforeunload', e => { if (draft && alive()) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('subtitles', poll, 4000, 4000); Studio.conn.on(() => { if (alive() && S && S.open) { drawChip(); drawTransport(); $$('[data-need-server]').forEach(b => { if (!online()) { b.disabled = true; b.setAttribute('data-vs-tip', NEEDS); } else if (b.getAttribute('data-vs-tip') === NEEDS) { b.disabled = false; b.removeAttribute('data-vs-tip'); } }); if (online()) schedTrue(false); } }); }
-Studio.subtitlesStep = {html, wire, _state: () => S, _draft: () => draft, _cur: cur, _t: () => t, _paint: paintStage, _set: setStyle, _seek: seek, _goto: gotoBeat, _flush: flushApply, _cues: cues};
+// test / parity hook: the canvas renderer at exactly W x H device pixels on the dark card, no picture, no DOM (compared with the libass frame in tests/playwright_subtitles.py)
+function paintTo(W, H, style, tm, asp) {
+  const v = (asp || aspect) === '9:16', Wl = v ? 1080 : 1920, Hl = v ? 1920 : 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'), k = W / Wl;
+  ctx.fillStyle = '#171614'; ctx.fillRect(0, 0, W, H); ctx.scale(k, k);
+  const ci = (() => { const L = cues(), sh = style.shift; let best = -1; for (let i = 0; i < L.length; i++) if (L[i][0] + sh <= tm) best = i; else break; return best; })(), cue = ci >= 0 ? cues()[ci] : null;
+  const g = cue ? SR.paint(ctx, Wl, Hl, {st: style, cue, words: S.words, t: tm, fonts: S.fonts, alpha: 1, k}) : null; return {url: cv.toDataURL('image/png'), rect: g && g.rect};
+}
+Studio.subtitlesStep = {html, wire, _paintTo: paintTo, _state: () => S, _draft: () => draft, _cur: cur, _t: () => t, _paint: paintStage, _set: setStyle, _seek: seek, _goto: gotoBeat, _flush: flushApply, _cues: cues};
