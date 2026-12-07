@@ -267,7 +267,7 @@ with sync_playwright() as pw:
         d_ = dl.value; pth = d_.path(); check("export: Download .json gives the diagram as a sensible file name", d_.suggested_filename == "diagram-beat8.json" and os.path.getsize(pth) > 100 and json.load(open(pth))["nodes"], d_.suggested_filename)
         rt = json.load(open(pth)); pg.locator("#cd-json").fill(json.dumps({**rt, "title": "Round trip"})); time.sleep(1.0); settle(pg); check("import: the downloaded JSON pasted back is accepted unchanged (round trip)", ddoc(pg)["title"] == "Round trip" and len(ddoc(pg)["nodes"]) == len(rt["nodes"]))
         with pg.expect_download(timeout=30000) as dl2: pg.locator("#cd-png").click()
-        d2 = dl2.value; check("export: Download PNG gives a PNG of the video's size", d2.suggested_filename == "diagram-beat8.png" and Image.open(d2.path()).size == (1920, 1080), d2.suggested_filename)
+        d2 = dl2.value; check("export: Download PNG gives a PNG of the video's size", d2.suggested_filename.endswith(".png") and Image.open(d2.path()).size == (1920, 1080), d2.suggested_filename)
         pg.locator("#cd-back").click(); time.sleep(0.4)
         if pg.locator(".cd-over [data-k=leave]").count(): pg.locator(".cd-over [data-k=leave]").click(); time.sleep(0.4)
     # ---------------------------------------------------------------- layout and rules

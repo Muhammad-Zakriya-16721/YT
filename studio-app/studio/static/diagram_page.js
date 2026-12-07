@@ -372,6 +372,7 @@ function onOffline() { if (!E || !rootEl) return; const off = !online(); const d
 onKey = e => {
   if (!E || dlg) return; if (Studio.inspector && Studio.inspector.open && !(e.altKey && e.key === '.')) return;           // the full inspector is on top: it owns the keys (Esc closes it)
   const t = e.target, typing = typingIn(t), mod = e.ctrlKey || e.metaKey, k = e.key;
+  if (k === 'Escape' && t.id === 'dg-q') { e.preventDefault(); e.stopPropagation(); t.value = ''; drawElems(); t.blur(); return; }
   if (k === 'Escape') { if (rootEl.querySelector('.vs-select.is-open,.vs-pop:not([hidden])')) return; e.preventDefault(); e.stopPropagation(); if (E.playing) { stopPlay(); return; } if (E.tool) { E.tool = null; E.linkFrom = null; drawKit(); drawBar(); drawOverlay(); return; } back(); return; }
   if (e.altKey && k === '.' && !mod) { e.preventDefault(); e.stopPropagation(); openInsp(); return; }
   if (mod && k.toLowerCase() === 's') { e.preventDefault(); e.stopPropagation(); saveDesign(E.design ? 'update' : 'new'); return; }
