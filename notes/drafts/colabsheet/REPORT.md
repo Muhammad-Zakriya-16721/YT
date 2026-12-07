@@ -67,7 +67,7 @@ Everything here is UNVERIFIED until you run it. Tag in [brackets] = where the ch
 36. Archive one finished video, restore it; read the sha message. Note how long restoring a ~1 GB video takes.
 37. Two tabs on the app: a mark in one shows in the other.
 38. Close the tab with an unsaved change: does the browser warn?
-39. While a clip is being made, unmount Drive briefly (`from google.colab import drive; drive.flush_and_unmount()` then mount again): "n to Drive" pending, nothing lost after.
+39. While a clip is being made, pause Drive briefly (unmount, then mount again; exact Colab command not checked by me): "n to Drive" pending, nothing lost after.
 40. Frame check (only now): run the backup cell (same app inside the notebook). Repeat 23 (copy), 18 (Ctrl V) and 8 (mic) once there. The iframe is the only place Colab's own permissions apply.
 41. Run the last cell (Drive copy). Note what "all copied" and "not on Drive yet" print.
 42. Restart runtime, Run all again: videos and looks are back, last-opened first [C19].
