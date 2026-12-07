@@ -29,12 +29,7 @@ def _need(S):
 
 # ------------------------------------------------------------------ small per-video prefs (last beat, filter): own file, atomic, queued for Drive
 def _prefs(S):
-    try:
-        with open(os.path.join(S.dir, PREFS), encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return store.read_json(os.path.join(S.dir, PREFS), {})              # damaged: kept as .damaged, the operation is refused (B4)
 
 
 def _set_prefs(S, **kw):

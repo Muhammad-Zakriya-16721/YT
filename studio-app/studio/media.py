@@ -319,12 +319,15 @@ class Registry:
 
     # ---- persistence
     def _load(self):
+        from . import store
         try:
-            with open(self.path, encoding="utf-8") as f:
-                d = json.load(f)
-            return d if isinstance(d, dict) and isinstance(d.get("items"), list) else {"next": 1, "items": []}
-        except (OSError, ValueError):
-            return {"next": 1, "items": []}
+            d = store.read_json(self.path, {"next": 1, "items": []}, sticky=True)           # damaged = refuse (B3): the old registry is never replaced by an empty one
+        except store.DamagedFile as e:
+            raise MediaError(f"Not saved: media list damaged. {e}")
+        if not isinstance(d.get("items"), list):
+            os.replace(self.path, self.path + ".damaged")
+            raise MediaError("Not saved: media list damaged (no items list). The raw file was kept as media.json.damaged.")
+        return d
 
     def _save(self, d):
         from . import store

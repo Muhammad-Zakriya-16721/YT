@@ -23,7 +23,7 @@ const alive = () => !!(R && R.root.isConnected);
 
 async function call(a) {
   try {
-    const r = await Promise.race([server.act(a), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000))]);
+    const r = await Promise.race([(window.Studio && Studio.guard ? Studio.guard('look', x => server.act(x), a) : server.act(a)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000))]);
     if (!r || typeof r !== 'object') throw new Error('not delivered');
     Studio.ok && Studio.ok('look'); return r;
   } catch (e) { Studio.fail && Studio.fail('look'); return {ok: false, error: 'The server did not answer. Nothing was changed.', offline: true}; }

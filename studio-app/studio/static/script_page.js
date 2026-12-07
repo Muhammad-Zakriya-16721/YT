@@ -1,3 +1,4 @@
+const sa = a => (window.Studio && Studio.guard ? Studio.guard('script', x => server.act(x), a) : server.act(a)), sg = a => (window.Studio && Studio.guard ? Studio.guard('script', x => server.get_state(x), Object.assign({op: 'get_state'}, a || {})) : server.get_state(a));
 // Script page: the first page built only from the VS kit (window.VS, static/vs/ui.js). One gr.HTML; state lives on the server (script_api); this file draws it and calls server.act.
 // Rules: transform/opacity animate; every animation is skipped under prefers-reduced-motion (VS.reduced()); errors appear in the page; nothing depends on server push (1 s poll).
 // Gradio re-runs this script when it re-mounts the component (e.g. after a lost connection): undo the previous run's global listeners and timers first.
@@ -28,7 +29,7 @@ function anim(el, kf, o) { if (!el || reduced() || !el.animate) return null; ret
 function toast(kind, text, title, para, extra) { if (window.Studio) return Studio.toast(Object.assign({kind, text, title, para}, extra || {})); }
 async function call(a, btn, quiet) {
   if (btn) VS.busy(btn, true);
-  try { const r = await server.act(a); if (!r || typeof r !== 'object') throw new Error('no answer'); Studio.ok('script'); if (r && r.toast) toast(r.toast.kind, r.toast.text); if (r && r.ok === false && r.error && !quiet) toast('error', r.error); if (r && r.state) apply(r.state); if (r && r.ok && a.op === 'create') { const b = document.querySelector('#btn-reload'); if (b) b.click(); } return r || {}; }
+  try { const r = await sa(a); if (!r || typeof r !== 'object') throw new Error('no answer'); Studio.ok('script'); if (r && r.toast) toast(r.toast.kind, r.toast.text); if (r && r.ok === false && r.error && !quiet) toast('error', r.error); if (r && r.state) apply(r.state); if (r && r.ok && a.op === 'create') { const b = document.querySelector('#btn-reload'); if (b) b.click(); } return r || {}; }
   catch (e) { Studio.fail('script'); if (!quiet) toast('error', 'The app did not answer. Retrying in the background.'); return {ok: false, error: 'offline'}; }
   finally { if (btn) VS.busy(btn, false); }
 }
@@ -71,7 +72,7 @@ function buildCreate() {
   const ta = area.ta; ta.value = createState.text; area.draw();
   const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight, 260) + 'px'; }; ta.addEventListener('input', fit); fit();
   let ct = 0;
-  const counts = () => { clearTimeout(ct); const w = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0; $('#sp-c2').textContent = w + (w === 1 ? ' word' : ' words'); ct = setTimeout(async () => { const r = await server.act({op: 'count', text: ta.value}); if (r.ok) { $('#sp-c1').textContent = r.paragraphs + (r.paragraphs === 1 ? ' paragraph' : ' paragraphs'); $('#sp-c2').textContent = r.words + (r.words === 1 ? ' word' : ' words'); $('#sp-c3').textContent = r.paragraphs ? `audio about ${fmt(r.est_s)} (rough guess)` : 'audio length: rough guess'; } }, 300); };
+  const counts = () => { clearTimeout(ct); const w = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0; $('#sp-c2').textContent = w + (w === 1 ? ' word' : ' words'); ct = setTimeout(async () => { const r = await sa({op: 'count', text: ta.value}); if (r.ok) { $('#sp-c1').textContent = r.paragraphs + (r.paragraphs === 1 ? ' paragraph' : ' paragraphs'); $('#sp-c2').textContent = r.words + (r.words === 1 ? ' word' : ' words'); $('#sp-c3').textContent = r.paragraphs ? `audio about ${fmt(r.est_s)} (rough guess)` : 'audio length: rough guess'; } }, 300); };
   ta.addEventListener('input', () => { createState.text = ta.value; counts(); clearErr('text'); }); counts();
   const MAXB = 1024 * 1024, help = (m, bad) => { const h = $('#sp-tx-h'); h.textContent = m; h.hidden = !m; h.toggleAttribute('data-err', !!bad); };
   const setText = t => { ta.value = t; createState.text = t; area.draw(); fit(); counts(); help(''); };
@@ -140,7 +141,7 @@ function buildOpen() {
   $('#sp-make').onclick = () => { clearTimeout(saveT); (async () => { if (dirty) await save(); call({op: 'make', i: sel, redo: false}); })(); };
   $('#sp-cp1').onclick = async () => { await copyText(S.paragraphs[sel].text, 'this paragraph'); flashCheck($('#sp-cp1')); };
   $('#sp-cpall').onclick = async () => { await copyText(S.paragraphs.map(p => p.text).join('\n\n'), 'the whole script'); flashCheck($('#sp-cpall')); };
-  $('#sp-ai').onclick = async () => { const r = await server.act({op: 'ai'}); if (r.ok) copyText(r.text, 'AI instructions'); };
+  $('#sp-ai').onclick = async () => { const r = await sa({op: 'ai'}); if (r.ok) copyText(r.text, 'AI instructions'); };
   buildAudio();
 }
 async function copyText(t, what) { try { await navigator.clipboard.writeText(t); toast('ok', `Copied ${what}.`); } catch (e) { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;left:0;top:0;opacity:.01'; document.body.appendChild(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { } x.remove(); toast(ok ? 'ok' : 'error', ok ? `Copied ${what}.` : 'Copy was blocked by the browser. Select the text and copy it by hand.'); } }
@@ -210,7 +211,7 @@ function choose(i, fromRail) {
   if (!S || i < 0 || i >= S.paragraphs.length || (i === sel && lastRendered === i)) return;
   clearTimeout(saveT); if (dirty) save();
   const ed = $('#sp-ed'), old = sel; sel = i;
-  const prevSel = old; server.act({op: 'select', i}).then(r => { if (r && r.ok === false) { toast('error', r.error || 'Could not switch paragraph.', null, i); } }).catch(() => { });
+  const prevSel = old; sa({op: 'select', i}).then(r => { if (r && r.ok === false) { toast('error', r.error || 'Could not switch paragraph.', null, i); } }).catch(() => { });
   if (fade) { fade.cancel(); fade = null; }                           // rapid arrow keys: finish the swap at once instead of queueing animations
   audio.pause(); moveBar(); markCurrent(); if (fromRail) { const li = $('#sp-i' + i); li && li.focus({preventScroll: true}); }
   if (reduced() || !ed.animate || lastRendered < 0) { showPara(true); return; }
@@ -324,7 +325,7 @@ function transitions(st) {   // one toast when a run ends (or per failure); neve
   if (!running && doneBuf.length) { const d = doneBuf; doneBuf = []; toast('ok', d.length === 1 ? `Paragraph ${d[0].i + 1}: ${fmt(d[0].duration)} of audio is ready to hear.` : `${d.length} paragraphs now have audio. Listen and mark each one.`, 'Audio ready', d.length === 1 ? d[0].i : null); Studio.chime(); setDoneTitle('Done'); }
 }
 function finishSkel() { const s = $('#sp-skel'); if (s && !s.hidden) { s.hidden = true; } }
-async function load(force) { try { const r = await server.act({op: 'state'}); if (r && r.state) { if (force && S) S.sig = null; apply(r.state); } } catch (e) { if (!S) { $('#sp-skel').innerHTML = `<p class="sp-note">The app did not answer yet. Retrying…</p>`; } } }
+async function load(force) { try { const r = await sa({op: 'state'}); if (r && r.state) { if (force && S) S.sig = null; apply(r.state); } } catch (e) { if (!S) { $('#sp-skel').innerHTML = `<p class="sp-note">The app did not answer yet. Retrying…</p>`; } } }
 // ---------------------------------------------------------------- listening workflow: speed, Listen through (auto-advance, stops at Redo, H keeps going)
 let listening = false;
 function setSpeedUI(v) { audio.defaultPlaybackRate = audio.playbackRate = v; const g = $d('sp-speed'); if (!g) return; const bs = [...g.querySelectorAll('[role=radio]')]; bs.forEach(b => b.setAttribute('aria-checked', String(+b.dataset.value === v))); g.style.setProperty('--i', Math.max(0, bs.findIndex(b => +b.dataset.value === v))); }
@@ -345,7 +346,7 @@ function drawFilters() {
   box.innerHTML = Object.keys(FILTER_LABEL).map(f => `<button class="sp-fchip" type="button" data-f="${f}" aria-pressed="${f === filter}"${cnt(f) === 0 && f !== 'all' ? ' data-zero' : ''}>${FILTER_LABEL[f]}<span class="vs-num">${cnt(f)}</span></button>`).join('');
   $$('.sp-fchip', box).forEach(b => b.onclick = () => setFilter(b.dataset.f));
 }
-function setFilter(f) { filter = f; server.act({op: 'filter', filter}); const box = $('#sp-filters'); if (box) box.dataset.k = ''; drawFilters(); applyFilter(); }
+function setFilter(f) { filter = f; sa({op: 'filter', filter}); const box = $('#sp-filters'); if (box) box.dataset.k = ''; drawFilters(); applyFilter(); }
 function applyFilter() { S.paragraphs.forEach(p => { const li = $('#sp-i' + p.i); if (li) li.hidden = !(matchF(p, filter) || p.i === sel); }); moveBar(); }
 function attention(dir) { const n = S.paragraphs.length; for (let k = 1; k <= n; k++) { const i = (sel + dir * k + n * 2) % n; if (ATTN.includes(S.paragraphs[i].status)) { choose(i, false); return; } } toast('ok', 'Every paragraph is heard.'); }
 on(document, 'studio:jump', e => { if (S && S.open && e.detail && e.detail.para != null) { document.dispatchEvent(new CustomEvent('studio:goto', {detail: 'Script'})); choose(Math.min(Math.max(0, e.detail.para), S.paragraphs.length - 1), false); } });
@@ -365,7 +366,7 @@ let pollBusy = false;
 const pollOnce = async () => {
   if (!__alive || pollBusy || document.hidden || root.offsetParent === null || (Studio.voiceStep && document.body.dataset.step === 'voice')) return;       // v3-05: while the Voice step is open its own page (voice_page.js) polls; this legacy page is hidden then
   pollBusy = true;
-  try { const r = await server.act({op: 'poll'}); if (!r || typeof r !== 'object') throw new Error('no answer'); if (r && r.state && (!S || r.state.sig !== S.sig)) apply(r.state); Studio.ok('script'); }
+  try { const r = await sa({op: 'poll'}); if (!r || typeof r !== 'object') throw new Error('no answer'); if (r && r.state && (!S || r.state.sig !== S.sig)) apply(r.state); Studio.ok('script'); }
   catch (e) { Studio.fail('script'); }
   finally { pollBusy = false; }
 };

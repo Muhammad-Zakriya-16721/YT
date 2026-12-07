@@ -19,7 +19,7 @@ const onPage = () => !!(Studio.view && Studio.view().sub === 'prompts');
 
 async function call(a) {
   try {
-    const r = await Promise.race([server.act(a), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 30000))]);
+    const r = await Promise.race([(window.Studio && Studio.guard ? Studio.guard('prompts', x => server.act(x), a) : server.act(a)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 30000))]);
     if (!r || typeof r !== 'object') throw new Error('not delivered');
     Studio.ok && Studio.ok('prompts'); return r;
   } catch (e) { Studio.fail && Studio.fail('prompts'); return {ok: false, error: 'The server did not answer. Nothing was changed.', offline: true}; }

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import gradio as gr
 
-from . import media_api as MA
+from . import media_api as MA, vidguard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -23,9 +23,9 @@ def layout(S):
     ns = SimpleNamespace()
 
     def get_state(_=None):
-        return MA.get_state(S)
+        return vidguard.run(S, {"op": "get_state"}, lambda a: MA.get_state(S))
 
     def act(a):
-        return MA.act(S, a)
+        return vidguard.run(S, a, lambda a: MA.act(S, a))
     ns.html = gr.HTML('<div id="mc-root"></div>', js_on_load=_read("media_cards.js"), server_functions=[get_state, act], apply_default_css=False, elem_id="mc-html")
     return ns

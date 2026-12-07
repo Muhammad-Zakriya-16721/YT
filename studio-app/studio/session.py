@@ -706,11 +706,7 @@ class Session:
     # ---- prompts and per-video media preferences (app-only: <video>/media_prefs.json)
     def media_prefs(self):
         self._need()
-        try:
-            with open(os.path.join(self.dir, "media_prefs.json"), encoding="utf-8") as f:
-                d = json.load(f)
-        except (OSError, ValueError):
-            d = {}
+        d = store.read_json(os.path.join(self.dir, "media_prefs.json"), {})          # damaged: kept as .damaged, the operation is refused (B4)
         tool = d.get("tool") if d.get("tool") in prompts_mod.TOOLS else prompts_mod.DEFAULT_TOOL
         txt = prompts_mod.clean_look(d.get("look", ""))
         if not txt:                                                        # v3-07: derived on READ only from the video's chosen look (looks.py); media_prefs.json is never written for it

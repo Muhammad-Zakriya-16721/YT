@@ -52,6 +52,43 @@ def safe_join(root, *parts):
 UI_LK = threading.RLock()                         # ONE lock for read-modify-write of script_ui.json (heard/stale/undo marks): the Voice step and the Script page APIs both take it (v3-05, MAIN decision Q9)
 
 
+class DamagedFile(ValueError):
+    """A JSON file of the app cannot be read. The raw file was kept next to it as `<name>.damaged`; nothing was overwritten."""
+
+
+def read_json(path, default, damaged="aside", kind=dict, sticky=False):
+    """ONE reader for every app JSON file that is read, changed and written back (B3/B4/B19, v3-20). Missing file -> `default`.
+    Unreadable JSON or the wrong top-level type (`kind`) -> the raw file is moved to `<path>.damaged` (never overwritten, never deleted) and DamagedFile is raised, so the
+    operation that found it is refused with a clear message instead of writing defaults over the user's data. `sticky=True` (registries whose ids other files point to, e.g.
+    media.json) keeps refusing while a `.damaged` copy exists and the file itself is missing."""
+    bad = path + ".damaged"
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, kind):
+            return d
+        why = "wrong kind of content"
+    except FileNotFoundError:
+        if sticky and os.path.exists(bad):
+            raise DamagedFile(f"{os.path.basename(path)} was damaged earlier: the raw file is kept as {os.path.basename(bad)}. Repair it and rename it back (or delete it to start empty), then try again.")
+        return default
+    except (OSError, ValueError) as e:
+        if isinstance(e, OSError) and not isinstance(e, UnicodeDecodeError):
+            raise                                                   # a real disk error is not "damaged": the caller's own handler reports it
+        why = "not valid JSON"
+    if damaged != "aside":
+        raise DamagedFile(f"{os.path.basename(path)} is damaged ({why}).")
+    n, dst = 0, bad
+    while os.path.exists(dst):
+        n += 1
+        dst = f"{bad}.{n}"
+    try:
+        os.replace(path, dst)
+    except OSError:
+        dst = path
+    raise DamagedFile(f"{os.path.basename(path)} is damaged ({why}), so nothing was saved. The raw file was kept as {os.path.basename(dst)}.")
+
+
 def atomic_write_json(path, obj):
     d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)

@@ -1,3 +1,4 @@
+const sa = a => (window.Studio && Studio.guard ? Studio.guard('media', x => server.act(x), a) : server.act(a)), sg = a => (window.Studio && Studio.guard ? Studio.guard('media', x => server.get_state(x), Object.assign({op: 'get_state'}, a || {})) : server.get_state(a));
 // Beat cards (FINAL LOOK, mockup ms_S6). `element` and `server` come from gr.HTML(js_on_load=..., server_functions=[get_state, act]).
 // All state lives on the server: this page only draws what get_state returns and sends one `act` per action (the reply holds just what changed).
 const root = element.querySelector('#mc-root');
@@ -115,7 +116,7 @@ function apply(r) {
 }
 async function call(a, el) {
   busy++; if (el) el.classList.add('busy');
-  try { return await server.act(a); } finally { busy--; if (el) el.classList.remove('busy'); }
+  try { return await sa(a); } finally { busy--; if (el) el.classList.remove('busy'); }
 }
 
 // ---------------------------------------------------------------- upload
@@ -129,7 +130,7 @@ async function upload(card, file) {
     if (!r.ok) throw new Error(r.status === 413 ? 'the server refused the file as too large' : `upload failed (${r.status})`);
     const path = (await r.json())[0];
     z.textContent = 'Checking the file…';
-    apply(await server.act({op: 'drop', beat, path, name: file.name}));
+    apply(await sa({op: 'drop', beat, path, name: file.name}));
   } catch (e) { banner({level: 'error', text: `Could not upload ${file.name}: ${e.message}`}); const c = S.cards.find(x => x.beat === beat); if (c) replaceCard(c); }
 }
 
@@ -212,7 +213,7 @@ function restore(snap) {
 }
 async function load() {
   const snap = snapshot();
-  S = await server.get_state(null); sig = S.sig || null; drawAll(); restore(snap);
+  S = await sg(null); sig = S.sig || null; drawAll(); restore(snap);
   if (S.error) banner(S.error);
 }
 build(); load();
@@ -221,7 +222,7 @@ const mcPoll = async () => {
   if (document.hidden || root.offsetParent === null || busy) return;
   const a = document.activeElement;
   if (a && a.closest && a.closest('.card') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;      // never redraw under a field the user is typing in
-  try { const r = await server.act({op: 'poll'}); if (r.sig !== undefined && r.sig !== sig) await load(); else if (r.msg && S && !S.open) await load(); } catch (e) { /* the server restarted: try again next tick */ }
+  try { const r = await sa({op: 'poll'}); if (r.sig !== undefined && r.sig !== sig) await load(); else if (r.msg && S && !S.open) await load(); } catch (e) { /* the server restarted: try again next tick */ }
 };
 // polling belongs to the connection manager (runs only while connected, stops when the server is stopped)
 if (window.Studio && Studio.conn) Studio.conn.every('media', mcPoll, 1500); else setInterval(mcPoll, 1500);

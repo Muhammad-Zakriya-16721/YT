@@ -3,7 +3,7 @@ footer, connection manager (Studio.conn), palette, first-run guide, placeholder 
 The Gradio tabs stay as hidden containers that the frame switches; the old Gradio controls stay only as hidden plumbing."""
 import os
 import gradio as gr
-from . import shell_api
+from . import vidguard, shell_api
 
 _HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 import json
@@ -17,5 +17,5 @@ JS = EMBED + open(os.path.join(_HERE, "shell.js"), encoding="utf-8").read() + "\
 
 def layout(S, root):
     def act(a=None):
-        return shell_api.act(S, root, a or {})
+        return vidguard.run(S, a, lambda a: shell_api.act(S, root, a))
     return gr.HTML('<div id="sh-root"></div>', js_on_load=JS, server_functions=[act], apply_default_css=False, elem_id="sh-html")

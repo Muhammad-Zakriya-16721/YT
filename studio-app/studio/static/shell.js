@@ -69,7 +69,7 @@ conn.callProbe = async () => { const r = await Promise.race([server.act({op: 'po
 // a call to the server: never a toast storm. Anything that is not a JSON object (undefined, a 502 HTML page) counts as "not delivered".
 const act = async a => {
   let r; const to = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), TM.callMs));
-  try { r = await Promise.race([server.act(a), to]); } catch (e) { r = undefined; }
+  try { r = await Promise.race([String(a && a.op).startsWith('insp_') ? Studio.guard('insp', x => server.act(x), a) : server.act(a), to]); } catch (e) { r = undefined; }
   if (!r || typeof r !== 'object') { conn.callFail(); conn.soft(); authCheck(); throw new Error('not delivered'); }
   conn.callOk(); return r;
 };
@@ -231,6 +231,8 @@ Studio.save = (st, retry, why, word) => { saveSt = st; saveRetry = retry || null
 Studio.busyLocal = false;
 Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
 Studio.ok = () => { conn.callOk(); };
+// B2 (v3-20): a page remembers the video its last full state showed and sends it (`_vid`) with every call; the server refuses a write for another video ("This tab shows another video. Reload.").
+const VG = {}; Studio.guard = async (tag, fn, a) => { a = Object.assign({}, a); if (VG[tag]) a._vid = VG[tag]; const r = await fn(a); if (r && typeof r === 'object' && r.vid && (!VG[tag] || ((a.op === 'state' || a.op === 'get_state' || a.op === 'insp_get') && !r.same))) VG[tag] = r.vid; return r; };
 setTimeout(() => { const t = $d('chip-t'), c = $d('chip'); if (t && c) { const f = () => c.setAttribute('aria-label', 'Save and connection details: ' + t.textContent.trim()); f(); new MutationObserver(f).observe(t, {childList: true, characterData: true, subtree: true}); } }, 0);
 on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()) || (Studio.storage && Studio.storage.unsafeToLeave && Studio.storage.unsafeToLeave()) || (Studio.unsavedHooks || []).some(f => { try { return f(); } catch (e) { return false; } }))) { e.preventDefault(); e.returnValue = ''; } });
 // ================================================================ the frame: state, navigation, rows, footer

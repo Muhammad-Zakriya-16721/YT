@@ -36,7 +36,7 @@ async function call(a, o) {
   const tries = o.retry ? 3 : 1;
   for (let k = 0; k < tries; k++) {
     try {
-      const r = await Promise.race([server.act(a), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000))]);
+      const r = await Promise.race([(window.Studio && Studio.guard ? Studio.guard('voice', x => server.act(x), a) : server.act(a)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000))]);
       if (!r || typeof r !== 'object') throw new Error('not delivered');
       Studio.ok && Studio.ok('voice'); return r;
     } catch (e) {

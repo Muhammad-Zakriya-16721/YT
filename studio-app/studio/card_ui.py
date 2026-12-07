@@ -2,7 +2,7 @@
 One server function: card_api.act."""
 import os
 import gradio as gr
-from . import card_api
+from . import vidguard, card_api
 
 _HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 JS = open(os.path.join(_HERE, "card_page.js"), encoding="utf-8").read() if os.path.exists(os.path.join(_HERE, "card_page.js")) else ""
@@ -11,5 +11,5 @@ CSS = open(os.path.join(_HERE, "card_page.css"), encoding="utf-8").read() if os.
 
 def layout(S, root):
     def act(a=None):
-        return card_api.act(S, root, a or {})
+        return vidguard.run(S, a, lambda a: card_api.act(S, root, a))
     return gr.HTML('<div id="cd-host" hidden></div>', js_on_load=JS, server_functions=[act], apply_default_css=False, elem_id="cd-html")

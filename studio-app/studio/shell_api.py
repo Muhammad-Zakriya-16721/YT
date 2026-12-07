@@ -93,20 +93,14 @@ def _prefs_path(S):
 
 def prefs_get(S):
     try:
-        with open(_prefs_path(S), encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError):
+        d = store.read_json(_prefs_path(S), {})
+    except store.DamagedFile:                                         # shown with defaults; the raw file is kept as .damaged and the next SAVE of a setting is refused with a message
         d = {}
     return {k: (d[k] if k in d and d[k] in PREF_ALLOWED[k] else v) for k, v in PREF_DEFAULTS.items()}
 
 
 def _prefs_raw(S):
-    try:
-        with open(_prefs_path(S), encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return store.read_json(_prefs_path(S), {})
 
 
 def prefs_set(S, key, value):

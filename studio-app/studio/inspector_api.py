@@ -27,11 +27,7 @@ def _applied_path(S):
 
 
 def _read(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+    return store.read_json(path, default, kind=type(default))             # damaged: kept as .damaged, the operation is refused (B4)
 
 
 def _need(S):

@@ -23,11 +23,7 @@ PEAKS = 96
 
 # ---------------------------------------------------------------- app-only UI file
 def _ui(S):
-    try:
-        with open(os.path.join(S.dir, UI_FILE), encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError):
-        d = {}
+    d = store.read_json(os.path.join(S.dir, UI_FILE), {})                 # damaged: kept as .damaged, the operation is refused (B4)
     return {"selected": 0, "heard": {}, "stale": {}, "undo": {}, "peaks": {}, **d}
 
 
