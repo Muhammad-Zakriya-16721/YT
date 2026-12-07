@@ -70,8 +70,8 @@ const every = (fn, ms) => conn.every('shell-' + (every.n = (every.n || 0) + 1), 
 conn.callProbe = async () => { const r = await Promise.race([server.act({op: 'poll'}), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), TM.callMs))]); if (!r || typeof r !== 'object') throw new Error('not delivered'); };
 // a call to the server: never a toast storm. Anything that is not a JSON object (undefined, a 502 HTML page) counts as "not delivered".
 const act = async a => {
-  let r; const to = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), TM.callMs));
-  try { r = await Promise.race([String(a && a.op).startsWith('insp_') ? Studio.guard('insp', x => server.act(x), a) : server.act(a), to]); } catch (e) { r = undefined; }
+  let r; const to = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), TM.callMs)); Studio.inflight++;
+  try { r = await Promise.race([String(a && a.op).startsWith('insp_') ? Studio.guard('insp', x => server.act(x), a) : server.act(a), to]); } catch (e) { r = undefined; } finally { Studio.inflight--; }
   if (!r || typeof r !== 'object') { conn.callFail(); conn.soft(); authCheck(); throw new Error('not delivered'); }
   conn.callOk(); return r;
 };
@@ -234,7 +234,9 @@ Studio.busyLocal = false;
 Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages report a failed call: the manager counts it (3 in a row = reconnecting) and asks /healthz at once; no banner of their own
 Studio.ok = () => { conn.callOk(); };
 // B2 (v3-20): a page remembers the video its last full state showed and sends it (`_vid`) with every call; the server refuses a write for another video ("This tab shows another video. Reload.").
-const VG = {}; Studio.guard = async (tag, fn, a) => { a = Object.assign({}, a); if (VG[tag]) a._vid = VG[tag]; const r = await fn(a); if (r && typeof r === 'object' && r.vid && (!VG[tag] || ((a.op === 'state' || a.op === 'get_state' || a.op === 'insp_get') && !r.same))) VG[tag] = r.vid; return r; };
+// B9 (v3-20): test hook. Studio.idle() = no page call in flight (through Studio.guard or the shell's act) and no busy/working marker on screen. Suites wait for it instead of sleeping.
+Studio.inflight = 0; Studio.idle = () => Studio.inflight === 0 && document.readyState === 'complete' && !document.querySelector('[aria-busy="true"], .vs-working:not([hidden])');
+const VG = {}; Studio.guard = async (tag, fn, a) => { a = Object.assign({}, a); if (VG[tag]) a._vid = VG[tag]; Studio.inflight++; let r; try { r = await fn(a); } finally { Studio.inflight--; } if (r && typeof r === 'object' && r.vid && (!VG[tag] || ((a.op === 'state' || a.op === 'get_state' || a.op === 'insp_get') && !r.same))) VG[tag] = r.vid; return r; };
 setTimeout(() => { const t = $d('chip-t'), c = $d('chip'); if (t && c) { const f = () => c.setAttribute('aria-label', 'Save and connection details: ' + t.textContent.trim()); f(); new MutationObserver(f).observe(t, {childList: true, characterData: true, subtree: true}); } }, 0);
 on(window, 'beforeunload', e => { if (Studio.prefs.leave_warn !== false && (Studio.busyLocal || (P && P.busy) || (Studio.unsaved && Studio.unsaved()) || (Studio.storage && Studio.storage.unsafeToLeave && Studio.storage.unsafeToLeave()) || (Studio.unsavedHooks || []).some(f => { try { return f(); } catch (e) { return false; } }))) { e.preventDefault(); e.returnValue = ''; } });
 // ================================================================ the frame: state, navigation, rows, footer

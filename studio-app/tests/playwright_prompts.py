@@ -35,6 +35,11 @@ checks, errors = [], []
 def check(name, ok, extra=""):
     checks.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name, extra if not ok or extra else "")
 def want(name): return not ONLY or ONLY in name
+def idle(pg, t=8000):
+    """B9: wait for the app's idle hook (Studio.idle(): no call in flight, nothing marked busy) instead of a fixed sleep. Sleeps remain where an animation or a debounced save is awaited."""
+    try: pg.wait_for_function("Studio.idle && Studio.idle()", timeout=t)
+    except Exception: pass
+
 def waitf(pg, js, t=8000):
     try: pg.wait_for_function("(() => { try { return !!(" + js + "); } catch (e) { return false; } })()", timeout=t); return True      # a page that is mid-navigation has no Studio yet: not an error
     except Exception: return False
@@ -177,7 +182,7 @@ def open_pb(pg, via="button"):
     else: pg.keyboard.press("b")
     ok = waitf(pg, "document.querySelector('#pb:not([data-loading])') && document.querySelector('#pb-look .pb-look') && document.querySelector('#pb-pv .pb-seg2, #pb-pv .pb-faint, #pb-pv .pb-err')", 20000)
     if not ok: print("OPEN_PB FAILED", view(pg), errors[:4])
-    time.sleep(0.4); return ok
+    idle(pg); return ok
 def toast_t(pg): return pg.evaluate("[...document.querySelectorAll('.vs-toast')].map(e => e.textContent).join(' | ')")
 def pbs(pg): return pg.evaluate("Studio.promptsPage._state()")
 
@@ -190,7 +195,7 @@ if want("page"):
         check("Scenes: the Prompt builder button is enabled (key B hint on it)", pg.evaluate("(() => { const b = document.getElementById('scn-builder'); return !!b && !b.disabled && b.textContent.includes('Prompt builder'); })()"))
         pg.locator("#scn-builder").click()
         check("click opens the builder: view = scenes + sub prompts, page drawn", waitf(pg, "Studio.view().sub === 'prompts' && document.querySelector('#pb:not([data-loading])') && Studio.promptsPage._state()", 20000) and view(pg)["step"] == "scenes", view(pg))
-        time.sleep(0.5)
+        idle(pg)
         txt = pg.evaluate("document.querySelector('#pb').innerText")
         check("page: header, look card (name + Change in Look step), 3 template rows, Search row disabled, copy buttons with counts", "Prompts for your picture and video AI" in txt and "Marble daylight" in txt and "Change in Look step" in txt and pg.locator(".pb-table").first.locator("tbody tr").count() == 3 and pg.locator("tr.is-off").get_attribute("aria-disabled") == "true" and "Copy all 8 missing prompts, numbered" in txt and "Copy the AI task brief for a chat AI" in txt and "Paste prompts from another AI" in txt, txt[:300])
         check("page: templates table shows REAL data (hidden = N lines, default), output words", "4 lines" in txt or "lines" in txt and "default" in txt and "one still per beat" in txt and "one short clip per beat" in txt)
@@ -200,20 +205,20 @@ if want("page"):
         # preview: picker + keys + tool
         pg.keyboard.press("j"); waitf(pg, "Studio.promptsPage._cur() === 4"); time.sleep(0.4)
         check("preview: key J goes to beat 4 and the text follows", PARAS[3][:30] in pg.locator("#pb-pv").inner_text() and pg.locator("#pb-pn").inner_text() == "4")
-        pg.locator("#pb-pvtool [data-value=video]").click(); waitf(pg, "document.querySelector('#pb-pv').dataset.tool === 'video'"); time.sleep(0.3)
+        pg.locator("#pb-pvtool [data-value=video]").click(); waitf(pg, "document.querySelector('#pb-pv').dataset.tool === 'video'"); idle(pg)
         check("preview: Video AI tab shows the video template (still no hidden words)", HIDV not in pg.evaluate("document.querySelector('#pb').innerHTML") and pg.locator("#pb-pv .pb-hatch").count() == 1)
-        pg.locator("#pb-pvtool [data-value=image]").click(); time.sleep(0.3)
-        pg.locator("#pb-beatsel .vs-select__btn").click(); time.sleep(0.2); pg.locator(".vs-list [data-value='6']:visible").first.click(); waitf(pg, "Studio.promptsPage._cur() === 6"); time.sleep(0.3)
+        pg.locator("#pb-pvtool [data-value=image]").click(); idle(pg)
+        pg.locator("#pb-beatsel .vs-select__btn").click(); idle(pg); pg.locator(".vs-list [data-value='6']:visible").first.click(); waitf(pg, "Studio.promptsPage._cur() === 6"); idle(pg)
         check("preview: the beat picker (custom select) switches to beat 6", PARAS[5][:25] in pg.locator("#pb-pv").inner_text())
         # Back to Scenes: same beat (the last one looked at)
-        pg.locator("#ft-next").click(); waitf(pg, "Studio.view().sub == null && document.querySelector('#scn:not([data-loading]) .scn-row')", 20000); time.sleep(0.8)
+        pg.locator("#ft-next").click(); waitf(pg, "Studio.view().sub == null && document.querySelector('#scn:not([data-loading]) .scn-row')", 20000); idle(pg)
         check("Back to Scenes (footer) returns to the Scenes page on the SAME beat (6)", view(pg).get("sub") is None and pg.evaluate("Studio.scenesStep._cur()") == 6, pg.evaluate("Studio.scenesStep._cur()"))
-        pg.keyboard.press("b"); check("key B on Scenes opens the builder again", waitf(pg, "Studio.view().sub === 'prompts' && document.querySelector('#pb:not([data-loading])')", 15000)); time.sleep(0.5)
-        pg.keyboard.press("Alt+ArrowRight"); check("Alt + Right Arrow = Back to Scenes", waitf(pg, "Studio.view().sub == null && document.querySelector('#scn:not([data-loading])')", 15000)); time.sleep(0.6)
+        pg.keyboard.press("b"); check("key B on Scenes opens the builder again", waitf(pg, "Studio.view().sub === 'prompts' && document.querySelector('#pb:not([data-loading])')", 15000)); idle(pg)
+        pg.keyboard.press("Alt+ArrowRight"); check("Alt + Right Arrow = Back to Scenes", waitf(pg, "Studio.view().sub == null && document.querySelector('#scn:not([data-loading])')", 15000)); idle(pg)
         # F5 on the builder
         pg.locator("#scn-builder").click(); waitf(pg, "Studio.view().sub === 'prompts'"); time.sleep(0.5); pg.reload()
         check("F5 on the builder comes back to the builder (same beat)", waitf(pg, "Studio.view && Studio.view().sub === 'prompts' && document.querySelector('#pb:not([data-loading])') && Studio.promptsPage._cur() === 6", 40000), view(pg) if pg.evaluate("typeof Studio") != "undefined" else "no studio")
-        time.sleep(0.8)
+        idle(pg)
         # copy all missing, numbered
         pg.locator("#pb-all").click(); waitf(pg, "document.querySelector('#pb-all').classList.contains('is-done')", 8000); c = clip(pg)
         check("Copy all 8 missing prompts: clipboard = numbered text of the Scenes bulk copy, hidden preamble INSIDE it", c == scenes_api.op_copy_many(S, {"tool": "image", "which": "missing"})["text"] and c.startswith("Make one image for each numbered prompt") and "1. Beat 1" in c and "8. Beat 8" in c and HID in c)
