@@ -645,6 +645,20 @@ class Session:
             recs[beat] = {"beat": beat, "sha": beats[beat].sha, "show": "diagram", "diagram": diagram}
         return self.edit_records(mut)
 
+    def set_beat_diagram_doc(self, beat, doc):
+        """A nodes/links diagram from the Diagram editor: the doc is stored beside its compiled element spec (the renderer only ever sees the spec)."""
+        from . import diagram_doc
+        clean, errs = diagram_doc.validate(doc)
+        if clean is None:
+            raise ValueError("the diagram is not valid: " + "; ".join(f"{e['path']}: {e['msg']}" for e in errs[:3]))
+        spec, cerrs, _w = diagram_doc.compile_checked(clean)
+        if spec is None:
+            raise ValueError("the diagram cannot be drawn: " + "; ".join(cerrs[:3]))
+
+        def mut(recs, beats):
+            recs[beat] = {"beat": beat, "sha": beats[beat].sha, "show": "diagram", "diagram": spec, "diagram_doc": clean}
+        return self.edit_records(mut)
+
     def clear_beat(self, beat):
         """Back to the draft placeholder (no visual chosen)."""
         def mut(recs, beats):

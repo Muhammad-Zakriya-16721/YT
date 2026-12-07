@@ -91,6 +91,7 @@ def cards(S, only_empty=False):
                         card["card"] = {"title": r.card.title, "text": r.card.text, "doc": r.card.doc}
                     else:
                         card["diagram"] = r.diagram
+                        card["diagram_doc"] = r.diagram_doc
                 elif r.show == "picture" and r.picks:
                     s = bstate[b.id]
                     card.update(state=READY if s.state == st.OK else BLOCKED, detail="archive picture " + ", ".join(r.picks) if s.state == st.OK else s.detail)
@@ -213,6 +214,11 @@ def default_label(S, media_id, ai_class):
 def use_card_doc(S, beat, doc):
     _, err = _guard(S, lambda: S.set_beat_card_doc(beat, doc))
     return err or U.Msg("ok", f"Beat {beat}: card set.")
+
+
+def use_diagram_doc(S, beat, doc):
+    _, err = _guard(S, lambda: S.set_beat_diagram_doc(beat, doc))
+    return err or U.Msg("ok", f"Beat {beat}: diagram set.")
 
 
 def use_card(S, beat, title, text):

@@ -5,14 +5,11 @@
 const __mine = window.__off['card'] = [];
 const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); __mine.push(() => t.removeEventListener(ev, fn, o)); };
 const Studio = window.Studio = window.Studio || {}, VS = window.VS;
-const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
-const fileURL = p => p ? base() + '/gradio_api/file=' + p.split('/').map(encodeURIComponent).join('/') : '';
+const {esc, base, fileURL, stripFence, typingIn, download} = window.EditorKit;
 const toast = (kind, title, text, o) => Studio.toast && Studio.toast(Object.assign({kind, title, text: text || ''}, o || {}));
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
 const reduced = () => VS && VS.reduced && VS.reduced();
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const hhmm = t => new Date((t || Date.now() / 1000) * 1000).toTimeString().slice(0, 5);
+const {clamp, hhmm} = window.EditorKit;
 const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-offline-ok ');
 
 async function call(a) {
@@ -353,7 +350,6 @@ function drawJson(fromJson) {
   const t = $('#cd-json'); t.addEventListener('input', () => { clearTimeout(E.jT); E.jT = setTimeout(() => applyJson(t.value), 400); });
   $('#cd-jcopy').onclick = () => clip(JSON.stringify(E.doc, null, 2), 'the card JSON'); $('#cd-jdl').onclick = () => download(new Blob([JSON.stringify(E.doc, null, 2)], {type: 'application/json'}), `card-beat${E.beat}.json`); $('#cd-png').onclick = downloadPng;
 }
-function stripFence(t) { t = t.trim(); const m = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i); return m ? m[1] : t; }
 async function applyJson(text) {
   const err = $('#cd-jerr'); let d; try { d = JSON.parse(stripFence(text)); } catch (e) { if (err) err.innerHTML = `<p class="cd-err">${ic('warn', 14)} This is not valid JSON yet: ${esc(String(e.message).slice(0, 120))}. The card is unchanged.</p>`; return; }
   const r = await call({op: 'check', doc: d, strict: true}); if (!E) return; if (!r.ok) { if (err) err.innerHTML = `<p class="cd-err">${esc(r.error)}</p>`; return; }
@@ -372,7 +368,6 @@ async function drawAI() {
   $('#cd-aicopy').onclick = async e => { const b = e.currentTarget; b.setAttribute('aria-busy', 'true'); const r = await call({op: 'ai', beat: E.beat}); b.removeAttribute('aria-busy'); if (r.ok === false) { toast('error', 'Not copied', r.error); return; } clip(r.text, 'the AI instructions'); };
 }
 async function clip(t, what) { try { await navigator.clipboard.writeText(t); toast('ok', 'Copied ' + what, '', {key: 'cd-copy'}); } catch (e) { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;left:0;top:0;opacity:.01'; document.body.appendChild(x); x.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { } x.remove(); toast(ok ? 'ok' : 'error', ok ? 'Copied ' + what : 'Copy was blocked by the browser', ok ? '' : 'Select the text and copy it by hand.', {key: 'cd-copy'}); } }
-function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 async function downloadPng(e) { const b = e && e.currentTarget; if (b) b.setAttribute('aria-busy', 'true'); const r = await call({op: 'png', beat: E.beat, doc: E.doc}); if (b) b.removeAttribute('aria-busy'); if (r.ok === false) { toast('error', 'No PNG', r.error); return; } const a = document.createElement('a'); a.href = fileURL(r.path); a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); toast('ok', 'PNG ready', `${r.w} x ${r.h}, drawn the way Render draws it.`, {key: 'cd-png'}); }
 
 // ------------------------------------------------------------------ actions
@@ -414,7 +409,6 @@ async function back() {
 function close(used) { if (!E) return; closeDlg('cancel'); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('cd-on'); const el = rootEl, ret = E.ret; clearTimeout(draftT); clearTimeout(chkT); E = null; rootEl = null; el.classList.remove('is-open'); const gone = () => el.remove(); if (reduced()) gone(); else setTimeout(gone, 200); if (ret && ret.isConnected) ret.focus(); }
 
 // ------------------------------------------------------------------ keys
-function typingIn(t) { return t && t.matches && t.matches('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable],[role=combobox]'); }
 onKey = e => {
   if (!E || dlg) return; const t = e.target, typing = typingIn(t), mod = e.ctrlKey || e.metaKey, k = e.key;
   if (k === 'Escape') { if (rootEl.querySelector('.vs-select.is-open,.vs-pop:not([hidden])')) return; e.preventDefault(); e.stopPropagation(); back(); return; }

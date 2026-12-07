@@ -82,6 +82,22 @@
     ]
    }
   },
+  "diagram_doc": {
+   "additionalProperties": true,
+   "type": "object",
+   "default": null,
+   "description": "show 'diagram' only: the nodes/links document the Diagram editor made; 'diagram' is compiled from it (studio/diagram_doc.py). Edit it in the Diagram editor.",
+   "x-nullable": true,
+   "x-label": "Diagram editor document",
+   "x-help": "The nodes and links made in the Diagram editor. Edit it there.",
+   "x-group": "Diagram",
+   "x-widget": "json",
+   "x-when": {
+    "show": [
+     "diagram"
+    ]
+   }
+  },
   "card": {
    "additionalProperties": false,
    "properties": {

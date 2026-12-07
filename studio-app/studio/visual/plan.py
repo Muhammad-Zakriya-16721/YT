@@ -57,6 +57,7 @@ class Rec(Base):
     queries: list[str] = Field(default_factory=list, max_length=3, description="picture only, 1-3 search phrases naming CONCRETE things (a place, an object, a person), each 80 characters at most.")
     picks: list[str] = Field(default_factory=list, max_length=4, description="picture only, filled in after the search: ids like '12.3' = image 3 on the sheet for beat 12. Up to 4; several picks give several scenes spread over the beat.")
     diagram: Optional[dict] = Field(None, description="show 'diagram' only: the diagram JSON (see the diagram instructions).")
+    diagram_doc: Optional[dict] = Field(None, description="show 'diagram' only: the nodes/links document the Diagram editor made; 'diagram' is compiled from it (studio/diagram_doc.py). Edit it in the Diagram editor.")
     card: Optional[Card] = Field(None, description="show 'card' only.")
     note: str = Field("", max_length=300, description="Why this visual / what to look for. Shown in the UI, never rendered.")
     media_id: Optional[str] = Field(None, pattern=r"^m\d+$", description="show 'media' only: the id the app gave the uploaded file (m1, m2, ...). The app, not the AI, makes these.")
@@ -102,6 +103,8 @@ class Rec(Base):
                 raise ValueError(f"show '{self.show}' takes no queries or picks")
             if (self.diagram is None) == (self.show == "diagram") or (self.card is None) == (self.show == "card"):
                 raise ValueError(f"show '{self.show}' needs '{self.show}' and nothing else of diagram/card")
+        if self.diagram_doc is not None and self.show != "diagram":
+            raise ValueError(f"show '{self.show}' takes no diagram_doc")
         if self.diagram is not None:
             from .. import diagram
             _, errs, _ = diagram.validate(self.diagram)

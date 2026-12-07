@@ -760,6 +760,11 @@ def make_diagram(S, beat, a):
     return _make(S, beat, a, lambda: MC.use_diagram(S, beat, str(a.get("text") or "")), "diagram")
 
 
+def make_diagram_doc(S, beat, a):
+    """The full Diagram editor's maker (v3-11): a nodes/links diagram on the beat. Same replace / undo rules as the small drawer."""
+    return _make(S, beat, a, lambda: MC.use_diagram_doc(S, beat, a.get("doc")), "diagram")
+
+
 def op_make_card(S, a):
     title = str(a.get("title") or "").strip()
     if not title:

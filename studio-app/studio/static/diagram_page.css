@@ -1,0 +1,22 @@
+/* Diagram editor (v3-11): reuses the card editor's layout classes (.cd-*, card_page.css); only the canvas overlay and a few extras live here. Flat, no blur, no gradients. */
+.dg-stage{background:var(--vs-sunk)}
+.dg-stage img{display:block;width:100%;height:100%;border-radius:var(--vs-r1);object-fit:fill;user-select:none;-webkit-user-drag:none;transition:opacity var(--vs-d-2)}
+.dg-stage img[data-stale="1"]{opacity:.45}
+.dg-stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.dg-gl{stroke:rgba(255,244,228,.14);stroke-width:.15;fill:none;pointer-events:none}
+.dg-nb{fill:transparent;stroke:transparent;cursor:grab}.dg-nd:hover .dg-nb{stroke:rgba(208,138,92,.6);stroke-width:.35}.dg-nd.is-sel .dg-nb{stroke:var(--vs-clay);stroke-width:.45;stroke-dasharray:1.2 .8}.dg-nd.is-bad .dg-nb{stroke:var(--vs-bad)}.dg-nd.is-from .dg-nb{stroke:var(--vs-clay2);stroke-width:.6}
+.dg-ne{fill:none;stroke:transparent;stroke-width:2.4;pointer-events:stroke;cursor:crosshair}
+.dg-rz{fill:var(--vs-clay);stroke:var(--vs-bg);stroke-width:.4;cursor:nwse-resize}
+.dg-lk{fill:none;stroke:transparent;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;cursor:pointer;pointer-events:stroke}.dg-lk:hover{stroke:rgba(208,138,92,.28)}.dg-lk.is-sel{stroke:rgba(208,138,92,.4)}.dg-lk.is-bad{stroke:rgba(212,105,90,.5)}
+.dg-bend{fill:var(--vs-clay);stroke:var(--vs-bg);stroke-width:.4;cursor:move}
+.dg-rb{stroke:var(--vs-clay2);stroke-width:.5;stroke-dasharray:1.4 1;pointer-events:none}
+.dg-err{display:inline-flex;gap:4px;align-items:center;color:var(--vs-bad);font-size:11px;white-space:nowrap}
+.dg-echip{border-color:rgba(212,105,90,.55);color:var(--vs-bad)}
+.dg-msg{align-self:flex-start;display:flex;gap:6px;align-items:center;border-color:rgba(212,105,90,.55);color:var(--vs-bad)}
+.dg-tool{color:var(--vs-clay2);font-size:12px;margin-left:6px}
+.dg-pre{margin:0 0 12px;padding:10px;max-height:160px;overflow:auto;border:1px solid var(--vs-line);border-radius:var(--vs-r2);background:var(--vs-sunk);font:12px/1.5 var(--vs-mono);white-space:pre-wrap;word-break:break-word}
+.dg-foot{margin-top:6px}.dg-step{margin-top:10px}.dg-from{margin:8px 0 2px}.dg-starts{display:grid;gap:2px}
+.dg-rv .cd-lt{min-width:22px}
+.dg [data-vs-tip]:focus-visible{outline:2px solid var(--vs-clay)}
+@media (prefers-reduced-motion:reduce){.dg-stage img{transition:none}}
+:root[data-vs-motion=reduce] .dg-stage img{transition:none}
