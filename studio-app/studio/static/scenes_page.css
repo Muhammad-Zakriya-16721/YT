@@ -91,7 +91,7 @@
 /* ---- v3-08b: fix-first (1100 px), prompt panel, drawers, upload many */
 .scn-next{height:auto;min-height:32px;padding:5px 8px}.scn-next span{overflow:visible;text-overflow:clip;white-space:normal;text-align:center;line-height:1.25}
 .scn-rt{display:inline-flex;align-items:center;gap:6px}.scn-sc{display:inline-flex;color:var(--vs-warn)}
-.scn-unused{margin:8px 0 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--vs-mute)}.scn-unused .vs-i{flex:none}
+.scn-unused{margin:8px 0 0;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--vs-mute)}.scn-unused .vs-i{flex:none}.scn-unused .vs-btn{margin-left:auto}
 .scn-lookline{margin:0;font-size:12px;color:var(--vs-faint)}.scn-link{display:inline-flex;align-items:center;min-height:24px;border:0;background:none;padding:0;color:var(--vs-text);font:inherit;text-decoration:underline;text-decoration-color:var(--vs-line3);text-underline-offset:2px;cursor:pointer;transition:color var(--vs-d-1) var(--vs-ease)}.scn-link:hover{color:var(--vs-clay)}.scn-link:focus-visible{outline:var(--vs-focus);outline-offset:2px;border-radius:3px}
 .scn-ovbox{display:grid;gap:6px}.scn-chip{display:inline-flex;align-items:center;gap:5px;justify-self:start;height:22px;padding:0 8px;border:1px solid var(--vs-clay);border-radius:var(--vs-rpill);background:var(--vs-clay-soft);font:500 11px var(--vs-ui);color:var(--vs-text)}
 .scn-copy{transition:background var(--vs-d-1) var(--vs-ease),transform var(--vs-d-press) var(--vs-ease)}.scn-copy.is-done{background:var(--vs-ok);border-color:var(--vs-ok);color:#17140f}.scn-copy[aria-busy=true]{opacity:.8;pointer-events:none}.scn-btnrow .vs-btn{min-width:0}
@@ -112,3 +112,5 @@
 @media (prefers-reduced-motion:reduce){.scn-drw,.scn-drw-scrim,.scn-bar i{transition-duration:80ms;transform:none}}
 [data-vs-motion=reduce] .scn-drw,[data-vs-motion=reduce] .scn-drw-scrim,[data-vs-motion=reduce] .scn-bar i{transition-duration:80ms}
 @media (max-width:1250px){.scn-bset .vs-seg__opt{padding:0 7px;font-size:12px}}
+.scn-row2{flex-wrap:wrap}.scn-side .scn-row2 .vs-btn{min-width:0;max-width:100%}.scn-ta{max-width:100%;box-sizing:border-box}
+.scn-copy kbd{color:inherit;background:rgba(0,0,0,.16);border-color:transparent}.scn-copy:disabled kbd{background:transparent}

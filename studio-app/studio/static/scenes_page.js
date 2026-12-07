@@ -93,7 +93,7 @@ function drawFilters() {
   const nx = $('#scn-next'), want = S.next;
   nx.disabled = !want; if (!want) nx.setAttribute('data-vs-tip', 'Every beat already has media or a card'); else nx.removeAttribute('data-vs-tip');
   const u = $('#scn-unusedw'), n = (S.unused || []).length;
-  if (u) u.innerHTML = n ? `<p class="scn-unused" role="note">${U().xi('trash', 13)}<span>${plural(n, 'unused file')} left from earlier replacements.</span><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="unused" data-need-server>Review</button></p>` : '';
+  if (u) u.innerHTML = n ? `<p class="scn-unused" role="note" data-vs-tip="Left from earlier replacements or removals: no beat shows ${n === 1 ? 'it' : 'them'}">${U().xi('trash', 13)}<span>${plural(n, 'unused file')}</span><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="unused" data-need-server>Review</button></p>` : '';
 }
 function thumbOf(b) {
   const p = b.poster || b.frame; if (p) return `<img src="${esc(fileURL(p))}" alt="" loading="lazy" decoding="async" draggable="false">`;
