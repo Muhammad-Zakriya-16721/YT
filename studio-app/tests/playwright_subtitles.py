@@ -414,6 +414,22 @@ with sync_playwright() as pw:
         big = [["word%d" % i, i * 0.3, i * 0.3 + 0.25, 0, i] for i in range(2400)]
         import time as _t; t0 = _t.time(); cj = SA.cues_json(big, spec.validate("subtitle_style", {})); dt = _t.time() - t0
         check("perf: cues for 2400 words are built in under 2 s", dt < 2.0 and cj["stats"]["cues"] > 100, f"{dt:.2f}s")
+    # ================================================================ libass frame on pause, inspector, look palette
+    if want("true"):
+        reset_video(); goto_sub(pg)
+        ctx3 = b.new_context(viewport={"width": 1440, "height": 900}); pg3 = ctx3.new_page(); pg3.on("pageerror", lambda e: errors.append(str(e)))
+        pg3.goto(f"http://127.0.0.1:{PORT}"); pg3.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); goto_sub(pg3)
+        ok = waitf(pg3, "!document.getElementById('sb-true').hidden", 12000)
+        check("QoL: when the picture is still the page swaps in the real libass frame and says 'Final renderer (libass)'", ok and "Final renderer" in tx(pg3, "#sb-badge"))
+        pg3.evaluate("Studio.subtitlesStep._set({size: 90})"); time.sleep(0.3)
+        check("QoL: any edit returns to the live canvas at once", pg3.evaluate("document.getElementById('sb-true').hidden"))
+        ctx3.close()
+        L.init_video(S); L.choose(S, None, {**L.blank_look(), "palette": ["#112233", "#445566", "#778899"]}) if hasattr(L, "blank_look") else None
+        pg.evaluate("Studio.go('home')"); time.sleep(0.5); goto_sub(pg)
+        check("QoL: swatches include the colours of the video's look palette when a look is chosen", pg.locator(".sb-swb").count() == 10, str(pg.locator(".sb-swb").count()))
+        pg.locator("#sb-adv").click(); time.sleep(1.5)
+        check("Inspector: 'Open full inspector' opens the subtitle_style section (flat JSON)", pg.locator("#insp").count() > 0 and "subtitle" in (pg.evaluate("document.querySelector('#insp') ? document.querySelector('#insp').innerText.toLowerCase() : ''")), "")
+        pg.keyboard.press("Escape")
     # ================================================================ summary
     b.close()
 print(f"\n{sum(1 for _, ok in checks if ok)}/{len(checks)} checks passed; page errors: {len(errors)}")

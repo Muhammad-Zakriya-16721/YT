@@ -18,7 +18,9 @@ st = spec.validate("subtitle_style", {})
 # ---- karaoke
 ws = [Word(w, 1 + i * .3, 1.25 + i * .3) for i, w in enumerate("Rome built roads that outlasted".split())]
 k = ass.build_ass(ws, spec.validate("subtitle_style", {"highlight_mode": "karaoke"})); w_ = ass.build_ass(ws, st); n_ = ass.build_ass(ws, spec.validate("subtitle_style", {"highlight_mode": "none"}))
-assert "{\\kf30}Rome" in k and "\\kf" not in w_ and "{\\k30}Rome" in w_ and "\\k" not in n_.split("[Events]")[1].replace("\\k", "", 0) or "\\k" not in n_.split("[Events]")[1]
+assert "{\\kf30}Rome" in k and "{\\k30}" not in k
+assert "{\\k30}Rome" in w_ and "\\kf" not in w_
+assert "\\k" not in n_.split("[Events]")[1]
 assert ",&H00FFFFFF," in k.split("Style: Main")[1].splitlines()[0]
 # ---- words: hostile text and edits on local lists
 base = [["a", .2, .45], ["b", .5, .9], ["c", 1.0, 1.3]]
@@ -27,6 +29,10 @@ for bad in ("", "   ", "x" * 61):
     try: SW.edit_text(base, 0, bad); assert False, bad
     except SW.Bad: pass
 new, n = SW.edit_text(base, 1, "ab {\\an8} \\N"); assert n == 3 and [w[0] for w in new][1:4] == ["ab", "{\\an8}", "\\N"] and abs(new[-2][2] - .9) < 1e-9
+try: SW.set_times(base, 1, .6, .6, 9); assert False
+except SW.Bad as e_: assert "after the start" in str(e_) or "no room" in str(e_)
+try: SW.set_times(base, 1, .8, .7, 9); assert False
+except SW.Bad as e_: assert "after the start" in str(e_)
 for args in ((1, 5, 4), (1, -1, 1), (1, "x", 1), (1, float("nan"), 1)):
     try: SW.set_times(base, *args, 9); assert False, args
     except SW.Bad: pass
@@ -84,11 +90,14 @@ except ST.NameTaken as e_: assert e_.sid == sid
 for bad in ("", "  "):
     try: ST.save(S, {}, bad); assert False
     except ValueError: pass
+sid2 = ST.save(S, {"size": 72}, "Second")
+try: ST.save(S, {"size": 73}, "second", "update", sid); assert False, "renaming onto another style's name must be refused"
+except ST.NameTaken: pass
 try: ST.save(S, {"size": 3}, "Bad"); assert False
 except spec.SpecError: pass
 store.save_preset(S.shared, "subtitle_style", "Old one", {"size": 55}); store.save_preset(S.shared, "subtitle_style", "Broken", {"size": 1})
 names = [s["name"] for s in ST.list_styles(S)[0]]; assert "Old one" in names and "Broken" not in names and os.path.exists(os.path.join(S.shared, "presets", "subtitle_style", "Old_one.json"))
-open(os.path.join(root, "styles", "subtitles", "junk.json"), "w").write("{nope"); l, bad = ST.list_styles(S); assert bad == ["junk.json"] and len(l) == 2
+open(os.path.join(root, "styles", "subtitles", "junk.json"), "w").write("{nope"); l, bad = ST.list_styles(S); assert bad == ["junk.json"] and len(l) == 3
 os.unlink(os.path.join(root, "styles", "subtitles", "junk.json"))
 def mkvid(n, size, edited=False):
     d = os.path.join(root, "channels", "History", f"EP0{n}_X"); os.makedirs(d, exist_ok=True); json.dump({"schema": 1}, open(os.path.join(d, "project.json"), "w"))
