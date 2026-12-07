@@ -16,7 +16,7 @@ let E = null, rootEl = null, dlg = null, onKey = null, chkT = null, draftT = nul
 
 async function call(a) {
   try {
-    const r = await Promise.race([server.act(a), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))]);
+    const r = await Promise.race([(window.Studio && Studio.guard ? Studio.guard('diagram', x => server.act(x), a) : server.act(a)), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))]);
     if (!r || typeof r !== 'object') throw new Error('not delivered');
     Studio.ok && Studio.ok('diagram'); return r;
   } catch (e) { Studio.fail && Studio.fail('diagram'); return {ok: false, error: 'The server did not answer. Nothing was changed.', offline: true}; }

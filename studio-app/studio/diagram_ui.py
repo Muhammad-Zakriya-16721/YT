@@ -2,7 +2,7 @@
 from Scenes (Studio.diagramEditor.open). One server function: diagram_api.act."""
 import os
 import gradio as gr
-from . import diagram_api
+from . import vidguard, diagram_api
 
 _HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 _rd = lambda n: open(os.path.join(_HERE, n), encoding="utf-8").read() if os.path.exists(os.path.join(_HERE, n)) else ""
@@ -12,5 +12,5 @@ CSS = _rd("diagram_page.css")
 
 def layout(S, root):
     def act(a=None):
-        return diagram_api.act(S, root, a or {})
+        return vidguard.run(S, a, lambda a: diagram_api.act(S, root, a))
     return gr.HTML('<div id="dg-host" hidden></div>', js_on_load=JS, server_functions=[act], apply_default_css=False, elem_id="dg-html")
