@@ -556,11 +556,17 @@ def state(S, root):
         damaged = damaged or str(e)
     fd = steps.derive(steps.facts_open(S))
     st = next(s for s in fd["steps"] if s["key"] == "subtitles")
+    palette = []
+    try:
+        lk = ((L.read_video(S.dir)["data"].get("chosen") or {}).get("look") or {}).get("palette") or []
+        palette = [h for h in lk if isinstance(h, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", h)][:6]
+    except (OSError, ValueError, store.DamagedFile):
+        pass
     eng = S.engine
     n_amber = len(amber)
     return {"ok": True, "open": True, "title": S.project["title"], "aspect": asp, "style": cur, "applied": applied, "choice": ch, "saved": rows, "bad_files": bad, "damaged": damaged,
             "words": words, "paras": paras, "amber": amber, "n_amber": n_amber, "notices": wdata.get("notices") or [], "beats": bs, "beats_error": berr, "cues": cj["cues"], "flags": cj["flags"], "stats": cj["stats"],
-            "fonts": fonts_json(), "done": applied, "step": {"state": st["state"], "unlocked": st["unlocked"], "reason": st["reason"]}, "pending": ST.pending(S), "sig": _sig(S),
+            "fonts": fonts_json(), "palette": palette, "done": applied, "step": {"state": st["state"], "unlocked": st["unlocked"], "reason": st["reason"]}, "pending": ST.pending(S), "sig": _sig(S),
             "align": {"running": any(s["subs"] == "running" for s in eng.st), "failed": [i for i, s in enumerate(eng.st) if s["subs"] == "failed"]},
             "limits": {"name": 60, "word": SW.MAX_WORD, "find": MAX_FIND, "styles": ST.MAX_STYLES}}
 

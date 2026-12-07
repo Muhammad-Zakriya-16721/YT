@@ -1,0 +1,2 @@
+title: Colours
+Text is the colour of words not yet spoken, Highlight the word being spoken, Outline the edge around the letters, Box the background box when it is on. Pick which one you are setting, then a swatch or a hex value (#RRGGBB). The last swatches come from the look chosen for this video. The contrast line compares the text colour with the real picture under the caption and offers a box when it is hard to read.

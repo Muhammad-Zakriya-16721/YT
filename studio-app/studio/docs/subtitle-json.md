@@ -1,0 +1,2 @@
+title: Style as JSON
+The flat style exactly as the render reads it: one object with font, size, colours, position, highlight_mode, pacing limits and so on. The Docs tab lists every field. Edit the text or paste a style: every problem is listed with its line and field, unknown fields are refused, and nothing is applied until the whole text is valid and you press Apply JSON. A pasted section of another kind (for example render) is refused.

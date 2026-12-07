@@ -1,0 +1,2 @@
+title: Size and position
+Size is in pixels on a 1080 pixel short side, so the same number reads the same on a 16:9 video and on a 9:16 Short. 64 reads well on a phone. Position is Top, Middle or Bottom; the distance from the edge applies to Top and Bottom. You can also drag the caption on the picture: the sides change the line width (characters per line) and the corner changes the size. With the caption block focused, the arrow keys move it.

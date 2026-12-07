@@ -45,7 +45,7 @@ def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
     ctx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce" if reduced else "no-preference", **kw)
     ctx.add_init_script("window.__sbNoTrue = true;")                                  # the libass swap-in is tested on its own; it must not race the other checks
     if init: ctx.add_init_script(init)
-    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e) + " | " + str(getattr(e, "stack", ""))[:400])); pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" and "AbortError" not in m.text else None)       # a reload aborts in-flight Gradio fetches: expected
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e) + " | " + str(getattr(e, "stack", ""))[:400])); pg.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" and "AbortError" not in m.text and "ERR_INTERNET_DISCONNECTED" not in m.text else None)       # a reload aborts in-flight Gradio fetches: expected
     pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
 def reopen(pg):
     pg.reload(); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); goto_sub(pg)
@@ -328,6 +328,92 @@ with sync_playwright() as pw:
         r_ = SA.act(S, root, {"op": "realign", "pi": 0}); time.sleep(1.5); S.engine.join(20)
         d_ = json.load(open(os.path.join(S.dir, "subtitle_words.json")))
         check("re-align one paragraph: its word edits are replaced, with a notice", r_["ok"] and "0" not in d_["paragraphs"] and any(n["kind"] == "realigned" for n in d_["notices"]), str(d_["notices"])[:160])
+    # ================================================================ layout rules at three widths
+    if want("layout"):
+        reset_video(); ST.save(S, spec.validate("subtitle_style", {}).model_dump(), "Plain"); reopen(pg); pg.locator(".sb-row").first.click(); settle(pg)
+        for w in (1100, 1440, 1920):
+            pg.set_viewport_size({"width": w, "height": 1080 if w >= 1920 else 900}); time.sleep(0.8)
+            m = pg.evaluate("""(() => { const q = s => document.querySelector(s), r = e => e.getBoundingClientRect(), sc = document.scrollingElement; const sb = r(q('.sb'));
+              const bad = [...document.querySelectorAll('#sb *')].filter(e => { const o = getComputedStyle(e).overflowY; return (o === 'auto' || o === 'scroll') && !e.classList.contains('col') && e.tagName !== 'TEXTAREA' && !e.classList.contains('vs-list') && e.id !== 'sb-panel' && !e.classList.contains('sb-stagew'); }).map(e => e.className);
+              const wide = [...document.querySelectorAll('#sb .sb-main *')].filter(e => r(e).right > r(q('.sb-main')).right + 1 && getComputedStyle(e).position !== 'absolute').length;
+              return {pageScroll: sc.scrollHeight - innerHeight, bad, wide, sbw: sb.width, left: sb.left, right: innerWidth - sb.right, native: document.querySelectorAll('#sb select, #sb dialog, #sb datalist').length, prim: document.querySelectorAll('#sb .vs-btn--primary').length, fprim: document.querySelectorAll('#vs-foot .vs-btn--primary').length}; })()""")
+            check(f"R1 @{w}: the page does not scroll and only columns scroll", m["pageScroll"] <= 1 and not m["bad"], str(m["pageScroll"]) + str(m["bad"]))
+            check(f"R6 @{w}: equal side margins, nothing wider than the main column", abs(m["left"] - m["right"]) <= 1 and m["wide"] == 0, str((m["left"], m["right"], m["wide"])))
+            check(f"R5 @{w}: no native select / dialog / datalist", m["native"] == 0)
+            check(f"R10 @{w}: exactly one primary button in the content plus the footer Next", m["prim"] == 1 and m["fprim"] == 1, str((m["prim"], m["fprim"])))
+            nolabel = pg.evaluate("[...document.querySelectorAll('#sb button, #sb [role=slider], #sb input, #sb textarea')].filter(e => !(e.textContent.trim() || e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || (e.labels && e.labels.length) || e.id === 'sb-hex' || e.closest('label'))).map(e => e.id || e.className)")
+            check(f"R9/R12 @{w}: every control has a text or an accessible name", not nolabel, str(nolabel))
+            small = pg.evaluate("[...document.querySelectorAll('#sb button:not([disabled]), #sb [role=radio], #sb [role=tab], #sb .sb-wd')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.height < 24 || b.width < 24) && !e.classList.contains('sb-swb') && !e.classList.contains('sb-h'); }).map(e => e.id || e.className).slice(0, 5)")
+            check(f"R12 @{w}: targets are at least 24 px", not small, str(small))
+            dis = pg.evaluate("[...document.querySelectorAll('#sb [disabled]')].filter(e => !(e.getAttribute('data-vs-tip') || e.getAttribute('aria-describedby'))).map(e => e.id || e.className)")
+            check(f"R18 @{w}: every disabled control says why", not dis, str(dis))
+            shot(pg, "08_layout", w)
+        for tab in ("pacing", "json", "docs", "ai"):
+            pg.locator(f"#sb-tab-{tab}").click(); time.sleep(0.5); shot(pg, f"09_tab_{tab}", 1440)
+        pg.locator("#sb-tab-style").click()
+        pg.keyboard.press("Tab"); foc = pg.evaluate("(() => { const e = document.activeElement; const c = getComputedStyle(e); return e.tagName === 'BODY' || c.outlineStyle !== 'none' || c.boxShadow !== 'none'; })()")
+        check("R12: the focused element shows a ring", foc)
+        pg.set_viewport_size({"width": 1440, "height": 900})
+    # ================================================================ keys, undo, reset, play, reduced motion
+    if want("keys"):
+        reset_video(); ST.save(S, spec.validate("subtitle_style", {"size": 50}).model_dump(), "Fifty"); reopen(pg); pg.keyboard.press("1"); settle(pg)
+        check("keys: 1 chooses the style in row 1", vstyle()["size"] == 50 and ST.read_choice(S.dir)["id"] == "fifty")
+        pg.evaluate("Studio.subtitlesStep._set({size: 80})"); time.sleep(0.2); pg.evaluate("Studio.subtitlesStep._set({size: 90})"); time.sleep(0.2); pg.keyboard.press("Control+z"); time.sleep(0.3)
+        check("keys: Ctrl Z undoes one change (90 -> 80)", json.loads(pg.evaluate("JSON.stringify(Studio.subtitlesStep._cur())"))["size"] == 80)
+        pg.keyboard.press("0"); settle(pg)
+        check("keys: 0 resets the style to the saved one (size 50) and the video follows", vstyle()["size"] == 50)
+        pg.evaluate("Studio.subtitlesStep._seek(0.3)"); before = pg.evaluate("Studio.subtitlesStep._t()")
+        pg.keyboard.press("Space"); time.sleep(1.4); moved = pg.evaluate("Studio.subtitlesStep._t()"); pg.keyboard.press("Space"); time.sleep(0.3)
+        check("keys: Space plays the combined audio (the playhead moves) and pauses it", moved > before + 0.5, f"{before} -> {moved}")
+        pg.keyboard.press("g"); time.sleep(0.2)
+        check("keys: G hides the safe-area guides", pg.evaluate("getComputedStyle(document.getElementById('sb-safe')).display") == "none"); pg.keyboard.press("g")
+        pg.keyboard.press("?"); time.sleep(0.5)
+        check("keys: the ? overlay lists the Subtitles keys", "Compare two styles" in pg.evaluate("document.body.innerText")); pg.keyboard.press("Escape"); time.sleep(0.3)
+        ctx2, pg2 = open_page(b, reduced=True); goto_sub(pg2); pg2.evaluate("Studio.subtitlesStep._set({highlight_mode: 'none'})"); time.sleep(0.5)
+        anim = pg2.evaluate("document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.getTiming().duration > 100 && a.effect.getTiming().iterations !== Infinity).length")
+        check("R7: with reduced motion no animation longer than 100 ms is running", anim == 0, str(anim)); ctx2.close()
+    # ================================================================ offline, two tabs, hostile
+    if want("hostile"):
+        reset_video(); goto_sub(pg)
+        pg.evaluate("Studio.subtitlesStep._set({size: 77})"); settle(pg)
+        S.engine.p["paragraphs"][0]["words"] = S.engine.p["paragraphs"][0]["words"]
+        # damaged words file: operation refused, raw file kept, page alive
+        open(os.path.join(S.dir, "subtitle_words.json"), "w").write("{broken")
+        r = SA.act(S, root, {"op": "word_nudge", "pi": 0, "idx": 1, "dt": 0.01})
+        check("hostile: a damaged subtitle_words.json refuses the edit and the raw file is kept aside", r["ok"] is False and r.get("damaged") and os.path.exists(os.path.join(S.dir, "subtitle_words.json.damaged")), str(r))
+        check("hostile: the render still gets the aligner words (no crash)", len(S.engine.global_words()) > 60)
+        os.unlink(os.path.join(S.dir, "subtitle_words.json.damaged"))
+        # damaged choice file
+        open(os.path.join(S.dir, "subtitle_choice.json"), "w").write("[1,")
+        r = SA.act(S, root, {"op": "state"})
+        check("hostile: a damaged subtitle_choice.json is moved aside and the state says so (never read as empty)", r["ok"] and r["damaged"] and os.path.exists(os.path.join(S.dir, "subtitle_choice.json.damaged")), str(r.get("damaged")))
+        for f_ in ("subtitle_choice.json.damaged",): os.unlink(os.path.join(S.dir, f_))
+        # stale tab: another video's _vid is refused
+        from studio import vidguard
+        r2 = vidguard.run(S, {"op": "apply", "style": {"size": 33}, "_vid": "channels/History/EP99_Other"}, lambda a: SA.act(S, root, a))
+        check("two tabs: a write from a tab that shows another video is refused", r2.get("stale") and vstyle()["size"] == 77, str(r2))
+        # double click on Save as new: one file only
+        pg.evaluate("Studio.subtitlesStep._set({size: 61})"); settle(pg)
+        pg.locator("#sb-savenew").click(); pg.fill("#sb-nm", "Twice"); pg.locator("#sb-nmok").dblclick(); time.sleep(1.5); idle(pg)
+        check("hostile: a double click on Save saves once (one file, no second 'Twice-2')", sorted(f_ for f_ in os.listdir(os.path.join(root, "styles", "subtitles")) if f_.startswith("twice")) == ["twice.json"], str(os.listdir(os.path.join(root, "styles", "subtitles"))))
+        # disk full / read-only
+        real = store.atomic_write_json
+        def boom(*a, **k): raise OSError(28, "No space left on device")
+        store.atomic_write_json = boom
+        r = SA.act(S, root, {"op": "save_new", "name": "NoSpace", "style": vstyle()})
+        store.atomic_write_json = real
+        check("R20: a full disk answers 'Not saved' and nothing is half-written", r["ok"] is False and "Not saved" in r["error"] and not os.path.exists(os.path.join(root, "styles", "subtitles", "nospace.json")), str(r))
+        # offline: stop answering
+        pg.evaluate("window.__off = true"); ctx.set_offline(True); time.sleep(0.5)
+        pg.evaluate("Studio.subtitlesStep._set({size: 70})"); time.sleep(3.0)
+        check("R11 offline: server controls are disabled with a reason; the edit stays as an unsent draft", pg.locator("#sb-savenew").is_disabled() and bool(pg.locator("#sb-savenew").get_attribute("data-vs-tip")) and pg.evaluate("Studio.subtitlesStep._draft() !== null || Studio.subtitlesStep._cur().size === 70"))
+        ctx.set_offline(False); time.sleep(6)
+        check("R11 offline: after reconnecting the draft is applied (nothing lost)", pg.evaluate("Studio.subtitlesStep._cur().size") == 70)
+        shot(pg, "10_offline_back", 1440)
+        # 2000+ words: state time and canvas keep up
+        big = [["word%d" % i, i * 0.3, i * 0.3 + 0.25, 0, i] for i in range(2400)]
+        import time as _t; t0 = _t.time(); cj = SA.cues_json(big, spec.validate("subtitle_style", {})); dt = _t.time() - t0
+        check("perf: cues for 2400 words are built in under 2 s", dt < 2.0 and cj["stats"]["cues"] > 100, f"{dt:.2f}s")
     # ================================================================ summary
     b.close()
 print(f"\n{sum(1 for _, ok in checks if ok)}/{len(checks)} checks passed; page errors: {len(errors)}")
