@@ -100,6 +100,15 @@
      "type": "string",
      "x-label": "Card line",
      "x-help": "Small line under the title (a date, a place)."
+    },
+    "doc": {
+     "additionalProperties": true,
+     "type": "object",
+     "default": null,
+     "description": "The layered card (studio/cards.py format 1). title / text then only mirror its first two text layers. Edit it in the Card editor.",
+     "x-nullable": true,
+     "x-label": "Layered card",
+     "x-help": "The layered card made in the Card editor. Edit it there."
     }
    },
    "required": [
