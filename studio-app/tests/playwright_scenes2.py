@@ -47,10 +47,10 @@ def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:300] + " :: " + str(getattr(e, "stack", ""))[:400])); pg.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
     pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
 def goto(pg, first=True):
-    pg.context.add_init_script('window.__noCardEditor = 1')   # session 10: Make a card opens the full Card editor (own suite playwright_card); this suite tests the small drawer fallback
+    pg.context.add_init_script('window.__noCardEditor = 1; window.__noDiagramEditor = 1')   # session 10: Make a card opens the full Card editor (own suite playwright_card); this suite tests the small drawer fallback
     if pg.evaluate("typeof Studio") == 'undefined' or not pg.evaluate("!!(window.Studio && Studio.state && Studio.state())"):
         pg.reload(); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=30000); time.sleep(1)
-    pg.evaluate('window.__noCardEditor = 1'); pg.evaluate("Studio.go('video','scenes',{force:true})")
+    pg.evaluate('window.__noCardEditor = 1; window.__noDiagramEditor = 1'); pg.evaluate("Studio.go('video','scenes',{force:true})")
     try: pg.wait_for_selector("#scn:not([data-loading]) .scn-row", timeout=20000)
     except Exception:
         print("GOTO FAILED", pg.evaluate("[typeof Studio.scenesStep, (document.querySelector('#vs-layer')||{}).innerHTML?.slice(0, 200), Studio.scenesStep && JSON.stringify(Studio.scenesStep._state()).slice(0, 300)]"), errors[:6]); raise
