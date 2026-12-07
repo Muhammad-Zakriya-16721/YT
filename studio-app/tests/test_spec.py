@@ -14,7 +14,7 @@ st = validate("subtitle_style", {})
 assert st.shift == 0.0 and st.max_chars == 42 and st.text_color == "#FFFFFF"
 for s in SECTIONS:
     d = docs(s); assert f"# Section: {s}" in d and "RULES FOR THE AI" in d
-assert "highlight_mode | one of \"word\" | \"none\"" in docs("subtitle_style")
+assert "highlight_mode | one of \"word\" | \"karaoke\" | \"none\"" in docs("subtitle_style")
 assert "box.opacity | number | min 0, max 1" in docs("subtitle_style"), docs("subtitle_style")
 assert "scenes[].asset.licence" in docs("scene_plan"), docs("scene_plan")
 

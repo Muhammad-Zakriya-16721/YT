@@ -62,14 +62,15 @@
   },
   "highlight_mode": {
    "default": "word",
-   "description": "'word' = the spoken word changes to highlight_color as it is said. 'none' = static text.",
+   "description": "'word' = each word changes to highlight_color the moment it is said and stays that colour until the line ends. 'karaoke' = the same, but the colour fills each word from left to right while it is said. 'none' = static text.",
    "enum": [
     "word",
+    "karaoke",
     "none"
    ],
    "type": "string",
    "x-label": "Highlight mode",
-   "x-help": "'word' = the spoken word changes to highlight_color as it is said.",
+   "x-help": "'word' = each word changes colour when it is said. 'karaoke' = the colour fills the word while it is said.",
    "x-group": "Colour",
    "x-example": "word"
   },

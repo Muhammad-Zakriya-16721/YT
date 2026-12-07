@@ -1,6 +1,7 @@
 """Captions as an ASS file (burned in by ffmpeg/libass), styled by a SubtitleStyle from spec.py.
 
-Word highlight uses ASS karaoke: text starts in SecondaryColour (not yet spoken) and flips to PrimaryColour at each word's start.
+Word highlight uses ASS karaoke: text starts in SecondaryColour (not yet spoken) and flips to PrimaryColour at each word's start (mode "word", tag \\k, verified with a libass frame:
+spoken words STAY highlighted until the cue ends). Mode "karaoke" uses \\kf: the same, but the colour fills each word left to right over its time slot.
 """
 from .subtitles import Options, Word, build_cues
 
@@ -32,6 +33,8 @@ def build_ass(words, st, width=1920, height=1080):
     cues = build_cues(words, options_from_style(st))
     scale = min(width, height) / 1080                  # vertical 1080x1920 keeps 1080-wide sizes (text would be 1.8x too big if scaled by height)
     num = lambda v: f"{v * scale:g}"
+    tag = "kf" if st.highlight_mode == "karaoke" else "k"
+    hl = st.highlight_mode in ("word", "karaoke")
     box = st.box.enabled
     if box:
         outline_c, outline_w = _bgr(st.box.color, int(round((1 - st.box.opacity) * 255))), st.box.padding * scale
@@ -64,14 +67,14 @@ def build_ass(words, st, width=1920, height=1080):
                 wi += 1
                 nxt = cw[wi].start if wi < len(cw) else end - st.shift
                 txt = _clean(tok.upper() if st.uppercase else tok)
-                if st.highlight_mode == "word":
+                if hl:
                     dur = max(1, int(round((nxt - w.start) * 100)))      # until the next word begins, so there is no dead time
-                    toks.append(f"{{\\k{dur}}}{txt}")
+                    toks.append(f"{{\\{tag}{dur}}}{txt}")
                 else:
                     toks.append(txt)
             parts.append(" ".join(toks))
         text = "\\N".join(parts)
-        if st.highlight_mode == "word" and cw:
+        if hl and cw:
             lead = int(round((cw[0].start - c.start) * 100))
             if lead > 0:
                 text = f"{{\\k{lead}}}" + text

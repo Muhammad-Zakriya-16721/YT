@@ -436,10 +436,10 @@ class Engine:
                 t += q["duration"] + gap
         return offs
 
-    def paragraph_spans(self):
+    def paragraph_spans(self, overrides=True):
         """Per finished paragraph on the combined timeline: {"index","start","end","words":[[text,start,end],..]}.
         `end` includes the pause after the paragraph (except the last) so spans are contiguous. sub_shift moves word STARTS earlier
-        (positive = earlier, same sign as the preview slider); ends are moved only by sub_end_shift (default 0). Measured on real
+        (positive = earlier, same sign as the preview slider); ends are moved only by sub_end_shift (default 0). `overrides=False` gives the raw aligner words (no user word edits). Measured on real
         audio: the aligner's starts run late but its ends match Whisper's, so shifting whole words would cut subtitles short."""
         S = self.p["settings"]
         gap, shift, end_shift = S.get("pause", 0.6), S.get("sub_shift", store.DEFAULT_SUB_SHIFT), S.get("sub_end_shift", 0.0)
@@ -447,7 +447,11 @@ class Engine:
         for n, i in enumerate(done):
             q, off = self.p["paragraphs"][i], offs[i]
             words = []
-            for t, s, e in (q.get("words") or []):
+            base = q.get("words") or []
+            if overrides and base and q.get("audio_file"):             # v3-13: the user's word edits for this clip (subtitle_words.py); the same list feeds preview, SRT/VTT, words.json and the render
+                from . import subtitle_words
+                base = subtitle_words.override_for(self.dir, i, store.safe_join(self.dir, q["audio_file"])) or base
+            for t, s, e in base:
                 a = max(0.0, s + off - shift)
                 words.append([t, a, max(a + 0.02, e + off - end_shift)])
             end = off + q["duration"] + (gap if n + 1 < len(done) else 0.0)
@@ -494,6 +498,10 @@ class Engine:
             with self.lock:
                 q["words"] = disp
                 self.st[i]["subs"] = "done"
+        self.write_subtitle_files()
+
+    def write_subtitle_files(self):
+        """subtitles.srt/.vtt, words.json and preview.html from the CURRENT words (aligner words plus the user's word edits). Also called after a word edit on the Subtitles page."""
         allw = [subtitles.Word(t, s, e) for t, s, e in self.global_words()]
         if allw:
             opts = subtitles.Options(**self.p["settings"].get("sub_options", {}))
