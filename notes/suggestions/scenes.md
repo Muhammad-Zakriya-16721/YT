@@ -24,3 +24,13 @@ Added by 8.1:
 19. "Edit beat text" only links to the Script step; an inline edit would need re-split rules.
 20. After an upload the page waits for Source/Picture type; remembering the last used origin per video as a one-click default (never silent).
 BUILT from the list: 1 (toast action "Next beat that needs media" + Shift J), 2, 3 (undo for replace/remove), 8. NOT built: 5, 6, 7.
+Added by 8.2 (part 2), none beyond what is marked BUILT:
+21. BUILT: unused-file sweep + "N unused files" review (fix-first 3). Not built: a "Recently deleted" place for replaced media instead of the 60 s grace.
+22. Variants button stays disabled "Not defined yet": spec has no definition (MAIN asked, away-mode default = keep disabled).
+23. Upload many: edit a row's target beat in the preview before Add; accept a ZIP (same as 12). Cost medium, risk low.
+24. Upload many: remember last Source/Picture type per video as the preselected choice (never silent; shown selected).
+25. Bulk "Make N cards & diagrams" cannot act today (each needs its own text). Idea: generate a card per beat from the script's section headings once Script step stores them. Needs a rule decision.
+26. Copy prompts: split the numbered text into chunks of N when an AI tool limits prompt length (option in Settings).
+27. Hidden preamble readable only in Inspector Advanced / Styles detail (R13): Beat settings opens the beat section; a per-beat "show built prompt" is Session 9's prompt builder.
+28. Shared `keepFocus` helper (redraw keeps keyboard focus by id) would help the other pages; Scenes has it locally.
+29. Part 1 bug found and fixed in 8.2: page keys (J/K/C/U/S...) went dead after the command palette had been opened once (its hidden listbox matched the "open list" guard). Other pages with the same guard (grep `.vs-layer [role=listbox]`) should be checked.

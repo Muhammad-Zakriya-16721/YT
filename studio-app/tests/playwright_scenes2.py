@@ -44,7 +44,7 @@ def shot(pg, name, w=None, h=None):
 def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
     ctx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce" if reduced else "no-preference", **kw)
     if init: ctx.add_init_script(init)
-    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:300])); pg.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:300] + " :: " + str(getattr(e, "stack", ""))[:400])); pg.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
     pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
 def goto(pg, first=True):
     if pg.evaluate("typeof Studio") == 'undefined' or not pg.evaluate("!!(window.Studio && Studio.state && Studio.state())"):
@@ -199,7 +199,7 @@ with sync_playwright() as pw:
         pg.locator("#scn-mo [data-value=own]").click(); pg.locator("#scn-mp [data-value=none]").click(); time.sleep(0.3); pg.locator(".scn-many [data-k=add]").click()
         ok = until(lambda: len([x for x in beats() if x["media"]]) == 4, 25); time.sleep(1.0); bs = beats()
         check("many: Add puts each file on its beat (1: 01_first, 2: x_a, 3: 03_arches, 4: x_b)", ok and [bs[i]["media"]["orig_name"] for i in range(4)] == ["01_first.png", "x_a.png", "03_arches.png", "x_b.png"], [x["media"] and x["media"]["orig_name"] for x in bs[:4]])
-        check("many: source and picture type chosen in the preview are applied (all four READY at once, counter 4 / 8)", all(x["state"] in ("ready", "check") for x in bs[:4]) and ui_counts(pg) == "4/8" and "Added 4 files" in toast_text(pg))
+        check("many: source and picture type chosen in the preview are applied (all four READY at once, counter 4 / 8)", all(x["state"] in ("ready", "check") for x in bs[:4]) and until(lambda: ui_counts(pg) == "4/8", 12) and waitf(pg, "[...document.querySelectorAll('.vs-toast')].some(e => /Added 4 files/.test(e.textContent))", 6000))
         pg.locator(".vs-toast button:has-text('Undo')").first.click(); time.sleep(1.5)
         check("many: Undo takes the whole batch back (beats need media again, the files are deleted)", len(S.media().items()) == n0 and not any(x["media"] for x in beats()) and ui_counts(pg) == "0/8")
         # never overwrites
