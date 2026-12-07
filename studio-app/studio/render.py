@@ -212,7 +212,7 @@ def pipe_frames(out, W, H, fps, frames, crf, cancel=None, ffmpeg="ffmpeg"):
     return out
 
 
-CLAIM_TAGS = {"legend": "Legend", "disputed": "Disputed", "speculation": "Speculation"}
+CLAIM_TAGS = {"legend": "Legend", "disputed": "Disputed", "speculation": "Reconstruction"}
 
 
 def shot_tags(sg, media):

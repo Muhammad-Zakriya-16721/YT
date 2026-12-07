@@ -19,6 +19,14 @@ def legacy_voice(pg):
     after Gradio re-mounts it (it does that when the connection drops)."""
     pg.wait_for_function("window.Studio && Studio.voiceStep !== undefined && (Studio.voiceStep === null || Studio.voiceStep)", timeout=20000)
     pg.evaluate("if (Studio.voiceStep) Object.defineProperty(Studio, 'voiceStep', {get: () => null, set: () => {}, configurable: true})")
+    legacy_scenes(pg)
+
+
+def legacy_scenes(pg):
+    """v3-08a: the Scenes step is now its own page (scenes_page.js, tested by playwright_scenes.py). The older media / picks / ui_a suites test the LEGACY Visuals tab (media_cards.js, kept until the Scenes
+    session removes it): switching Studio.scenesStep off makes go('video', 'scenes') open that hidden tab exactly as before (same mechanism as legacy_voice)."""
+    pg.wait_for_function("window.Studio && Studio.scenesStep !== undefined && (Studio.scenesStep === null || Studio.scenesStep)", timeout=20000)
+    pg.evaluate("if (Studio.scenesStep) Object.defineProperty(Studio, 'scenesStep', {get: () => null, set: () => {}, configurable: true})")
 
 
 def go_tab(pg, name, wait=0.6):
