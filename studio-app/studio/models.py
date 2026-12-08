@@ -45,6 +45,7 @@ class Models:
         self.load_s = {}                       # kind -> measured load time (seconds), shown honestly in 'Loading voice model…'
         self.mb = {}                           # kind -> GPU MB measured as the growth of allocated memory around the load (None without a GPU)
         self.loading = None                    # kind being loaded right now
+        self.loading_t0 = None                 # when that load started (the Voice page shows the seconds so far)
         self.last_used = {}
         self._tts = {}                         # (voice path, signature) -> tts callable, dropped on unload('voice')
         self.on_use = None                     # callback(kind): the idle monitor's touch
@@ -73,7 +74,7 @@ class Models:
 
     def _load_kind(self, kind):
         t0, g0 = time.time(), self.gpu_mb()
-        self.loading, self.status = kind, f"loading {kind}"
+        self.loading, self.status, self.loading_t0 = kind, f"loading {kind}", t0
         try:
             self._objs[kind] = self.loaders[kind]()
         finally:

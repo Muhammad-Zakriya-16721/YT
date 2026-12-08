@@ -27,7 +27,11 @@ def mk(paras, voice="narr"):
     S.new_video("History", 1, "Aqueducts", paras, voice, voice_sig=voices.signature(voices.load_voice(S.shared, voice)))
     V.ensure_hook(S)
     return root, S
-def act(S, root, **a): return V.act(S, root, a)
+def act(S, root, **a):
+    ask = a.pop("ask", False)                                  # ask=True: the call shows the "this deletes older takes" question; every other make agrees (trim) so the old checks keep their meaning
+    if a.get("op") in ("make", "make_all", "make_stale") and not ask:
+        a["trim"] = True
+    return V.act(S, root, a)
 def st(S, root): return V.state(S, root)
 def wait(S): S.engine.join(60)
 n_checks = 0
@@ -66,20 +70,34 @@ d = V.detail(S, root, 1); ok([t["id"] for t in d["takes"]] == [1, 2] and [t["cur
 r = act(S, root, op="use_take", i=1, take=1); ok(r["ok"] and "take 1" in r["toast"]["text"], r)
 d = V.detail(S, root, 1); ok([t["current"] for t in d["takes"]] == [True, False] and S.project["paragraphs"][1]["audio_file"] == "audio/p02.wav")
 ok(act(S, root, op="use_take", i=1, take=7)["error"] == "That take no longer exists.")
-# --- cap of 3 takes: the oldest goes (never the current one)
+# --- limit of 5 UNPINNED takes (v3-23): the 6th make asks first (needs_trim), nothing is deleted silently; pinned takes are never removed by the app
 for _ in range(3):
     act(S, root, op="make", i=1, redo=True); wait(S)
-d = V.detail(S, root, 1); ok(len(d["takes"]) == 3 and d["takes"][-1]["current"] and sorted(t["id"] for t in d["takes"]) == [3, 4, 5], [t["id"] for t in d["takes"]])
-ok(not os.path.exists(os.path.join(S.dir, "audio", "takes", "p02_t1.wav")) and len(os.listdir(os.path.join(S.dir, "audio", "takes"))) == 3)
-ok(act(S, root, op="delete_take", i=1, take=5)["error"] == "That take is the current clip. Use another take first.")
-ok(act(S, root, op="delete_take", i=1, take=3)["ok"] and len(V.detail(S, root, 1)["takes"]) == 2)
+d = V.detail(S, root, 1); ok(sorted(t["id"] for t in d["takes"]) == [1, 2, 3, 4, 5] and d["limit"] == 5 and d["drop_next"] == [1] and d["takes"][-1]["current"], [t["id"] for t in d["takes"]])
+r = act(S, root, ask=True, op="make", i=1, redo=True); ok(r["ok"] is False and r["code"] == "needs_trim" and r["drops"] == [{"i": 1, "takes": [1]}] and "deletes 1 older take" in r["error"], r)
+ok(os.path.exists(os.path.join(S.dir, "audio", "takes", "p02_t1.wav")) and S.engine.state not in ("running", "pausing") and len(V.detail(S, root, 1)["takes"]) == 5)      # nothing started, nothing deleted
+ok(act(S, root, op="pin_take", i=1, take=1, pinned=True)["ok"] and V.detail(S, root, 1)["takes"][0]["pinned"] and V.detail(S, root, 1)["drop_next"] == [])        # a kept take does not count against the limit of 5 unpinned
+ok(act(S, root, ask=True, op="make", i=1, redo=True)["ok"]); wait(S)       # room again: no question, nothing deleted
+r = act(S, root, ask=True, op="make", i=1, redo=True); ok(r["code"] == "needs_trim" and r["drops"] == [{"i": 1, "takes": [2]}], r)       # 5 unpinned again (2..6): take 2 is the oldest, take 1 is safe
+ok(act(S, root, op="make", i=1, redo=True, trim=True)["ok"]); wait(S)
+d = V.detail(S, root, 1); ok(sorted(t["id"] for t in d["takes"]) == [1, 3, 4, 5, 6, 7] and d["kept"] == 1 and d["takes"][0]["pinned"], [t["id"] for t in d["takes"]])
+ok(os.path.exists(os.path.join(S.dir, "audio", "takes", "p02_t1.wav")) and not os.path.exists(os.path.join(S.dir, "audio", "takes", "p02_t2.wav")))
+ok(json.load(open(os.path.join(S.dir, "takes.json")))["p02"][0]["pinned"] is True)
+try: takes.trim(S.dir, 1, [1]); ok(False, "trim must refuse a kept take")
+except ValueError as e: ok("kept take" in str(e))
+ok(act(S, root, op="pin_take", i=1, take=99)["error"] == "That take no longer exists.")
+ok(act(S, root, op="delete_take", i=1, take=7)["error"] == "That take is the current clip. Use another take first.")
+ok(act(S, root, op="delete_take", i=1, take=1)["ok"] and len(V.detail(S, root, 1)["takes"]) == 5)       # the person's own Delete removes even a kept take
+ok(V.detail(S, root, 1)["drop_next"] == [3])
+# make_all / make_stale go through the same question
 # --- a take made from other text cannot be used (listed as outdated)
 act(S, root, op="edit", i=1, text="Second one follows, changed."); s = st(S, root); p = s["paragraphs"][1]
 ok(p["status"] == "stale" and p["stale"] and not p["has_audio"] and s["counts"]["stale"] == 1)
 d = V.detail(S, root, 1); ok(d["old"] and not d["old"]["same_text"] and all(not t["usable"] for t in d["takes"]), d)
 ok("earlier text" in act(S, root, op="use_take", i=1, take=4)["error"])
 act(S, root, op="undo", i=1); s = st(S, root); ok(s["paragraphs"][1]["status"] in ("stale", "no audio"))
-act(S, root, op="make", i=1); wait(S)
+r = act(S, root, ask=True, op="make", i=1); ok(r.get("code") == "needs_trim")      # 5 unpinned takes already: asks first
+act(S, root, op="make", i=1, trim=True); wait(S)
 # --- heard marks: need audio, persist, a text change clears them
 ok(act(S, root, op="heard", i=0, mark="ok")["error"] == "There is no audio to mark yet.")
 r = act(S, root, op="heard", i=1, mark="ok"); ok(r["state"]["paragraphs"][1]["status"] == "heard" and r["state"]["counts"]["heard"] == 1)
@@ -87,7 +105,8 @@ ok(act(S, root, op="heard", i=1, mark="redo")["state"]["paragraphs"][1]["status"
 act(S, root, op="heard", i=1, mark="ok"); act(S, root, op="edit", i=1, text="Second again."); ok(st(S, root)["paragraphs"][1]["heard"] is None)
 # --- make all that are left / remake stale / stop
 GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear()
-r = act(S, root, op="make_all"); ok(r["ok"] and r["n"] == 3, r); GATE["seen"].wait(10); s = st(S, root)
+r = act(S, root, ask=True, op="make_all"); ok(r.get("code") == "needs_trim" and r["drops"][0]["i"] == 1, r)      # make_all asks too (paragraph 2 has 5 unpinned takes)
+r = act(S, root, op="make_all", trim=True); ok(r["ok"] and r["n"] == 3, r); GATE["seen"].wait(10); s = st(S, root)
 ok(s["engine"]["state"] == "running" and s["engine"]["current"] == 0 and s["queue"]["waiting"] == [1, 2], (s["engine"], s["queue"]))
 ok(act(S, root, op="make_all")["error"] == "Clips are already being made." and act(S, root, op="voice", voice="other")["error"].startswith("Clips are being made"))
 r = act(S, root, op="stop"); ok(r["ok"] and r["state"]["engine"]["stopping"] is True)
@@ -101,7 +120,7 @@ ok(act(S, root, op="voice", voice="nobody")["error"] == "That voice was not foun
 r = act(S, root, op="voice", voice="other"); ok(r["ok"] and r["stale"] == 3 and r["state"]["video"]["voice"] == "other" and r["state"]["counts"]["audio"] == 0 and all(p["status"] == "stale" for p in r["state"]["paragraphs"]), r)
 ok(all(p["stale"]["why"] == "voice" for p in r["state"]["paragraphs"]) and V.detail(S, root, 0)["old"] is not None)
 ok(act(S, root, op="voice", voice="other")["ok"])
-r = act(S, root, op="make_stale"); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "damaged": 0, "failed": 0}, s["counts"])
+r = act(S, root, op="make_stale", trim=True); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "damaged": 0, "failed": 0}, s["counts"])
 # a voice without a confirmed transcript is refused with the reason
 v = voices.save_voice(S.shared, "raw", os.path.join(S.shared, "c.wav"), prompt_text="", consent_note="mine")
 ok("confirmed transcript" in act(S, root, op="voice", voice="raw")["error"])
@@ -111,8 +130,8 @@ S.engine.set_setting("lock_seed", False); act(S, root, op="make", i=0, redo=True
 # --- a settings change (cfg is part of the clip fingerprint) throws the clips away: they show as stale (why: settings), the old take still plays, Remake stale remakes them
 S.engine.set_setting("cfg", 1.5); s = st(S, root)
 ok(all(p["status"] == "stale" and p["stale"]["why"] == "settings" for p in s["paragraphs"]) and s["counts"]["stale"] == 3 and s["counts"]["audio"] == 0 and V.detail(S, root, 0)["old"] is not None, [(p["status"], p["stale"]) for p in s["paragraphs"]])
-r = act(S, root, op="make_stale"); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "damaged": 0, "failed": 0}, s["counts"])
-S.engine.set_setting("cfg", 2.0); act(S, root, op="make_stale"); wait(S); ok(st(S, root)["counts"]["audio"] == 3)
+r = act(S, root, op="make_stale", trim=True); ok(r["ok"] and r["n"] == 3); wait(S); s = st(S, root); ok(s["counts"] == {"n": 3, "audio": 3, "heard": 0, "stale": 0, "damaged": 0, "failed": 0}, s["counts"])
+S.engine.set_setting("cfg", 2.0); act(S, root, op="make_stale", trim=True); wait(S); ok(st(S, root)["counts"]["audio"] == 3)
 # a stopped remake (same text, same settings) is NOT stale: the old take is still usable
 GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); act(S, root, op="make", i=0, redo=True); GATE["seen"].wait(10); S.engine.request_stop("now"); GATE["ev"].set(); wait(S); GATE["on"] = False
 s = st(S, root); ok(s["paragraphs"][0]["status"] == "no audio" and V.detail(S, root, 0)["old"]["same_text"] is True, s["paragraphs"][0]["status"])
@@ -187,8 +206,27 @@ empty = os.path.join(root, "empty.wav"); open(empty, "wb").close(); ok(act(S, ro
 ok(act(S, root, op="check_clip", path=os.path.join(root, "missing.wav"))["ok"] is False and "did not arrive" in act(S, root, op="check_clip", path="")["error"])
 ok(act(S, root, op="save_voice", path=good, name="", text="x", consent="c")["error"] == "Give the voice a name.")
 ok("Tick the box" in act(S, root, op="save_voice", path=good, name="N3", text="x", consent="")["error"])
-r = act(S, root, op="save_voice", path=good, name="Narrator v3", text="Some words that were spoken.", consent="my own", confirmed=True); ok(r["ok"] and r["id"] == "Narrator_v3" and r["ready"] and any(v["id"] == "Narrator_v3" and v["issues"] == [] or v["id"] == "Narrator_v3" for v in r["voices"]), r)
+r = act(S, root, op="save_voice", path=good, name="Narrator v3", text=" ".join(["spoken"] * 24), consent="my own", confirmed=True); ok(r["ok"] and r["id"] == "Narrator_v3" and r["ready"] and any(v["id"] == "Narrator_v3" and v["issues"] == [] or v["id"] == "Narrator_v3" for v in r["voices"]), r)
 r = act(S, root, op="save_voice", path=good, name="Unconfirmed", text="Some words.", consent="my own", confirmed=False); ok(r["ok"] and r["ready"] is False)
+# --- v3-23: dB wording, words rule (26 s + "Hi" refused), Whisper transcribe op, live words check
+r = act(S, root, op="check_clip", path=good); lv = [x for x in r["rows"] if x["id"] == "level"][0]; nz = [x for x in r["rows"] if x["id"] == "noise"][0]
+ok("dB" in lv["note"] and "0.6" not in lv["note"] and "peak 0." not in lv["note"] and "dB quieter than your voice" in nz["note"] or "very clean" in nz["note"], (lv, nz))
+long26 = os.path.join(root, "long26.wav"); audio.write_wav(long26, (0.3 * np.sin(np.linspace(0, 9000, 24000 * 26)) * (0.5 + 0.5 * np.sin(np.linspace(0, 40, 24000 * 26)))).astype(np.float32), 24000)
+r = act(S, root, op="save_voice", path=long26, name="Hi voice", text="Hi", consent="my own", confirmed=True); ok(r["ok"] is False and "too few" in r["error"] and "0.04 words a second" in r["error"], r)
+ok(not any(v["name"] == "Hi voice" for v in act(S, root, op="voices")["voices"]))
+r = act(S, root, op="save_voice", path=long26, name="Many words", text=" ".join(["word"] * 400), consent="my own", confirmed=True); ok(r["ok"] is False and "too many" in r["error"], r)
+r = act(S, root, op="save_voice", path=long26, name="Right words", text=" ".join(["word"] * 60), consent="my own", confirmed=True); ok(r["ok"] is True, r)
+r = act(S, root, op="save_voice", path=long26, name="Unconfirmed hi", text="Hi", consent="my own", confirmed=False); ok(r["ok"] and r["ready"] is False, r)      # an unconfirmed guess is allowed to be anything: it cannot be used until confirmed
+r = act(S, root, op="check_words", path=long26, text="Hi"); ok(r["ok"] and r["check"]["level"] == "stop" and r["check"]["stop_range"] == [0.8, 5.0] and r["check"]["warn_range"] == [1.5, 3.8] and r["duration"] == 26.0, r)
+r = act(S, root, op="check_words", path=long26, text=" ".join(["word"] * 30)); ok(r["check"]["level"] == "warn" and "short" in r["check"]["msg"], r)       # 1.15 words per second
+r = act(S, root, op="check_words", path=long26, text=" ".join(["word"] * 60), guess="completely different sentence here"); ok(r["check"]["level"] == "warn" and r["check"]["similarity"] < 0.6 and "Whisper heard" in r["check"]["msg"], r)
+r = act(S, root, op="check_words", path=short, text="Hi"); ok(r["check"]["level"] == "ok", r)      # clips under 3 s are not judged by pace
+ok("not available" in act(S, root, op="transcribe_clip", path=good)["error"])
+S.voice_test_checker = lambda p: " the water came down out of the hills "
+r = act(S, root, op="transcribe_clip", path=good); ok(r["ok"] and r["guess"] == "the water came down out of the hills", r)
+S.voice_test_checker = lambda p: "  "; ok("no words" in act(S, root, op="transcribe_clip", path=good)["error"])
+S.voice_test_checker = None
+ok("did not arrive" in act(S, root, op="transcribe_clip", path="")["error"])
 # --- closed state is honest
 Sn = Session(tempfile.mkdtemp(), lambda proj, d: Engine(proj, d, FakeTTS(), None, aligner)); sn = V.act(Sn, Sn.root, {"op": "poll"})["state"]; ok(sn["open"] is False and V.act(Sn, Sn.root, {"op": "make", "i": 0})["error"] == "Open or create a video first.")
 print(f"test_voice_api OK ({n_checks} checks)")

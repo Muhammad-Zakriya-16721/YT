@@ -122,9 +122,9 @@ with sync_playwright() as pw:
         busy_ = waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') === 'true'", 3000); GATE["seen"].wait(10); time.sleep(0.5)
         check("make: Make clip (double click) answers < 1 s and starts exactly ONE job", lat < 1.3 and busy_ and jobs() == j0 + 1, f"{lat:.2f}s jobs {jobs() - j0}")
         time.sleep(1.0)
-        check("make: row chip says making (glyph + word), status line has verb + ticking clock", "making" in tx(pg, "#vp-i4 .vs-chip") and "Remaking with narrator_v2" in tx(pg, "#vp-pnote") and pg.locator("#vp-pnote .vs-working__eq i").count() == 5, tx(pg, "#vp-pnote"))
-        c1 = tx(pg, "#vp-clock"); time.sleep(1.3); c2 = tx(pg, "#vp-clock"); check("R4: elapsed time ticks every second", c1 != c2 and c2 > c1, f"{c1} -> {c2}")
-        check("make: 'Old take plays until the new one is ready' + wave of the old clip stays", "Old take plays until the new one is ready" in tx(pg, "#vp-pnote") and pg.locator("#vp-wave.is-old").count() == 1)
+        check("make: row chip says making (glyph + word), status line has verb + ticking clock", "making" in tx(pg, "#vp-i4 .vs-chip") and "Making paragraph 5 with narrator_v2" in tx(pg, "#vp-gv") and pg.locator("#vp-gen .vs-working__eq i").count() == 5, tx(pg, "#vp-gen"))
+        c1 = tx(pg, "#vp-gt").split(" ")[0]; time.sleep(1.3); c2 = tx(pg, "#vp-gt").split(" ")[0]; check("R4: elapsed time ticks every second", c1 != c2 and c2 > c1, f"{c1} -> {c2}")
+        check("make: 'Old take plays until the new one is ready' + wave of the old clip stays", "old take plays until the new one is ready" in (tx(pg, "#vp-pnote") + tx(pg, "#vp-gen")).lower() and pg.locator("#vp-wave.is-old").count() == 1)
         check("make: Make button keeps its label ('Making…') with the equaliser, is disabled with a reason", "Making" in tx(pg, "#vp-make-l") and pg.locator("#vp-make").is_disabled() and pg.locator("#vp-make").get_attribute("data-vs-tip"))
         check("make: tab title 'Making audio 1/1', Next is blocked while a clip is made", "Making audio 1/1" in pg.title() and pg.locator("#ft-next").is_disabled() and "being made" in tx(pg, "#ft-2"), pg.title())
         check("queue panel: running row with elapsed time", pg.locator(".vp-qrow[data-st=running]").count() == 1 and "making" in tx(pg, ".vp-qrow[data-st=running]"))
@@ -136,17 +136,33 @@ with sync_playwright() as pw:
         check("make: finished -> chip 'to hear', a second take appears (current), counts 12 of 12", ok_ and "to hear" in tx(pg, "#vp-i4 .vs-chip") and pg.locator(".vp-take").count() == 2 and pg.locator(".vp-take[data-cur='1']").count() == 1 and tx(pg, "#vp-rn") == "12 of 12" and d["counts"]["audio"] == 12, str(d["counts"]))
         okt = waitf(pg, "!document.title.includes('Making') && !document.querySelector('#ft-next').disabled", 8000); check("make: tab title cleared/Audio ready, Next unlocks", okt, pg.title())
         check("make: no tooltip is left on screen after the button became enabled (stuck-tooltip regression)", pg.locator(".vs-tip[data-open]:visible").count() == 0)
-        f2 = tx(pg, "#ft-2"); check("footer: Done state reads 'Optional n not heard yet. Next Continue to Look.' (clean sentences, never blocks Next)", "Done" in tx(pg, "#ft-1") and _re.fullmatch(r"Optional\s+\d+ not heard yet\.\s+Next\s+Continue to Look\.", f2.replace("\n", " ")) and not pg.locator("#ft-next").is_disabled(), tx(pg, "#ft-1") + " | " + f2)
-        # two more remakes -> still 3 takes (cap), oldest dropped
-        for _ in range(2):
-            pg.locator("#vp-make").click(); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') === 'true'", 3000); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.5)
-        check("takes: capped at 3, newest first, seeds shown, the current one marked", pg.locator(".vp-take").count() == 3 and "current" in tx(pg, ".vp-take:first-child") and "seed" in tx(pg, ".vp-take:first-child"), tx(pg, "#vp-takes"))
+        f2 = tx(pg, "#ft-2"); check("footer (MAIN Q10): 'Voice done: 12 of 12 clips ready (n not listened to, optional)' then 'Next Continue to Look.' (never blocks Next)", _re.fullmatch(r"Voice done:\s+12 of 12 clips ready \(\d+ not listened to, optional\)", tx(pg, "#ft-1").replace("\n", " ")) and _re.fullmatch(r"Next\s+Continue to Look\.", f2.replace("\n", " ")) and not pg.locator("#ft-next").is_disabled(), tx(pg, "#ft-1") + " | " + f2)
+        # v3-23: nothing is deleted silently. Limit = 5 takes that are NOT kept; the 6th clip asks first; Keep this take pins one
+        def mk_wait(): pg.locator("#vp-make").click(); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') === 'true'", 3000); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.5)
+        for _ in range(2): mk_wait()
+        check("takes: 4 takes after 3 remakes, newest first, seeds shown, the current one marked, nothing deleted", pg.locator(".vp-take").count() == 4 and "current" in tx(pg, ".vp-take:first-child") and "seed" in tx(pg, ".vp-take:first-child"), tx(pg, "#vp-takes"))
+        mk_wait(); j0 = jobs()
+        check("takes: 5 takes, the header says what the next clip would delete, before anything is deleted", pg.locator(".vp-take").count() == 5 and "deletes Take 1" in tx(pg, "#vp-tkhead") and "0 kept, 5 not kept" in tx(pg, "#vp-tkhead"), tx(pg, "#vp-tkhead"))
+        pg.locator("#vp-make").click(); okd = waitf(pg, "!!document.querySelector('.vp-confirm')", 4000); body = tx(pg, ".vp-confirm") if okd else ""
+        check("takes: the 6th clip asks first (dialog names Take 1), nothing started, nothing deleted, Cancel is the default focus", okd and "Take 1" in body and "Keep this take" in body and pg.evaluate("document.activeElement.hasAttribute('data-x')") and jobs() == j0 and pg.locator(".vp-take").count() == 5 and os.path.exists(os.path.join(S.dir, "audio", "takes", "p05_t1.wav")), body)
+        pg.locator(".vp-confirm [data-x]").click(); time.sleep(0.5); check("takes: Cancel leaves everything as it was and the Make button is usable again", pg.locator(".vp-confirm").count() == 0 and jobs() == j0 and pg.locator(".vp-take").count() == 5 and not pg.locator("#vp-make").is_disabled() and pg.locator("#vp-make").get_attribute("aria-busy") != "true")
+        pg.locator(".vp-take[data-id='1'] [data-a=pin]").click(); time.sleep(0.8)
+        check("takes: Keep this take pins Take 1 (aria-pressed, 'Kept'), the warning is gone, the take file stays on disk", pg.locator(".vp-take[data-id='1'] [data-a=pin]").get_attribute("aria-pressed") == "true" and "Kept" in tx(pg, ".vp-take[data-id='1'] [data-a=pin]") and "1 kept" in tx(pg, "#vp-tkhead") and "deletes" not in tx(pg, "#vp-tkhead") and any(t.get("pinned") for t in store.load_project(os.path.join(S.dir, "takes.json"))["p05"]))
+        mk_wait(); check("takes: with Take 1 kept the next clip makes room by itself: no dialog, 6 takes (1 kept + 5)", pg.locator(".vp-confirm").count() == 0 and pg.locator(".vp-take").count() == 6)
+        pg.locator("#vp-make").click(); okd = waitf(pg, "!!document.querySelector('.vp-confirm')", 4000); body = tx(pg, ".vp-confirm") if okd else ""
+        check("takes: the next clip asks again and now names Take 2 (a kept take is never offered)", okd and "Take 2" in body and "Take 1" not in body.replace("Take 1x", ""), body)
+        pg.locator(".vp-confirm [data-ok]").click(); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') === 'true'", 3000); waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 8000); time.sleep(0.6)
+        ids = pg.evaluate("[...document.querySelectorAll('.vp-take')].map(e => +e.dataset.id)")
+        check("takes: after agreeing, exactly Take 2 was deleted; Take 1 (kept) and the newer ones remain", sorted(ids) == [1, 3, 4, 5, 6, 7], str(ids))
         shot(pg, "voice_takes", 1440)
         # Use this on an older take: becomes current, heard cleared, audio changes
-        before = voice_api.state(S, root)["paragraphs"][4]["seed"]; pg.locator(".vp-take:last-child [data-a=use]").click(); time.sleep(1.0)
-        check("takes: Use this makes the older take current (toast, mark moves)", pg.locator(".vp-take:last-child[data-cur='1']").count() == 1 and pg.locator(".vp-take[data-cur='1']").count() == 1)
-        pg.locator(".vp-take:first-child [data-a=play]").click(); time.sleep(0.8); check("takes: Play on a take plays it (button says Pause)", tx(pg, ".vp-take:first-child [data-a=play]") == "Pause"); pg.locator(".vp-take:first-child [data-a=play]").click(); time.sleep(0.3)
-        pg.locator(".vp-take:first-child [data-a=del]").click(); time.sleep(0.8); check("takes: Delete removes a non-current take", pg.locator(".vp-take").count() == 2)
+        before = voice_api.state(S, root)["paragraphs"][4]["seed"]; pg.locator(".vp-take[data-id='3'] [data-a=use]").click(); time.sleep(1.0)
+        check("takes: Use this makes the older take current (toast, mark moves); Take 1 (made from the older text) cannot be used", pg.locator(".vp-take[data-id='3'][data-cur='1']").count() == 1 and pg.locator(".vp-take[data-cur='1']").count() == 1 and pg.locator(".vp-take[data-id='1'] [data-a=use]").is_disabled())
+        pg.locator(".vp-take:first-child [data-a=play]").click(); time.sleep(0.8)
+        check("takes (V12): Play on a take loads it into the MAIN player: bar 'Playing Take 7', main play shows Pause, the take's button says Pause", "Take 7" in tx(pg, "#vp-viewtake") and pg.locator("#vp-play").get_attribute("aria-pressed") == "true" and tx(pg, ".vp-take:first-child [data-a=play]") == "Pause" and pg.locator("#vp-wave.is-take").count() == 1 and "p05_t7" in pg.evaluate("Studio.voiceStep._audio().src"), tx(pg, "#vp-viewtake"))
+        check("takes (V12): only ONE audio element plays (the main one), the wave of the take is drawn (bars)", pg.locator("#vp-wavein i").count() >= 48 and pg.evaluate("Studio.voiceStep._view()") == 7)
+        pg.locator("#vp-viewtake [data-a=back]").click(); time.sleep(0.5); check("takes (V12): Back to current returns the main player to the current clip and hides the bar", pg.locator("#vp-viewtake:visible").count() == 0 and pg.evaluate("Studio.voiceStep._view()") is None and pg.locator("#vp-play").get_attribute("aria-pressed") == "false" and "p05_t7" not in pg.evaluate("Studio.voiceStep._audio().src"))
+        pg.locator(".vp-take:first-child [data-a=del]").click(); time.sleep(0.8); check("takes: Delete removes a non-current take (an unkept one needs no extra question)", pg.locator(".vp-take").count() == 5)
         voice_api.act(S, root, {"op": "heard", "i": 4, "mark": "ok"})
 
     # ================================================================ heard back, keys, edit text, listen-through
@@ -195,7 +211,7 @@ with sync_playwright() as pw:
         check("listen: remaining time and speed shown while listening, button says Stop listening", "left at 2×" in tx(pg, "#vp-ltline") and "Stop listening" in tx(pg, "#vp-listen-l"), tx(pg, "#vp-ltline"))
         shot(pg, "voice_listening", 1440); pg.keyboard.press("l"); time.sleep(0.5); check("key L stops listening", "Listening stopped" in tx(pg, "#vp-ltline")); pg.locator("#vp-ltx").click()
         pg.evaluate("Studio.setPref('listen_speed', 1)"); time.sleep(0.3)
-        voice_api.act(S, root, {"op": "make", "i": 5}); S.engine.join(30)
+        voice_api.act(S, root, {"op": "make", "i": 5, "trim": True}); S.engine.join(30)
 
     if want("voice"):
         # voice change: warning dialog, cancel keeps the voice, confirm marks everything stale (nothing deleted: old clips remain takes)
@@ -210,11 +226,10 @@ with sync_playwright() as pw:
         check("voice: confirmed -> voice changed, every clip stale, counts 0 of 12, old takes kept", sn["video"]["voice"] == "narrator_v3" and sn["counts"]["audio"] == 0 and sn["counts"]["stale"] == 12 and tx(pg, "#vp-rn") == "0 of 12" and pg.locator(".vp-fchip[data-f=stale] .vs-num").inner_text() == "12" and len(voice_api.detail(S, root, 0)["takes"]) >= 1)
         shot(pg, "voice_all_stale", 1440); shot(pg, "voice_all_stale", 1100); shot(pg, "voice_all_stale", 1920); pg.set_viewport_size({"width": 1440, "height": 900})
         pg.locator(".vp-fchip[data-f=stale]").click(); time.sleep(0.4); check("filter: Stale shows only stale paragraphs and is remembered", pg.locator(".vp-item:visible").count() == 12 and voice_api.state(S, root)["filter"] == "stale")
-        pg.locator(".vp-fchip[data-f='to hear']").click(); time.sleep(0.4); check("filter: To hear (0) shows the empty note with Show all", pg.locator("#vp-empty").count() == 1 and pg.locator(".vp-item:visible").count() == 1)
-        pg.locator("#vp-fall").click(); time.sleep(0.3); check("filter: Show all restores the list", pg.locator(".vp-item:visible").count() == 12)
+        zc = pg.locator(".vp-fchip[data-f='to hear']"); check("filter (V5): a chip with 0 clips is disabled with the reason 'Nothing here' (no empty list to land on)", zc.is_disabled() and zc.get_attribute("data-vs-tip") == "Nothing here" and pg.locator("#vp-empty").count() == 0)
         # Make all that are left + stop, mid-queue voice change refused
         GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); pg.locator("#vp-all").click(); GATE["seen"].wait(10); time.sleep(1.2)
-        check("queue: Make all -> one running + waiting rows, tab title 'Making audio 1/12'", pg.locator(".vp-qrow[data-st=running]").count() == 1 and "11 more clips waiting" in tx(pg, "#vp-queue") and "Making audio 1/12" in pg.title(), tx(pg, "#vp-queue") + pg.title())
+        check("queue: Make all -> one running + waiting rows, tab title 'Making audio 1/12'", pg.locator(".vp-qrow[data-st=running]").count() == 1 and "5 more clips waiting" in tx(pg, "#vp-queue") and pg.locator(".vp-qrow[data-st=queued]").count() == 7 and "Making audio 1/12" in pg.title(), tx(pg, "#vp-queue") + pg.title())
         pg.locator("#vp-vs .vs-select__btn").click(); time.sleep(0.3); pg.locator(".vs-layer [role=option]", has_text="narrator_v2").click(); time.sleep(1.0)
         check("hostile: voice change mid-queue is refused with a reason and the select goes back", ("Stop the queue" in " ".join(pg.evaluate("[...document.querySelectorAll('.vs-toast')].map(e => e.innerText)")) or pg.locator(".vp-confirm").count() == 1) and voice_api.state(S, root)["video"]["voice"] == "narrator_v3", str(pg.evaluate("[...document.querySelectorAll('.vs-toast')].map(e => e.innerText)")))
         if pg.locator(".vp-confirm").count(): pg.keyboard.press("Escape")
@@ -222,7 +237,8 @@ with sync_playwright() as pw:
         GATE["ev"].set(); waitf(pg, "Studio.state().busy === false || !document.querySelector('#vp[data-run=\"1\"]')", 10000); GATE["on"] = False; time.sleep(1.0)
         sn = voice_api.state(S, root); check("queue: stopped after the clip in progress; finished clip counted; rest still stale", sn["engine"]["state"] == "idle" and sn["counts"]["audio"] == 1 and sn["counts"]["stale"] >= 10, str(sn["counts"]))
         pg.locator("#vp-stale").click(); waitf(pg, "document.querySelector('#vp-rn').innerText === '12 of 12'", 40000); time.sleep(0.5); check("Remake stale remakes exactly the stale clips; everything ready", tx(pg, "#vp-rn") == "12 of 12" and voice_api.state(S, root)["counts"]["stale"] == 0)
-        voice_api.act(S, root, {"op": "voice", "voice": "narrator_v2"}); voice_api.act(S, root, {"op": "make_all"}); S.engine.join(60)
+        check("filter (V5): the Stale filter was active and emptied: the list fell back to All, no 'No paragraph matches'", pg.locator(".vp-fchip[data-f=all]").get_attribute("aria-pressed") == "true" and pg.locator("#vp-empty").count() == 0 and voice_api.state(S, root)["filter"] == "all")
+        voice_api.act(S, root, {"op": "voice", "voice": "narrator_v2"}); voice_api.act(S, root, {"op": "make_all", "trim": True}); S.engine.join(60)
         for i in (0, 1, 2, 3, 4, 5, 7, 10, 11): voice_api.act(S, root, {"op": "heard", "i": i, "mark": "ok"})
 
 
@@ -292,13 +308,13 @@ with sync_playwright() as pw:
         open(path, "wb").write(keep)
         audio.write_wav(os.path.join(S.dir, "audio", "p11.wav"), (0.1 * np.sin(np.linspace(0, 300, 8000 * 4))).astype(np.float32), 8000); pg.locator("#vp-i9").click(); time.sleep(0.3); pg.locator("#vp-i10").click(); time.sleep(0.8)
         time.sleep(1.5); check("hostile: a wav with another sample rate (8 kHz) shows its REAL length (0:04), says so, and still counts as a clip", ("0:04" in tx(pg, "#vp-eye") or "0:04" in tx(pg, "#vp-time")) and "Sample rate 8 kHz" in tx(pg, "#vp-pnote"), tx(pg, "#vp-eye") + tx(pg, "#vp-time") + tx(pg, "#vp-pnote"))
-        voice_api.act(S, root, {"op": "make", "i": 10, "redo": True}); S.engine.join(30)
+        voice_api.act(S, root, {"op": "make", "i": 10, "redo": True, "trim": True}); S.engine.join(30)
         # a 10 000-character paragraph (set by the engine, not through the 4000 limit of the editor): layout holds, the text column scrolls, no page scroll
         S.engine.update_text(2, ("Long paragraph test sentence number one. " * 250).strip()); goto_voice(pg, 2); time.sleep(0.6)
         m = pg.evaluate("""() => ({page: document.scrollingElement.scrollHeight <= innerHeight, main: document.querySelector('#vp-main').scrollHeight > document.querySelector('#vp-main').clientHeight, hints: document.querySelector('#vp-hints').innerText.slice(0, 80), chars: document.querySelector('#vp-text').innerText.length})""")
         check("hostile: a 10 000-character paragraph: no page scroll, only the text column scrolls, the long-paragraph hint shows", m["page"] and m["main"] and m["chars"] > 9000 and "Long paragraph" in m["hints"], str(m))
         shot(pg, "voice_long_paragraph", 1440)
-        S.engine.update_text(2, PARAS[2]); S.engine.set_flag(None, "audio", True); voice_api.act(S, root, {"op": "make_all"}); S.engine.join(60)
+        S.engine.update_text(2, PARAS[2]); S.engine.set_flag(None, "audio", True); voice_api.act(S, root, {"op": "make_all", "trim": True}); S.engine.join(60)
     # ================================================================ audio serving: headers, Range, big file seek
     if want("audio"):
         big = os.path.join(S.dir, "audio", "p12.wav"); audio.write_wav(big, (0.1 * np.sin(np.linspace(0, 40000, 48000 * 120))).astype(np.float32), 48000); S.engine.p["paragraphs"][11]["duration"] = 120.0
@@ -310,7 +326,7 @@ with sync_playwright() as pw:
         tt = pg.evaluate("(() => { const m = document.querySelector('#vp-time').innerText.split('/')[0].trim().split(':'); return (+m[0]) * 60 + (+m[1]); })()")
         check("audio: an 11.5 MB / 2 min clip seeks to 90 % by clicking the wave and plays from there", tt >= 100, str(tt)); pg.keyboard.press("Space"); time.sleep(1.5)
         t2 = pg.evaluate("(() => { const m = document.querySelector('#vp-time').innerText.split('/')[0].trim().split(':'); return (+m[0]) * 60 + (+m[1]); })()"); check("audio: it keeps playing after the seek (time advances)", t2 > tt, f"{tt} -> {t2}"); pg.keyboard.press("Space")
-        voice_api.act(S, root, {"op": "make", "i": 11, "redo": True}); S.engine.join(30)
+        voice_api.act(S, root, {"op": "make", "i": 11, "redo": True, "trim": True}); S.engine.join(30)
 
     # ================================================================ offline / stopped server (acceptance 3, R11), first-call warm-up
     if want("offline"):
@@ -324,7 +340,7 @@ with sync_playwright() as pw:
         d = pg2.evaluate("['vp-make','vp-all','vp-stale','vp-stop','vp-newvoice','vp-edit','vp-adv','vp-combo'].map(i => { const b = document.getElementById(i); return [i, b ? b.disabled : null, b ? (b.getAttribute('data-vs-tip') || '') : '']; })")
         check("R11: every server button is really disabled with a visible reason while offline", all(x[1] and x[2] for x in d if x[1] is not None) and all(x[1] is not None for x in d if x[0] != 'vp-stop'), str(d))
         check("R11: the voice select and the heard-back buttons are disabled too; local controls (play, speed, filters, rail) stay usable", pg2.locator("#vp-vs .vs-select__btn").is_disabled() and pg2.locator("#vp-heard .vs-seg__opt").first.is_disabled() and not pg2.locator("#vp-play").is_disabled() and not pg2.locator("#vp-speed").is_disabled() and not pg2.locator(".vp-fchip").first.is_disabled())
-        check("R11: queue and status line say 'unknown' (no countdown), the clock is frozen", "unknown" in tx(pg2, ".vp-qrow[data-st=running]") and "Status unknown while offline" in tx(pg2, "#vp-pnote") and "unknown" in tx(pg2, "#vp-clock"), tx(pg2, "#vp-queue") + tx(pg2, "#vp-pnote"))
+        check("R11: queue and status line say 'unknown' (no countdown), the clock is frozen", "unknown" in tx(pg2, ".vp-qrow[data-st=running]") and "Status unknown while offline" in tx(pg2, "#vp-gv") and "unknown" in tx(pg2, "#vp-gt"), tx(pg2, "#vp-queue") + tx(pg2, "#vp-gen"))
         check("R11: exactly one banner (the frame's), no toast storm, the page is marked offline", pg2.locator("#recon:visible").count() == 1 and pg2.locator(".vs-toast").count() <= 1 and pg2.evaluate("document.querySelector('#vp').dataset.off") == "1")
         shot(pg2, "voice_offline_reconnecting", 1440); shot(pg2, "voice_offline_reconnecting", 1100); shot(pg2, "voice_offline_reconnecting", 1920); pg2.set_viewport_size({"width": 1440, "height": 900})
         j0 = jobs(); pg2.keyboard.press("g"); time.sleep(0.4); check("hostile: Make during offline does nothing (no new job, server untouched)", jobs() == j0)
@@ -341,7 +357,7 @@ with sync_playwright() as pw:
         ctx2.close(); errors[:] = [e for e in errors if '502' not in e]          # the 502 console lines are the fake dead tunnel this section serves on purpose
     if want("warm"):
         class FakeModels:
-            def __init__(s): s.l = False; s.ld = None; s.load_s = {}
+            def __init__(s): s.l = False; s.ld = None; s.load_s = {}; s.loading_t0 = None
             def loaded(s, k): return s.l
             @property
             def loading(s): return s.ld
@@ -349,8 +365,10 @@ with sync_playwright() as pw:
         goto_voice(pg, 4); time.sleep(1.8)
         check("first call: voice model not loaded -> the note says the first clip loads the voice (no invented time)", "first clip loads the voice" in tx(pg, "#vp-vnote").lower() and "about" not in tx(pg, "#vp-vnote") and " s last time" not in tx(pg, "#vp-vnote"), tx(pg, "#vp-vnote"))
         fm.load_s = {"voice": 84.0}; time.sleep(2.0); check("first call: a MEASURED earlier load time is shown as measured ('took 84 s last time')", "took 84 s last time" in tx(pg, "#vp-vnote"), tx(pg, "#vp-vnote"))
-        GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); fm.ld = "voice"; pg.locator("#vp-make").click(); GATE["seen"].wait(10); time.sleep(1.8)
-        check("warm-up state: 'Loading the voice model' with elapsed time while the model loads", "Loading the voice model" in tx(pg, "#vp-pnote") and pg.locator("#vp-pnote .vs-working__eq").count() == 1, tx(pg, "#vp-pnote"))
+        GATE["on"] = True; GATE["ev"].clear(); GATE["seen"].clear(); fm.ld = "voice"; fm.loading_t0 = time.time() - 6; pg.locator("#vp-make").click(); time.sleep(0.5)
+        if pg.locator(".vp-confirm").count(): pg.locator(".vp-confirm [data-ok]").click()          # this paragraph has 5 takes that are not kept: the page asks before it deletes the oldest
+        GATE["seen"].wait(10); time.sleep(1.8)
+        check("warm-up state: 'Loading the voice model' with elapsed time while the model loads", "Loading the voice model, about 84 s" in tx(pg, "#vp-gv") and _re.search(r"\b([6-9]|1\d) s so far", tx(pg, "#vp-gt")) and pg.locator("#vp-gen .vs-working__eq").count() == 1, tx(pg, "#vp-gen"))
         shot(pg, "voice_warmup", 1440); fm.ld = None; fm.l = True; GATE["ev"].set(); GATE["on"] = False; waitf(pg, "document.querySelector('#vp-make').getAttribute('aria-busy') !== 'true'", 10000); S.models = None; time.sleep(0.8)
 
     # ================================================================ new voice drawer
@@ -371,17 +389,19 @@ with sync_playwright() as pw:
         rows = pg4.evaluate("[...document.querySelectorAll('.vp-chk')].map(e => e.innerText.replace(/\\s+/g, ' '))")
         check("drawer: after stopping, the clip is checked (length, clipping, level, background) and a preview player appears", okchk and any("Length" in r for r in rows) and pg4.locator("#vp-prev:visible").count() == 1, str(rows))
         shot(pg4, "voice_drawer_checked", 1440)
+        time.sleep(0.9); check("drawer (V8): stopping after ~7 s with the long sample text -> too many words for the clip, Save disabled with the reason", "too many" in tx(pg4, "#vp-rec [data-w-msg]") and pg4.locator("#vp-saveuse").is_disabled() and "do not fit" in (pg4.locator("#vp-saveuse").get_attribute("data-vs-tip") or ""), tx(pg4, "#vp-rec [data-w-msg]"))
+        pg4.locator("#vp-words").fill("The water came down out of the hills in a thin line and the city waited."); time.sleep(0.9)
         pg4.locator("#vp-saveuse").click(); time.sleep(0.4); check("drawer: a name is required", "Give the voice a name" in tx(pg4, "#vp-serr"))
         pg4.locator("#vp-vname").fill("Study voice"); pg4.locator("#vp-saveuse").click(); time.sleep(0.4); check("drawer: the rights box is required", "Tick the box" in tx(pg4, "#vp-serr"))
-        pg4.locator("#vp-own").check(); pg4.locator("#vp-words").fill(""); pg4.locator("#vp-save").click(); time.sleep(0.4); check("drawer: the words that were read are required (transcript)", "exact words" in tx(pg4, "#vp-serr"))
-        pg4.locator("#vp-words").fill("The water came down out of the hills in a thin line."); pg4.locator("#vp-save").click(); time.sleep(1.5)
+        pg4.locator("#vp-own").check(); pg4.locator("#vp-words").fill(""); time.sleep(0.6); pg4.locator("#vp-save").click(); time.sleep(0.4); check("drawer: the words that were read are required (transcript)", "exact words" in tx(pg4, "#vp-serr"))
+        pg4.locator("#vp-words").fill("The water came down out of the hills in a thin line and the city waited."); time.sleep(0.9); pg4.locator("#vp-save").click(); time.sleep(1.5)
         check("drawer: Save to library writes the voice (consent noted, words confirmed) and closes; it is in the select", pg4.locator(".vp-drawer").count() == 0 and os.path.exists(os.path.join(S.shared, "voices", "Study_voice", "voice.json")) and voices.load_voice(S.shared, "Study_voice")["prompt_text_confirmed"] and "Study_voice" in [v["id"] for v in voice_api.state(S, root)["voices"]])
         pg4.locator("#vp-vs .vs-select__btn").click(); time.sleep(0.3); check("drawer: the new voice appears in the voice select with its sample info", pg4.locator(".vs-layer [role=option]", has_text="Study voice").count() >= 1 and "sample" in pg4.locator(".vs-layer [role=option]", has_text="Study voice").first.inner_text()); pg4.keyboard.press("Escape")
         # import flow
         wavp = os.path.join(root, "import_ok.wav"); audio.write_wav(wavp, (0.3 * np.sin(np.linspace(0, 6000, 24000 * 9)) * (0.5 + 0.5 * np.sin(np.linspace(0, 30, 24000 * 9)))).astype(np.float32), 24000)
         pg4.locator("#vp-newvoice").click(); time.sleep(0.5); pg4.locator("#vp-src [data-value=imp]").click(); time.sleep(0.3)
         pg4.locator("#vp-file").set_input_files(wavp); okimp = waitf(pg4, "document.querySelectorAll('.vp-chk[data-ok]').length === 4", 15000); check("drawer: Import audio checks a picked WAV the same way", okimp)
-        pg4.locator("#vp-vname").fill("Evil test"); pg4.locator("#vp-own").check(); pg4.locator("#vp-iwords").fill("Some words."); check("drawer: after a good import Save is enabled", not pg4.locator("#vp-save").is_disabled())
+        pg4.locator("#vp-vname").fill("Evil test"); pg4.locator("#vp-own").check(); pg4.locator("#vp-iwords").fill("The water came down out of the hills in a thin line and the city learned to wait for it."); time.sleep(0.9); check("drawer: after a good import Save is enabled", not pg4.locator("#vp-save").is_disabled())
         evil = os.path.join(root, "evil.exe"); open(evil, "wb").write(b"MZ" + b"\x00" * 200); pg4.locator("#vp-file").set_input_files(evil); time.sleep(0.5)
         check("drawer: a rejected file (evil.exe) clears the earlier clip: checks gone, preview hidden, Save disabled and refused", pg4.locator(".vp-chk[data-ok]").count() == 0 and pg4.locator("#vp-prev:visible").count() == 0 and pg4.locator("#vp-save").is_disabled() and pg4.locator("#vp-saveuse").is_disabled() and "Only WAV" in tx(pg4, "#vp-ierr"))
         n_before = len(os.listdir(os.path.join(S.shared, "voices"))); pg4.locator("#vp-save").click(force=True); time.sleep(0.6); check("drawer: forcing a click on the disabled Save saves nothing", len(os.listdir(os.path.join(S.shared, "voices"))) == n_before)
@@ -396,6 +416,92 @@ with sync_playwright() as pw:
         shot(pg5, "voice_drawer_mic_blocked", 1440); ctx5.close()
         ctx6, pg6 = open_page(b, init="Object.defineProperty(navigator, 'mediaDevices', {value: undefined, configurable: true});"); goto_voice(pg6, 1); pg6.locator("#vp-newvoice").click(); time.sleep(0.5); pg6.locator("#vp-rbtn").click(); time.sleep(0.6)
         check("drawer: no microphone API at all (insecure page) gives a clear message and the fallback", "cannot use the microphone" in tx(pg6, "#vp-merr") and pg6.locator("#vp-imp:visible").count() == 1); ctx6.close()
+
+    # ================================================================ v3-23: player (V2/V3/V12), generation ledger (V4), words in the sample (V8), draft (V6), back link (V10)
+    if want("v323"):
+        ctx7, pg7 = open_page(b, permissions=["microphone"]); goto_voice(pg7, 2)
+        icons = lambda: pg7.evaluate("[...document.querySelectorAll('#vp-play .vs-swap svg')].map(e => +getComputedStyle(e).opacity)")
+        i0 = icons(); pg7.locator("#vp-play").click(); waitf(pg7, "document.querySelector('#vp-play').getAttribute('aria-pressed') === 'true'", 4000); time.sleep(0.7); i1 = icons()
+        check("player (V2): the play/pause icons really swap (computed opacity play 1->0, pause 0->1), aria-pressed and label follow", i0[0] > .9 and i0[1] < .1 and i1[0] < .1 and i1[1] > .9 and pg7.locator("#vp-play").get_attribute("aria-label") == "Pause", f"{i0} {i1}")
+        r1 = pg7.evaluate("Studio.voiceStep._raf()"); h1 = pg7.evaluate("document.querySelector('.vp-head').style.transform"); time.sleep(0.5); r2 = pg7.evaluate("Studio.voiceStep._raf()"); h2 = pg7.evaluate("document.querySelector('.vp-head').style.transform")
+        check("player (V3): while playing a requestAnimationFrame loop runs (>= 15 frames in 0.5 s) and the head moves smoothly (transform, not stepped by timeupdate)", r1["on"] and r2["calls"] - r1["calls"] >= 15 and h1 != h2 and "translate3d" in h2, f"{r1} {r2} {h1} {h2}")
+        px = pg7.evaluate("(() => { const c = document.querySelector('.vp-parts'); const x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < x.length; i += 4) if (x[i] > 0) n++; return n; })()")
+        check("player (V3): the particle canvas shows dots while playing (subtle: at most 24)", px > 0, str(px))
+        shot(pg7, "voice_playing", 1440)
+        pg7.locator("#vp-play").click(); time.sleep(0.3); c1 = pg7.evaluate("Studio.voiceStep._raf()"); time.sleep(0.5); c2 = pg7.evaluate("Studio.voiceStep._raf()")
+        check("player: after pause no rAF loop runs (0 calls in 0.5 s) and the icon is back to play", not c2["on"] and c2["calls"] == c1["calls"] and pg7.locator("#vp-play").get_attribute("aria-pressed") == "false", f"{c1} {c2}")
+        pg7.locator("#vp-play").click(); time.sleep(0.5); pg7.evaluate("Object.defineProperty(document, 'hidden', {configurable: true, get: () => true}); document.dispatchEvent(new Event('visibilitychange'))"); time.sleep(0.3); c1 = pg7.evaluate("Studio.voiceStep._raf()"); time.sleep(0.4); c2 = pg7.evaluate("Studio.voiceStep._raf()")
+        check("player: a hidden tab stops the loop and the particles (0 frames in 0.4 s)", not c2["on"] and c2["calls"] == c1["calls"], f"{c1} {c2}")
+        pg7.evaluate("Object.defineProperty(document, 'hidden', {configurable: true, get: () => false}); document.dispatchEvent(new Event('visibilitychange'))"); time.sleep(0.4)
+        check("player: the tab is visible again and the loop resumes while it plays", pg7.evaluate("Studio.voiceStep._raf().on"))
+        pg7.evaluate("Studio.go('home')"); time.sleep(0.7); c1 = pg7.evaluate("Studio.voiceStep._raf()"); time.sleep(0.4); c2 = pg7.evaluate("Studio.voiceStep._raf()")
+        check("player: leaving the page stops the audio and the loop (nothing runs on Home), the page is idle", not c2["on"] and c2["calls"] == c1["calls"] and pg7.evaluate("Studio.voiceStep._audio().paused") and waitf(pg7, "Studio.idle()", 5000), f"{c1} {c2}")
+        ctx7.close()
+        ctx7r, pg7r = open_page(b, reduced=True); goto_voice(pg7r, 2); pg7r.locator("#vp-play").click(); time.sleep(1.2); rr = pg7r.evaluate("Studio.voiceStep._raf()")
+        check("player: reduced motion = no rAF loop at all, no particles, the position still follows (timeupdate)", rr["calls"] == 0 and not rr["on"] and pg7r.evaluate("getComputedStyle(document.querySelector('.vp-parts')).display") == "none" and pg7r.evaluate("document.querySelectorAll('#vp-wavein i[data-played]').length") >= 1, str(rr)); ctx7r.close()
+        # ---- generation ledger: real gen / elapsed / time left, row bar, queue bar, collapse to a check
+        ctx9, pg9 = open_page(b); goto_voice(pg9, 6); GATE["delay"] = 6.0; pg9.locator("#vp-make").click(); time.sleep(0.6)
+        if pg9.locator(".vp-confirm").count(): pg9.locator(".vp-confirm [data-ok]").click()          # earlier sections left this paragraph with 5 takes that are not kept: the page asks first
+        okg = waitf(pg9, "(() => { const t = document.querySelector('#vp-gt'); return !!t && /[1-9]\\d?%/.test(t.textContent); })()", 20000); time.sleep(0.3)
+        g1 = pg9.evaluate("({p: +document.querySelector('#vp-gf').style.getPropertyValue('--p'), t: document.querySelector('#vp-gt').textContent, l: document.querySelector('#vp-gl').textContent, v: document.querySelector('#vp-gv').textContent, row: document.querySelector('#vp-i6').dataset.gen, rowp: +document.querySelector('#vp-i6').style.getPropertyValue('--g'), qb: document.querySelectorAll('.vp-qrow[data-st=running] .vp-qrow__bar').length, now: document.querySelector('#vp-gb').getAttribute('aria-valuenow')})")
+        check("ledger (V4): per-clip bar = the server's own gen (0..1), '%', elapsed, 'about N s left' once it can be measured; row bar and queue bar follow", okg and 0 < g1["p"] < 1 and "%" in g1["t"] and ("left" in g1["l"]) and g1["row"] == "1" and g1["rowp"] > 0 and g1["qb"] == 1 and "Making paragraph 7" in g1["v"], str(g1))
+        waitf(pg9, "+document.querySelector('#vp-gf').style.getPropertyValue('--p') > " + str(g1["p"]), 12000); g2 = pg9.evaluate("+document.querySelector('#vp-gf').style.getPropertyValue('--p')")
+        check("ledger (V4): the bar advances with the real progress (never faked: it only moves when the server's gen moves)", g2 > g1["p"], f"{g1['p']} -> {g2}")
+        shot(pg9, "voice_ledger", 1440); shot(pg9, "voice_ledger", 1100); shot(pg9, "voice_ledger", 1920); pg9.set_viewport_size({"width": 1440, "height": 900})
+        ov = pg9.evaluate("(() => { const a = document.querySelector('#vp-gen').getBoundingClientRect(), w = document.querySelector('#vp-wave').getBoundingClientRect(); return a.top >= w.bottom - 1; })()")
+        check("ledger (V4): the ledger sits below the wave, no overlap (the old clock overlapped the wave)", ov)
+        GATE["delay"] = 0.0; waitf(pg9, "document.querySelector('#vp-gen').dataset.mode === 'done'", 20000); done_txt = pg9.evaluate("document.querySelector('#vp-gv') ? document.querySelector('#vp-gv').textContent : ''")
+        check("ledger (V4): done -> the equaliser becomes a check and 'Clip made in m:ss' shows, then the block collapses", "Clip made in" in done_txt and waitf(pg9, "document.querySelector('#vp-gen').hidden === true", 4000))
+        ctx9.close()
+        # ---- listen-through message is recomputed (V5)
+        voice_api.act(S, root, {"op": "edit", "i": 9, "text": PARAS[9] + " Edited."}); ctx10, pg10 = open_page(b); goto_voice(pg10, 8); pg10.locator("#vp-speed").click(); pg10.locator("#vp-speed").click(); pg10.keyboard.press("l")
+        okl = waitf(pg10, "/Stopped at paragraph 10/.test(document.querySelector('#vp-ltline').textContent)", 25000); check("listen-through (V5): stops at the stale paragraph with the reason", okl, tx(pg10, "#vp-ltline"))
+        voice_api.act(S, root, {"op": "make", "i": 9, "trim": True}); S.engine.join(60)
+        check("listen-through (V5): once the clip is made the 'Stopped at paragraph 10' message disappears by itself", waitf(pg10, "document.querySelector('#vp-ltline').hidden === true", 8000), tx(pg10, "#vp-ltline")); ctx10.close()
+        # ---- new voice drawer: draft kept, outside click ignored, words rule, Whisper
+        long26 = os.path.join(root, "long26.wav"); audio.write_wav(long26, (0.3 * np.sin(np.linspace(0, 9000, 24000 * 26)) * (0.5 + 0.5 * np.sin(np.linspace(0, 40, 24000 * 26)))).astype(np.float32), 24000)
+        ctx11, pg11 = open_page(b); goto_voice(pg11, 1); pg11.locator("#vp-newvoice").click(); time.sleep(0.5); pg11.locator("#vp-src [data-value=imp]").click(); time.sleep(0.3)
+        pg11.locator("#vp-file").set_input_files(long26); waitf(pg11, "document.querySelectorAll('.vp-chk[data-ok]').length === 4", 15000)
+        rows_ = pg11.evaluate("[...document.querySelectorAll('.vp-chk')].map(e => e.innerText.replace(/\\s+/g, ' '))")
+        check("drawer (V7): clip checks show dB, not the linear peak (no 'peak 0.xx'), and the background in dB quieter than the voice", any("dB" in r and "loudest point" in r for r in rows_) and not any("peak 0" in r for r in rows_) and any("dB quieter" in r or "very clean" in r for r in rows_), str(rows_))
+        pg11.locator("#vp-vname").fill("Draft voice"); pg11.locator("#vp-iwords").fill("Hi"); time.sleep(0.9)
+        check("drawer (V8): 26 s clip + 'Hi' -> the rule says too few, shows the numbers (words, words a second, the range) and Save is disabled with the reason", "too few" in tx(pg11, "#vp-imp [data-w-msg]") and "words a second" in tx(pg11, "#vp-imp [data-w-msg]") and "between 21 and 130 words" in tx(pg11, "#vp-imp [data-w-msg]") and pg11.locator("#vp-save").is_disabled() and "do not fit" in (pg11.locator("#vp-save").get_attribute("data-vs-tip") or ""), tx(pg11, "#vp-imp [data-w-msg]"))
+        shot(pg11, "voice_drawer_words_rule", 1440)
+        pg11.locator("#vp-own").check(); pg11.locator("#vp-iwords").fill(" ".join(["word"] * 400)); time.sleep(0.9); check("drawer (V8): 400 words for 26 s -> too many, Save disabled", "too many" in tx(pg11, "#vp-imp [data-w-msg]") and pg11.locator("#vp-save").is_disabled())
+        pg11.locator("#vp-iwords").fill(" ".join(["word"] * 30)); time.sleep(0.9); check("drawer (V8): 30 words (1.15 a second) -> a warning only ('looks short'), Save stays enabled", "looks short" in tx(pg11, "#vp-imp [data-w-msg]") and not pg11.locator("#vp-save").is_disabled())
+        pg11.locator("#vp-iwords").fill(" ".join(["word"] * 60)); time.sleep(0.9); check("drawer (V8): 60 words -> fine, the numbers are shown (2.31 words a second)", "2.31 words a second: fine" in tx(pg11, "#vp-imp [data-w-msg]") and not pg11.locator("#vp-save").is_disabled(), tx(pg11, "#vp-imp [data-w-msg]"))
+        # outside click ignored (V6)
+        pg11.mouse.click(30, 300); time.sleep(0.4)
+        check("drawer (V6): a click outside does nothing: the drawer stays open and every field is kept", pg11.locator(".vp-drawer").count() == 1 and pg11.locator("#vp-vname").input_value() == "Draft voice" and pg11.locator(".vp-chk[data-ok]").count() == 4 and len(pg11.locator("#vp-iwords").input_value().split()) == 60)
+        pg11.locator(".vp-dr__h [data-x]").click(); time.sleep(0.5)
+        chip_ = pg11.locator("#vp-draft"); check("drawer (V6): closing with X keeps the draft: a 'Voice draft: Draft voice' chip appears in the side panel", chip_.is_visible() and "Draft voice" in chip_.inner_text(), chip_.inner_text())
+        chip_.click(); time.sleep(0.6)
+        check("drawer (V6): the chip reopens it with the clip checks, the words, the name and the preview back", pg11.locator("#vp-vname").input_value() == "Draft voice" and pg11.locator(".vp-chk[data-ok]").count() == 4 and len(pg11.locator("#vp-iwords").input_value().split()) == 60 and pg11.locator("#vp-prev:visible").count() == 1 and pg11.locator("#vp-imp:visible").count() == 1 and "earlier draft" in tx(pg11, ".vp-draftnote"))
+        # Whisper: transcribe / accept / edit / remove / re-transcribe
+        S.voice_test_checker = None; pg11.locator("#vp-imp [data-w=trans]").click(); time.sleep(0.4); pg11.locator(".vp-confirm [data-ok]").click(); time.sleep(1.0)
+        check("drawer (V8): Whisper not available -> a plain sentence, the words stay as they are, nothing is lost", "not available" in tx(pg11, "#vp-imp [data-w-msg]") and len(pg11.locator("#vp-iwords").input_value().split()) == 60)
+        G1 = " ".join(["water"] * 55); S.voice_test_checker = lambda p: G1
+        pg11.locator("#vp-imp [data-w=trans]").click(); time.sleep(0.4); okc = waitf(pg11, "!!document.querySelector('.vp-confirm')", 3000)
+        check("drawer (V8): Transcribe over typed words asks before it replaces them", okc and "Replace your words" in tx(pg11, ".vp-confirm")); pg11.locator(".vp-confirm [data-ok]").click(); time.sleep(1.2)
+        check("drawer (V8): Whisper fills the box; Accept / Edit / Remove / Re-transcribe show; Save waits for Accept (reason given)", pg11.locator("#vp-iwords").input_value() == G1 and all(pg11.locator(f"#vp-imp [data-w={k}]").is_visible() for k in ("accept", "edit", "remove", "again")) and not pg11.locator("#vp-imp [data-w=trans]").is_visible() and pg11.locator("#vp-save").is_disabled() and "Accept" in (pg11.locator("#vp-save").get_attribute("data-vs-tip") or ""))
+        shot(pg11, "voice_drawer_whisper", 1440)
+        pg11.locator("#vp-imp [data-w=accept]").click(); time.sleep(0.9); check("drawer (V8): Accept -> 'Accepted', Save enabled", "Accepted" in tx(pg11, "#vp-imp [data-w-msg]") and not pg11.locator("#vp-save").is_disabled())
+        G2 = " ".join(["stone"] * 50); S.voice_test_checker = lambda p: G2
+        pg11.locator("#vp-imp [data-w=again]").click(); time.sleep(1.4); check("drawer (V8): Re-transcribe replaces the text with the new guess and asks for Accept again", pg11.locator("#vp-iwords").input_value() == G2 and pg11.locator("#vp-save").is_disabled())
+        pg11.locator("#vp-imp [data-w=edit]").click(); pg11.keyboard.type(" extra"); time.sleep(0.9); check("drawer (V8): Edit = typing: the person owns the words, Save is enabled (a warning if it differs a lot from what Whisper heard)", not pg11.locator("#vp-save").is_disabled())
+        pg11.locator("#vp-imp [data-w=remove]").click(); time.sleep(0.9); check("drawer (V8): Remove empties the box and Transcribe is offered again; Save then reports the missing words (no silent save)", pg11.locator("#vp-iwords").input_value() == "" and pg11.locator("#vp-imp [data-w=trans]").is_visible())
+        pg11.locator("#vp-imp [data-w=trans]").click(); time.sleep(1.2); pg11.locator("#vp-imp [data-w=accept]").click(); time.sleep(0.8)
+        pg11.locator("#vp-saveuse").click() if False else pg11.locator("#vp-save").click(); time.sleep(1.6)
+        check("drawer (V8): Accepted Whisper words + a 26 s clip save a voice; the draft chip is gone", pg11.locator(".vp-drawer").count() == 0 and os.path.exists(os.path.join(S.shared, "voices", "Draft_voice", "voice.json")) and pg11.locator("#vp-draft:visible").count() == 0 and voices.load_voice(S.shared, "Draft_voice")["prompt_text_confirmed"] is True and voices.load_voice(S.shared, "Draft_voice")["prompt_text"] == G2)
+        S.voice_test_checker = None; ctx11.close()
+        # ---- a global page keeps a way back to the step it was opened from (V10)
+        ctx12, pg12 = open_page(b); goto_voice(pg12, 1); pg12.locator("#vp-openlib").click(); time.sleep(0.8)
+        check("back link (V10): Voices opened from the Voice step shows 'Back to Voice · <title>' at the top left", pg12.locator("#backrow:visible").count() == 1 and "Back to Voice" in tx(pg12, "#back-from") and "Aqueducts of Rome" in tx(pg12, "#back-from"), tx(pg12, "#backrow"))
+        shot(pg12, "voice_back_link", 1440)
+        pg12.locator("#back-from").click(); time.sleep(0.8); check("back link (V10): it returns to the Voice step", pg12.evaluate("Studio.view().page === 'video' && Studio.view().step === 'voice'") and pg12.locator("#backrow:visible").count() == 0)
+        pg12.locator("#vp-openlib").click(); time.sleep(0.6); pg12.keyboard.press("Alt+ArrowLeft"); time.sleep(0.7); check("back link (V10): Alt+Left does the same", pg12.evaluate("Studio.view().step === 'voice'"))
+        pg12.evaluate("Studio.go('home')"); time.sleep(0.5); pg12.evaluate("Studio.go('voices')"); time.sleep(0.5); check("back link (V10): a global page opened from Home has no back link", pg12.locator("#backrow:visible").count() == 0)
+        ctx12.close()
 
     # ================================================================ Advanced (Inspector section voice), palette commands
     if want("inspector"):
@@ -426,7 +532,7 @@ with sync_playwright() as pw:
         d_ = voice_api.state(S, root)["paragraphs"]; tail = sum((d_[i]["duration"] or 0) for i in (2, 3, 4)); allr = sum((x["duration"] or 0) for x in d_[2:] if x["has_audio"])
         pg.locator("#vp-listen").click(); time.sleep(1.0); m = _re.search(r"(\d+):(\d\d) left", tx(pg, "#vp-ltline")); secs = int(m.group(1)) * 60 + int(m.group(2)) if m else -1
         check("polish: listen-through 'left' counts only up to the paragraph it will stop at", 0 < secs <= tail / 2 + 2 and secs < allr / 2 - 2, f"left {secs}s, to the stop {tail / 2:.0f}s, all {allr / 2:.0f}s"); pg.keyboard.press("l"); time.sleep(0.4); pg.locator("#vp-ltx").click(); pg.evaluate("Studio.setPref('listen_speed', 1)")
-        voice_api.act(S, root, {"op": "make", "i": 5}); S.engine.join(30); time.sleep(0.5)
+        voice_api.act(S, root, {"op": "make", "i": 5, "trim": True}); S.engine.join(30); time.sleep(0.5)
         # reduced motion: progress fills do not keep the kit's 100 ms
         ctxr2, pgr2 = open_page(b, reduced=True); goto_voice(pgr2, 1)
         td = pgr2.evaluate("(() => { const e = document.querySelector('.vp .vs-progress__fill'); return parseFloat(getComputedStyle(e).transitionDuration) * (getComputedStyle(e).transitionDuration.endsWith('ms') ? 0.001 : 1); })()")
@@ -468,7 +574,7 @@ with sync_playwright() as pw:
         check("footer: no stray punctuation in any state seen (no ' .', no '..', no '. .')", not any(_re.search(r"\s\.|\.\.|\.\s+\.", tx(pgc, s)) for s in ("#ft-1", "#ft-2")), tx(pgc, "#ft-2"))
         shot(pgc, "voice_new_video", 1440); shot(pgc, "voice_new_video", 1100); shot(pgc, "voice_new_video", 1920)
         pgc.locator("#vp-all").click(); waitf(pgc, "document.querySelector('#vp-rn').innerText === '3 of 3'", 30000); time.sleep(0.8)
-        check("create: Make all that are left makes all 3, footer says Done and Next opens", tx(pgc, "#vp-rn") == "3 of 3" and "Done" in tx(pgc, "#ft-1") and not pgc.locator("#ft-next").is_disabled(), tx(pgc, "#ft-1"))
+        check("create: Make all that are left makes all 3, footer says Done and Next opens", tx(pgc, "#vp-rn") == "3 of 3" and "Voice done" in tx(pgc, "#ft-1") and not pgc.locator("#ft-next").is_disabled(), tx(pgc, "#ft-1"))
         ctxc.close()
     ctx.close()
     # ================================================================ report

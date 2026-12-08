@@ -39,15 +39,13 @@ def derive(f):
         ok = f["audio_ok"]
         done["voice"] = ok == n and not f["audio_running"] and f["audio_failed"] == 0
         count["voice"] = f"{ok}/{n}"
-        text["voice"] = f"{ok} of {n} clips ready" + (f", {f['heard']} heard back" if ok else "")
+        text["voice"] = f"{ok} of {n} clips ready" + (f" ({n - f['heard']} not listened to, optional)" if ok == n and not f["audio_running"] and f["heard"] < n else "")      # MAIN Q10: one line, status and the optional note together
         if f["audio_running"]:
             missing["voice"].append({"text": "a clip is being made", "step": "voice"})
         if n - ok > 0:
             missing["voice"].append({"text": f"{_plural(n - ok, 'clip')} without current audio" + (f" ({f['audio_stale']} stale)" if f["audio_stale"] else ""), "step": "voice"})
         if f["audio_failed"]:
             missing["voice"].append({"text": f"{_plural(f['audio_failed'], 'clip')} failed", "step": "voice"})
-        if ok == n and not f["audio_running"] and f["heard"] < n:          # hearing back is optional but warned (spec voice.md): an OPTIONAL note in the footer; never in `missing` (Home and Video home use missing for the step line and the hints)
-            optional["voice"].append({"text": f"{n - f['heard']} not heard yet", "step": "voice"})
     else:
         done["voice"] = False
         text["voice"] = "No clips yet"
@@ -110,6 +108,8 @@ def derive(f):
             tone, lead = "info", "Not built yet"
         elif s["done"]:
             tone, lead = ("ok", "Done") if not missing[k] else ("warn", "Done")
+            if k == "voice":
+                lead = "Voice done:"
         elif started:
             tone, lead = "warn", "In progress"
         else:

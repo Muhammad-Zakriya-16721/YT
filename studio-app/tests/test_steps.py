@@ -85,9 +85,9 @@ assert d["done_n"] == 2 and [s["done"] for s in d["steps"]] == [True, True, Fals
 # v3-05: hearing back is optional but warned in the footer; it never blocks Next
 d = T.derive({"exists": True, "paras": 12, "audio_ok": 12, "heard": 9})
 v = next(s for s in d["steps"] if s["key"] == "voice")
-assert v["done"] and v["next"]["enabled"] and any("3 not heard yet" in m["text"] for m in v["footer"]["optional"]) and not v["footer"]["missing"] and v["footer"]["tone"] == "ok", v["footer"]
+assert v["done"] and v["next"]["enabled"] and v["footer"]["text"] == "12 of 12 clips ready (3 not listened to, optional)" and v["footer"]["lead"] == "Voice done:" and not v["footer"]["optional"] and not v["footer"]["missing"] and v["footer"]["tone"] == "ok", v["footer"]
 d = T.derive({"exists": True, "paras": 12, "audio_ok": 12, "heard": 12}); v = next(s for s in d["steps"] if s["key"] == "voice")
-assert v["done"] and not v["footer"]["optional"] and v["footer"]["tone"] == "ok", v["footer"]
+assert v["done"] and v["footer"]["text"] == "12 of 12 clips ready" and v["footer"]["tone"] == "ok", v["footer"]
 d = T.derive({"exists": True, "paras": 12, "audio_ok": 11, "heard": 5}); v = next(s for s in d["steps"] if s["key"] == "voice")
 assert not v["footer"]["optional"], "the heard warning only appears once every clip is made"
 assert T.voice_counts([{"audio": "done"}, {"audio": "done"}], [{"audio_file": "a.wav"}, {"audio_file": "b.wav"}], {"0": {}}, {"1": "ok"}) == {"n": 2, "audio": 1, "damaged": 0, "heard": 1, "stale": 1, "failed": 0}, "a stale mark beats an existing file"

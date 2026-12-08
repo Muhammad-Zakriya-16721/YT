@@ -126,6 +126,7 @@ shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
   <div class="fx"></div><button type="button" id="step-i" data-vs-info="Each step uses the result of the one before. Locked steps open when the step before is done." data-doc="steps" aria-label="About this step"></button><div class="stat" id="stat" role="status"><b>0</b><span class="lg"> of 8 done</span><span class="sm">/8</span></div>
   <button class="vs-btn vs-btn--secondary vs-btn--sm adv" id="adv" type="button" disabled data-vs-tip="Open a video step to see its advanced settings" aria-describedby="adv-why" aria-label="Advanced settings for this step (Alt+.)">${xi('sliders', 14)}<span>Advanced</span><kbd>Alt .</kbd></button><span class="sr-only" id="adv-why">Open a video step to see its advanced settings</span>
 </div></div>
+<div class="b2 b2--back" id="backrow" hidden><div class="in"><button class="back" id="back-from" type="button"></button></div></div>
 <div class="recon" id="recon" role="status" hidden><div class="in"><span id="recon-i"></span><span id="recon-t"></span><div class="fx"></div><button class="vs-btn vs-btn--secondary vs-btn--sm" id="recon-now" type="button">Try now</button></div></div>
 <div class="hintbar" id="hintbar" hidden><div class="in" style="gap:10px">${xi('info', 14)}<span><b>What is next</b> &nbsp;<span id="hint-t"></span></span><div class="fx"></div><button class="mini" id="why-btn" type="button" data-vs-popover="why-pop" aria-haspopup="dialog" aria-expanded="false" aria-controls="why-pop">Why this order?</button><button class="vs-ibtn" id="hint-x" type="button" aria-label="Hide hints for this video"><span data-vs-icon="close" data-size="14"></span></button></div></div>
 <div class="vs-pop vs-pop--panel" id="why-pop" role="dialog" aria-label="Why this order" data-align="end" hidden><p style="margin:0;max-width:320px">Each step uses the result of the one before: the voice sets the timing, the timing sets the scenes, the scenes set what the captions sit on. You can always go back to a finished step. Review is built in a later session and never blocks you.</p></div>
@@ -262,7 +263,8 @@ function go(page, step, o) {
     else if (step !== 'home' && P && P.open && !o.force && !unlocked(step)) preview = true;               // a locked step opens its read-only Preview (session 3), never an edit page
     if (P && !P.open && step !== 'script' && !o.force) step = 'script';
   }
-  const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true; if (o.sub && page === 'video' && step === 'scenes' && !preview) view.sub = o.sub;           // v3-09: Scenes sub page (Prompt builder)
+  const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true;
+  if (page !== 'video' && page !== 'home') { if (was.page === 'video' && was.step && !was.preview) view.from = {step: was.step}; else if (was.page !== 'video' && was.page !== 'home' && was.from) view.from = was.from; }          // V10: a global page opened from a step keeps a way back to that step if (o.sub && page === 'video' && step === 'scenes' && !preview) view.sub = o.sub;           // v3-09: Scenes sub page (Prompt builder)
   if (firstDone) { try { sessionStorage.setItem('vs-route', JSON.stringify({page, step: view.step, sub: view.sub || null, vid: (P && P.current) || null})); } catch (e) { /* private window */ } }          // F5 returns to this page
   document.body.dataset.page = page; document.body.dataset.step = view.step || ''; document.body.dataset.spMode = step === 'voice' ? 'voice' : 'script';
   document.body.classList.toggle('studio-home', page === 'home');
@@ -431,10 +433,12 @@ $d('ft-back').onclick = () => { const t = $d('ft-back').dataset.target; if (t) g
 // ---- layout: the Gradio content region sits between the rows and the footer
 function fitTop() { const h = shell.getBoundingClientRect().height; document.documentElement.style.setProperty('--vs-top', Math.round(h) + 'px'); document.documentElement.style.setProperty('--vs-bot', (!foot.hidden ? foot.getBoundingClientRect().height : 0) + 'px'); }
 new ResizeObserver(fitTop).observe(shell); __mine.push(() => { });
-function draw() { drawRow1(); drawRow2(); drawHint(); drawFoot(); drawRecon(); fitTop(); Studio.updateAdv && Studio.updateAdv(); Studio.pageDraw && Studio.pageDraw(); (Studio.drawHooks || []).forEach(f => { try { f(); } catch (e) { /* a page that is gone */ } }); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
+function drawBack() { const r = $d('backrow'); if (!r) return; const f = view.from, on = !!(f && view.page !== 'video' && view.page !== 'home' && P && P.open); r.hidden = !on; if (!on) return; const lab = f.step === 'home' ? 'Video overview' : (LAB[f.step] || 'the video'); const html = `${xi('back', 14)}<span>Back to ${esc(lab)} · ${esc(P.title || '')}</span>`; const b = $d('back-from'); if (b.dataset.k !== html) { b.dataset.k = html; b.innerHTML = html; } }
+function draw() { drawRow1(); drawRow2(); drawBack(); drawHint(); drawFoot(); drawRecon(); fitTop(); Studio.updateAdv && Studio.updateAdv(); Studio.pageDraw && Studio.pageDraw(); (Studio.drawHooks || []).forEach(f => { try { f(); } catch (e) { /* a page that is gone */ } }); requestAnimationFrame(() => { drawRow1(); drawRow2(); }); }
 on(window, 'resize', () => { moveInd('gt-ind', 'gt', root.querySelector('#gt [aria-selected=true]'), true); moveInd('st-ind', 'steps', $d('s-' + view.step), true); fitTop(); });
 // ---- global tabs and step tabs (roving focus; locked tabs stay readable by keyboard)
 $d('brand').onclick = () => go('home');
+$d('back-from').onclick = () => { const f = view.from; if (f) go('video', f.step); };
 root.querySelector('#gt').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) go(b.dataset.page); });
 function rove(list, e, activate) { const bs = [...list.querySelectorAll('[role=tab]')], i = bs.indexOf(document.activeElement); if (i < 0) return; const k = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: bs.length - 1}[e.key]; if (k == null) return; e.preventDefault(); const n = bs[(k + bs.length) % bs.length]; n.focus(); if (activate) activate(n); }
 root.querySelector('#gt').addEventListener('keydown', e => rove(root.querySelector('#gt'), e, b => go(b.dataset.page)));
@@ -588,6 +592,7 @@ const typing = t => t && t.matches && t.matches('input,textarea,select,[contente
 on(document, 'keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if ($d('st-pal').hidden) Studio.openPalette(); return; }
   if (anyOverlay()) return;
+  if (e.altKey && e.key === 'ArrowLeft' && view.from && view.page !== 'video' && view.page !== 'home' && !typing(e.target)) { e.preventDefault(); go('video', view.from.step); return; }
   if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && view.page === 'video' && view.step !== 'home') { const b = $d(e.key === 'ArrowRight' ? 'ft-next' : 'ft-back'); if (b && !b.disabled && b.dataset.target && b.dataset.target !== '__create') { e.preventDefault(); b.click(); } return; }
   if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '?') { e.preventDefault(); VS.open('help-dlg', null); } else if (e.key.toLowerCase() === 'n' && !(view.page === 'video' && view.step === 'voice') && !e.target.closest('button,a,[role=tab],[role=option]')) {           // on the Voice page N / Shift N belong to the page (next paragraph needing attention); user decision 2026-12-03
