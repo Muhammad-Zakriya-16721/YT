@@ -10,11 +10,6 @@
 .hp .hphead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;justify-content:space-between;margin-bottom:18px}
 .hp .tools{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .hp .tools>.vs-info-btn{margin-bottom:5px}
-.hp .srch{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--vs-line2);border-radius:var(--vs-r3);background:var(--vs-sunk);color:var(--vs-faint);width:220px;box-sizing:border-box;transition:border-color var(--vs-d-2)}
-.hp .srch:focus-within{border-color:var(--vs-clay)}
-.hp .srch input{all:unset;flex:1;min-width:0;height:30px;color:var(--vs-text);font:14px var(--vs-ui)}
-.hp .srch input::placeholder{color:var(--vs-faint)}
-.hp .srch kbd{font:11px var(--vs-mono);color:var(--vs-faint);border:1px solid var(--vs-line2);border-radius:4px;padding:0 5px}
 .hp .vs-seg{--vs-seg-min:64px}
 .hp .vs-seg__opt em{font:11px var(--vs-mono);font-style:normal;color:var(--vs-faint);margin-left:5px}
 /* continue card */

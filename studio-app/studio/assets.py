@@ -145,7 +145,7 @@ def search(q, sources, n=12, get=None):
     for s in sources:
         fn = SEARCHERS.get(s)
         if not fn:
-            status[s] = net.SourceStatus("search for this source is not built yet", "failed")
+            status[s] = net.SourceStatus("search for this source is switched off", "failed")
             continue
         try:
             r = fn(q, n, get=get) if get else fn(q, n)

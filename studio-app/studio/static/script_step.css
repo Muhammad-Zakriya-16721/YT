@@ -87,3 +87,4 @@ html[data-text-size=S] .ss{--ss-fs:16px}html[data-text-size=L] .ss{--ss-fs:21px}
 /* ---- narrow: one column, only the editor card or the page itself scrolls inside its own area ---- */
 @media (max-width:1100px){.ss-body{grid-template-columns:minmax(0,1fr) 290px}.ss-h1{font-size:26px}}
 @media (max-width:900px){.ss-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.ss-side{border-left:0;border-top:1px solid var(--vs-line);max-height:40vh}}
+.ss-cap2{margin:10px 0 2px}

@@ -26,7 +26,7 @@ assets.SEARCHERS["cleveland"] = lambda q, n: (_ for _ in ()).throw(RuntimeError(
 assets.SEARCHERS["aic"] = lambda q, n: r2
 res, st = assets.search("x", ["cleveland", "aic", "met"])
 assets.SEARCHERS.update(orig)
-assert len(res) == 1 and "boom" in st["cleveland"] and st["aic"] == "ok" and "not built" in st["met"]
+assert len(res) == 1 and "boom" in st["cleveland"] and st["aic"] == "ok" and "switched off" in st["met"]
 
 # --- fetch against a local server
 root = tempfile.mkdtemp(); srv_dir = os.path.join(root, "srv"); os.makedirs(srv_dir)

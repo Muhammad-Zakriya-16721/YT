@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     check("Library page replaces the placeholder (no 'Coming later')", vis(pg, ".lbs") and "Coming later" not in txt(pg, "#vs-layer") and "Library" in txt(pg, ".lbh h1"))
     chips = pg.evaluate("[...document.querySelectorAll('.kc')].map(e => [e.textContent.trim(), e.disabled, e.getAttribute('data-vs-tip') || '', e.getAttribute('aria-pressed')])")
     check("kind chips with counts: Pictures 6, Clips 1, GIFs 1", chips[0][0].startswith("Pictures") and chips[0][0].endswith("6") and chips[1][0].endswith("1") and chips[2][0].endswith("1") and chips[0][3] == "true", str(chips))
-    check("Cards and Diagrams chips are disabled and say why (R11/R18: no fake data)", chips[3][1] and chips[4][1] and chips[3][2] == "Coming later" and chips[4][2] == "Coming later", str(chips[3:]))
+    check("R21: no Cards/Diagrams placeholder chips (only Pictures, Clips, GIFs)", len(chips) == 3, str(chips))
     check("rows: newest first, six pictures", rows(pg) == ["Old book scan", "Chorobates sketch", "Byzantine harbour", "Aqueduct at dusk", "Aqua Claudia arches", "Pont du Gard, three tiers"], str(rows(pg)))
     ok_img = pg.evaluate("Promise.all([...document.querySelectorAll('.lbr .th')].map(i => i.complete ? i.naturalWidth > 0 : new Promise(r => { i.onload = () => r(true); i.onerror = () => r(false); })))"); check("every row thumbnail really loads (served from the library folder)", all(ok_img), str(ok_img))
     r9 = pg.evaluate("[...document.querySelectorAll('.lbr .chp')].map(e => [e.textContent.trim().length > 0, !!e.querySelector('svg') || e.classList.contains('use')])"); used = pg.evaluate("[...document.querySelectorAll('.lbr .use-t')].map(e => e.textContent.trim())"); check("R9: every licence chip has a word and a glyph; used-in text (plain, UX-13) has a word", len(r9) >= 6 and all(t and g for t, g in r9) and len(used) >= 6 and all(u.startswith("Used in") for u in used), str((r9[:3], used[:3])))
@@ -82,7 +82,7 @@ with sync_playwright() as pw:
     pg.click(".lbr >> nth=3"); settle(pg, 0.3); d = txt(pg, "#lb-d")
     check("detail shows source, licence, credit line (CC BY), used-in, size", "Flickr" in d and "CC BY" in d and '"Aqueduct at dusk" by Ann Lee, https://example.org/p/1 (CC BY)' in d and "No video yet" in d and "500 x 300" in d, d[:300])
     pg.click(".lbr >> nth=5"); settle(pg, 0.3); check("a CC0 file says credit 'none required'", "none required" in txt(pg, "#lb-d") and "Wikimedia Commons" in txt(pg, "#lb-d"))
-    check("GIF button is disabled with a reason; Library settings (inspector) button exists", pg.evaluate("[...document.querySelectorAll('#lb-d .btns button')].some(b => b.textContent.trim() === 'GIF' && b.disabled && (b.getAttribute('data-vs-tip') || '').includes('Coming later'))") and vis(pg, "#lbd-set"))
+    check("R21: no GIF placeholder button; Library settings (inspector) button exists", not pg.evaluate("[...document.querySelectorAll('#lb-d .btns button')].some(b => b.textContent.trim() === 'GIF')") and vis(pg, "#lbd-set"))
     shot3(pg, "library")
     # filters, search, sort
     choose(pg, 'lb-lic', 'CC BY'); settle(pg, 0.7)
@@ -195,7 +195,7 @@ with sync_playwright() as pw:
     check("no video open: Use in a beat is disabled and says to open a video", pg.evaluate("document.getElementById('lbd-use').disabled") and "Open a video first" in txt(pg, "#lbd-why"), txt(pg, "#lbd-why")); S.open_video("History", 1, "Aqueducts of Rome"); time.sleep(3.2)
     # ================================================================== SETTINGS
     go(pg, "settings"); pg.wait_for_selector(".sts"); pg.wait_for_function("Studio.conn.state === 'connected'", timeout=30000); settle(pg, 1.0)
-    check("Settings page replaces the placeholder, 8 sections in the nav", vis(pg, ".sts") and "Coming later" not in txt(pg, "#vs-layer") and pg.evaluate("[...document.querySelectorAll('.sts .nv [data-sec]')].map(b => b.textContent)") == ["Appearance and motion", "Notifications", "Keyboard shortcuts", "Connection", "Wikimedia contact", "Backup and export", "Storage and memory", "About"])
+    check("Settings page replaces the placeholder, 7 sections in the nav", vis(pg, ".sts") and "Coming later" not in txt(pg, "#vs-layer") and pg.evaluate("[...document.querySelectorAll('.sts .nv [data-sec]')].map(b => b.textContent)") == ["Appearance and motion", "Notifications", "Keyboard shortcuts", "Connection", "Backup and export", "Storage and memory", "About"])
     check("Appearance: motion, density, text size, listening speed controls", pg.evaluate("['st-p-motion', 'st-p-density', 'st-p-text_size', 'st-p-listen_speed'].every(i => !!document.getElementById(i))")); shot3(pg, "settings_appearance")
     pg.click("#st-p-motion [data-value=reduce]"); time.sleep(1.0)
     check("Motion=Reduce: applied at once (html data-vs-motion) and saved on the server (ui_prefs.json)", pg.evaluate("document.documentElement.getAttribute('data-vs-motion')") == "reduce" and H.prefs_get(S)["motion"] == "reduce" and "Saved on Drive" in txt(pg, "#st-note"), txt(pg, "#st-note"))
@@ -223,14 +223,13 @@ with sync_playwright() as pw:
     check("Shortcuts: searchable list (Ctrl Z found; others hidden; headings hide too)", pg.evaluate("[...document.querySelectorAll('.keys tr:not([hidden])')].length") == 1 and n_all > 10 and "Ctrl Z" in txt(pg, ".keys:not([hidden])"), str(n_all)); pg.fill("#st-kq", "qqqq"); time.sleep(0.3); check("no match says so", vis(pg, "#st-kn")); pg.fill("#st-kq", ""); time.sleep(0.3); shot3(pg, "settings_shortcuts")
     # connection
     pg.click("[data-sec=connection]"); pg.wait_for_selector("#st-conn .card2"); time.sleep(0.5); ct = txt(pg, "#st-conn")
-    check("Connection: server since, GPU honestly 'not reported', Drive copy, link note, buttons", "Running since" in ct and "not reported by this build" in ct and "Drive copy" in ct and "private; changes each time" in ct.lower() and vis(pg, "#st-steps") and vis(pg, "#st-check"), ct[:300])
+    check("Connection: server since, GPU row from real data (name or 'No GPU in this runtime'), Drive copy, link note, buttons", "Running since" in ct and ("No GPU in this runtime" in ct or "GB in use" in ct) and "Drive copy" in ct and "private; changes each time" in ct.lower() and vis(pg, "#st-steps") and vis(pg, "#st-check"), ct[:300])
     check("Drive copy shows ok with nothing waiting and no warning", "nothing waiting" in ct and not vis(pg, ".warnbox"), ct)
     S.engine.sync = type("Q", (), {"state": "retrying", "pending": ["a", "b", "c"]})(); pg.click("#st-check"); time.sleep(3); ct = txt(pg, "#st-conn")
     check("Drive: '3 files are not on Drive yet' warning and 'retrying, 3 waiting'", "3 files are not on Drive yet" in ct and "retrying, 3 waiting" in ct and vis(pg, ".warnbox"), ct[:200]); shot3(pg, "settings_connection"); S.engine.sync = None
-    pg.click("#st-steps"); time.sleep(0.5); clip = pg.evaluate("navigator.clipboard.readText()"); check("Copy notebook steps puts the steps on the clipboard", "Run the last cell" in clip, clip)
+    pg.click("#st-steps"); time.sleep(0.5); clip = pg.evaluate("navigator.clipboard.readText()"); check("Copy notebook steps puts the steps on the clipboard", "3rd cell" in clip and "last cell" not in clip, clip)
     # contact: never displayed, never read by this page
-    pg.click("[data-sec=contact]"); time.sleep(0.5); ctt = txt(pg, ".sts .sec")
-    check("acceptance 2: Wikimedia contact section has no input and never shows a contact", "Not needed now" in ctt and pg.evaluate("document.querySelectorAll('.sts input').length") == 0 and SECRET not in pg.content(), ctt[:200]); shot3(pg, "settings_contact")
+    check("acceptance 2: there is no Wikimedia contact section (archive search is not offered) and the contact is never in the page", pg.evaluate("!document.querySelector('[data-sec=contact]')") and SECRET not in pg.content())
     # backup
     pg.click("[data-sec=backup]"); pg.wait_for_selector(".bk label"); time.sleep(0.6)
     bk = pg.evaluate("[...document.querySelectorAll('.bk label')].map(l => [l.querySelector('b').textContent, l.querySelector('input').checked, l.querySelector('input').disabled, l.querySelector('.sz').textContent])")
@@ -265,7 +264,7 @@ with sync_playwright() as pw:
     go(pg, "library"); pg.wait_for_selector(".lbr"); pg.click("#lbd-set"); pg.wait_for_function("window.Studio.inspector.state === 'ready'"); time.sleep(0.6)
     check("Library settings (inspector) opens section 'library' without needing a video", pg.evaluate("Studio.inspector.section") == "library" and "Library settings" in txt(pg, "#insp-title")); pg.keyboard.press("Escape"); time.sleep(0.5)
     # ------------------------------------------------------------------ rules on every Settings section at three widths
-    for sec in ("appearance", "notifications", "shortcuts", "connection", "contact", "backup", "storage", "about"):
+    for sec in ("appearance", "notifications", "shortcuts", "connection", "backup", "storage", "about"):
         go(pg, "settings"); pg.click(f"[data-sec={sec}]"); time.sleep(0.8)
         for w in (1100, 1440, 1920):
             pg.set_viewport_size({"width": w, "height": 1080 if w == 1920 else 900}); time.sleep(0.5)

@@ -219,7 +219,7 @@ with sync_playwright() as pw:
     # ================================================================ makers
     if want("make"):
         reset_media(); goto(pg); sync(pg); pg.locator("#scn-r1").click(); time.sleep(0.3)
-        check("makers: GIF stays disabled with its reason, the Prompt builder button is enabled (session 9); bulk 'Make cards & diagrams' disabled with a reason", "Coming later" in pg.locator("#scn-gif").get_attribute("data-vs-tip") and pg.locator("#scn-builder").is_enabled() and pg.locator("#scn-bmake").is_disabled() and "own text" in pg.locator("#scn-bmake").get_attribute("data-vs-tip"))
+        check("makers: no GIF or bulk-cards placeholder; the Prompt builder button is enabled (session 9)", pg.locator("#scn-gif").count() == 0 and pg.locator("#scn-bmake").count() == 0 and pg.locator("#scn-builder").is_enabled())
         pg.locator("#scn-card").click(); pg.wait_for_selector(".scn-drw.scn-drw, .scn-drw", timeout=5000); time.sleep(0.5); shot(pg, "26_card_drawer", 1440)
         check("card drawer: opens as a dialog, focus is in the Title box, Esc/close/Cancel are available", pg.evaluate("document.activeElement.id") == "scn-ct" and pg.locator(".scn-drw[role=dialog][aria-modal=true]").count() == 1)
         pg.locator(".scn-drw [data-k=save]").click(); time.sleep(0.8); check("card drawer: an empty title is refused with the reason inside the drawer; nothing changed", "title" in txt(pg, ".scn-drw .scn-err").lower() and beats()[0]["kind"] != "card")
@@ -259,9 +259,9 @@ with sync_playwright() as pw:
         pg.locator("#scn-r2").click(timeout=4000); waitf(pg, "Studio.scenesStep._cur() === 2 && Studio.conn.state === 'connected'", 6000); time.sleep(0.8); pg.locator("#scn-r2").focus()      # let the redraw after the click finish, or it eats the key
         with pg.expect_file_chooser(timeout=5000) as fc: pg.keyboard.press("u")
         check("keys: U opens the file chooser for the focused beat", fc.value is not None)
-        pg.locator("#scn-r2").focus(); pg.keyboard.press("s"); time.sleep(0.4); check("keys: S explains why search is not available instead of doing nothing", "Search comes later" in toast_text(pg))
+        pg.locator("#scn-r2").focus(); pg.keyboard.press("s"); time.sleep(0.4); check("keys: S does nothing now that search is not offered", "Search comes later" not in toast_text(pg))
         pg.keyboard.press("?"); time.sleep(0.5); h = pg.evaluate("document.querySelector('#help-dlg') ? document.querySelector('#help-dlg').innerText : ''")
-        check("keys: the ? overlay lists C, U and S as well", "Copy the prompt of this beat" in h and "Choose a file for this beat" in h and "Search" in h); pg.keyboard.press("Escape"); time.sleep(0.4)
+        check("keys: the ? overlay lists C and U (S is gone with search)", "Copy the prompt of this beat" in h and "Choose a file for this beat" in h and "Search: comes later" not in h); pg.keyboard.press("Escape"); time.sleep(0.4)
         pg.locator("#scn-side [data-vs-info]").first.click(); time.sleep(0.5); rd = pg.evaluate("(() => { const b = [...document.querySelectorAll('#vs-info-pop button')].find(x => /Read docs/.test(x.textContent)); return b ? !b.disabled : null; })()")
         check("docs: the (i) of the prompt panel offers 'Read docs' ENABLED", rd is True, rd); pg.keyboard.press("Escape"); time.sleep(0.3)
         ok = True

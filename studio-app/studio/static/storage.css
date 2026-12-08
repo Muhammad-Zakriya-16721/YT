@@ -27,7 +27,7 @@
 .stk .stt td{padding:8px 12px;border-bottom:1px solid var(--vs-line);vertical-align:middle}.stk .stt tr:last-child td{border-bottom:0}
 .stk .stt td small{display:block;color:var(--vs-faint);font:12px var(--vs-ui)}.stk .stt tbody tr{transition:background-color var(--vs-d-1,.12s)}.stk .stt tbody tr:hover{background:rgba(255,244,228,.03)}
 .stk .hd2{align-items:center}.stk .ctl{display:flex;gap:10px;align-items:center}
-.stk .stn{width:96px;margin:0}.stk .stn .vs-field__ctl{padding-right:34px}
+.stk .stn{display:inline-flex;align-items:center;gap:8px;margin:0}.stk .stn .vs-stepper input{width:52px}.stk .stn-u{color:var(--vs-mute);font-size:12px}
 .stk .dk .tx{display:grid;gap:6px;width:100%}
 .stk .evl{list-style:none;margin:0;padding:0 12px 10px;display:grid;gap:4px;font:13px var(--vs-ui);color:var(--vs-mute)}
 .stk .evl li{padding:4px 0;border-top:1px solid var(--vs-line)}.stk .evl li[data-tone=bad]{color:var(--vs-bad)}

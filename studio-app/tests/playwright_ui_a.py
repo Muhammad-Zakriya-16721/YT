@@ -70,7 +70,7 @@ with sync_playwright() as pw:
     pg.locator("#vs-rail label").nth(2).click(); pg.wait_for_selector("#vs-search")
     # v3-01-shell: archive search is ON HOLD, so the UI is built but switched off ("coming later"). This test keeps proving the built code path: it checks the button is disabled WITH a reason,
     # then enables it in the DOM for the rest of the test (the server handler is unchanged).
-    check("search button is disabled with the reason 'coming later'", pg.locator("#vs-search").is_disabled() and "coming later" in (pg.locator("#vs-search").get_attribute("data-vs-tip") or ""), str(pg.locator("#vs-search").get_attribute("data-vs-tip")))
+    check("search button is disabled with the reason 'switched off in this version'", pg.locator("#vs-search").is_disabled() and "switched off" in (pg.locator("#vs-search").get_attribute("data-vs-tip") or ""), str(pg.locator("#vs-search").get_attribute("data-vs-tip")))
     pg.evaluate("document.querySelector('#vs-search').disabled = false"); pg.locator("#vs-search").click(); pg.wait_for_function("document.querySelector('#vs-progress').innerText.includes('Searching')", timeout=10000)
     time.sleep(1.5); pg.screenshot(path=os.path.join(OUT, "step3_search_running.png"))
     check("progress shown while running", "Searching beat" in pg.locator("#vs-progress").inner_text(), pg.locator("#vs-progress").inner_text())

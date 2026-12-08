@@ -1,7 +1,7 @@
 // ================================================================ Library page (IA v3 session 18; spec/library.md, mockup V3_22). Runs inside shell.js's scope (act, esc, xi, VS, Studio, conn, toast, $d).
 // All data lives on the server (library.py: <shared>/library/). This file draws it and sends one `act` per action. Cards and Diagrams have no library yet: their chips say why.
 (() => {
-const KINDS = [['image', 'Pictures'], ['video', 'Clips'], ['gif', 'GIFs']], LATER = [['card', 'Cards', Studio.T.later], ['diagram', 'Diagrams', Studio.T.later]];
+const KINDS = [['image', 'Pictures'], ['video', 'Clips'], ['gif', 'GIFs']];
 const LIC_GLYPH = {'CC0': 'done', 'Public domain': 'done', 'CC BY': 'done', 'Own': 'done', 'AI-made': 'info', 'Other': 'warn'};
 const PAGE_N = 50, base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
 const fileURL = p => p ? base() + '/gradio_api/file=' + p.split('/').map(encodeURIComponent).join('/') : '';
@@ -13,7 +13,7 @@ const licChip = it => it.licence === 'Other' ? `<span class="chp warn lic">${xi(
 
 function html() {
   return `<div class="lbs" id="lbs"><section class="lbm" aria-label="Library"><div class="lbh"><div><div class="vs-cap">Global · Library ${VS.infoBtn('Pictures, clips and GIFs you can reuse in any video. Every file keeps its source, licence and credit.', 'library-page')}</div><h1>Library</h1></div><div class="fx"></div>
-    <div class="vs-field sq"><input class="vs-field__ctl" id="lb-q" placeholder=" " type="search" autocomplete="off" aria-label="Search the library" data-vs-tip="Press / to search"><label class="vs-field__label" for="lb-q">Search the library</label><i class="vs-field__line"></i></div>
+    <label class="vs-search sq" data-vs="search">${xi('search', 14)}<input id="lb-q" type="search" placeholder="Search the library" autocomplete="off" aria-label="Search the library" data-vs-tip="Press / to search"><kbd aria-hidden="true">/</kbd></label>
     <button class="vs-btn vs-btn--primary" id="lb-add" type="button">${xi('plus', 14)}<span>Add files</span></button></div>
     <div class="lbf" id="lb-f"></div><div class="col" id="lb-col" tabindex="-1"></div><div class="ft2" id="lb-ft"></div></section>
     <aside class="lbd col" id="lb-d" aria-label="Details"></aside></div>`;
@@ -37,7 +37,7 @@ async function load() {
 }
 function paintFilters() {
   const f = $('#lb-f'); if (!f) return; const c = (L.data && L.data.counts) || {};
-  f.innerHTML = KINDS.map(([k, t]) => `<button class="kc" type="button" data-kind="${k}" aria-pressed="${L.kind === k}">${t} <b>${c[k] == null ? '–' : c[k]}</b></button>`).join('') + LATER.map(([k, t, why]) => `<button class="kc" type="button" disabled data-vs-tip="${esc(why)}" aria-label="${t}: ${esc(why)}">${t} <b>0</b></button>`).join('')
+  f.innerHTML = KINDS.map(([k, t]) => `<button class="kc" type="button" data-kind="${k}" aria-pressed="${L.kind === k}">${t} <b>${c[k] == null ? '–' : c[k]}</b></button>`).join('') 
     + `<span class="fx"></span>` + sel('lb-lic', 'Licence', [['', 'Licence: all'], ...((L.data && L.data.licences) || []).map(x => [x, x])], L.licence) + sel('lb-used', 'Used in', [['', 'Used in: any'], ['yes', 'Used in a video'], ['no', 'Not used yet']], L.used) + sel('lb-sort', 'Sort', [['newest', 'Sort: newest'], ['name', 'Sort: name'], ['used', 'Sort: most used']], L.sort);
   $$('.kc[data-kind]').forEach(b => b.onclick = () => { L.kind = b.dataset.kind; L.shown = PAGE_N; L.sel = null; load(); });
   [['lb-lic', 'licence'], ['lb-used', 'used'], ['lb-sort', 'sort']].forEach(([id, k]) => { const e = $('#' + id); e.addEventListener('vs:change', ev => { L[k] = ev.detail.value; L.shown = PAGE_N; load(); }); });
@@ -79,8 +79,7 @@ function paintDetail() {
   d.innerHTML = `<div class="vs-cap">${esc(it.name)}</div><div class="ph"><img alt="Preview of ${esc(it.name)}" src="${fileURL(L.shared + it.poster)}" onerror="this.style.visibility='hidden'"></div>
     <dl class="kv"><dt>Source</dt><dd>${esc(it.source)}</dd><dt>Licence</dt><dd>${licChip(it)} ${VS.infoBtn('CC0 and Public domain need no credit. CC BY needs author, title and link. Other is a licence you wrote yourself and is shown as unverified until you check it.', 'library-licence')}</dd>
       <dt>Credit</dt><dd>${credit}</dd><dt>Used in</dt><dd>${it.used_n ? esc(it.used_text) : 'No video yet'}</dd><dt>Size</dt><dd class="mono">${it.w && it.h ? it.w + ' x ' + it.h + ' · ' : ''}${it.duration ? Math.round(it.duration) + ' s · ' : ''}${mb(it.size)}</dd></dl>
-    <div class="btns"><button class="vs-btn vs-btn--secondary fx" id="lbd-use" type="button" ${can ? '' : `disabled aria-describedby="lbd-why" data-vs-tip="${esc(whyNoUse())}"`}>Use in a beat…</button>
-      <button class="vs-btn vs-btn--secondary" type="button" disabled data-vs-tip="${Studio.T.later}" aria-label="GIF: ${Studio.T.later}">GIF</button></div>${can ? '' : `<p class="why" id="lbd-why">${whyNoUse()}</p>`}
+    <div class="btns"><button class="vs-btn vs-btn--secondary fx" id="lbd-use" type="button" ${can ? '' : `disabled aria-describedby="lbd-why" data-vs-tip="${esc(whyNoUse())}"`}>Use in a beat…</button></div>${can ? '' : `<p class="why" id="lbd-why">${whyNoUse()}</p>`}
     <div class="btns"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="lbd-edit" type="button">Edit licence</button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="lbd-del" type="button">Delete…</button></div>
     ${settingsBtn()}<p class="note">Deleting asks for confirmation and warns when the file is used in a video. Licence and credit travel with the file into every Package.</p>`;
   $('#lbd-use').onclick = () => useDialog(it.id); $('#lbd-edit').onclick = () => addDialog(null, it); $('#lbd-del').onclick = () => delDialog(it); wireSettings();

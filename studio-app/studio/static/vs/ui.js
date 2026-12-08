@@ -292,7 +292,7 @@
       b.addEventListener('click', function (e) { if (e.detail === 0) step(+b.dataset.dir); }); // keyboard activation only; pointer handled above
     });
     ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (n) { bs.forEach(function (b) { b.addEventListener(n, stop); }); });
-    inp.addEventListener('input', sync); sync();
+    inp.addEventListener('input', sync); inp.addEventListener('focus', sync); sync();
   }
 
   /* ---------- Tooltip ---------- */
@@ -333,6 +333,28 @@
     n.dismiss = dismiss; return n;
   }
 
+  /* ---------- "Copied" feedback (v3-21): after any successful clipboard write, the button that was pressed shows a check and "Copied" for 1.6 s (no motion; the toast stays) ---------- */
+  function flashCopied(b) {
+    if (!b || !b.classList || !(b.classList.contains('vs-btn') || b.classList.contains('vs-ibtn')) || b._copied) return;
+    b._copied = 1; b.style.minWidth = b.offsetWidth + 'px'; b.classList.add('is-copied');            // CSS draws the check + "Copied" over the button; its children are never touched (pages hold references to them)
+    setTimeout(function () { b.classList.remove('is-copied'); b.style.minWidth = ''; b._copied = 0; }, 1600);
+  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText && !navigator.clipboard._vs) {
+      var w0 = navigator.clipboard.writeText.bind(navigator.clipboard), act0 = null;
+      navigator.clipboard.writeText = function (t) { var b = doc.activeElement; return w0(t).then(function (r) { flashCopied(b); return r; }); };
+      navigator.clipboard._vs = 1;
+    }
+  } catch (e) { /* a read-only clipboard object: the toast still tells the person */ }
+  /* ---------- Search field (v3-21): .vs-search = icon + input + clear button (+ optional kbd hint); the clear button appears with text ---------- */
+  function initSearch(n) {
+    n._vs = 1; var inp = $('input', n); if (!inp) return; var x = $('.vs-search__x', n);
+    if (!x) { x = doc.createElement('button'); x.type = 'button'; x.className = 'vs-search__x'; x.setAttribute('aria-label', 'Clear search'); x.innerHTML = icon('close', 14); inp.insertAdjacentElement('afterend', x); }
+    var sync = function () { n.classList.toggle('has-text', !!inp.value); }; sync();
+    inp.addEventListener('input', sync);
+    x.addEventListener('click', function () { inp.value = ''; sync(); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); });
+    inp._vsSync = sync;
+  }
   /* ---------- Dialog (modal, focus trap) + non-modal popover ---------- */
   var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
   function focusables(root) { return $$(FOCUSABLE, root).filter(function (e) { return !e.hidden && e.offsetParent !== null && e.getAttribute('aria-hidden') !== 'true'; }); }
@@ -342,11 +364,13 @@
     var d = $('.vs-dialog', m); getLayer().appendChild(m);
     d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.tabIndex = -1;
     m._opener = opener || doc.activeElement; modals.push(m); showEl(m);
+    var ind = m.getAttribute('data-vs-indicator'); ind = ind && doc.getElementById(ind); if (ind) { ind.setAttribute('aria-expanded', 'true'); m._ind = ind; }
+    if (opener && opener.hasAttribute && opener.hasAttribute('aria-expanded')) { opener.setAttribute('aria-expanded', 'true'); m._ind = m._ind || opener; }
     var f = $('[data-autofocus]', m) || focusables(d)[0] || d; f.focus();
   }
   function closeModal(m) {
     m = typeof m === 'string' ? doc.getElementById(m) : m; var i = modals.indexOf(m); if (i < 0) return;
-    modals.splice(i, 1); hideEl(m);
+    modals.splice(i, 1); hideEl(m); if (m._ind) { m._ind.setAttribute('aria-expanded', 'false'); m._ind = null; }
     var o = m._opener; if (o && doc.contains(o)) o.focus();
   }
   doc.addEventListener('keydown', function (e) {
@@ -424,6 +448,7 @@
     $$('[data-vs="tabs"]', root).forEach(function (n) { if (!n._vs) initTabs(n); });
     $$('[data-vs="seg"]', root).forEach(function (n) { if (!n._vs) initSeg(n); });
     $$('[data-vs="stepper"]', root).forEach(function (n) { if (!n._vs) initStepper(n); });
+    $$('.vs-search', root).forEach(function (n) { if (!n._vs) initSearch(n); });
   }
   doc.addEventListener('click', function (e) {
     var b = e.target.closest('[aria-busy="true"],[aria-disabled="true"].vs-btn'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); return; }
@@ -460,6 +485,7 @@
 };
   var empty = (el, text, action) => { el.innerHTML = `<div class="empty"><p>${esc(text)}</p>${action ? `<button class="vs-btn vs-btn--secondary" type="button">${esc(action.label)}</button>` : ''}</div>`; if (action) el.querySelector('button').onclick = action.fn; };
   var skeleton = (el, n) => { el.innerHTML = `<div class="skel-rows" aria-hidden="true">${Array.from({length: n || 3}, (_, i) => `<div class="vs-skel" style="height:30px;width:${92 - i * 7}%"></div>`).join('')}</div>`; };
+  var stepperHTML = (o) => `<div class="vs-stepper${o.cls ? ' ' + o.cls : ''}" data-vs="stepper"><button class="vs-stepper__b" type="button" data-dir="-1" aria-label="Less: ${esc(o.label || 'value')}"><span data-vs-icon="minus" data-size="14"></span></button><input type="number" id="${o.id}" value="${o.value}"${o.min != null ? ` min="${o.min}"` : ''}${o.max != null ? ` max="${o.max}"` : ''}${o.step != null ? ` step="${o.step}"` : ''} aria-label="${esc(o.label || 'value')}"${o.attrs ? ' ' + o.attrs : ''}><button class="vs-stepper__b" type="button" data-dir="1" aria-label="More: ${esc(o.label || 'value')}"><span data-vs-icon="plus" data-size="14"></span></button></div>`;
   var helpSelect = (o) => `<div class="vs-select-wrap"><div class="vs-select" data-vs="select" id="${o.id}" data-placeholder="${esc(o.placeholder || 'Choose')}"><span class="vs-select__label">${esc(o.label)}</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${o.options.map(x => `<div role="option" data-value="${esc(x.v)}"${x.v === o.value ? ' data-selected' : ''} data-label="${esc(x.label)}">${esc(x.label)}</div>`).join('')}</div></div><button class="ihelp" type="button" id="${o.id}-i" data-vs-popover="${o.id}-p" aria-haspopup="dialog" aria-expanded="false" aria-label="What is ${esc(o.label)}?">${icon('info', 14)}</button></div><div class="vs-pop vs-pop--panel" id="${o.id}-p" role="dialog" data-align="start" hidden><p style="margin:0;max-width:300px">${esc(o.help)}</p></div>`;
 
   if (mq.addEventListener) mq.addEventListener('change', applyMotion);
@@ -468,7 +494,7 @@
 
   window.VS = {
     init: init, icon: icon, toast: toast, flip: flip, remove: remove, progress: progress, busy: busy, working: working,
-    open: openModal, close: closeModal, reduced: reduced, version: '0.4.0', docs: DOCS, motion: motion, empty: empty, skeleton: skeleton, helpSelect: helpSelect, infoBtn: infoBtn,
+    open: openModal, close: closeModal, reduced: reduced, version: '0.4.0', docs: DOCS, motion: motion, empty: empty, skeleton: skeleton, helpSelect: helpSelect, stepper: stepperHTML, infoBtn: infoBtn,
     setMotion: function (m) { motionMode = m || 'system'; forcedMotion = m === 'reduce' ? true : m === 'full' ? false : null; applyMotion(); }
   };
 })();

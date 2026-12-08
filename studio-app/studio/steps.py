@@ -138,7 +138,7 @@ def hints(steps, f):
     h = {"script": "Paste the script, check the title and voice, then press Start process." if not f["exists"] else "The script is saved. Edit paragraphs here, then continue to Voice.",
          "voice": ("Create the video on the Script step first." if not n else f"Make every clip: {n - f['audio_ok']} left." if f['audio_ok'] < n else f"All clips are made. Listen to the {n - f['heard']} you have not heard (optional), then continue." if f['heard'] < n else "Every clip is made and heard back. Continue to the next step."),
          "look": ("Choose a look: it goes into every picture prompt. Scenes opens when it is chosen." if f["look_gate"] else "This video was made before the Look step. Pick a look if you want one, or continue to Scenes."),
-         "scenes": "Give each beat a picture, clip or card. Your own media comes first; archive search is on hold.",
+         "scenes": "Give each beat a picture, clip or card. Use your own pictures, clips and Library files, or make a card or diagram.",
          "subtitles": "Choose a caption style and apply it. Next is Render.",
          "review": COMING_LATER + ". Continue to Render.",
          "render": "Render a draft first, watch it, then make the final.",

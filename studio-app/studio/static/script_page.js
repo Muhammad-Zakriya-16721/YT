@@ -160,7 +160,7 @@ const draftClear = () => { try { localStorage.removeItem(draftKey()); } catch (e
 function onKey(e) {
   if (document.body.dataset.spMode === 'script') return;           // on the Script step the audio controls are hidden: their keys do nothing
   const t = e.target, typing = t.matches && t.matches('input,textarea,select,[contenteditable]');
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $('#sp-make') && $('#sp-make').click(); return; }
+  /* v3-21: no Ctrl+Enter here (it regenerated the stale paragraph on the v3 Voice page). Ctrl+Enter = the primary action of the page that is shown; Next = Alt+Right */
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'h' || k === 'r') { e.preventDefault(); heardSet(k === 'h' ? 'ok' : 'redo'); if (k === 'r' && listening) listenStop(`Stopped at paragraph ${sel + 1}: marked Redo.`); return; }

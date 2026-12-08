@@ -177,9 +177,7 @@ body[data-page=video][data-step=script] .sp-os,body[data-page=video][data-step=v
 .stat .sm{display:none}
 @media(max-width:1250px){.stat{display:block!important}.stat .lg{display:none}.stat .sm{display:inline}}
 /* switcher: compact search, two sub-buttons */
-.sw-search{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;margin:0 2px 8px;border:1px solid var(--vs-line2);border-radius:8px;background:var(--vs-sunk);color:var(--vs-faint);transition:border-color var(--vs-d-1)}
-.sw-search:focus-within{border-color:var(--vs-clay)}
-.sw-search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--vs-text);font:inherit}
+.sw-search{margin:0 2px 8px;min-width:0}
 .swl .sub{flex-wrap:nowrap}
 /* page enter: opacity + 6 px rise, only transform/opacity, off with reduced motion */
 @keyframes vsEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -195,3 +193,6 @@ body[data-page=video][data-step=script] .sp-os,body[data-page=video][data-step=v
 
 /* kit 0.4 note: this reduced-motion rule for the moved .vs-gen/.vs-wave/.vs-ticks stays here (head): Gradio rewrites @media selectors in css=, so in ui.css it would never match (suggestions/shell #1) */
 @media (prefers-reduced-motion:reduce){.vs-gen[data-running] .vs-progress__fill::after,.vs-ticks i[data-cur]{animation:none}.vs-wave i,.vs-ticks i::after{transition:none}.vs-gen__ok path{animation:none;stroke-dashoffset:0}}
+
+/* v3-21: the kit's search field is 40px high from 1440 up (here, not in ui.css: Gradio prefixes every selector inside @media in css=, see app.py) */
+@media (min-width:1440px){html .vs-search{height:40px}}
