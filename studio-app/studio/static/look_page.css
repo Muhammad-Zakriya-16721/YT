@@ -1,6 +1,7 @@
 /* Look step layout. Colours, type, radii and motion come from the VS kit tokens (static/vs/ui.css). Only .col scrolls (R1). */
 .lp{display:grid;grid-template-columns:clamp(250px,20vw,320px) minmax(0,1fr) clamp(300px,23vw,380px);height:100%;max-width:1920px;margin:0 auto;color:var(--vs-text);font:13px/1.45 var(--vs-ui);position:relative}
 .lp *{box-sizing:border-box}.lp [hidden]{display:none!important}.lp .col{min-height:0;overflow:auto}
+.lp-rail,.lp .col{position:relative}          /* v3-24 S3/R1: absolutely placed bits stay inside the column that scrolls */
 .lp-rail{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--vs-line);background:var(--vs-rail);padding:18px 12px 0}
 .lp-railhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 6px 10px;flex-wrap:wrap}
 .lp-railscroll{flex:1;display:flex;flex-direction:column;gap:2px;padding-bottom:20px}
@@ -24,7 +25,17 @@
 .lp-eyeb{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.lp-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .lp kbd{font:11px var(--vs-mono);padding:0 6px;border:1px solid var(--vs-line2);border-radius:5px;color:var(--vs-faint)}
 .lp-h1{margin:0;font:400 clamp(26px,2.2vw,34px)/1.15 var(--vs-serif);color:var(--vs-text);outline:none}.lp-lede{margin:0;max-width:68ch;color:var(--vs-mute);font-size:13.5px}
-.lp-thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.lp-fig{margin:0;display:grid;gap:6px}.lp-fig .lp-th{display:block;width:100%;height:auto;aspect-ratio:260/150;border-radius:var(--vs-r3);border:1px solid var(--vs-line2)}.lp-fig figcaption{color:var(--vs-faint);font-size:12px}
+.lp-thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.lp-fig{margin:0;padding:6px;display:grid;gap:6px;text-align:left;font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:var(--vs-r3);cursor:pointer;transition:background var(--vs-d-1) var(--vs-ease),border-color var(--vs-d-1) var(--vs-ease)}
+.lp-fig .lp-th{display:block;width:100%;height:auto;aspect-ratio:260/150;border-radius:var(--vs-r3);border:1px solid var(--vs-line2);transition:border-color var(--vs-d-1) var(--vs-ease)}.lp-fig__c{color:var(--vs-faint);font-size:12px}
+.lp-fig:hover:not([aria-pressed=true]){background:rgba(255,244,228,.045)}.lp-fig:hover .lp-th{border-color:var(--vs-clay)}.lp-fig:focus-visible{outline:var(--vs-focus);outline-offset:2px}.lp-fig:active{transform:scale(.985);transition-duration:var(--vs-d-press)}
+.lp-big{max-width:min(94vw,700px)}.lp-big__i .lp-th{display:block;width:100%;height:auto;aspect-ratio:640/370;border-radius:var(--vs-r3);border:1px solid var(--vs-line2)}.lp-over__b{display:flex;gap:8px;justify-content:flex-end}
+/* v3-24 L1: the flow card after a paste (sticky at the top of the form) */
+.lp-flow{position:sticky;top:-12px;z-index:4;display:grid;gap:8px;padding:12px 16px;border:1px solid var(--vs-clay);border-radius:var(--vs-r4,12px);background:var(--vs-raise);box-shadow:0 8px 18px -10px rgba(0,0,0,.6)}
+.lp-flow__t{font:500 15px var(--vs-ui);color:var(--vs-text);outline:none}
+.lp-flow__s{margin:0;padding:0;list-style:none;display:grid;gap:8px}.lp-flow__s li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--vs-mute)}.lp-flow__s b{min-width:52px;font:500 11px var(--vs-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vs-faint)}
+.lp-flow__n{display:block;flex:1 1 180px;max-width:320px}
+.lp .vs-btn{transition-timing-function:var(--vs-ease-out),ease,ease,ease}          /* v3-24 L2: no release overshoot on any Look button (rail buttons are small but wide) */
 .lp-card{display:grid;gap:14px;padding:16px;border:1px solid var(--vs-line);border-radius:var(--vs-r4,12px);background:var(--vs-raise)}
 .lp-q1{align-items:end;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.lp-q3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .lp-fld{display:grid;gap:6px;min-width:0}.lp-lab{font:500 11px var(--vs-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vs-faint);display:flex;align-items:center;gap:4px}

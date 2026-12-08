@@ -264,7 +264,8 @@ function go(page, step, o) {
     if (P && !P.open && step !== 'script' && !o.force) step = 'script';
   }
   const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true;
-  if (page !== 'video' && page !== 'home') { if (was.page === 'video' && was.step && !was.preview) view.from = {step: was.step}; else if (was.page !== 'video' && was.page !== 'home' && was.from) view.from = was.from; }          // V10: a global page opened from a step keeps a way back to that step if (o.sub && page === 'video' && step === 'scenes' && !preview) view.sub = o.sub;           // v3-09: Scenes sub page (Prompt builder)
+  if (page !== 'video' && page !== 'home') { if (was.page === 'video' && was.step && !was.preview) view.from = {step: was.step}; else if (was.page !== 'video' && was.page !== 'home' && was.from) view.from = was.from; }          // V10: a global page opened from a step keeps a way back to that step
+  if (o.sub && page === 'video' && step === 'scenes' && !preview) view.sub = o.sub;           // v3-09: Scenes sub page (Prompt builder)
   if (firstDone) { try { sessionStorage.setItem('vs-route', JSON.stringify({page, step: view.step, sub: view.sub || null, vid: (P && P.current) || null})); } catch (e) { /* private window */ } }          // F5 returns to this page
   document.body.dataset.page = page; document.body.dataset.step = view.step || ''; document.body.dataset.spMode = step === 'voice' ? 'voice' : 'script';
   document.body.classList.toggle('studio-home', page === 'home');
@@ -413,6 +414,7 @@ function drawFoot() {
   const nx2 = s.next.enabled ? `Continue to ${esc(s.next.label)}` : esc(s.next.reason || '');
   // clean sentences per state: "Missing a; b." / "Note ..." , then "Optional ... ." , then "Next ... ." (no stray punctuation, nothing doubled)
   $d('ft-2').innerHTML = [miss ? `<b>Missing</b> ${miss}.` : f.note ? `<b>Note</b> ${esc(f.note)}` : '', opt ? `<b>Optional</b> ${opt}.` : '', !miss && !f.note && nx2 ? `<b>Next</b> ${nx2}${/[.!?]$/.test(nx2) ? '' : '.'}` : ''].filter(Boolean).join(' ');
+  if (view.step === 'look' && !s.next.enabled && !view.sub) $d('ft-2').innerHTML = '';          // v3-24 L4: on Look ONE reason line (the one beside Next); the Missing line said the same thing again
   $d('ft-2').querySelectorAll('[data-go-step]').forEach(b => b.onclick = () => go('video', b.dataset.goStep));
   const sf = view.sub && Studio.subFoot ? Studio.subFoot(view) : null;           // v3-09: a sub page (Prompt builder) writes its own footer lines and a Back button
   if (sf) { $d('ft-g').innerHTML = {ok: sg('done'), warn: sg('attn'), info: VS.icon('info', 16)}[sf.tone] || sg('done'); $d('ft-1').innerHTML = `<b class="tone-${sf.tone || 'ok'}">${esc(sf.lead)}</b> ${esc(sf.text)}`; $d('ft-2').innerHTML = sf.line2 || ''; nx = {key: sf.target, label: sf.label, enabled: true}; }

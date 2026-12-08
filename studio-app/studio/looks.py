@@ -336,7 +336,7 @@ def video_facts(vdir):
     """Facts for steps.py from files only: gate (Scenes waits for the look), chosen (saved look on the video), name."""
     r = read_video(vdir)
     ch = r["data"].get("chosen") if not r["damaged"] else None
-    return {"look_gate": r["era"], "look_chosen": bool(ch and ch.get("id")), "look_name": (ch or {}).get("name", "")}
+    return {"look_gate": r["era"], "look_chosen": bool(ch and ch.get("id")), "look_name": (ch or {}).get("name", ""), "look_unsaved": bool(ch and not ch.get("id"))}          # unsaved = filled in (pasted / new) but not saved yet: the footer says "Press Use this look first"
 
 
 def init_video(S):

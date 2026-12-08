@@ -53,10 +53,12 @@ def state(S, root):
     ch = None if r["damaged"] else data.get("chosen")
     saved, bad = L.list_saved(S.shared)
     used = L.used_counts(S.root)
-    starters = not saved
+    have = {x["id"] for x in saved}
+    todo = [x for x in L.starter_looks() if x["id"] not in have]          # v3-24 L4: starters stay in the list until they are saved (by choosing them); the saved ones come first
+    starters = bool(todo)
     rows = []
-    for x in (L.starter_looks() if starters else saved):
-        rows.append({"id": x["id"], "name": x["name"], "medium": x["medium"], "starter": starters, **_thumb(x), "used": used.get(x["id"], 0),
+    for x, st in [(x, False) for x in saved] + [(x, True) for x in todo]:
+        rows.append({"id": x["id"], "name": x["name"], "medium": x["medium"], "starter": st, **_thumb(x), "used": used.get(x["id"], 0),
                      "chosen": bool(ch and ch.get("id") == x["id"]), "avoid_n": len(x.get("avoid") or [])})
     beats = _beats(S)
     p = S.project or {}
@@ -117,7 +119,7 @@ def act(S, root, a):
         if op == "choose":
             lid = a.get("id")
             st = [x for x in L.starter_looks() if x["id"] == lid]
-            if st and not L.list_saved(S.shared)[0]:          # a starter is saved as a real look the first time it is chosen
+            if st and lid not in {x["id"] for x in L.list_saved(S.shared)[0]}:          # a starter is saved as a real look the first time it is chosen
                 lid = L.save_saved(S.shared, {k: st[0][k] for k in L.FIELDS if k in st[0]}, st[0]["id"])
             L.choose(S, lid)
             return {"ok": True, **state(S, root)}

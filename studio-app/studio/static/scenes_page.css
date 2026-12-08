@@ -1,6 +1,8 @@
 /* Scenes step layout. Colours, type, radii and motion come from the VS kit tokens (static/vs/ui.css). Only .col scrolls (R1); motion is transform / opacity only. */
 .scn{display:grid;grid-template-columns:clamp(250px,22vw,360px) minmax(0,1fr) clamp(290px,23vw,380px);height:100%;max-width:1920px;margin:0 auto;color:var(--vs-text);font:13px/1.45 var(--vs-ui);position:relative}
 .scn *{box-sizing:border-box}.scn [hidden]{display:none!important}.scn .col{min-height:0;overflow:auto}
+/* v3-24 S3 (R1): every scrolling column is the containing block of its own absolutely placed bits (hidden select labels, sr-only text). Otherwise they escape the column's clip and make #vs-layer scroll a second time. */
+.scn-rail,.scn .col{position:relative}
 .scn kbd{font:11px var(--vs-mono);padding:0 6px;border:1px solid var(--vs-line2);border-radius:5px;color:var(--vs-faint);margin-left:4px}
 .scn-rail{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--vs-line);background:var(--vs-rail);padding:16px 12px 0}
 .scn-railtop{display:grid;gap:10px;padding:0 4px 10px}
@@ -12,7 +14,8 @@
 .scn-tick::after{content:"";position:absolute;inset:0;background:var(--vs-ok);transform:scaleY(0);transform-origin:bottom;transition:transform var(--vs-d-4) var(--vs-ease-out)}
 .scn-tick--ready::after,.scn-tick--check::after{transform:scaleY(1)}.scn-tick--ready,.scn-tick--check{border-color:var(--vs-ok)}.scn-tick--check::after{background:repeating-linear-gradient(135deg,var(--vs-ok) 0 3px,color-mix(in srgb,var(--vs-ok) 55%,#000) 3px 5px)}
 .scn-tick--blocked{border-color:var(--vs-bad);background:repeating-linear-gradient(135deg,transparent 0 3px,rgba(212,105,90,.55) 3px 5px)}
-.scn-tick.is-cur{outline:2px solid var(--vs-clay);outline-offset:1px}
+.scn-ticks{margin-bottom:6px}
+.scn-tick.is-cur{box-shadow:0 5px 0 -1px var(--vs-clay)}          /* v3-24 S8: 'you are here' = a bar under the tick, not a box around it (a box reads as keyboard focus) */
 .scn-filters{display:flex;flex-wrap:wrap;gap:6px}
 .scn-fchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--vs-line2);border-radius:var(--vs-rpill);background:transparent;color:var(--vs-mute);font:inherit;font-size:12px;cursor:pointer;transition:background var(--vs-d-1) var(--vs-ease),border-color var(--vs-d-1) var(--vs-ease),color var(--vs-d-1) var(--vs-ease)}
 .scn-fchip:hover{background:var(--vs-hover);color:var(--vs-text)}.scn-fchip:active{transform:scale(.965);transition-duration:var(--vs-d-press)}
@@ -28,8 +31,12 @@
 .scn-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .scn-g{display:inline-flex;flex:none}.scn-g--ready{color:var(--vs-ok)}.scn-g--check{color:var(--vs-warn)}.scn-g--blocked{color:var(--vs-bad)}.scn-g--need{color:var(--vs-faint)}
 .scn-empty{margin:10px 6px;color:var(--vs-faint);font-size:12.5px}
-.scn-main{padding:18px clamp(18px,2.4vw,34px) 40px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.scn-main{padding:0 clamp(18px,2.4vw,34px) 40px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .scn-skel{display:grid;gap:14px;padding:10px 0}
+.scn-stick{position:sticky;top:0;z-index:5;display:grid;gap:10px;margin:0 calc(-1 * clamp(18px,2.4vw,34px));padding:16px clamp(18px,2.4vw,34px) 10px;background:var(--vs-bg);border-bottom:1px solid transparent}
+.scn-main.is-scrolled .scn-stick{border-bottom-color:var(--vs-line)}
+.scn-stick .scn-h1{-webkit-line-clamp:2}
+@media (max-height:760px){.scn-stick{padding-top:10px;gap:6px}.scn-stick .scn-h1{font-size:18px;-webkit-line-clamp:2}.scn-main{gap:12px}}
 .scn-eyeb{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .scn-look{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid var(--vs-line2);border-radius:var(--vs-rpill);background:transparent;color:var(--vs-mute);font:inherit;font-size:12px;cursor:pointer;transition:background var(--vs-d-1) var(--vs-ease)}.scn-look:hover{background:var(--vs-hover);color:var(--vs-text)}.scn-look.is-none{color:var(--vs-warn);border-color:rgba(214,162,74,.5)}
 .scn-titlerow{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
@@ -37,8 +44,8 @@
 .scn-titlerow>.vs-btn{flex:none}
 .scn-state{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--vs-line2);border-radius:var(--vs-r3);color:var(--vs-mute)}.scn-state b{color:var(--vs-text);font-weight:500}.scn-state>span:not(.scn-g){flex:1;min-width:160px}
 .scn-state[data-s=blocked]{border-color:rgba(212,105,90,.6);background:rgba(212,105,90,.07)}.scn-state[data-s=check]{border-color:rgba(214,162,74,.55);background:rgba(214,162,74,.06)}.scn-state[data-s=ready]{border-color:rgba(147,181,122,.45)}
-.scn-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.scn-lab{font:500 11px var(--vs-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vs-faint);display:flex;align-items:center;gap:4px}
-.scn-bulk .scn-lab{flex-basis:100%}
+.scn-bulk{display:grid;gap:8px}.scn-bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.scn-bgrid .vs-btn{min-width:0;justify-content:center;white-space:normal;height:auto;min-height:26px;padding-top:4px;padding-bottom:4px;text-align:center}.scn-lab{font:500 11px var(--vs-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vs-faint);display:flex;align-items:center;gap:4px}
+.scn-reason{margin:0;color:var(--vs-faint);font-size:12px}
 .scn-drop{position:relative;display:flex;align-items:center;justify-content:center;gap:18px;min-height:clamp(170px,26vh,300px);padding:22px;border:1.5px dashed var(--vs-line3);border-radius:var(--vs-r4);background:var(--vs-sunk);cursor:pointer;outline:none;transition:background var(--vs-d-2) var(--vs-ease),border-color var(--vs-d-2) var(--vs-ease)}
 .scn-drop.is-empty{background:repeating-linear-gradient(135deg,var(--vs-sunk) 0 9px,rgba(255,244,228,.035) 9px 11px);flex-direction:column;text-align:center}
 .scn-drop:hover,.scn-drop.over{border-color:var(--vs-clay);background-color:var(--vs-clay-soft)}.scn-drop.over{border-style:solid}
@@ -53,7 +60,10 @@
 .scn-ring circle{fill:none;stroke-width:4}.scn-ring__bg{stroke:var(--vs-line2)}.scn-ring__fg{stroke:var(--vs-clay);stroke-linecap:round;transition:stroke-dashoffset var(--vs-d-3) var(--vs-ease-out)}
 .scn-drop.is-up[aria-busy=true] .scn-ring{animation:scn-pulse 1.2s var(--vs-ease-io) infinite}
 .scn-drop.is-err{border-color:var(--vs-warn)}.scn-drop.is-err .scn-ring__fg{stroke:var(--vs-warn)}.scn-err{color:var(--vs-bad);font-size:12.5px}.scn-row2{display:flex;gap:8px}
-.scn-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.scn-rm{margin-left:auto}
+.scn-groups{display:flex;flex-wrap:wrap;gap:12px 28px}
+.scn-grp{display:grid;gap:6px;align-content:start;min-width:0}.scn-gl{font:500 11px var(--vs-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vs-faint)}
+.scn-grow{display:flex;flex-wrap:wrap;gap:8px}.scn-grow .vs-btn{min-width:0}
+.scn-rm{margin-left:auto}
 .scn-adj{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.scn-fld{display:grid;gap:6px;min-width:0}.scn-fld--in{width:130px}
 .scn-in{height:34px;padding:0 10px;border:1px solid var(--vs-line3);border-radius:var(--vs-r3);background:var(--vs-sunk);color:var(--vs-text);font:400 13px var(--vs-ui);width:100%}.scn-in:focus{border-color:var(--vs-clay);outline:none}.scn-in:focus-visible{outline:var(--vs-focus);outline-offset:2px}
 .scn-sec{display:grid;gap:8px;min-width:0}.scn-sec>h2{margin:0}
@@ -114,3 +124,15 @@
 @media (max-width:1250px){.scn-bset .vs-seg__opt{padding:0 7px;font-size:12px}}
 .scn-row2{flex-wrap:wrap}.scn-side .scn-row2 .vs-btn{min-width:0;max-width:100%}.scn-ta{max-width:100%;box-sizing:border-box}
 .scn-copy kbd{color:inherit;background:rgba(0,0,0,.16);border-color:transparent}.scn-copy:disabled kbd{background:transparent}
+
+/* ---- v3-24 */
+.scn-quick{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:6px}.scn-ql{font:500 11px var(--vs-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vs-faint)}
+.scn-state[data-s=blocked] .scn-quick .vs-btn{background:var(--vs-raise)}
+.scn-copyhint{margin:-4px 0 0;color:var(--vs-faint);font-size:12px}
+.scn-meta{margin-top:8px}.scn-row2{margin-top:2px}
+.scn .vs-btn{transition-timing-function:var(--vs-ease-out),ease,ease,ease}          /* v3-24 L2: no overshoot on release for any Scenes button */
+/* S10: labels and captions are not text to copy (a double click used to select ONCE in "All beats at once") */
+.scn-lab,.scn-gl,.scn-ql,.scn-cap,.scn-fchip,.scn-big,.scn-sub,.scn-n,.scn-row,.scn-tick,.scn-state b,.scn-hint,.scn-kind,.scn-chip,.scn-lookline{-webkit-user-select:none;user-select:none}
+/* S13: toasts sit at the bottom of the centre column, never over the prompt / source panel */
+body[data-page=video][data-step=scenes] .vs-toasts,body[data-page=video][data-step=scenes] #st-clear.st-clear{right:calc(clamp(290px,23vw,380px) + 16px)!important}
+.scn-main>.scn-skel,.scn-main>.scn-closed,.scn-main>.scn-banner,.scn-main>.scn-err{margin-top:18px}

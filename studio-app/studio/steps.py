@@ -19,7 +19,7 @@ NEVER_DONE = {"package"}                          # session 17 gives Package its
 RENDER_FILES = ("draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4")
 BLANK = {"exists": False, "paras": 0, "audio_ok": 0, "audio_stale": 0, "audio_failed": 0, "audio_running": False, "heard": 0,
          "beats": 0, "beats_ready": 0, "beats_blocked": 0, "style_applied": False, "rendered": False, "approx": False,
-         "look_chosen": False, "look_gate": True, "look_name": ""}
+         "look_chosen": False, "look_gate": True, "look_name": "", "look_unsaved": False}
 
 
 def _plural(n, one, many=None):
@@ -50,9 +50,10 @@ def derive(f):
         done["voice"] = False
         text["voice"] = "No clips yet"
     done["look"] = bool(f["look_chosen"])
-    text["look"] = f"Look chosen: {f['look_name']}. 3 picture tools ready." if f["look_chosen"] and f["look_name"] else ("Look chosen. 3 picture tools ready." if f["look_chosen"] else "No look chosen yet")
+    text["look"] = f"Look chosen: {f['look_name']}. 3 picture tools ready." if f["look_chosen"] and f["look_name"] else ("Look chosen. 3 picture tools ready." if f["look_chosen"] else ("A look is filled in but not saved yet" if f["look_unsaved"] else "No look chosen yet"))
     if not f["look_chosen"]:
-        (missing if f["look_gate"] else optional)["look"].append({"text": "choose a look" if f["look_gate"] else "choose a look (optional for this older video)", "step": "look"})
+        what = "press Use this look" if f["look_unsaved"] else "choose a look"
+        (missing if f["look_gate"] else optional)["look"].append({"text": what if f["look_gate"] else what + " (optional for this older video)", "step": "look"})
     b, r, bl = f["beats"], f["beats_ready"], f["beats_blocked"]
     done["scenes"] = b > 0 and r == b and bl == 0
     if b:
@@ -81,7 +82,7 @@ def derive(f):
     steps, gate, gate_name = [], True, None
     for k in STEPS:
         unlocked = gate
-        why = "" if unlocked else f"Unlocks when {LABELS[gate_name]} is done"
+        why = "" if unlocked else ("Press Use this look first" if gate_name == "look" and f["look_unsaved"] else f"Unlocks when {LABELS[gate_name]} is done")          # v3-24 L1: the real reason while a pasted look is not saved yet
         if k in NOT_BUILT:
             st = "notbuilt"
         elif not unlocked:

@@ -44,7 +44,7 @@ def shot(pg, name, w=None, h=None):
 def open_page(b, w=1440, h=900, reduced=False, init=None, **kw):
     ctx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce" if reduced else "no-preference", **kw)
     if init: ctx.add_init_script(init)
-    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:300])); pg.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:300] + " | " + str(getattr(e, "stack", ""))[:500])); pg.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
     pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
 def goto(pg, first=True):
     if pg.evaluate("typeof Studio") == 'undefined' or not pg.evaluate("!!(window.Studio && Studio.state && Studio.state())"):
@@ -131,7 +131,7 @@ with sync_playwright() as pw:
         pg.locator("#scn-row1, #scn-r1").first.click(); time.sleep(0.2)
         pg.set_input_files("#scn-file", img("one.png", 1920, 1080)); ok = waitf(pg, "Studio.scenesStep._state().beats[0].media", 15000); time.sleep(0.6)
         check("media: choose file attaches the picture (beat 1 has media, poster shown)", ok and pg.locator(".scn-drop.has-media img").count() == 1)
-        check("media: a fresh upload is BLOCKED until the source is said; the exact fix button is shown", "Blocked" in pg.locator(".scn-state").inner_text() and pg.locator("[data-a=fix-source]").count() == 1)
+        check("media: a fresh upload is BLOCKED until the source is said; the exact fix button is shown", "Blocked" in pg.locator(".scn-state").inner_text() and pg.locator(".scn-quick [data-q]").count() == 4 and [x.strip() for x in pg.evaluate("[...document.querySelectorAll('.scn-quick [data-q]')].map(b => b.textContent)")] == ["AI-made", "My own", "Public domain", "Other"])
         check("media: focus moves to the Source select after the upload", pg.evaluate("document.activeElement.closest('#scn-or') !== null"))
         shot(pg, "02_blocked", 1440)
         pick(pg, "scn-or", "own"); time.sleep(0.8)
@@ -143,7 +143,7 @@ with sync_playwright() as pw:
         d = T.derive(T.facts_open(S)); check("counts: steps.derive (Home, footer, switcher source) says 1/8 too", [s for s in d["steps"] if s["key"] == "scenes"][0]["count"] == "1/8")
         # tag mapping
         pick(pg, "scn-tag", "legend"); time.sleep(0.8)
-        check("tag: Legend sets the claim; the right column says Legend", S.sections["visual_plan"].beats[0].claim == "legend" and "Legend" in pg.locator(".scn-meta").inner_text())
+        check("tag: Legend sets the claim; the right column says Legend", S.sections["visual_plan"].beats[0].claim == "legend" and "Legend" in pg.locator("#scn-tag .vs-select__val").inner_text())
         pick(pg, "scn-tag", "speculation"); time.sleep(0.8)
         check("tag: the stored value 'speculation' is shown as Reconstruction", "Reconstruction" in pg.locator("#scn-tag .vs-select__val").inner_text() and S.sections["visual_plan"].beats[0].claim == "speculation")
         pg.keyboard.press("t") if pg.evaluate("document.activeElement.tagName") != "INPUT" else None; time.sleep(0.3); check("keys: T opens the on-screen tag select", pg.evaluate("!!document.querySelector('#scn-tag .vs-list:not([hidden])') || document.querySelector('#scn-tag .vs-select__btn').getAttribute('aria-expanded') === 'true'")); pg.keyboard.press("Escape")
@@ -196,7 +196,7 @@ with sync_playwright() as pw:
         pg.locator("#scn-lib").click(); pg.wait_for_selector(".scn-lrow", timeout=8000); shot(pg, "04_library", 1440)
         check("library: picker lists the file with its licence", "CC BY" in pg.locator(".scn-liblist").inner_text())
         pg.locator(".scn-lrow button").first.click(); time.sleep(1.5)
-        check("library: Use here attaches it in one click with licence + credit filled in; Source row shows it", beats()[0]["media"] and beats()[0]["credit"]["author"] == "A. Author" and "CC BY" in pg.locator(".scn-meta").inner_text())
+        check("library: Use here attaches it in one click with licence + credit filled in; Source row shows it", beats()[0]["media"] and beats()[0]["credit"]["author"] == "A. Author" and "CC BY" in pg.locator(".scn-meta").inner_text(), pg.locator(".scn-meta").inner_text() + str(beats()[0]["media"]) + str(beats()[0]["credit"]))
         check("library: the picker closed and focus returned to the page", pg.locator(".scn-over").count() == 0)
         # Escape closes picker
         pg.locator("#scn-lib").click(); pg.wait_for_selector(".scn-lrow"); pg.keyboard.press("Escape"); time.sleep(0.3); check("library: Esc closes the picker", pg.locator(".scn-over").count() == 0)
@@ -276,6 +276,112 @@ with sync_playwright() as pw:
         chip = pg.evaluate("document.getElementById('chip-t').textContent")
         check("R20: a failed write shows 'Not saved' (never 'Saved') and the beat has no media", ("Not saved" in chip) and not beats()[0]["media"], chip); shot(pg, "11_not_saved", 1440)
         pg.evaluate("1"); time.sleep(0.3)
+    # ================================================================ v3-24: R1 columns only, contained picture, panel spacing, sticky header, button groups, one-click source, wording, toasts
+    if want("v324"):
+        ids = [x.id for x in S.beats()]
+        tx = lambda pg_, sel: pg_.locator(sel).inner_text()
+        SCAN = """() => { const r = []; for (const e of document.querySelectorAll('*')) { if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue; const s = getComputedStyle(e); if (/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1 && !e.matches('textarea,.vs-list')) r.push((e.id || e.className.split(' ')[0])); } return {page: document.scrollingElement.scrollHeight - innerHeight, r}; }"""
+        GEO = """() => { const q = s => document.querySelector(s), r = e => { const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)]; }; const d = q('#scn-drop'), pv = q('.scn-pv'), bk = q('#scn-bulk'); return {drop: r(d), pv: pv && r(pv), bulk: r(bk)}; }"""
+        SIDE = """() => { const s = document.getElementById('scn-side'), R = s.getBoundingClientRect().left + s.clientWidth, out = []; for (const e of s.querySelectorAll('*')) { if (!e.getClientRects().length || e.closest('.vs-list') || e.matches('.vs-select__label,.vs-sr')) continue; const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue; if (r.right > R - 12) out.push((e.id || e.className.split(' ')[0]) + ' ' + Math.round(r.right - R)); } return out.slice(0, 6); }"""
+        reset_media()
+        for k, (nm, sz) in enumerate([("g1", (2688, 1512)), ("g2", (1512, 2688)), ("g3", (4000, 300)), ("g4", (64, 64))]):
+            S.attach_media(ids[k], img(nm + ".png", *sz), origin="own", ai_class="none")
+        S.attach_media(ids[4], img("g5.png", 1920, 1080), origin=None, ai_class=None)
+        S.attach_media(ids[5], img("g6.png", 1900, 1068), origin="own", ai_class=None)
+        scenes_api.act(S, root, {"op": "make_card", "beat": ids[6], "title": "Rome, 312 BC", "text": "The first aqueduct"})
+        for (w, h) in ((1100, 700), (1440, 900), (1920, 1080)):
+            pg.set_viewport_size({"width": w, "height": h}); goto(pg, first=False); time.sleep(0.5)
+            for k in range(1, 5):
+                pg.locator(f"#scn-r{k}").click(); time.sleep(0.5); g = pg.evaluate(GEO)
+                check(f"S2 @{w} beat {k}: the picture stays inside its zone and the zone never overlaps the All beats row", g["pv"][0] >= g["drop"][0] and g["pv"][1] <= g["drop"][1] and g["drop"][0] >= g["bulk"][1] and g["pv"][2] >= g["drop"][2] and g["pv"][3] <= g["drop"][3], str(g))
+            r = pg.evaluate(SCAN)
+            check(f"S3/R1 @{w}x{h}: only the columns scroll (no #vs-layer / nested scroller), page does not scroll", r["page"] <= 0 and set(r["r"]) <= {"scn-listwrap", "scn-main", "scn-side"}, str(r))
+            lay = pg.evaluate("(() => { const l = document.getElementById('vs-layer'); return [l.scrollHeight, l.clientHeight]; })()")
+            check(f"S3 @{w}x{h}: the page layer itself has nothing to scroll", lay[0] <= lay[1] + 1, str(lay))
+            for k in (1, 5, 6, 7):
+                pg.locator(f"#scn-r{k}").click(); time.sleep(0.5); bad = pg.evaluate(SIDE)
+                check(f"S4 @{w} beat {k}: nothing in the right panel touches its right edge (>= 12 px inside)", not bad, str(bad))
+            pg.locator("#scn-r1").click(); time.sleep(0.4)
+            gap = pg.evaluate("(() => { const b = document.getElementById('scn-ovr').getBoundingClientRect(), m = document.querySelector('.scn-meta').getBoundingClientRect(); return m.top - b.bottom; })()")
+            check(f"S5 @{w}: 'Use as this beat's prompt' sits >= 10 px above the Source divider", gap >= 10, str(gap))
+            shot(pg, "v324_scenes_ready", w)
+        pg.set_viewport_size({"width": 1100, "height": 700}); goto(pg, first=False); pg.locator("#scn-r1").click(); time.sleep(0.5)
+        # S6 sticky beat header + status
+        pg.evaluate("document.getElementById('scn-main').scrollTop = 400"); time.sleep(0.4)
+        st6 = pg.evaluate("(() => { const m = document.getElementById('scn-main').getBoundingClientRect(), s = document.getElementById('scn-stick').getBoundingClientRect(), t = document.querySelector('#scn-stick .scn-state').getBoundingClientRect(), h = document.getElementById('scn-h1').getBoundingClientRect(); return {gap: s.top - m.top, st: document.getElementById('scn-main').scrollTop, statusIn: t.top >= s.top && t.bottom <= s.bottom + 1, headIn: h.top >= s.top && h.bottom <= s.bottom + 1}; })()")
+        check("S6: the beat header (step, beat number, text) and the status bar stay on top while the column scrolls", st6["st"] > 100 and abs(st6["gap"]) <= 1 and st6["statusIn"] and st6["headIn"], str(st6))
+        shot(pg, "v324_scenes_sticky", 1100); pg.evaluate("document.getElementById('scn-main').scrollTop = 0"); pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.5)
+        # S7 / S9 groups, reasons
+        bg = pg.evaluate("(() => { const b = [...document.querySelectorAll('#scn-bulk .scn-bgrid .vs-btn')].map(x => x.getBoundingClientRect()); return {n: b.length, w: b.map(r => Math.round(r.width)), h: b.map(r => Math.round(r.height)), top: b.map(r => Math.round(r.top))}; })()")
+        check("S7: the All beats row is a 2-column grid (equal widths, one line each)", bg["n"] >= 2 and abs(bg["w"][0] - bg["w"][1]) <= 1 and bg["top"][0] == bg["top"][1] and max(bg["h"]) <= 36, str(bg))
+        grp = pg.evaluate("[...document.querySelectorAll('#scn-groups [role=group]')].map(g => [g.querySelector('.scn-gl').textContent, [...g.querySelectorAll('button')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())])")
+        check("S9: the media buttons are grouped by intent: Get media | Make it here | Prompt", [g[0] for g in grp] == ["Get media", "Make it here", "Prompt"] and any("Choose file" in x for x in grp[0][1]) and any("Make a card" in x for x in grp[1][1]) and any("Prompt builder" in x for x in grp[2][1]), str(grp))
+        check("S9/R10: one primary in the content (Copy prompt), none among the media buttons", pg.evaluate("[...document.querySelectorAll('#scn .vs-btn--primary')].map(b => b.id)") == ["scn-copy"])
+        pg.locator("#scn-builder").click(); check("regression (shell.js, from v3-23): the Prompt builder button opens the builder (view.sub = prompts)", waitf(pg, "Studio.view().sub === 'prompts' && document.querySelector('#pb')", 12000), str(pg.evaluate("Studio.view()")))
+        goto(pg, first=False); pg.locator("#scn-r1").click(); time.sleep(0.4)
+        # S8 current tick
+        tk = pg.evaluate("(() => { const c = document.querySelector('.scn-tick.is-cur'), o = document.querySelector('.scn-tick:not(.is-cur)'); const f = e => { const s = getComputedStyle(e); return {ol: s.outlineStyle + ' ' + s.outlineWidth, sh: s.boxShadow}; }; return {cur: f(c), other: f(o)}; })()")
+        check("S8: the current beat's tick is marked by a bar under it, not by an outline box", ("none" in tk["cur"]["ol"] or tk["cur"]["ol"].endswith(" 0px")) and tk["cur"]["sh"] != "none" and tk["other"]["sh"] == "none", str(tk))
+        # S10 user-select, clipped text
+        us = pg.evaluate("['.scn-lab', '.scn-gl', '.scn-fchip', '.scn-row'].map(s => getComputedStyle(document.querySelector(s)).userSelect)")
+        check("S10: labels, chips and beat rows are not selectable text", all(u == "none" for u in us), str(us))
+        pg.dblclick("#scn-bulk .scn-lab"); time.sleep(0.2); check("S10: a double click on 'All beats at once' selects nothing", pg.evaluate("window.getSelection().toString()") == "")
+        pg.locator("#scn-r8").click(); time.sleep(0.5); pg.evaluate("document.getElementById('scn-main').scrollTop = 99999"); time.sleep(0.3)
+        ch = pg.evaluate("(() => { const m = document.getElementById('scn-main').getBoundingClientRect(), h = document.getElementById('scn-hint').getBoundingClientRect(); return {hintBottom: h.bottom, mainBottom: m.bottom, text: document.getElementById('scn-hint').textContent}; })()")
+        check("S10: the explanation under the tag / picture type is fully visible at the end of the column (not clipped)", ch["hintBottom"] <= ch["mainBottom"] + 0.5 and "Add media first" in ch["text"], str(ch))
+        # S11 wording: one term per concept
+        pg.locator("#scn-r1").click(); time.sleep(0.5); pt = pg.evaluate("document.getElementById('scn').innerText")
+        check("S11: retired words are gone (Label text, Licence note, Say where it comes from, an 'On screen' row)", not any(x in pt for x in ("Label text", "Licence note", "Say where it comes from", "AI class")) and not [l for l in pt.splitlines() if l.strip().upper() == "ON SCREEN"], "")
+        check("S11: the side panel names Source and Licence once each", pt.upper().count("\nLICENCE\n") <= 1 and pt.count("Source") >= 1)
+        pg.locator("#scn-r7").click(); time.sleep(0.5); card_txt = pg.evaluate("document.getElementById('scn-main').innerText")
+        check("S11: 'drawn in the app' is said once for a card, not twice", card_txt.lower().count("drawn in the app") == 1 and "A title card" in card_txt, card_txt[:300])
+        # S12 hint under Copy prompt
+        pg.locator("#scn-r1").click(); time.sleep(0.4); check("S12: a line under Copy prompt says what to do next (paste into the AI tool, then drop the picture here)", "Paste it into your AI tool" in tx(pg, ".scn-copyhint") and "drop the picture" in tx(pg, ".scn-copyhint"))
+        # S14 one-click source row
+        pg.locator("#scn-r5").click(); time.sleep(0.6)
+        labs = [x.strip() for x in pg.evaluate("[...document.querySelectorAll('.scn-state .scn-quick [data-q]')].map(b => b.textContent)")]
+        check("S14: a blocked beat with media offers the one-click row AI-made / My own / Public domain / Other in the bar itself", labs == ["AI-made", "My own", "Public domain", "Other"] and pg.evaluate("document.querySelector('.scn-quick').closest('.scn-state') !== null"), str(labs))
+        pg.locator("#scn-q-ai").click(); time.sleep(0.4)
+        two = [x.strip() for x in pg.evaluate("[...document.querySelectorAll('.scn-quick [data-q]')].map(b => b.textContent)")]
+        check("S14: AI-made asks for the AI tool and the picture type (both needed)", two == ["ChatGPT", "Google Flow", "AI realistic", "AI stylised", "Back"], str(two))
+        pg.locator("#scn-q-ai_flow").click(); time.sleep(0.5)
+        e = [x for x in st()["beats"] if x["beat"] == 5][0]
+        check("S14: one answer alone writes nothing", e["media"]["origin"] == "" and e["state"] == "blocked" and pg.locator("#scn-q-ai_flow[aria-pressed=true]").count() == 1)
+        pg.locator("#scn-q-stylised").click(); time.sleep(1.2)
+        e = [x for x in st()["beats"] if x["beat"] == 5][0]
+        check("S14: both answers -> source AI: Google Flow, picture type AI stylised, beat ready, the row is gone", e["media"]["origin"] == "ai_flow" and e["ptype"] == "stylised" and e["state"] in ("ready", "check") and pg.locator(".scn-quick").count() == 0, str(e["state"]))
+        pg.locator("#scn-r8").click(); time.sleep(0.4)
+        pg.set_input_files("#scn-file", img("up8.png", 1600, 900)); waitf(pg, "Studio.scenesStep._state().beats[7].media", 15000); time.sleep(0.8)
+        time.sleep(0.2)
+        tr = pg.evaluate("(() => { const t = document.querySelector('.vs-toasts').getBoundingClientRect(), s = document.getElementById('scn-side').getBoundingClientRect(), n = document.querySelectorAll('.vs-toast').length; return {n, tr: t.right, sl: s.left, tl: t.left}; })()")
+        check("S13: the 'image added' toast does not cover the prompt / source panel", tr["n"] >= 1 and tr["tr"] <= tr["sl"] + 1, str(tr))
+        shot(pg, "v324_scenes_toast", 1440)
+        pg.locator("#scn-q-own").click(); time.sleep(1.2)
+        e = [x for x in st()["beats"] if x["beat"] == 8][0]
+        check("S14: My own -> source own, picture type Real, beat ready", e["media"]["origin"] == "own" and e["ptype"] == "none" and e["state"] in ("ready", "check"), str(e["state"]))
+        pg.locator("#scn-r6").click(); time.sleep(0.5)
+        pts = [x.strip() for x in pg.evaluate("[...document.querySelectorAll('.scn-quick [data-q]')].map(b => b.textContent)")]
+        check("S14: source set but picture type missing -> a one-click Picture type row (Real / AI realistic / AI stylised)", pts == ["Real", "AI realistic", "AI stylised"], str(pts))
+        pg.locator("#scn-q-pt-none").click(); time.sleep(1.0); e = [x for x in st()["beats"] if x["beat"] == 6][0]
+        check("S14: choosing Real sets the picture type and unblocks", e["ptype"] == "none" and e["state"] in ("ready", "check"))
+        S.remove_beat_media(ids[3]); S.attach_media(ids[3], img("pd.png", 1280, 720), origin=None, ai_class=None); sync(pg); pg.locator("#scn-r4").click(); time.sleep(0.5)
+        pg.locator("#scn-q-pd").click(); time.sleep(1.0); e = [x for x in st()["beats"] if x["beat"] == 4][0]
+        check("S14: Public domain -> source Other with the licence 'Public domain' (shown in the Licence field)", e["media"]["origin"] == "other" and e["media"]["licence_note"] == "Public domain" and "Public domain" in pg.input_value("#scn-lic"), str(e["media"]))
+        S.remove_beat_media(ids[2]); S.attach_media(ids[2], img("ot.png", 1366, 768), origin=None, ai_class=None); sync(pg); pg.locator("#scn-r3").click(); time.sleep(0.5)
+        pg.locator("#scn-q-other").click(); time.sleep(0.5)
+        check("S14: Other opens the Source list (nothing is written)", pg.locator(".vs-list [data-value=other]:visible").count() >= 1 and [x for x in st()["beats"] if x["beat"] == 3][0]["media"]["origin"] == "")
+        pg.keyboard.press("Escape"); time.sleep(0.3)
+        # L2: no overshoot on wide buttons (Scenes)
+        ov = pg.evaluate("""() => [...document.querySelectorAll('#scn .vs-btn')].filter(b => b.getClientRects().length && b.getBoundingClientRect().width > 120).map(b => [b.id || b.textContent.trim().slice(0, 20), getComputedStyle(b).transitionTimingFunction.split('),')[0]]).filter(x => /cubic-bezier\\([^)]*,\\s*(1\\.[1-9]|[2-9])/.test(x[1]))""")
+        check("L2: no Scenes button wider than 120 px has an overshoot easing on release", not ov, str(ov))
+        # R21 on both pages: no banned strings at 3 widths
+        BAN = ("coming later", "not built", "built in a later", "on hold", "search comes later", "not reported by this build", "not specified yet")
+        for w in (1100, 1440, 1920):
+            pg.set_viewport_size({"width": w, "height": 900}); time.sleep(0.4)
+            pg.evaluate("Studio.go('video','scenes',{force:true})"); waitf(pg, "document.querySelector('#scn:not([data-loading]) .scn-row')", 15000); time.sleep(0.5); t1 = pg.evaluate("document.querySelector('#vs-layer').innerText.toLowerCase() + ' ' + [...document.querySelectorAll('#vs-layer [data-vs-tip]')].map(e => e.getAttribute('data-vs-tip')).join(' ').toLowerCase()")
+            pg.evaluate("Studio.go('video','look',{force:true})"); waitf(pg, "document.querySelector('#lp-body:not([hidden])')", 15000); time.sleep(0.5); t2 = pg.evaluate("document.querySelector('#vs-layer').innerText.toLowerCase() + ' ' + [...document.querySelectorAll('#vs-layer [data-vs-tip]')].map(e => e.getAttribute('data-vs-tip')).join(' ').toLowerCase()")
+            check(f"R21 @{w}: no 'coming later / not built / on hold' text on Scenes or Look (text and tooltips)", not [x for x in BAN if x in t1 or x in t2], str([x for x in BAN if x in t1 or x in t2]))
+        pg.set_viewport_size({"width": 1440, "height": 900})
     b.close()
 bad = [n for n, ok in checks if not ok]
 real = [e for e in errors if not any(k in e for k in ("Failed to load resource", "net::ERR", "ERR_FAILED", "Could not reach", "stopped", "offline"))]
