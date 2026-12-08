@@ -264,7 +264,8 @@ function go(page, step, o) {
     if (P && !P.open && step !== 'script' && !o.force) step = 'script';
   }
   const was = view; view = {page, step: page === 'video' ? step : null}; if (preview) view.preview = true;
-  if (page !== 'video' && page !== 'home') { if (was.page === 'video' && was.step && !was.preview) view.from = {step: was.step}; else if (was.page !== 'video' && was.page !== 'home' && was.from) view.from = was.from; }          // V10: a global page opened from a step keeps a way back to that step if (o.sub && page === 'video' && step === 'scenes' && !preview) view.sub = o.sub;           // v3-09: Scenes sub page (Prompt builder)
+  if (page !== 'video' && page !== 'home') { if (was.page === 'video' && was.step && !was.preview) view.from = {step: was.step}; else if (was.page !== 'video' && was.page !== 'home' && was.from) view.from = was.from; }          // V10: a global page opened from a step keeps a way back to that step
+  if (o.sub && page === 'video' && step === 'scenes' && !preview) view.sub = o.sub;           // v3-09: Scenes sub page (Prompt builder)
   if (firstDone) { try { sessionStorage.setItem('vs-route', JSON.stringify({page, step: view.step, sub: view.sub || null, vid: (P && P.current) || null})); } catch (e) { /* private window */ } }          // F5 returns to this page
   document.body.dataset.page = page; document.body.dataset.step = view.step || ''; document.body.dataset.spMode = step === 'voice' ? 'voice' : 'script';
   document.body.classList.toggle('studio-home', page === 'home');

@@ -317,6 +317,8 @@ with sync_playwright() as pw:
         grp = pg.evaluate("[...document.querySelectorAll('#scn-groups [role=group]')].map(g => [g.querySelector('.scn-gl').textContent, [...g.querySelectorAll('button')].map(b => b.textContent.replace(/\\s+/g, ' ').trim())])")
         check("S9: the media buttons are grouped by intent: Get media | Make it here | Prompt", [g[0] for g in grp] == ["Get media", "Make it here", "Prompt"] and any("Choose file" in x for x in grp[0][1]) and any("Make a card" in x for x in grp[1][1]) and any("Prompt builder" in x for x in grp[2][1]), str(grp))
         check("S9/R10: one primary in the content (Copy prompt), none among the media buttons", pg.evaluate("[...document.querySelectorAll('#scn .vs-btn--primary')].map(b => b.id)") == ["scn-copy"])
+        pg.locator("#scn-builder").click(); check("regression (shell.js, from v3-23): the Prompt builder button opens the builder (view.sub = prompts)", waitf(pg, "Studio.view().sub === 'prompts' && document.querySelector('#pb')", 12000), str(pg.evaluate("Studio.view()")))
+        goto(pg, first=False); pg.locator("#scn-r1").click(); time.sleep(0.4)
         # S8 current tick
         tk = pg.evaluate("(() => { const c = document.querySelector('.scn-tick.is-cur'), o = document.querySelector('.scn-tick:not(.is-cur)'); const f = e => { const s = getComputedStyle(e); return {ol: s.outlineStyle + ' ' + s.outlineWidth, sh: s.boxShadow}; }; return {cur: f(c), other: f(o)}; })()")
         check("S8: the current beat's tick is marked by a bar under it, not by an outline box", ("none" in tk["cur"]["ol"] or tk["cur"]["ol"].endswith(" 0px")) and tk["cur"]["sh"] != "none" and tk["other"]["sh"] == "none", str(tk))
