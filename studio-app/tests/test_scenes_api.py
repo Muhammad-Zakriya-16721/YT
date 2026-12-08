@@ -42,7 +42,7 @@ assert act({"op": "source", "beat": I[0], "origin": "nonsense"})["ok"] is False
 assert act({"op": "source", "beat": I[0], "origin": "other"})["ok"] is False                          # 'other' needs a licence note
 q = act({"op": "source", "beat": I[0], "origin": "ai_flow"}); assert q["ok"] and q["beat"]["media"]["origin"] == "ai_flow" and q["beat"]["state"] == "blocked"
 q = act({"op": "ptype", "beat": I[0], "value": "photoreal"}); assert q["beat"]["ptype"] == "photoreal" and q["beat"]["tag"] == "ai" and q["beat"]["state"] == "ready" and S.media().get(mid0)["label"] == "AI illustration"      # the registry fills the default label for realistic AI
-q = act({"op": "source", "beat": I[0], "label": ""}); assert q["beat"]["state"] == "blocked" and "label" in q["beat"]["detail"] and q["beat"]["tag"] == "none"      # cleared by hand: realistic AI is blocked until a label or an explicit None
+q = act({"op": "source", "beat": I[0], "label": ""}); assert q["beat"]["state"] == "blocked" and "on-screen tag" in q["beat"]["detail"] and q["beat"]["tag"] == "none"      # cleared by hand: realistic AI is blocked until a label or an explicit None
 q = act({"op": "tag", "beat": I[0], "value": "ai"}); assert q["beat"]["tag"] == "ai" and q["beat"]["state"] == "ready" and S.media().get(mid0)["label"] == "AI illustration"
 q = act({"op": "tag", "beat": I[0], "value": "none"}); assert q["beat"]["tag"] == "none" and q["beat"]["state"] == "ready" and mid0 in S.review().get("no_label", [])        # explicit 'no label' for realistic AI
 q = act({"op": "tag", "beat": I[0], "value": "legend"}); assert q["beat"]["tag"] == "legend" and q["beat"]["claim"] == "legend"
