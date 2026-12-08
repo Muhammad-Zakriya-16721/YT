@@ -1170,6 +1170,7 @@ class SyncHub:
         if drive_ok(self.root, self.drive_root)[0]:
             self.pull_shared()
             self.pull_shared("diagrams")
+            self.pull_shared("subtitles")                                  # v3-13: saved subtitle styles
             n += self.shared_queue().compare_with_remote()
         return n
 

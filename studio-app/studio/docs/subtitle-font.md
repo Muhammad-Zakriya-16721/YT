@@ -1,0 +1,2 @@
+title: Fonts
+Only fonts that ship with the app are listed, because the final video is drawn with exactly these files: Inter (the default) and Source Serif Pro. A font name that is not installed in pasted JSON is accepted with a warning; the render then falls back to another font. Regular and Bold exist for both; italic exists for Inter, and a missing italic is slanted by the renderer. A semi-bold weight is not available.

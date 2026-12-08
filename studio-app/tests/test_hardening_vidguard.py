@@ -34,9 +34,9 @@ assert act({"op": "poll", "_vid": vid_a}).get("ok") is True
 assert act({"op": "state"}).get("ok")
 # every page wrapper is guarded; every page script sends _vid through Studio.guard
 st_dir = os.path.join(HERE, "..", "studio")
-for f in ("card", "look", "prompts", "scenes", "script", "voice", "shell", "media"):
+for f in ("card", "look", "prompts", "scenes", "script", "voice", "shell", "media", "subtitle"):
     assert "vidguard.run" in open(os.path.join(st_dir, f + "_ui.py"), encoding="utf-8").read(), f
-for f in ("card_page", "look_page", "prompts_page", "scenes_page", "voice_page", "script_page", "media_cards", "shell"):
+for f in ("card_page", "look_page", "prompts_page", "scenes_page", "voice_page", "script_page", "media_cards", "shell", "subtitle_page"):
     s = open(os.path.join(st_dir, "static", f + ".js"), encoding="utf-8").read()
     assert "Studio.guard" in s, f
     assert not re.search(r"(?<![\w.])server\.act\(a\)(?!\))", s.replace("x => server.act(x)", "").replace(": server.act(a)", "")) or f == "shell", f

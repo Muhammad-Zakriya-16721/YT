@@ -45,7 +45,7 @@ class SubtitleStyle(Base):
     italic: bool = Field(False, description="Italic text.")
     uppercase: bool = Field(False, description="Show text in capitals. Subtitle files (SRT/VTT) are never affected.")
     text_color: str = Field("#FFFFFF", description="Colour of words not currently spoken, #RRGGBB.")
-    highlight_mode: Literal["word", "none"] = Field("word", description="'word' = the spoken word changes to highlight_color as it is said. 'none' = static text.")
+    highlight_mode: Literal["word", "karaoke", "none"] = Field("word", description="'word' = each word changes to highlight_color the moment it is said and stays that colour until the line ends. 'karaoke' = the same, but the colour fills each word from left to right while it is said. 'none' = static text.")
     highlight_color: str = Field("#F2C14E", description="Colour of the word being spoken, #RRGGBB. Ignored when highlight_mode is 'none'.")
     outline_color: str = Field("#000000", description="Outline colour, #RRGGBB.")
     outline_width: float = Field(3.0, ge=0, le=10, description="Outline thickness in pixels at 1080p. 0 = none.")
