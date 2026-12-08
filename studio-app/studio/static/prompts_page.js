@@ -8,7 +8,7 @@ const U = () => Studio.ui;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-offline-ok ');
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
-const NEEDS = 'Needs the server', SEARCH_HOLD = 'Search comes later';
+const NEEDS = 'Needs the server';
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 const toast = (kind, title, text, o) => Studio.toast && Studio.toast(Object.assign({kind, title, text: text || ''}, o || {}));
 const TOOLNAME = {image: 'Image AI', video: 'Video AI'};
@@ -49,7 +49,7 @@ function html() {
     <p class="pb-lede">The look comes from the Look step. This page only controls how each tool's prompt is built. Hidden instructions are added for you and copied with every prompt.</p>
     <p class="pb-why vs-sr" id="pb-why">This control is unavailable right now. Its tooltip says why.</p>
     <div id="pb-look"><div class="vs-skel" style="height:86px"></div></div>
-    <section class="pb-sec" aria-labelledby="pb-tplh"><h2 class="vs-cap" id="pb-tplh">Per-tool templates${info('One row per AI tool. The template is what the prompt is made of; the hidden instructions are added by the app and copied with every prompt, but never shown on this page. Change them in the Inspector (the button on the right). Search is on hold.', 'prompts-templates')}</h2><div id="pb-tpl"></div></section>
+    <section class="pb-sec" aria-labelledby="pb-tplh"><h2 class="vs-cap" id="pb-tplh">Per-tool templates${info('One row per AI tool. The template is what the prompt is made of; the hidden instructions are added by the app and copied with every prompt, but never shown on this page. Change them in the Inspector (the button on the right).', 'prompts-templates')}</h2><div id="pb-tpl"></div></section>
     <section class="pb-sec" aria-labelledby="pb-cph"><h2 class="vs-cap" id="pb-cph">Copy and paste${info('Copy all numbered copies one text for every beat that still needs media. The task brief is a text for a chat AI (ChatGPT, Claude and others) that asks it to write all prompts for you and answer in JSON. Pasting its answer is checked first and nothing is stored until you apply it.', 'prompts-builder')}</h2>
       <div class="pb-tool"><span class="pb-lab" id="pb-toolh">Copy for</span>${'<span id="pb-toolw"></span>'}</div><div class="pb-btns" id="pb-btns"></div><p class="pb-note" id="pb-copynote">Pasted JSON is checked: one entry per beat, no beat missing, length limit, tool named. Errors point at the beat.</p></section>
     <section class="pb-sec pb-guide" aria-labelledby="pb-gh"><h2 class="vs-cap" id="pb-gh">Ask a chat AI to write them${info('Three steps. 1: copy the brief (long videos come in parts, because chat AIs cut long answers). 2: paste its JSON answer here and test it. 3: apply the prompts that passed. Each paste adds to what you already applied; nothing is replaced unless you choose Replace.', 'prompts-paste')}</h2>
@@ -66,8 +66,7 @@ function lookHtml() {
 }
 function tplHtml() {
   const rows = S.templates.map(t => `<tr><th scope="row">${esc(t.label)}</th><td>${esc(t.shape)}</td><td><span class="pb-hid" data-vs-tip="Added when you copy. Read it in the Inspector, Advanced.">hidden</span> <span class="pb-cell">${plural(t.hidden_lines, 'line')} · ${t.from === 'look' ? 'this look\'s own' : 'default'}</span></td><td>${esc(t.output)}</td></tr>`).join('');
-  return `<div class="pb-tbl" role="region" aria-label="Templates per tool" tabindex="-1"><table class="pb-table"><thead><tr><th scope="col">Tool</th><th scope="col">Template</th><th scope="col">Hidden preamble</th><th scope="col">Output</th></tr></thead><tbody>${rows}
-    <tr class="is-off" aria-disabled="true" data-vs-tip="${SEARCH_HOLD}: search is on hold, nothing here runs"><th scope="row">Search</th><td>keywords from the beat, licence filter</td><td><span class="pb-hid">hidden</span> <span class="pb-cell">comes later</span></td><td>candidates</td></tr></tbody></table></div>`;
+  return `<div class="pb-tbl" role="region" aria-label="Templates per tool" tabindex="-1"><table class="pb-table"><thead><tr><th scope="col">Tool</th><th scope="col">Template</th><th scope="col">Hidden preamble</th><th scope="col">Output</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 const noPrompt = (tool) => (S ? S.beats.filter(b => b.need && !b.own.includes(tool) && !b.copied.includes(tool)).length : 0);
 

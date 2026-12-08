@@ -59,7 +59,7 @@ class IdleMonitor:
                     continue
                 m = self.idle_minutes(key)
                 if m >= lim:
-                    out.append({"key": key, "kind": k, "id": k, "label": MODEL_LABEL.get(k, k), "idle_min": int(m), "limit_min": lim, "policy": pol, "size": mo.get("mb")})
+                    out.append({"key": key, "kind": k, "id": k, "label": MODEL_LABEL.get(k, k), "idle_min": int(m), "limit_min": lim, "policy": pol, "size": mo.get("mb"), "load_s": mo.get("load_s")})
         return out
 
     def record(self, text):

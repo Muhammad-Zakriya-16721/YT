@@ -16,7 +16,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const clamp = EK.clamp;
 const fmt = (t, ms) => { if (t == null || !isFinite(t)) return '–'; t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return ms ? `${m}:${s.toFixed(2).padStart(5, '0')}` : `${m}:${String(Math.floor(s)).padStart(2, '0')}`; };
 const SW = [['White', '#FFFFFF'], ['Cream', '#F4EBD9'], ['Peach', '#E8B796'], ['Gold', '#F2C14E'], ['Green', '#8FBF8F'], ['Sky', '#8FB8E0'], ['Black', '#000000']];
-const PRESET_NOTE = 'Underline and Pop are not built: libass cannot underline or scale one word without moving the words after it, so the preview could not match the final video.';
+// R21: the 'underline' and 'pop' highlight modes stay valid in the data (older styles may hold them) but are not offered: no placeholder buttons.
 
 let S = null, R = null, draft = null, hist = null, applyT = null, applyBusy = false, t = 0, beatId = 0, selW = -1, aspect = '16:9', zoom = 'fit', au = null, playing = false, aud = null, bg = null, bgPath = null, bgPic = null;
 let cmp = null, tab = 'style', role = 'text_color', cueData = null, cueT = null, trueT = null, trueOn = false, raf = 0, wedit = null, jsonDirty = false, jsonT = null, jsonRes = null, polling = false, drag = null, docsF = null, fontsReady = null;
@@ -352,7 +352,7 @@ function styleHtml(st) {
       <div class="sb-fld"><span class="sb-lab">Letters</span><div class="sb-sw2"><label class="vs-switch"><input type="checkbox" id="sb-italic" ${st.italic ? 'checked' : ''}><span class="vs-switch__track"><i></i></span><span>Italic</span></label><label class="vs-switch"><input type="checkbox" id="sb-upper" ${st.uppercase ? 'checked' : ''}><span class="vs-switch__track"><i></i></span><span>Capitals</span></label></div></div></div>
     <div class="sb-fld"><span class="sb-lab">Position <small>drag on the picture, or</small></span>${seg('sb-pos', 'Position', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']], st.position)}</div>
     ${rng('sb-r-margin_v', 'Distance from the edge', st.margin_v, 0, 500, 2, 'px')}
-    <div class="sb-fld"><span class="sb-lab">Highlight mode${info('Off: plain text. Word: each word takes the highlight colour the moment it is said and keeps it until the line ends. Karaoke: the colour fills each word from left to right while it is said. ' + PRESET_NOTE, 'subtitle-highlight')}</span>${seg('sb-mode', 'Highlight mode', [['none', 'Off'], ['word', 'Word'], ['karaoke', 'Karaoke'], ['underline', 'Underline', 'Not built: ' + PRESET_NOTE], ['pop', 'Pop', 'Not built: ' + PRESET_NOTE]], st.highlight_mode)}</div>
+    <div class="sb-fld"><span class="sb-lab">Highlight mode${info('Off: plain text. Word: each word takes the highlight colour the moment it is said and keeps it until the line ends. Karaoke: the colour fills each word from left to right while it is said. ', 'subtitle-highlight')}</span>${seg('sb-mode', 'Highlight mode', [['none', 'Off'], ['word', 'Word'], ['karaoke', 'Karaoke']], st.highlight_mode)}</div>
     <div class="sb-fld"><span class="sb-lab">Colours${info('Pick which colour you are setting, then a swatch or a hex value. Text = words not yet spoken, Highlight = the word being spoken, Outline = the edge around the letters.', 'subtitle-colours')}</span>
       ${seg('sb-role', 'Colour to set', Object.entries(rolebox), role)}
       <div class="sb-swatches" id="sb-swatches" role="radiogroup" aria-label="Swatches">${SW.concat(pal).map(([n, h], i) => `<button class="sb-swb${h.toLowerCase() === hv.toLowerCase() ? ' is-on' : ''}" type="button" role="radio" aria-checked="${h.toLowerCase() === hv.toLowerCase()}" data-h="${h}" style="--c:${h}" aria-label="${esc(n)} ${h}" data-vs-tip="${esc(n)} ${h}"></button>`).join('')}</div>
@@ -428,7 +428,7 @@ function wirePanel() {
   p.addEventListener('vs:change', e => {
     const id = e.target.id, v = e.detail.value;
     if (id === 'sb-font') setStyle({font: v}); else if (id === 'sb-bold') setStyle({bold: v === '1'}); else if (id === 'sb-pos') { setStyle({position: v}, {}); drawPanel(); }
-    else if (id === 'sb-mode') { if (v === 'underline' || v === 'pop') { toastErr('Not built: ' + PRESET_NOTE); drawPanel(); return; } xf = {from: clone(cur()), t0: performance.now()}; setStyle({highlight_mode: v}); }
+    else if (id === 'sb-mode') { xf = {from: clone(cur()), t0: performance.now()}; setStyle({highlight_mode: v}); }
     else if (id === 'sb-role') { role = v; drawPanel(); } else if (id === 'sb-lines') setStyle({max_lines: +v}); else if (id === 'sb-chars') setStyle({max_chars: +v});
   });
   const sw = $('#sb-swatches'); if (sw) sw.onclick = e => { const b = e.target.closest('.sb-swb'); if (b) applyColour(b.dataset.h); };

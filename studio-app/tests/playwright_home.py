@@ -116,7 +116,7 @@ with sync_playwright() as pw:
     ctitle = pg.inner_text(".cont h2").strip(); cb = pg.inner_text("[data-cont]").strip(); rowtxt = pg.get_attribute(ROW(ctitle) + " .hp-open", "aria-label"); cstep = pg.get_attribute("[data-cont]", "data-step")
     check("Continue says WHAT is next in words: the step name and the exact blocker, same as the row of that video", cb.startswith("Continue: " + cstep.capitalize()) and pg.inner_text(".cont p").strip() in rowtxt and re.search(r"\d", pg.inner_text(".cont p")), f"{cb!r} / {rowtxt!r}")
     pg.click("[data-cont]"); time.sleep(1.5); check("Continue opens that video at its current step", view(pg)["step"] == cstep and S.project["title"] == ctitle, f"{view(pg)} {ctitle!r}")
-    go(pg, "home"); pg.click("[data-cont-home]"); time.sleep(1.5); check("'Open video home' opens Video home", view(pg) == {"page": "video", "step": "home"})
+    go(pg, "home"); pg.click("[data-cont-home]"); time.sleep(1.5); check("'Open video overview' opens the video overview", view(pg) == {"page": "video", "step": "home"})
     go(pg, "home"); pg.click(ROW("Aqueducts of Rome") + " .hp-seg[data-step=voice]"); time.sleep(1.5); check("an unlocked strip segment opens that step", view(pg)["step"] == "voice" and S.project["title"] == "Aqueducts of Rome", str(view(pg)))
     go(pg, "home"); pg.click(ROW("Aqueducts of Rome") + " .hp-seg[data-step=render]"); time.sleep(1.5); check("a locked strip segment opens Video home (spec)", view(pg) == {"page": "video", "step": "home"}, str(view(pg)))
     # keyboard: / , Down, Enter
@@ -189,7 +189,7 @@ with sync_playwright() as pw:
     go(pg, "video", "voice"); h1 = tree_hash(S.dir)
     check("the video folder is byte-for-byte unchanged by three previews (sizes + mtimes)", h1 == st_before, "")
     # ------------------------------------------------------------------ docs and info buttons on the three pages
-    for nm, pgv, st in [("Home", "home", None), ("Video home", "video", "home"), ("Preview", "video", "subtitles")]:
+    for nm, pgv, st in [("Home", "home", None), ("Video overview", "video", "home"), ("Preview", "video", "subtitles")]:
         go(pg, pgv, st); ids = pg.evaluate("[...document.querySelectorAll('#hp-root [data-vs-info]')].map(e => [e.dataset.doc, e.dataset.vsInfo.length, e.getBoundingClientRect().width])")
         check(f"{nm}: every (i) has a doc id registered in VS.docs (Read docs enabled) and a short text", ids and all(d and pg.evaluate("(d) => !!VS.docs[d]", d) and 5 < n < 300 and w >= 24 for d, n, w in ids), str(ids))
     go(pg, "home"); pg.focus("#hp-root [data-vs-info]"); pg.keyboard.press("Enter"); time.sleep(0.4)

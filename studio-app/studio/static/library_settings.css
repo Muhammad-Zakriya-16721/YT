@@ -8,7 +8,7 @@
 .lbh{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .lbh h1,.sts h1{font:500 30px/1.1 var(--vs-serif);margin:4px 0 0;color:var(--vs-text)}
 .lbh .fx{flex:1;min-width:8px}
-.lbh .sq{width:clamp(180px,22vw,320px)}
+.lbh .sq{width:clamp(280px,26vw,380px)}
 .lbf{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 8px}
 .lbf .fx{flex:1}
 .lbf .vs-select{min-width:150px}

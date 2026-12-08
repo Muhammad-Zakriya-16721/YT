@@ -1,5 +1,5 @@
 // Scenes step (IA v3, build sessions 8.1 + 8.2). Drawn into the frame's page layer for step "scenes": shell.js asks Studio.scenesStep.html() and calls .wire(layer) after it.
-// State lives on the server (scenes_api.py). This file draws it and calls server.act. SEARCH IS ON HOLD (USER 2026-12-03): the Search tab, "Search again", candidates and the bulk search button are drawn but really disabled.
+// State lives on the server (scenes_api.py). This file draws it and calls server.act. Archive search is not part of this page (R21: no placeholder controls); Variants and GIF come back with their own sessions.
 // Part 2 (v3-08b): prompt copy (the hidden preamble is added on the server and goes to the CLIPBOARD only, never into this DOM, R13), per-beat override, upload many, card / diagram drawers, unused-file cleanup.
 (window.__off = window.__off || {})['scenes'] && window.__off['scenes'].forEach(f => f());
 const __mine = window.__off['scenes'] = [];
@@ -9,7 +9,7 @@ const U = () => Studio.ui;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-offline-ok ');
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
-const NEEDS = 'Needs the server', SEARCH_HOLD = 'Search comes later', NEXT_SESSION = (window.Studio && Studio.T && Studio.T.later) || 'Coming later', LATER = NEXT_SESSION, NOT_DEF = 'Not specified yet';
+const NEEDS = 'Needs the server';
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 const toast = (kind, title, text, o) => Studio.toast && Studio.toast(Object.assign({kind, title, text: text || ''}, o || {}));
 const base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
@@ -147,7 +147,7 @@ function adjustHtml(b) {
   const vid = b.media.kind !== 'image';
   return `<div class="scn-adj" id="scn-adj"><span class="scn-lab">Fit${info('Auto keeps the whole picture when it nearly fits the frame and fills it otherwise. Fit always shows the whole picture with bars; Fill crops to cover the frame.', 'scenes-fit')}</span>
     <div class="vs-seg scn-seg" data-vs="seg" role="radiogroup" aria-label="Fit" id="scn-fit"><i class="vs-seg__thumb"></i>${[['auto', 'Auto'], ['fit', 'Fit'], ['fill', 'Fill']].map(([v, l]) => `<button class="vs-seg__opt" type="button" role="radio" data-value="${v}" aria-checked="${b.fit === v}">${l}</button>`).join('')}</div>
-    ${vid ? `<label class="scn-fld scn-fld--in"><span class="scn-lab">Start at (s)</span><input class="scn-in" id="scn-in" type="number" min="0" step="0.1" value="${esc(b.in_s || 0)}" aria-label="Start the clip at this second"></label>` : ''}</div>`;
+    ${vid ? `<label class="scn-fld scn-fld--in"><span class="scn-lab">Start at (s)</span>${VS.stepper({id: 'scn-in', value: esc(b.in_s || 0), min: 0, step: 0.1, label: 'Start the clip at this second', cls: 'scn-st'})}</label>` : ''}</div>`;
 }
 function bulkCopy(miss) {
   const st = (S.look.stale_beats || []).length, ok = S.look.chosen && miss;
@@ -164,23 +164,21 @@ function mainHtml(b) {
   <div class="scn-titlerow"><h1 class="scn-h1" id="scn-h1" tabindex="-1" title="${esc(b.text)}">${esc(b.text)}</h1><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="edit-text" data-vs-offline-ok data-vs-tip="Opens the Script step">${U().xi('edit', 14)}<span>Edit beat text</span></button></div>
   ${stateLine(b)}
   <div class="scn-bulk"><span class="scn-lab">All beats at once</span>
-    ${dis('scn-bsearch', miss ? `Search media for the ${miss} missing` : 'Search media for the missing', SEARCH_HOLD, 'search')}${bulkCopy(miss)}
-    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-bmany" type="button" data-a="many" data-need-server>${U().xi('upload', 14)}<span>Upload many, auto-assign</span></button>${dis('scn-bmake', 'Make cards &amp; diagrams', 'Each card or diagram needs its own text: use Make a card or Make a diagram on a beat', 'cards')}</div>
+    ${bulkCopy(miss)}
+    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-bmany" type="button" data-a="many" data-need-server>${U().xi('upload', 14)}<span>Upload many, auto-assign</span></button></div>
   <p class="scn-why vs-sr" id="scn-why">This control is unavailable right now. Its tooltip says why.</p>
   ${dropHtml(b)}
   <input type="file" id="scn-file" accept="image/*,video/*,.gif,.webp,.mp4,.mov,.webm" hidden aria-label="Choose a file for this beat" tabindex="-1"><input type="file" id="scn-files" multiple accept="image/*,video/*,.gif,.webp,.mp4,.mov,.webm" hidden aria-label="Choose several files to spread over the beats" tabindex="-1">
   <div class="scn-acts"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-choose" type="button" data-need-server>${U().xi('upload', 14)}<span>Choose file</span></button>
     <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-lib" type="button" data-need-server ${S.library ? '' : 'disabled data-vs-tip="The Library is empty. Add files on the Library page."'}>${U().xi('lib', 14)}<span>From Library${S.library ? ' (' + S.library + ')' : ''}</span></button>
-    ${dis('scn-again', 'Search again', SEARCH_HOLD, 'search')}<button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-builder" type="button" data-a="builder" data-vs-offline-ok>${U().xi('spark', 14)}<span>Prompt builder</span><kbd>B</kbd></button>
-    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-card" type="button" data-a="card" data-need-server>${U().xi('cards', 14)}<span>${b.kind === 'card' ? 'Edit the card' : 'Make a card'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-diag" type="button" data-a="diagram" data-need-server>${U().xi('diagram', 14)}<span>${b.kind === 'diagram' ? 'Edit the diagram' : 'Make a diagram'}</span></button>${dis('scn-gif', 'Make a GIF', LATER, 'film')}
+    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-builder" type="button" data-a="builder" data-vs-offline-ok>${U().xi('spark', 14)}<span>Prompt builder</span><kbd>B</kbd></button>
+    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-card" type="button" data-a="card" data-need-server>${U().xi('cards', 14)}<span>${b.kind === 'card' ? 'Edit the card' : 'Make a card'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-diag" type="button" data-a="diagram" data-need-server>${U().xi('diagram', 14)}<span>${b.kind === 'diagram' ? 'Edit the diagram' : 'Make a diagram'}</span></button>
     ${b.media ? `<button class="vs-btn vs-btn--ghost vs-btn--sm scn-rm" id="scn-rm" type="button" data-need-server>${U().xi('trash', 14)}<span>Remove media</span></button>` : ''}</div>
   ${adjustHtml(b)}
   <section class="scn-sec" aria-labelledby="scn-tb"><h2 class="vs-cap" id="scn-tb">This beat</h2><div class="scn-two">
     ${sel('scn-tag', 'On-screen tag', S.tags, b.tag, {info: ['A small word drawn in the corner of the picture. AI-made adds the AI label; Legend, Disputed and Reconstruction mark a claim. Realistic AI needs a label before Review. Example: Disputed on a picture of a contested site.', 'scenes-tag'], dis: b.media ? '' : 'Add media to this beat first'})}
     ${sel('scn-pt', 'Picture type', S.ptypes, b.ptype, {info: ['Real is a photo, scan or drawing. AI realistic could be mistaken for a real photo and needs a label. AI stylised is clearly an illustration. Example: a Flow render that looks like a photograph is AI realistic.', 'scenes-ptype'], ph: 'Choose', dis: b.media ? '' : 'Add media to this beat first'})}</div>
-    <p class="scn-hint" id="scn-hint">${b.media ? (b.ptype === 'photoreal' ? 'Realistic AI needs an on-screen label before Review, or an explicit "None".' : 'A small label drawn on the picture. Needed for disputed or reconstructed scenes.') : 'Add media first: the tag and the picture type belong to the picture.'}</p></section>
-  <section class="scn-sec scn-cand" aria-labelledby="scn-cb"><h2 class="vs-cap" id="scn-cb">Search candidates for this beat</h2>
-    <div class="scn-held" role="note">${U().xi('lock', 15)}<span><b>Search comes later.</b> Your own pictures, clips, Library files and cards come first. This area will show licence-safe candidates.</span>${dis('scn-cuse', 'Use', SEARCH_HOLD)}</div></section>`;
+    <p class="scn-hint" id="scn-hint">${b.media ? (b.ptype === 'photoreal' ? 'Realistic AI needs an on-screen label before Review, or an explicit "None".' : 'A small label drawn on the picture. Needed for disputed or reconstructed scenes.') : 'Add media first: the tag and the picture type belong to the picture.'}</p></section>`;
 }
 const keepFocus = fn => {                      // a redraw (state refresh) must not throw the keyboard focus away: put it back on the same control (by id)
   const a = document.activeElement, id = a && a.id && a.closest && a.closest('#scn-main, #scn-side') ? a.id : ''; fn();
@@ -220,10 +218,10 @@ function sideHtml(b) {
   const lic = m ? (m.credit ? [m.credit.licence, m.credit.author && ('by ' + m.credit.author), m.credit.source].filter(Boolean).join(' · ') : (m.licence_note || (m.origin === 'own' ? 'Your own work' : m.origin && m.origin.startsWith('ai_') ? 'AI-made (' + (b.origin_label || '') + ')' : ''))) : '';
   const word = tl === 'video' ? 'video' : 'image';
   return `<div class="scn-sidehead"><span class="vs-cap">Prompt for your ${word} AI${info('The prompt is built from your look and this beat. You see the part you can change; the hidden instructions of the tool are added only when you copy. Image AI and Video AI have their own instructions. Copying a prompt remembers which look it used, so a later look change can mark it out of date.', 'scenes-prompt')}</span><button class="vs-btn vs-btn--ghost vs-btn--sm" id="scn-bset" type="button" data-a="beat-settings" data-need-server data-vs-tip="Advanced settings of this beat (Alt .)">${U().xi('sliders', 14)}<span>Beat settings</span></button></div>
-  <div class="vs-seg scn-seg scn-tabs" data-vs="seg" role="radiogroup" aria-label="Tool" id="scn-tabs"><i class="vs-seg__thumb"></i><button class="vs-seg__opt" type="button" role="radio" aria-checked="${tl === 'image'}" data-value="image">Image AI</button><button class="vs-seg__opt" type="button" role="radio" aria-checked="${tl === 'video'}" data-value="video">Video AI</button><button class="vs-seg__opt" type="button" role="radio" aria-checked="false" data-value="search" disabled data-vs-tip="${SEARCH_HOLD}">Search</button></div>
+  <div class="vs-seg scn-seg scn-tabs" data-vs="seg" role="radiogroup" aria-label="Tool" id="scn-tabs"><i class="vs-seg__thumb"></i><button class="vs-seg__opt" type="button" role="radio" aria-checked="${tl === 'image'}" data-value="image">Image AI</button><button class="vs-seg__opt" type="button" role="radio" aria-checked="${tl === 'video'}" data-value="video">Video AI</button></div>
   <div class="scn-pr" id="scn-pr" role="region" aria-label="Prompt, visible part"><div class="scn-pr__b" id="scn-prb">${ov ? '' : ch ? '<div class="vs-skel" style="height:56px"></div>' : '<p class="scn-faint">Choose a look in the Look step: it is part of every prompt.</p>'}</div></div>
   ${ch && !ov ? `<p class="scn-lookline">Built with the look <button class="scn-link" type="button" data-a="go-look" data-vs-offline-ok>${esc(S.look.name || 'chosen')}</button></p>` : ''}
-  ${stale}<div class="scn-btnrow"><button class="vs-btn vs-btn--primary scn-copy" id="scn-copy" type="button" data-a="copy" data-need-server ${canCopy ? '' : 'disabled data-vs-tip="Choose a look in the Look step first: it is part of every prompt"'}>${U().xi('copy', 14)}<span>${ov ? 'Copy your prompt' : 'Copy prompt'}</span><kbd>C</kbd></button>${dis('scn-var', 'Variants', NOT_DEF, 'spark')}</div>
+  ${stale}<div class="scn-btnrow"><button class="vs-btn vs-btn--primary scn-copy" id="scn-copy" type="button" data-a="copy" data-need-server ${canCopy ? '' : 'disabled data-vs-tip="Choose a look in the Look step first: it is part of every prompt"'}>${U().xi('copy', 14)}<span>${ov ? 'Copy your prompt' : 'Copy prompt'}</span><kbd>C</kbd></button></div>
   <section class="scn-sec" aria-labelledby="scn-ovh"><h2 class="vs-cap" id="scn-ovh">Paste a prompt another AI wrote${info('Use this when another AI wrote a better prompt for this beat. Plain text, 10 to 4000 characters. It replaces the built prompt for this beat and tool, and nothing hidden is added to it. You can go back to the built prompt at any time.', 'scenes-override')}</h2>
     <textarea class="scn-ta" id="scn-ovt" aria-label="Prompt another AI wrote for this beat" aria-describedby="scn-ove" placeholder="Paste the prompt (or JSON with a prompt field) another AI wrote for this beat" data-need-server></textarea><p class="scn-err" id="scn-ove" role="alert" hidden></p>
     <div class="scn-row2"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-ovr" type="button" data-a="ovr-set" data-need-server>Use as this beat's prompt</button>${ov ? `<button class="vs-btn vs-btn--ghost vs-btn--sm" id="scn-ovc" type="button" data-a="ovr-clear" data-need-server>Back to the built prompt</button>` : ''}</div></section>
@@ -561,7 +559,7 @@ function wire(layer) {
   const whyEl = document.createElement('span'); whyEl.className = 'vs-sr'; root.appendChild(whyEl);
   VS.init(root); refresh(true);
 }
-const HELP_KEYS = [['J / K', 'Next / previous beat (Scenes)'], ['Shift J', 'Next beat that needs media (Scenes)'], ['C', 'Copy the prompt of this beat (Scenes)'], ['B', 'Open the Prompt builder (Scenes)'], ['U', 'Choose a file for this beat (Scenes)'], ['S', 'Search: comes later, shows why (Scenes)'], ['T', 'On-screen tag of this beat (Scenes)'], ['Ctrl V', 'Paste an image from the clipboard onto this beat (Scenes)'], ['1 to 4', 'Filter beats: All, Need media, Blocked, Cards (Scenes)']];
+const HELP_KEYS = [['J / K', 'Next / previous beat (Scenes)'], ['Shift J', 'Next beat that needs media (Scenes)'], ['C', 'Copy the prompt of this beat (Scenes)'], ['B', 'Open the Prompt builder (Scenes)'], ['U', 'Choose a file for this beat (Scenes)'], ['T', 'On-screen tag of this beat (Scenes)'], ['Ctrl V', 'Paste an image from the clipboard onto this beat (Scenes)'], ['1 to 4', 'Filter beats: All, Need media, Blocked, Cards (Scenes)']];
 function mountHelpKeys() { const dl = document.querySelector('#help-dlg .sh-rows'); if (!dl || dl.querySelector('[data-scn-key]')) return; HELP_KEYS.forEach(([k, d]) => { const r = document.createElement('div'); r.dataset.scnKey = '1'; r.innerHTML = `<dt>${esc(k)}</dt><dd>${esc(d)}</dd>`; dl.appendChild(r); }); }
 function unmountHelpKeys() { document.querySelectorAll('[data-scn-key]').forEach(e => e.remove()); }
 function typing(t) { return !!(t && t.closest && (t.closest('input,textarea,select,[contenteditable=true]') || t.isContentEditable)); }
@@ -576,7 +574,6 @@ function keys(e) {
   else if (k === 'b' || k === 'B') { e.preventDefault(); e.stopPropagation(); Studio.go('video', 'scenes', {sub: 'prompts'}); }
   else if (k === 'c' || k === 'C') { e.preventDefault(); e.stopPropagation(); copyBeat(); }
   else if (k === 'u' || k === 'U') { e.preventDefault(); e.stopPropagation(); if (!online()) toast('warn', 'Not connected', NEEDS); else { const f = $('#scn-file'); if (f) f.click(); } }
-  else if (k === 's' || k === 'S') { e.preventDefault(); e.stopPropagation(); toast('info', SEARCH_HOLD, 'Add your own file, a Library file or a card for now.', {key: 'scn-search'}); }
   else if (/^[1-4]$/.test(k)) { e.preventDefault(); e.stopPropagation(); setFilter(['all', 'need', 'blocked', 'cards'][+k - 1]); }
 }
 on(window, 'keydown', keys, true);

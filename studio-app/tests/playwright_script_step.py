@@ -373,7 +373,7 @@ with sync_playwright() as pw:
             if S.engine.state not in ("running", "pausing"): break
             time.sleep(0.1)
         pg.evaluate("Studio.refresh(true)"); time.sleep(1.0); pg.evaluate("Studio.go('video','script')"); time.sleep(1.4)
-        check("open: title and channel are shown read-only with the reason; Split is disabled with its reason; voice select cannot be changed", pg.is_disabled("#ss-title") and "Renaming is not built" in pg.inner_text("#ss-title-h") and pg.is_disabled("#ss-split") and "fixed after the video exists" in (pg.get_attribute("#ss-split", "data-vs-tip") or "") and "History" in pg.inner_text("#ss-ch-ro") and "EP41" in pg.inner_text("#ss-no-ro"))
+        check("open: title and channel are shown read-only with the reason; Split is disabled with its reason; voice select cannot be changed", pg.is_disabled("#ss-title") and "cannot be changed after the video is created" in pg.inner_text("#ss-title-h") and pg.is_disabled("#ss-split") and "fixed after the video exists" in (pg.get_attribute("#ss-split", "data-vs-tip") or "") and "History" in pg.inner_text("#ss-ch-ro") and "EP41" in pg.inner_text("#ss-no-ro"))
         pg.click("#ss-ta"); pg.keyboard.press("Control+End"); pg.keyboard.type(" Extra words."); time.sleep(0.4)
         h = hints(pg)
         check("open: a paragraph with a voice clip says 'clip goes stale' BEFORE the change is saved", any("clip goes stale" in x for x in h), str(h))

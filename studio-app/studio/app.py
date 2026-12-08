@@ -16,6 +16,8 @@ FRAME_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stati
 LIBSET_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "library_settings.css"), encoding="utf-8").read()
 STORAGE_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "storage.css"), encoding="utf-8").read()
 INSPECTOR_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "inspector.css"), encoding="utf-8").read()
+SPLASH_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "splash.css"), encoding="utf-8").read()
+SPLASH_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "splash.js"), encoding="utf-8").read()
 KIT_JS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.js"), encoding="utf-8").read()
 CSS = theme_mod.css() + """
 .err{color:#e07a6a}.ok{color:#8fbf8f}.hide{display:none!important}
@@ -81,7 +83,7 @@ def build(root, S: Session, models=None):
                 mui = media_ui.layout(S)
                 chk = visuals_ui.checklist_card()
                 with gr.Accordion("Search archives (optional)", open=False):
-                    gr.Markdown("**Archive search is coming later.** The controls below are built but switched off: your own pictures, GIFs and clips above are the main source.")
+                    gr.Markdown("**Archive search is switched off in this version.** Use your own pictures, GIFs and clips above.")
                     vis = visuals_ui.layout()
                     gr.Markdown("---")
                     adv = gr.Accordion("Advanced: scene plan JSON and manual image search", open=False)
@@ -251,5 +253,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     from starlette.middleware import Middleware                                  # audio files: short private cache + Accept-Ranges on 206 (headers only)
     kw["app_kwargs"]["middleware"] = list(kw["app_kwargs"].get("middleware") or []) + [Middleware(audio_serving.CacheHeaders)]
 
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + subtitle_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + SPLASH_CSS + "</style><script>" + SPLASH_JS + "</script><style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + subtitle_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

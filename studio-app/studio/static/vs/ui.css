@@ -52,7 +52,8 @@
 .vs-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--vs-s2);height:32px;padding:0 14px;
   border:1px solid var(--vs-line2);border-radius:var(--vs-r3);background:transparent;color:var(--vs-text);
   font:500 13px/1 var(--vs-ui);white-space:nowrap;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
-  transition:transform var(--vs-d-spring) var(--vs-spring),background-color var(--vs-d-1),border-color var(--vs-d-1),color var(--vs-d-1)}
+  transition:transform var(--vs-d-2) var(--vs-ease-out),background-color var(--vs-d-1),border-color var(--vs-d-1),color var(--vs-d-1)}
+.vs-btn--sm{transition-timing-function:var(--vs-spring),ease,ease,ease;transition-duration:var(--vs-d-spring),var(--vs-d-1),var(--vs-d-1),var(--vs-d-1)}   /* v3-21: only small controls overshoot on release; wide buttons settle with ease-out */
 .vs-btn:is(:active,.is-press):not(:disabled){transform:scale(.965);transition-duration:var(--vs-d-press),var(--vs-d-1),var(--vs-d-1),var(--vs-d-1);transition-timing-function:var(--vs-ease-out)}
 .vs-btn--sm{height:26px;padding:0 10px;font-size:12px}
 .vs-btn--primary{background:var(--vs-clay);border-color:var(--vs-clay);color:var(--vs-clay-ink);font-weight:600;overflow:hidden;isolation:isolate}
@@ -328,3 +329,26 @@ textarea.vs-field__ctl{height:auto;min-height:96px;padding-top:24px;resize:verti
 .vs-ticks i[data-cur]{animation:vsPulse 1.2s ease-in-out infinite}.vs-ticks__n{font:500 20px var(--vs-mono)}
 @keyframes vsSheen{to{transform:translateX(100%)}}@keyframes vsDraw{to{stroke-dashoffset:0}}@keyframes vsPulse{50%{opacity:.5}}
 :root[data-vs-motion=reduce] .vs-gen[data-running] .vs-progress__fill::after,:root[data-vs-motion=reduce] .vs-ticks i[data-cur]{animation:none}
+
+/* ---------- v3-21: one rule for "open / selected / current / on" (D2, Q3: clay tint + clay border + bottom bar) ---------- */
+:root{ --vs-on-bg:rgba(208,138,92,.16); --vs-on-bd:rgba(208,138,92,.6); --vs-on-ink:var(--vs-clay2); --vs-on-bar:var(--vs-clay) }
+:is(button,summary,a,[role="button"],[role="tab"],[role="radio"],[role="menuitemradio"]):is([aria-expanded="true"],[aria-pressed="true"],[aria-selected="true"],[aria-current="true"],[aria-current="page"],[aria-checked="true"],[data-open],.is-open,.is-on):not(.vs-btn--primary,.vs-ibtn--solid,.vs-seg__opt,.vs-check,.vs-switch,[role="switch"],.vs-opt,.sb-swb,.cd-swb,.pb-sw),
+details[open]>summary{background:var(--vs-on-bg);border-color:var(--vs-on-bd);color:var(--vs-on-ink);box-shadow:inset 0 -2px 0 var(--vs-on-bar)}
+:is([role="option"],[role="menuitem"],li,tr,.vs-opt):is([aria-selected="true"],[aria-current="true"],[aria-current="page"],.is-on):not(.vs-btn){background:var(--vs-on-bg);box-shadow:inset 2px 0 0 var(--vs-on-bar)}
+/* hover stays the neutral raise, so hover != open */
+/* v3-21: no native number spinners anywhere; a number that is the main control uses .vs-stepper, a pixel value is a plain field */
+input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* v3-21: search component (.vs-search): wide enough to read, 40px on large screens, hover + focus + clear */
+.vs-search{position:relative;display:flex;align-items:center;gap:8px;min-width:280px;height:36px;padding:0 10px;border:1px solid var(--vs-line2);border-radius:var(--vs-r3);background:var(--vs-raise);color:var(--vs-mute);transition:border-color var(--vs-d-1),background-color var(--vs-d-1)}
+.vs-search:hover{border-color:var(--vs-line3);background:var(--vs-hover)}
+.vs-search:focus-within{border-color:var(--vs-clay);background:var(--vs-raise);box-shadow:0 0 0 2px var(--vs-clay-soft)}
+.vs-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--vs-text);font:13px/1 var(--vs-ui)}
+.vs-search input::placeholder{color:var(--vs-faint)}
+.vs-search__x{display:none;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:var(--vs-r2);background:transparent;color:var(--vs-mute);cursor:pointer;place-items:center}
+.vs-search__x:hover{background:rgba(255,244,228,.08);color:var(--vs-text)}
+.vs-search.has-text .vs-search__x{display:inline-grid}
+.vs-search kbd{flex:none;font:500 11px/1 var(--vs-mono);color:var(--vs-faint);border:1px solid var(--vs-line);border-radius:4px;padding:2px 5px}
+.vs-search.has-text kbd,.vs-search:focus-within kbd{display:none}
+/* labels that are not text to copy */
+.vs-btn,.vs-ibtn,.vs-tabs__tab,.vs-seg__opt,.vs-cap{-webkit-user-select:none;user-select:none}
