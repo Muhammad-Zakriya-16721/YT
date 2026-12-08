@@ -686,7 +686,8 @@ function stepWord(d) {
 // ------------------------------------------------------------------ wire
 function wire(layer) {
   document.querySelectorAll('.sb-over,.sb-wedit').forEach(e => e.remove());
-  R = {root: layer.querySelector('#sb') || layer}; S = null; draft = null; hist = null; cueData = null; cmp = null; wedit = null; modal = null; docsF = null; t = 0; beatId = 0; selW = -1; playing = false; au = null; aud = null; bg = null; contrastRes = null; overlapRes = null; xf = null; jsonRes = null; jsonDirty = false;
+  R = {root: layer.querySelector('#sb') || layer}; const unscroll = () => { if (layer.scrollTop) layer.scrollTop = 0; if (R.root.scrollTop) R.root.scrollTop = 0; }; layer.addEventListener('scroll', unscroll); R.root.addEventListener('scroll', unscroll);        // a focus()/fill() must never scroll the layer itself (R1): only columns scroll
+ S = null; draft = null; hist = null; cueData = null; cmp = null; wedit = null; modal = null; docsF = null; t = 0; beatId = 0; selW = -1; playing = false; au = null; aud = null; bg = null; contrastRes = null; overlapRes = null; xf = null; jsonRes = null; jsonDirty = false;
   const rail = $('#sb-list');
   rail.addEventListener('click', e => { const r = e.target.closest('.sb-row'); if (r) choose(r.dataset.id); });
   rail.addEventListener('keydown', e => { const rows = $$('.sb-row', rail), i = rows.indexOf(document.activeElement.closest('.sb-row')); if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('.sb-row'); if (r) { e.preventDefault(); choose(r.dataset.id); } } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && i >= 0) { e.preventDefault(); const n = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]; rows.forEach(r => r.tabIndex = -1); n.tabIndex = 0; n.focus({preventScroll: true}); } });

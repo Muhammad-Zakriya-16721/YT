@@ -10,13 +10,13 @@ python: run_all 96/96 (test_fix_7_notebooks passes here). New: tests/test_subtit
 Mutations (all killed): engine hook removed; audio-hash check removed; `\kf` tag; vidguard removed (static check); rename onto another style's name; end<=start; canvas baseline factor (parity fails).
 
 ## 3. Existing browser suites (one after another, foreground)
-RESULTS_PLACEHOLDER
+shell3 298/298 (UPDATED: R6 selector list got `#vs-layer .sb` because the old Gradio Subtitles tab it measured is gone), script_step 200/200, inspector 163, home 175, home_features 40, library_settings 179, library_settings2 35, storage 113, shell ok, qol ok, qol_import ok, ui_a ok, fix ok, picks_bugs ok, script ok, media ok, voice 163, voices 79, look 122, scenes 81, scenes2 87, prompts 89, card 102, diagram 96. All green. playwright_subtitles 142/142 run 3x plus once more after the last fixes. Fixed late: a focus()/fill() could scroll the page layer (R1): the page now resets any layer scroll and uses preventScroll.
 
 ## 4. Parity canvas vs libass (stated tolerance)
 Edges of the caption block within 4 px at 1280 wide (6 for a 100 px sample running off the frame); mean absolute difference of 3 px blurred frames <= 2 (6 for that sample). 14 fixtures, 16:9 and 9:16, serif, box, karaoke, shadow, italic: worst blurred difference 2.35, worst edge 3 px. VERIFIED. Colab ffmpeg/libass build: UNVERIFIED.
 
 ## 5. Screenshots
-studio-app/design_shots/v3-13/ (1100/1440/1920 layout, tabs, compare, saved, words, json errors, pacing, offline). Viewed: layout 1100, 1440, 1920, top, compare.
+studio-app/design_shots/v3-13/ (1100/1440/1920 layout, tabs, compare, saved, words, json errors, pacing, offline). Viewed: layout 1100, 1440, 1920, top, compare, pacing (before and after the layer-scroll fix).
 
 ## 6. Decisions / answers
 USER-approved earlier: flat JSON. MAIN-decided (section 8, used as written): Off/Word/Karaoke only (Underline/Pop NOT built, reason in research); canvas + libass frame on pause; saved styles in styles/subtitles with old presets copied; edits per paragraph with audio hash; fonts Inter + Source Serif Pro (no Semi weight); Update everywhere; max_cps 20.
