@@ -196,3 +196,5 @@ body[data-page=video][data-step=script] .sp-os,body[data-page=video][data-step=v
 
 /* v3-21: the kit's search field is 40px high from 1440 up (here, not in ui.css: Gradio prefixes every selector inside @media in css=, see app.py) */
 @media (min-width:1440px){html .vs-search{height:40px}}
+
+.b2--back{height:38px}.b2--back .in{display:flex;align-items:center;height:100%}.b2--back[hidden]{display:none}

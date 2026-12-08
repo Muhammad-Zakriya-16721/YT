@@ -130,7 +130,8 @@ def _warm(S):
     if m is None:
         return {"known": False}
     try:
-        return {"known": True, "loaded": m.loaded("voice"), "loading": m.loading == "voice", "load_s": m.load_s.get("voice")}
+        ld = m.loading == "voice"
+        return {"known": True, "loaded": m.loaded("voice"), "loading": ld, "load_s": m.load_s.get("voice"), "since_s": round(time.time() - m.loading_t0, 1) if (ld and getattr(m, "loading_t0", None)) else None}
     except Exception:
         return {"known": False}
 
@@ -501,7 +502,13 @@ def set_pause(S, a):
 
 
 def peaks(S, a):
+    """Peaks of the paragraph's clip, or of one of its takes (`take`): the main player shows a take when it is played from the list."""
     i = _check_i(S, a.get("i"))
+    if a.get("take") is not None:
+        t = next((x for x in takes.listing(S.dir, i) if x.get("id") == a.get("take")), None)
+        if t is None:
+            raise Bad("That take no longer exists.")
+        return {"ok": True, "peaks": _peaks_for(S, i, S.project["paragraphs"][i], rel=t["file"], key=f"t{i}_{t['id']}")}
     return {"ok": True, "peaks": _peaks_for(S, i, S.project["paragraphs"][i])}
 
 
