@@ -142,7 +142,9 @@ if storage.state_of(d) == "local":
 # ---- model prefs + unload + unload_after_work
 fake = Models(loaders={k: (lambda k=k: object()) for k in ("voice", "checker", "aligner")}); S.models = fake; fake.load()
 check(act(op="sto_state")["models"][0]["loaded"], "state lists loaded models")
-r = act(op="sto_unload", kind="checker"); check(r["ok"] and not fake.loaded("checker") and fake.loaded("voice"), "Unload now")
+r = act(op="sto_unload", kind="aligner"); check(r["ok"] and not fake.loaded("aligner") and fake.loaded("voice"), "Unload now")
+r = act(op="sto_unload", kind="checker"); check(not r["ok"] and "Always loaded" in r["error"] and fake.loaded("checker"), "the pinned model (Whisper) is refused")
+fake.load(["aligner"])
 check(not act(op="sto_unload", kind="nope")["ok"], "unknown model refused")
 for _ in range(100):
     if not S.restores.running(): break

@@ -8,6 +8,8 @@ import time
 MODEL_KINDS = ("voice", "checker", "aligner")
 MODEL_LABEL = {"voice": "Voice model (VoxCPM2)", "checker": "Speech check (Whisper)", "aligner": "Caption aligner (wav2vec2)"}
 POLICIES = ("off", "ask", "auto")
+PINNED = ("checker",)                      # USER 2026-12-08: one small model always stays loaded and can never be unloaded (Whisper: 486 MB, 24 s to reload). Server-side rule; the UI only shows it.
+PINNED_WHY = "Always loaded: the app needs it for every check."
 
 
 class IdleMonitor:
@@ -50,7 +52,7 @@ class IdleMonitor:
         if not (busy or job_running):
             for mo in models:
                 k = mo["kind"]
-                if not mo.get("loaded"):
+                if k in PINNED or not mo.get("loaded"):
                     continue
                 cfg = (prefs.get("models") or {}).get(k, {})
                 pol, lim = cfg.get("policy", "ask"), cfg.get("idle_minutes", 10)

@@ -136,9 +136,10 @@ shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">
   <button class="mi" role="menuitem" id="mi-import" type="button">${xi('braces', 16)}<span><b>Import project JSON</b><small id="mi-import-s">Applies to the open video</small></span></button></div>
 <div class="vs-pop vs-pop--panel cp" id="cp" role="dialog" aria-label="Save and connection details" data-align="end" hidden><div class="sh-info__t">Connection <button type="button" data-vs-info="Last save and last contact come from the server. If it stops answering, a banner appears and the page stops asking until you press Try now." data-doc="connection" aria-label="About the connection"></button></div><dl id="cp-rows"></dl><div class="sh-info__f"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="cp-retry" type="button"><span data-vs-icon="retry" data-size="14"></span>Retry now</button></div></div>
 <div class="vs-modal" id="stopped" data-static hidden><div class="vs-scrim"></div><div class="vs-dialog stopd" aria-labelledby="stopped-t"><h2 id="stopped-t">${xi('plug', 20)}The server has stopped</h2><p style="margin:0;color:var(--vs-mute)">Colab probably timed out or was closed. Your work is saved on Drive. You can read everything here, but nothing can run until the server is back.</p>
-  <ol><li>Open your Colab notebook.</li><li>Run it (Runtime &gt; Run all). The 3rd cell keeps running and prints a <b>new</b> link and password.</li><li>Open the new link in a new tab. A restarted notebook always has a new link, so this page cannot reconnect by itself.</li></ol>
-  <div class="act"><a class="vs-btn vs-btn--primary" id="st-colab" href="https://colab.research.google.com/" target="_blank" rel="noopener">${xi('cloud', 16)}<span>Open Colab</span></a><button class="vs-btn vs-btn--secondary" id="st-copy" type="button"><span data-vs-icon="copy" data-size="14"></span><span id="st-copy-l">Copy steps</span></button><button class="vs-btn vs-btn--ghost" id="st-again" type="button" data-vs-tip="Only helps after a short network break. After a restart this link is gone: use the new link.">Try this link again</button></div>
-  <div class="meta"><span id="st-m1">last contact -</span><span id="st-m2">checked 0 times</span><span>stopped polling</span></div></div></div>
+  <p style="margin:0" id="st-new"><b>A restarted notebook always has a NEW link. Open the notebook, run it, open the new link.</b> Your video is safe on Drive: press Continue on Home.</p>
+  <ol><li>Open your Colab notebook.</li><li>Run the notebook (Runtime &gt; Run all); the 3rd cell prints the new link and password.</li><li>Open the new link in a new tab. This page cannot reconnect to a restarted notebook by itself.</li></ol>
+  <div class="act"><a class="vs-btn vs-btn--primary" id="st-colab" href="https://colab.research.google.com/" target="_blank" rel="noopener">${xi('cloud', 16)}<span id="st-colab-l">Open Colab</span></a><button class="vs-btn vs-btn--secondary" id="st-copy" type="button"><span data-vs-icon="copy" data-size="14"></span><span id="st-copy-l">Copy steps</span></button><button class="vs-btn vs-btn--ghost" id="st-again" type="button" data-vs-tip="Only helps after a short network break. After a restart this link is gone: use the new link.">Try this link again</button></div>
+  <p class="meta" id="st-nbnote" style="margin:0"></p><div class="meta"><span id="st-m1">last contact -</span><span id="st-m2">checked 0 times</span><span>stopped polling</span></div></div></div>
 <div class="vs-modal" id="help-dlg" hidden><div class="vs-scrim"></div><div class="vs-dialog" aria-labelledby="help-t" style="width:min(560px,94vw)"><h2 id="help-t">Help and shortcuts</h2>
   <dl class="sh-rows"><div><dt>Ctrl K</dt><dd>Quick actions</dd></div><div><dt>N / Shift N</dt><dd>New video / new short</dd></div><div><dt>Alt Right / Alt Left</dt><dd>Next / previous step</dd></div><div><dt>Alt .</dt><dd>Advanced settings of this step (the Inspector)</dd></div><div><dt>Esc</dt><dd>Close the top overlay</dd></div><div><dt>?</dt><dd>This list</dd></div></dl>
   <div class="vs-dialog__foot"><button class="vs-btn vs-btn--secondary" id="help-fr" type="button">Show the first-run guide</button><span class="sh-spacer"></span><button class="vs-btn vs-btn--ghost" data-vs-close type="button">Close</button></div></div></div>
@@ -235,6 +236,8 @@ Studio.fail = () => { conn.callFail(); conn.soft(); };            // pages repor
 Studio.ok = () => { conn.callOk(); };
 // B2 (v3-20): a page remembers the video its last full state showed and sends it (`_vid`) with every call; the server refuses a write for another video ("This tab shows another video. Reload.").
 // B9 (v3-20): test hook. Studio.idle() = no page call in flight (through Studio.guard or the shell's act) and no busy/working marker on screen. Suites wait for it instead of sleeping.
+// `?test=1` (v3-22): marks the page and exposes the read-only test handles on window.__vsTest, so a Playwright run inside Colab (or anywhere) can wait for Studio.idle() instead of sleeping. Changes no behaviour.
+try { if (new URLSearchParams(location.search).get('test') === '1') { document.documentElement.dataset.test = '1'; window.__vsTest = {idle: () => Studio.idle(), view: () => Studio.view(), state: () => Studio.state(), conn: () => conn.state}; } } catch (e) { /* no URL API: not a test run */ }
 Studio.inflight = 0; Studio.idle = () => Studio.inflight === 0 && document.readyState === 'complete' && !document.querySelector('[aria-busy="true"], .vs-working:not([hidden])');
 const VG = {}; Studio.guard = async (tag, fn, a) => { a = Object.assign({}, a); if (VG[tag]) a._vid = VG[tag]; Studio.inflight++; let r; try { r = await fn(a); } finally { Studio.inflight--; } if (r && typeof r === 'object' && r.vid && (!VG[tag] || ((a.op === 'state' || a.op === 'get_state' || a.op === 'insp_get') && !r.same))) VG[tag] = r.vid; return r; };
 setTimeout(() => { const t = $d('chip-t'), c = $d('chip'); if (t && c) { const f = () => c.setAttribute('aria-label', 'Save and connection details: ' + t.textContent.trim()); f(); new MutationObserver(f).observe(t, {childList: true, characterData: true, subtree: true}); } }, 0);
@@ -328,6 +331,21 @@ function drawCp() {
 $d('cp-retry').onclick = () => { conn.now(); };
 $d('chip').addEventListener('click', drawCp);
 // ---- reconnect banner, stopped dialog, offline
+const NB_STEPS = '1. Open your Colab notebook.\n2. Run the notebook (Runtime > Run all); the 3rd cell prints the new link and password.\n3. Open the new link in a new tab. A restarted notebook always has a new link, so this page cannot reconnect by itself.';
+Studio.NB_STEPS = NB_STEPS;
+// "Open Colab" goes to the notebook link the person pasted in Settings > Connection (kept on Drive; cached in this browser so the dialog works while the server is down). No official way to learn the
+// notebook link from inside Colab exists, so without a saved link it opens Colab's home page and the dialog says why.
+const NB_KEY = 'vs-notebook-link', COLAB_HOME = 'https://colab.research.google.com/';
+function nbApply(url) {
+  url = typeof url === 'string' ? url : ''; Studio.notebook = url;
+  try { if (url) localStorage.setItem(NB_KEY, url); else localStorage.removeItem(NB_KEY); } catch (e) { /* private window: the dialog falls back to Colab's home page */ }
+  const a = $d('st-colab'), n = $d('st-nbnote'); if (a) a.href = url || COLAB_HOME;
+  if (n) n.textContent = url ? 'Open Colab opens your saved notebook.' : 'Open Colab opens Colab\'s home page: this app cannot know which notebook you use. Paste its link in Settings > Connection once and the button opens it.';
+}
+Studio.nbApply = nbApply;
+Studio.notebookSync = async () => { try { const r = await act({op: 'set_connection'}); if (r && r.ok) nbApply(r.notebook || ''); } catch (e) { /* offline: the cached link stays */ } };
+{ let c = ''; try { c = localStorage.getItem(NB_KEY) || ''; } catch (e) { /* none */ } nbApply(c); }
+conn.on(ev => { if (ev === 'online') Studio.notebookSync(); }); setTimeout(() => { if (__alive) Studio.notebookSync(); }, 1500);
 function drawRecon() {
   const st = conn.state, b = $d('recon'); const on = st === 'reconnecting' || st === 'offline'; b.hidden = !on;
   if (on) {
@@ -340,7 +358,7 @@ function drawRecon() {
 }
 $d('recon-now').onclick = () => conn.now();
 $d('st-again').onclick = () => { const b = $d('st-again'); VS.busy(b, true); conn.now(); setTimeout(() => VS.busy(b, false), 1500); };
-$d('st-copy').onclick = async () => { await copyText('1. Open your Colab notebook.\n2. Run it (Runtime > Run all). The 3rd cell keeps running and prints a NEW link and password.\n3. Open the new link in a new tab. A restarted notebook always has a new link, so this page cannot reconnect by itself.', 'the steps'); $d('st-copy-l').textContent = 'Steps copied'; setTimeout(() => { $d('st-copy-l').textContent = 'Copy steps'; }, 2500); };
+$d('st-copy').onclick = async () => { await copyText(NB_STEPS, 'the steps'); $d('st-copy-l').textContent = 'Steps copied'; setTimeout(() => { $d('st-copy-l').textContent = 'Copy steps'; }, 2500); };
 // R11: when the server is not reachable, server-bound controls are really disabled (not just styled); text boxes stay editable (drafts are kept)
 let offObs = null;
 const OFFSEL = 'button:not([data-vs-offline-ok]), [role=slider]:not([data-vs-offline-ok]), input[type=checkbox]:not([data-vs-offline-ok]), input[type=radio], input[type=range], input[type=file]';
@@ -447,7 +465,8 @@ async function switchTo(id, want) {
   if (P && P.current === id) { go('video', want && (want === 'home' || unlocked(want)) ? want : (view.page === 'video' && unlocked(view.step) ? view.step : 'home')); return; }
   switching = true;
   try {
-    const keep = view.page === 'video' ? view.step : null, r = await act({op: 'open', id});
+    const keep = view.page === 'video' ? view.step : null; let r = await act({op: 'open', id});
+    if (r.ok === false && r.loading) { if (!(await Studio.waitModel(r.loading))) return; r = await act({op: 'open', id}); }          // the voice model was unloaded: it loads in the background (never inside a lock), then the open is instant
     if (r.ok === false && r.restore && Studio.storage) { switching = false; Studio.storage.restore(id, () => switchTo(id, want)); return; }          // archived: copy it back first (progress dialog), then open
     if (r.ok === false) { toast('bad', r.error || 'Could not open the video.'); return; }
     applyState(r.state); reloadPages();
@@ -456,6 +475,22 @@ async function switchTo(id, want) {
   } catch (e) { toast('bad', 'The server did not answer. The video was not opened.'); } finally { switching = false; }
 }
 Studio.openVideo = (id, step) => switchTo(id, step);
+// A call that needs the voice model answers {ok:false, loading:{text,last_s,...}} at once while the server loads it. This shows ONE persistent notice with the real seconds, polls model_status
+// (a cheap read; the page stays connected) and resolves true when the model is ready, false (with the reason shown) when the load failed.
+Studio.waitModel = async function (ld) {
+  const t0 = Date.now(), label = l => (l && l.text) || 'Loading the voice model', n = Studio.toast({kind: 'info', title: label(ld), text: 'You can keep reading; it opens when the model is ready.', timeout: 0, key: 'model-load'});
+  const tt = n && n.querySelector('.vs-toast__t'); let cur = ld;
+  try {
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1000)); if (!__alive) return false;
+      const r = await act({op: 'model_status'}); cur = r.load || cur;
+      if (tt) tt.textContent = `${label(cur)} (${Math.round((Date.now() - t0) / 1000)} s so far)`;
+      if (cur && cur.state === 'done') return true;
+      if (!cur || cur.state === 'error') { toast('bad', 'The voice model did not load', (cur && cur.error) || 'Try again.'); return false; }
+    }
+  } catch (e) { toast('bad', 'The server did not answer while the voice model loaded.', 'It may still be loading. Try again in a minute.'); return false; }
+  finally { if (n && n.dismiss) n.dismiss(); }
+};
 function reloadPages() { const b = document.querySelector('#btn-reload'); if (b) b.click(); visTick(); }
 async function newVideo(kind) {
   closePops();

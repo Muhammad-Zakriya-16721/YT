@@ -16,6 +16,7 @@ def files():
                 if not n.endswith(".pyc") and n != "settings.json":
                     yield os.path.join(root, n)
     yield from sorted(glob.glob(os.path.join(HERE, "make_*.py")))
+    yield os.path.join(HERE, "colab_smoke.py")                                    # exec'd by the notebook's optional smoke-test cell
 
 
 if __name__ == "__main__":

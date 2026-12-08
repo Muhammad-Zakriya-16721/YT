@@ -50,7 +50,7 @@ class Session:
         self._sjob = None                                               # the image search job (visual/job.py); one at a time
         self.lock = threading.RLock()
         # storage session (v3-19): set by app.launch(); all optional so tests and local runs work without Drive
-        self.drive_root, self.hub, self.models = None, None, None
+        self.drive_root, self.hub, self.models, self.mload = None, None, None, None
         self.idle = IdleMonitor()
         self.restores = storage_mod.RestoreJobs()
         self.events = []                                                 # automatic actions, newest last: {seq, tone, text}

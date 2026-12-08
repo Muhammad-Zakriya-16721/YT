@@ -3,7 +3,7 @@
 stamped with `vid` so a page learns which video it is showing. A call without `_vid` (older page, script) is not checked."""
 import os
 
-READ_OPS = frozenset(("state", "get_state", "poll", "insp_get"))
+READ_OPS = frozenset(("state", "get_state", "poll", "insp_get", "model_status", "set_connection", "diag_dump"))
 STALE = "This tab shows another video. Reload."
 
 

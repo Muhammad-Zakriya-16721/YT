@@ -352,7 +352,7 @@ async function start() {
   M.splitAsked = false; M.starting = true; M.phase = 1; M.startErr = ''; M.nonce = M.nonce || (Date.now() + '-' + Math.random().toString(36).slice(2)); footerSync(); showNotice();
   const fields = {channel: M.channel, number: M.number, title: M.title, voice: M.voice, look: M.look, aspect: M.aspect, text: ta.value, clean: false, nonce: M.nonce};
   let r = await call(Object.assign({op: 'check'}, fields));
-  if (r.ok) { M.phase = 2; footerSync(); r = await call(Object.assign({op: 'create'}, fields)); }
+  if (r.ok) { M.phase = 2; footerSync(); r = await call(Object.assign({op: 'create'}, fields)); if (r && r.loading && Studio.waitModel && await Studio.waitModel(r.loading)) r = await call(Object.assign({op: 'create'}, fields)); }          // the voice model was unloaded: wait for its load (no lock held), then create (the nonce keeps it once)
   if (!r.ok) { M.starting = false; footerSync(); showErrors(r); return; }
   M.phase = 3; footerSync(); store.del(LS_DRAFT); M.dirty = false; clearTimeout(M.saveT); M.loaded = false; M.nonce = '';
   if (r.note) toast('warn', 'Created, with a note', r.note);
