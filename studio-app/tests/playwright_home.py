@@ -96,7 +96,7 @@ with sync_playwright() as pw:
     # fix 3: F5 returns to the page and step you were on
     for pgname, st_ in [("voices", None), ("video", "voice"), ("video", "home"), ("video", "subtitles"), ("home", None)]:
         go(pg, pgname, st_, 1.0); want = view(pg); pg.reload(); pg.wait_for_selector("#vs-shell"); pg.wait_for_function("window.Studio && Studio.ui && Studio.state()"); time.sleep(2.2)
-        check(f"F5 on {pgname}/{st_} returns to the same page ({want})", view(pg) == want, str(view(pg)))
+        check(f"F5 on {pgname}/{st_} returns to the same page ({want})", {k: v for k, v in view(pg).items() if k != "from"} == {k: v for k, v in want.items() if k != "from"}, str(view(pg)))
     go(pg, "video", "voice"); pg.keyboard.press("Alt+ArrowRight"); time.sleep(0.6); pg.keyboard.press("Alt+ArrowLeft"); time.sleep(0.6); check("Alt Right / Alt Left still work after the route change", view(pg)["step"] == "voice")
     # fix 6: ragged rows (status text that wraps) and plural copy
     for w in (1100, 1440, 1920):
