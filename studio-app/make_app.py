@@ -81,6 +81,7 @@ print('Open this link in a NEW browser tab:', URL or '(no share link was created
 print('Username: studio    Password:', PASSWORD)
 print('The login page appears first. After signing in, open your video from the list.')
 print('Leave this cell running. Press Stop on this cell to close safely.')
+print('First time only: open the app, Settings > Connection, and paste the link of THIS notebook (the address of this Colab tab) in "My notebook link". After a restart, Open Colab then opens it.')
 # freeze list of THIS working install, saved next to the zip; never replaces constraints.txt (UNVERIFIED until a real run; rename it yourself after a good run)
 try:
     _f = subprocess.run([sys.executable, '-m', 'pip', 'freeze'], capture_output=True, text=True).stdout
@@ -122,6 +123,19 @@ if os.path.ismount('/content/drive'):
     except Exception as e: print('Drive could NOT be flushed:', repr(e)[:200], '| do not stop the runtime yet; tell Claude.')
 else:
     print('Drive was already closed by the launch cell. Nothing more to do.')
+'''), md("""
+## Optional checks (run by hand, only after cell 2; never part of a normal start)
+Press Stop on the launch cell first (cells run one after another), or use these before it. Each prints one line to copy to Claude.
+"""), code('''
+# SMOKE TEST (optional, about 3-6 minutes): GPU, the 3 models with real load seconds, one 2-paragraph video through the real engine, a Drive write/read/checksum.
+# Prints ONE line `SMOKE {...}` and writes VoxCPM_Studio/smoke_<date>.json. UNVERIFIED until it has run once on a real Colab.
+exec(open('/content/core/colab_smoke.py').read())
+'''), code('''
+# DIAGNOSTICS (optional): a read-only status report of the running app (needs the launch cell's S, so run it in the same session). Saved to VoxCPM_Studio/diag.json.
+from studio import shell_api
+_d = shell_api.act(S, LOCAL, {'op': 'diag_dump', 'pip': True})
+open(f'{ROOT}/diag.json', 'w').write(json.dumps(_d['diag'], indent=1, default=str))
+print('DIAG saved to VoxCPM_Studio/diag.json;', 'models:', [(m['kind'], m['loaded']) for m in (_d['diag']['models'] or [])], '| log lines:', len(_d['diag']['log']['lines']))
 ''')]
 
 TEST = [md("""

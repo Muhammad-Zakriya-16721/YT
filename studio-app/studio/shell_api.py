@@ -1,6 +1,6 @@
 """App header backend (no Gradio): project list/open, session info, paste any section, AI instructions, saved time. One act() with a single JSON argument."""
 import hashlib, json, os, time
-from . import home_api, inspector_api, modelload, spec, steps as steps_mod, storage_api, store, voices
+from . import diag, home_api, inspector_api, modelload, spec, steps as steps_mod, storage_api, store, voices
 
 
 def _saved(S):
@@ -141,6 +141,8 @@ def act(S, root, a):
             rs = S.get("render")
             S.set_section("render", rs.model_copy(update={"aspect": fmt}))
             return {"ok": True}
+        if op == "diag_dump":                                          # read-only (see diag.py): what support needs; no contact, no password
+            return {"ok": True, "diag": diag.dump(S, root, bool(a.get("pip")))}
         if op == "model_status":
             return {"ok": True, "load": modelload.status(S)}
         if op == "voices":

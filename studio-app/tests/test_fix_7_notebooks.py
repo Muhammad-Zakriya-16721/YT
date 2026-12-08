@@ -12,8 +12,13 @@ def parses(src):
 for path in (os.path.join(ROOT, "deliver", "colab_app.ipynb"), os.path.join(HERE, "..", "colab_app.ipynb")):
     name = os.path.relpath(path, ROOT); cs = code_cells(path); allsrc = "\n".join(cs); intro = "\n".join(md_cells(path))
     for c in cs: parses(c)
-    assert len(cs) == 5, (name, len(cs))                                         # setup, models, launch, backup, close
-    setup, models, launch, backup, close = cs
+    assert len(cs) == 7, (name, len(cs))                                         # setup, models, launch, backup, close + the two optional cells (smoke test, diagnostics)
+    setup, models, launch, backup, close, smoke, diagc = cs
+    # v3-22: the launch cell tells the person to paste the notebook link once; the optional cells are run by hand and never replace the blocking launch
+    assert "My notebook link" in launch and "paste the link of THIS notebook" in launch, name
+    assert "colab_smoke.py" in smoke and smoke.lstrip().startswith("#") and "SMOKE" in smoke, name
+    assert "diag_dump" in diagc and "diag.json" in diagc and "password" not in diagc.lower().replace("passwords", ""), name
+    assert launch.index("demo.block_thread()") > 0 and "colab_smoke" not in launch and "diag_dump" not in launch, name
     # first step: GPU and Python checks come BEFORE the install, each with a plain sentence
     assert setup.index("nvidia-smi") < setup.index("pip") and "NO GPU on this runtime" in setup, name
     assert re.search(r"sys\.version_info >= \(3, 13\)", setup) and "Python 3.10 to 3.12" in setup and setup.index("version_info") < setup.index("pip"), name
