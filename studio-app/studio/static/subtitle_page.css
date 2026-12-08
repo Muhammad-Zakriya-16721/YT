@@ -101,3 +101,4 @@
 .sb-zoomw{min-width:120px}.sb-beatw .vs-select__label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1250px){.sb-tab{padding:0 7px;font-size:12.5px}}
 .sb-h--l{left:-10px!important}.sb-h--r{right:-10px!important}.sb-h--c{right:-10px!important;bottom:-10px!important}
+.sb-cmpset .vs-select__label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

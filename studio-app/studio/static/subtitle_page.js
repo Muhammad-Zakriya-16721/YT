@@ -259,7 +259,7 @@ function drawWords() {
   if (selW < ws[0] || selW > ws[ws.length - 1]) selW = ws.find(g => t >= S.words[g][1] + cur().shift - 0.001 && t < S.words[g][2] + cur().shift + 0.001) ?? ws[0];
   box.dataset.cue = ci; const had = document.activeElement && box.contains(document.activeElement) && document.activeElement.dataset.g != null ? +document.activeElement.dataset.g : null;
   box.innerHTML = ws.map(g => { const w = S.words[g], am = S.amber[wkey(g)], est = w[4] < 0; return `<button class="sb-wd${g === selW ? ' is-sel' : ''}${am ? ' is-amber' : ''}${est ? ' is-est' : ''}" type="button" role="option" aria-selected="${g === selW}" data-g="${g}" tabindex="${g === selW ? 0 : -1}">${esc(w[0])}${am ? `<i class="sb-wd__g" aria-hidden="true">${U().xi('warn', 12)}</i><span class="vs-sr"> (differs from the audio timing)</span>` : ''}</button>`; }).join('');
-  if (had != null) { const nb = box.querySelector(`.sb-wd[data-g="${had}"]`); if (nb) nb.focus(); }
+  if (had != null) { const nb = box.querySelector(`.sb-wd[data-g="${had}"]`); if (nb) nb.focus({preventScroll: true}); }
   drawStatus(); drawAmber(); drawStrip();
 }
 function drawWordsLive() {                                           // while playing: only the playing word's mark and the line change, no rebuild per frame
@@ -281,7 +281,7 @@ function drawAmber() {
 }
 function nextAmber() {
   const keys = Object.keys(S.amber); if (!keys.length) return; const idx = S.words.map((w, g) => S.amber[w[3] + ':' + w[4]] ? g : -1).filter(g => g >= 0); if (!idx.length) return;
-  const after = idx.find(g => g > selW) ?? idx[0]; const w = S.words[after]; seek(w[1] + cur().shift + 0.02); selW = after; drawWords(); const b = $(`.sb-wd[data-g="${after}"]`); if (b) b.focus();
+  const after = idx.find(g => g > selW) ?? idx[0]; const w = S.words[after]; seek(w[1] + cur().shift + 0.02); selW = after; drawWords(); const b = $(`.sb-wd[data-g="${after}"]`); if (b) b.focus({preventScroll: true});
 }
 function drawStrip() {
   const el = $('#sb-strip'); if (!el || !S) return; const L = cues(), T = total() || 1; const fl = cueData ? cueData.flags : S.flags; const sh = cur().shift;
@@ -446,7 +446,7 @@ function applyColour(h, typing) {
   if (!typing) { const hx = $('#sb-hex'); if (hx) { hx.value = h; hx.setAttribute('aria-invalid', 'false'); } } $$('.sb-swb').forEach(b => { const on_ = b.dataset.h.toLowerCase() === h.toLowerCase(); b.classList.toggle('is-on', on_); b.setAttribute('aria-checked', on_); });
 }
 function applyHex(v) { v = v.trim(); if (!HEX.test(v)) { const hx = $('#sb-hex'); if (hx) { hx.setAttribute('aria-invalid', 'true'); $('#sb-hexn').textContent = 'Use #RRGGBB, for example #F2C14E'; } return; } applyColour(v.toUpperCase()); $('#sb-hexn').textContent = 'Custom colour as #RRGGBB'; }
-function setTab(k, focus) { tab = k; drawPanel(); if (focus) { const e = k === 'json' ? $('#sb-json') : $('#sb-tab-' + k); if (e) e.focus(); } }
+function setTab(k, focus) { tab = k; drawPanel(); if (focus) { const e = k === 'json' ? $('#sb-json') : $('#sb-tab-' + k); if (e) e.focus({preventScroll: true}); } }
 async function deriveShort() {
   const r = await call({op: 'derive_short', style: cur()}); if (r.ok === false) { toastErr(r.error); return; } xf = {from: clone(cur()), t0: performance.now()}; aspect = '9:16'; syncAspect(); setStyleAll(r.style); toastOk('Shorts style made', 'Check it on the 9:16 preview, then press Save as new style.');
 }
@@ -524,17 +524,17 @@ function openWordEdit(g) {
     <p class="sb-err" id="sb-werr" role="alert" hidden></p><p class="sb-note">A space in the text makes two words. Times are on the video timeline.</p>
     <div class="sb-wact"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sb-wok" type="button" data-need-server>Apply <kbd>Enter</kbd></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sb-wno" type="button" data-vs-offline-ok>Cancel <kbd>Esc</kbd></button>
       <span class="sb-wmore"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sb-wmerge" type="button" data-need-server>Join with next word</button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sb-wdel" type="button" data-need-server>Delete word</button>${am ? `<button class="vs-btn vs-btn--ghost vs-btn--sm" id="sb-wacc" type="button" data-need-server>${am.text ? 'Back to the audio’s word' : 'Accept audio timing'}</button>` : ''}<button class="vs-btn vs-btn--ghost vs-btn--sm" id="sb-wreset" type="button" data-need-server data-vs-tip="Remove every edit in this paragraph and use the audio alignment again">Reset paragraph</button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sb-wrealign" type="button" data-need-server data-vs-tip="Run the aligner on this paragraph's audio again. Your word edits in it are replaced.">Re-align paragraph</button></span></div>`;
-  $('#sb-words').after(d); wedit = {g, d}; const t0 = d.querySelector('#sb-wt'); t0.focus(); t0.select();
+  $('#sb-words').after(d); wedit = {g, d}; const t0 = d.querySelector('#sb-wt'); t0.focus({preventScroll: true}); t0.select();
   const submit = async () => {
     const txt = d.querySelector('#sb-wt').value, s = d.querySelector('#sb-ws').value.trim().replace(',', '.'), e = d.querySelector('#sb-we').value.trim().replace(',', '.'); let r;
     const old = S.words[g];
     if (txt.trim() !== old[0]) { r = await wordOp({op: 'word_text', pi: old[3], idx: old[4], text: txt}); if (r.ok === false) return werr(r.error); const ng = g; }
     const w2 = S.words[g]; if (w2 && (Math.abs(parseFloat(s) - (w2[1])) > 0.0005 || Math.abs(parseFloat(e) - w2[2]) > 0.0005) && txt.trim().indexOf(' ') < 0) { r = await wordOp({op: 'word_times', pi: w2[3], idx: w2[4], start: s, end: e}); if (r.ok === false) return werr(r.error); }
-    closeWordEdit(); drawWords(); const b = $(`.sb-wd[data-g="${g}"]`); if (b) b.focus();
+    closeWordEdit(); drawWords(); const b = $(`.sb-wd[data-g="${g}"]`); if (b) b.focus({preventScroll: true});
   };
   const werr = m => { const p = d.querySelector('#sb-werr'); p.hidden = false; p.textContent = m; };
-  d.onkeydown = e => { if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); e.stopPropagation(); submit(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWordEdit(); const b = $(`.sb-wd[data-g="${g}"]`); if (b) b.focus(); } };
-  d.querySelector('#sb-wok').onclick = submit; d.querySelector('#sb-wno').onclick = () => { closeWordEdit(); if (btn) btn.focus(); };
+  d.onkeydown = e => { if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); e.stopPropagation(); submit(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWordEdit(); const b = $(`.sb-wd[data-g="${g}"]`); if (b) b.focus({preventScroll: true}); } };
+  d.querySelector('#sb-wok').onclick = submit; d.querySelector('#sb-wno').onclick = () => { closeWordEdit(); if (btn) btn.focus({preventScroll: true}); };
   const op = (name, extra) => async () => { const r = await wordOp(Object.assign({op: name, pi: w[3], idx: w[4]}, extra || {})); if (r.ok === false) return werr(r.error); closeWordEdit(); drawWords(); };
   d.querySelector('#sb-wmerge').onclick = op('word_merge'); d.querySelector('#sb-wdel').onclick = op('word_delete'); d.querySelector('#sb-wreset').onclick = async () => { const r = await wordOp({op: 'word_reset', pi: w[3]}); if (r.ok === false) return werr(r.error); closeWordEdit(); drawWords(); };
   const ac = d.querySelector('#sb-wacc'); if (ac) ac.onclick = op('word_accept'); d.querySelector('#sb-wrealign').onclick = async () => { closeWordEdit(); await realign(w[3]); };
@@ -593,7 +593,7 @@ async function makeB() { if (!cmp) return; const id = cmp.id; setCompare(false);
 function openModal(html_, wire_) {
   closeModal(); const d = document.createElement('div'); d.className = 'sb-over'; d.innerHTML = `<div class="sb-over__c" role="dialog" aria-modal="true">${html_}</div>`; document.body.appendChild(d); modal = d;
   d.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeModal(); } }); d.addEventListener('mousedown', e => { if (e.target === d) closeModal(); }); wire_(d); VS.init(d);
-  const f = d.querySelector('input,button'); if (f) f.focus();
+  const f = d.querySelector('input,button'); if (f) f.focus({preventScroll: true});
 }
 function closeModal() { if (modal) { modal.remove(); modal = null; } }
 function saveNewDialog(prefill, err) {
@@ -680,7 +680,7 @@ function resetStyle() { const r = chosenRow(); const base = r ? r.data : S.style
 function stepWord(d) {
   const L = cues(); let ci = curCueIdx(), ws = wordsOfCue(ci); if (!ws.length) return; let i = ws.indexOf(selW); let g = i < 0 ? ws[0] : ws[i] + d;
   if (g < ws[0] || g > ws[ws.length - 1]) { const nc = ci + d; if (nc < 0 || nc >= L.length) return; ws = wordsOfCue(nc); g = d > 0 ? ws[0] : ws[ws.length - 1]; }
-  const w = S.words[g]; if (!w) return; selW = g; seek(w[1] + cur().shift + 0.03); drawWords(); const b = $(`.sb-wd[data-g="${g}"]`); if (b) b.focus();
+  const w = S.words[g]; if (!w) return; selW = g; seek(w[1] + cur().shift + 0.03); drawWords(); const b = $(`.sb-wd[data-g="${g}"]`); if (b) b.focus({preventScroll: true});
 }
 
 // ------------------------------------------------------------------ wire
@@ -689,7 +689,7 @@ function wire(layer) {
   R = {root: layer.querySelector('#sb') || layer}; S = null; draft = null; hist = null; cueData = null; cmp = null; wedit = null; modal = null; docsF = null; t = 0; beatId = 0; selW = -1; playing = false; au = null; aud = null; bg = null; contrastRes = null; overlapRes = null; xf = null; jsonRes = null; jsonDirty = false;
   const rail = $('#sb-list');
   rail.addEventListener('click', e => { const r = e.target.closest('.sb-row'); if (r) choose(r.dataset.id); });
-  rail.addEventListener('keydown', e => { const rows = $$('.sb-row', rail), i = rows.indexOf(document.activeElement.closest('.sb-row')); if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('.sb-row'); if (r) { e.preventDefault(); choose(r.dataset.id); } } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && i >= 0) { e.preventDefault(); const n = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]; rows.forEach(r => r.tabIndex = -1); n.tabIndex = 0; n.focus(); } });
+  rail.addEventListener('keydown', e => { const rows = $$('.sb-row', rail), i = rows.indexOf(document.activeElement.closest('.sb-row')); if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('.sb-row'); if (r) { e.preventDefault(); choose(r.dataset.id); } } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && i >= 0) { e.preventDefault(); const n = rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length]; rows.forEach(r => r.tabIndex = -1); n.tabIndex = 0; n.focus({preventScroll: true}); } });
   $('#sb-new').onclick = newFromScratch; $('#sb-pastej').onclick = pasteStyle;
   $('#sb-savenew').onclick = () => saveNewDialog('');
   $('#sb-update').onclick = () => updateStyle();
@@ -697,13 +697,13 @@ function wire(layer) {
   $('#sb-cmp').onclick = () => setCompare(!cmp);
   $('#sb-closed-go').onclick = () => Studio.go('video', 'script');
   $('#sb-tablist').addEventListener('click', e => { const b = e.target.closest('.sb-tab'); if (b) setTab(b.dataset.tab); });
-  $('#sb-tablist').addEventListener('keydown', e => { const ts = $$('.sb-tab'), i = ts.indexOf(document.activeElement); if (i < 0) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = ts[(i + d + ts.length) % ts.length]; setTab(n.dataset.tab); n.focus(); });
+  $('#sb-tablist').addEventListener('keydown', e => { const ts = $$('.sb-tab'), i = ts.indexOf(document.activeElement); if (i < 0) return; const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = ts[(i + d + ts.length) % ts.length]; setTab(n.dataset.tab); n.focus({preventScroll: true}); });
   $('#sb-play').onclick = () => setPlaying(!playing);
   $('#sb-asp').addEventListener('vs:change', e => { aspect = e.detail.value; syncAspect(); }); $('#sb-zoom').addEventListener('vs:change', e => { zoom = e.detail.value; queueDraw(); });
   const wv = $('#sb-wave'); const wpos = e => { const r = wv.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); }; let sd = false;
   wv.onpointerdown = e => { if (wv.classList.contains('is-empty')) return; sd = true; wv.setPointerCapture(e.pointerId); seek(wpos(e) * total()); }; wv.onpointermove = e => { if (sd) seek(wpos(e) * total()); }; wv.onpointerup = () => { sd = false; };
   wv.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d && !e.altKey) { e.preventDefault(); e.stopPropagation(); seek(t + d * (e.shiftKey ? 5 : 1)); } else if (e.key === 'Home') { e.preventDefault(); seek(0); } else if (e.key === 'End') { e.preventDefault(); seek(total()); } };
-  $('#sb-words').addEventListener('click', e => { const b = e.target.closest('.sb-wd'); if (!b) return; const g = +b.dataset.g; if (g === selW && e.detail === 1 && b === document.activeElement && b.dataset.sel === '1') { openWordEdit(g); return; } selW = g; const w = S.words[g]; seek(w[1] + cur().shift + 0.03); drawWords(); const nb = $(`.sb-wd[data-g="${g}"]`); if (nb) { nb.focus(); nb.dataset.sel = '1'; } });
+  $('#sb-words').addEventListener('click', e => { const b = e.target.closest('.sb-wd'); if (!b) return; const g = +b.dataset.g; if (g === selW && e.detail === 1 && b === document.activeElement && b.dataset.sel === '1') { openWordEdit(g); return; } selW = g; const w = S.words[g]; seek(w[1] + cur().shift + 0.03); drawWords(); const nb = $(`.sb-wd[data-g="${g}"]`); if (nb) { nb.focus({preventScroll: true}); nb.dataset.sel = '1'; } });
   $('#sb-words').addEventListener('dblclick', e => { const b = e.target.closest('.sb-wd'); if (b) openWordEdit(+b.dataset.g); });
   $('#sb-strip').addEventListener('click', e => { const s = e.target.closest('.sb-seg'); if (s) { const c = cues()[+s.dataset.i]; seek(c[0] + cur().shift + 0.05); } });
   $('#sb-banners').addEventListener('click', () => { });
