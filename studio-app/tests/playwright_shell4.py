@@ -166,7 +166,7 @@ with sync_playwright() as pw:
     # ------------------------------------------------------------------ stopped dialog wording (VERIFIED against the notebook: the launch cell is the 3rd and keeps running)
     sd_txt = pg.evaluate("document.getElementById('stopped').innerText + ' ' + document.getElementById('st-again').innerText")
     check("stopped dialog: 'Run it', 3rd cell, NEW link; no 'last cell'; 'Try this link again'", "3rd cell" in sd_txt and "new" in sd_txt.lower() and "last cell" not in sd_txt and "Try this link again" in sd_txt, sd_txt.replace("\n", " ")[:300])
-    check("Settings 'Copy notebook steps' text has the same wording", "3rd cell" in open(os.path.join(HERE, "..", "studio", "static", "settings.js")).read() and "last cell" not in open(os.path.join(HERE, "..", "studio", "static", "settings.js")).read())
+    check("Settings 'Copy notebook steps' text has the same wording", "Studio.NB_STEPS" in open(os.path.join(HERE, "..", "studio", "static", "settings.js")).read() and "3rd cell" in open(os.path.join(HERE, "..", "studio", "static", "shell.js")).read() and "last cell" not in open(os.path.join(HERE, "..", "studio", "static", "shell.js")).read())
 
     # ------------------------------------------------------------------ 5. search component
     for nm, page, step, sel in [("Home", "home", None, "#hp-q"), ("Voices", "voices", None, "#vsp-q"), ("Library", "library", None, "#lb-q")]:

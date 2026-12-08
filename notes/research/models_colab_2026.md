@@ -1,0 +1,8 @@
+# Research for v3-22 (checked 2026-12-08 by web search; search results only, pages not read in full)
+VERIFIED = stated in a search result of the official page. UNVERIFIED = not found.
+- Colab FAQ (https://research.google.com/colaboratory/faq.html): VMs are deleted when idle for a while and have a maximum lifetime; no exact numbers. VERIFIED. Free-tier note about running a web UI on a Colab runtime being terminated: VERIFIED (FAQ entry, per search summary).
+- Colab Enterprise idle shutdown (https://docs.cloud.google.com/colab/docs/idle-shutdown): 180 min default, shutdown only without kernel activity and without a connected notebook. This is Enterprise, NOT the consumer Colab the USER uses: do not rely on it. A free/Pro idle number: UNVERIFIED.
+- Gradio share links (https://www.gradio.app/guides/sharing-your-app, v3.50.2 copy): expire after 72 hours (a third-party wiki says one week: not official). Link is new per launch. VERIFIED (72 h). The earlier review wrote "expiry UNVERIFIED": now 72 h per the guide.
+- torch.cuda.mem_get_info (https://pytorch.org/docs/main/generated/torch.cuda.mem_get_info.html): returns (free, total) bytes of the device, via cudaMemGetInfo. VERIFIED.
+- No official Colab doc was found that gives a running notebook its own URL / Drive file id (search, 2026-12-08). Hence the "My notebook link" field. The accepted host is colab.research.google.com only (the app's own choice; the link formats https://colab.research.google.com/drive/<id> are what Colab shows in the browser bar: seen in use, not in a doc: UNVERIFIED as a documented format).
+- The pinned always-loaded model does NOT keep Colab alive: no evidence either way; the UI says only "the app needs it for every check".
