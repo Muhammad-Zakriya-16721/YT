@@ -61,6 +61,9 @@ def reset_video():
     for fn in ("subtitle_choice.json", "subtitle_words.json"):
         try: os.unlink(os.path.join(S.dir, fn))
         except OSError: pass
+    for f_ in (os.path.join(S.shared, "defaults", "subtitle_style.json"),):
+        try: os.unlink(f_)
+        except OSError: pass
     S.sections.pop("subtitle_style", None); S._save_sections()
     shutil.rmtree(os.path.join(root, "styles"), ignore_errors=True)
 
@@ -242,7 +245,7 @@ with sync_playwright() as pw:
         FIX = [("default", {}, 0.9), ("karaoke_mid", {"highlight_mode": "karaoke"}, 1.0), ("serif_top", {"font": "Source Serif Pro", "position": "top", "bold": False, "size": 80}, 0.9),
                ("box_mid", {"box": {"enabled": True, "opacity": 0.6, "padding": 14}, "position": "middle"}, 1.0), ("big_shadow", {"size": 100, "shadow": 4, "outline_width": 6}, 1.2),
                ("italic_plain", {"italic": True, "highlight_mode": "none", "outline_width": 0}, 1.0), ("word_end", {}, 3.6)]
-        base = json.loads(pg.evaluate("JSON.stringify(Studio.subtitlesStep._cur())")); bgc = np.array([0x17, 0x16, 0x14])
+        base = spec.validate("subtitle_style", {}).model_dump(); bgc = np.array([0x17, 0x16, 0x14])
         def bbox(x):
             m = (np.abs(x - bgc).sum(axis=2) > 30); ys, xs = np.where(m); return (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())) if len(xs) else None
         worst = [0, 0]
