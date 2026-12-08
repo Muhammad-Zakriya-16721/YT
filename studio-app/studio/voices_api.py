@@ -193,6 +193,15 @@ def confirm_words(S, a):
         raise Bad("Type the exact words spoken in the clip first.")
     if len(text) > 4000:
         raise Bad("That is longer than 4000 characters. The words of one short clip are enough.")
+    from . import clipcheck
+    sv = voices.load_voice(S.shared, vid)
+    try:
+        x, sr = audio.read_wav(sv["path"])
+        wc = clipcheck.words_check(text, len(x) / sr, a.get("guess"))
+    except Exception:
+        wc = None
+    if wc and wc["level"] == "stop":
+        raise Bad(wc["msg"])
     v = voices.set_transcript(S.shared, vid, text, True)
     return {"confirmed": not v["needs_transcript"]}
 

@@ -255,14 +255,19 @@ def detail(S, root, i):
             pass
     cur = takes.current_id(S.dir, i, q)
     tl = []
+    with eng.lock:
+        expect = eng._expected_audio(q)
     for t in takes.listing(S.dir, i):
-        tl.append({"id": t["id"], "seed": t.get("seed"), "duration": t.get("duration"), "made": t.get("made"), "current": t["id"] == cur, "usable": t.get("fp") == fp, "url": _file_url(S, t["file"])})
+        usable = t.get("fp") == fp
+        short = bool(usable and expect >= 2 and (t.get("duration") or 0) < 0.4 * expect)                 # 40 % is MY default, not from a source: the page says "Probably cut off" and shows the real seconds
+        tl.append({"id": t["id"], "seed": t.get("seed"), "duration": t.get("duration"), "made": t.get("made"), "current": t["id"] == cur, "usable": usable, "pinned": bool(t.get("pinned")), "short": short, "url": _file_url(S, t["file"])})
     audio_url = _file_url(S, q["audio_file"]) if q.get("audio_file") and eng.st[i]["audio"] == "done" and _clip(S, q)[0] else None
     old = None
     if not audio_url and tl:                                                          # no current clip (being remade, or made from older text): the newest take still plays
         old = {"take": tl[-1]["id"], "url": tl[-1]["url"], "duration": tl[-1]["duration"], "same_text": bool(tl[-1]["usable"]), "peaks": _peaks_for(S, i, q, rel=tl[-1]["url"]["rel"], key=f"old{i}") if tl[-1]["url"] else None}
     ex = max(0, len(q["text"]) - 12000)
-    return {"i": i, "spoken": spoken, "hints": hints, "takes": tl, "peaks": _peaks_for(S, i, q) if audio_url else None, "audio": audio_url, "old": old,
+    drop = takes.overflow(S.dir, i, cur) if tl else []
+    return {"i": i, "spoken": spoken, "hints": hints, "takes": tl, "limit": takes.MAX_UNPINNED, "drop_next": drop, "kept": sum(1 for t in tl if t["pinned"]), "expect_s": round(expect, 1), "peaks": _peaks_for(S, i, q) if audio_url else None, "audio": audio_url, "old": old,
             "pause": S.project["settings"].get("pause", 0.6), "truncated": ex > 0}
 
 
@@ -285,6 +290,28 @@ def _offer(S, i):
             pass
 
 
+def _overflow(S, idx):
+    """[{i, takes:[{id}]}]: the unpinned takes a new clip for each paragraph would push out (the limit is takes.MAX_UNPINNED)."""
+    out = []
+    for i in idx:
+        q = S.project["paragraphs"][i]
+        ids = takes.overflow(S.dir, i, takes.current_id(S.dir, i, q) if q.get("audio_file") else None)
+        if ids:
+            out.append({"i": i, "takes": ids})
+    return out
+
+
+def _needs_trim(need):
+    n = sum(len(x["takes"]) for x in need)
+    return {"ok": False, "code": "needs_trim", "drops": need, "limit": takes.MAX_UNPINNED,
+            "error": f"Making this clip deletes {n} older take{'' if n == 1 else 's'} to stay at {takes.MAX_UNPINNED} unpinned takes. Keep the ones you want first."}
+
+
+def _trim(S, need):
+    for x in need:
+        takes.trim(S.dir, x["i"], x["takes"], S._enq)
+
+
 def make(S, a):
     """Make ONE clip. Others without audio are switched off for this run (a single save), the queue starts, and the call returns: the model loads in the engine thread."""
     i = _check_i(S, a.get("i"))
@@ -292,6 +319,10 @@ def make(S, a):
     if _busy(S):
         raise Bad("A clip is being made right now. Wait for it, or press Stop queue.")
     _offer(S, i)
+    need = _overflow(S, [i])
+    if need and not a.get("trim"):
+        return _needs_trim(need)
+    _trim(S, need)
     wanted = {k: (k == i) for k, q in enumerate(S.project["paragraphs"]) if k == i or not q.get("audio_file")}
     eng.set_flags(wanted)
     if S.project["paragraphs"][i].get("audio_file") or a.get("redo"):
@@ -309,6 +340,10 @@ def make_all(S, a):
     todo = [i for i, q in enumerate(S.project["paragraphs"]) if not q.get("audio_file")]
     if not todo:
         raise Bad("Every paragraph already has audio.")
+    need = _overflow(S, todo)
+    if need and not a.get("trim"):
+        return _needs_trim(need)
+    _trim(S, need)
     eng.set_flags({i: (not q.get("audio_file")) for i, q in enumerate(S.project["paragraphs"])})
     _txn(S, lambda ui: [(ui["heard"].pop(str(i), None), ui.setdefault("errors", {}).pop(str(i), None)) for i in todo])      # stale marks stay until the NEW clip is finished (a stopped queue keeps them)
     eng.start()
@@ -324,6 +359,10 @@ def make_stale(S, a):
     todo = sorted(int(k) for k in ui["stale"] if k.isdigit() and int(k) < len(S.project["paragraphs"]) and not S.project["paragraphs"][int(k)].get("audio_file"))
     if not todo:
         raise Bad("No clip is stale.")
+    need = _overflow(S, todo)
+    if need and not a.get("trim"):
+        return _needs_trim(need)
+    _trim(S, need)
     eng.set_flags({i: (i in todo) for i in range(len(S.project["paragraphs"]))})
     _txn(S, lambda ui: [ui["heard"].pop(str(i), None) for i in todo])
     eng.start()
@@ -397,6 +436,16 @@ def use_take(S, a):
     eng.adopt_audio(i, rel, dur, t.get("seed"))
     _txn(S, lambda ui: (ui["heard"].pop(str(i), None), ui["stale"].pop(str(i), None)))
     return {"ok": True, "toast": {"kind": "ok", "text": f"Paragraph {i + 1} now uses take {t['id']}."}}
+
+
+def pin_take(S, a):
+    """Keep this take: a kept take is never removed by the app, only by the person's Delete."""
+    i = _check_i(S, a.get("i"))
+    try:
+        t = takes.pin(S.dir, i, a.get("take"), bool(a.get("pinned", True)), S._enq)
+    except ValueError as e:
+        raise Bad(str(e))
+    return {"ok": True, "toast": {"kind": "ok", "text": f"Take {t['id']} is kept." if t.get("pinned") else f"Take {t['id']} is no longer kept."}}
 
 
 def delete_take(S, a):
@@ -478,6 +527,40 @@ def check_clip(S, a):
     return {"ok": True, "duration": c["duration"], "sr": sr, "rows": rows, "good": c["ok"], "issues": [m for _, m in c["issues"]]}
 
 
+def _clip_seconds(path):
+    x, sr = audio.read_wav(path)
+    return len(x) / sr
+
+
+def transcribe_clip(S, a):
+    """Whisper's guess of the words of an uploaded clip (the new-voice drawer). Only a suggestion until the person accepts it."""
+    from . import voices_api
+    path = a.get("path")
+    if not path or not os.path.isfile(path):
+        raise Bad("The clip did not arrive. Record or pick it again.")
+    chk = voices_api._checker(S)
+    if chk is None:
+        raise Bad("The speech checker (Whisper) is not available in this session. Type the words yourself.")
+    try:
+        t = chk(path).strip()
+    except Exception as e:
+        raise Bad(f"The speech checker could not read this clip: {e}")
+    if not t:
+        raise Bad("Whisper heard no words in this clip. Type them yourself.")
+    return {"ok": True, "guess": t}
+
+
+def check_words(S, a):
+    """The words against the length of the clip (clipcheck.words_check: named constants, no source; the numbers are in the message)."""
+    from . import clipcheck
+    path = a.get("path")
+    try:
+        dur = _clip_seconds(path) if path and os.path.isfile(path) else float(a.get("duration") or 0)
+    except Exception:
+        dur = 0.0
+    return {"ok": True, "check": clipcheck.words_check(a.get("text") or "", dur, a.get("guess")), "duration": round(dur, 1)}
+
+
 def save_new_voice(S, a):
     """Save a checked clip into the library. The words must be confirmed (typed by the person) before the voice can be used, and a consent note is required (voices.save_voice)."""
     name = (a.get("name") or "").strip()
@@ -496,6 +579,14 @@ def save_new_voice(S, a):
     if vid and not a.get("replace"):                           # the same name REPLACES a voice (voices.save_voice): never silently
         used = voices.used_by(S.root).get(vid, [])
         return {"ok": False, "code": "exists", "id": vid, "used_in": len(used), "videos": used[:5], "existing": voices.load_voice(S.shared, vid).get("name") or vid, "error": f"A voice called '{voices.load_voice(S.shared, vid).get('name') or vid}' already uses this name" + (f" and {len(used)} video{'s use' if len(used) != 1 else ' uses'} it." if used else ".") + " Replace it, or pick another name."}
+    if text and a.get("confirmed"):
+        from . import clipcheck
+        try:
+            wc = clipcheck.words_check(text, _clip_seconds(path), a.get("guess"))
+        except Exception:
+            raise Bad("That file is not a readable WAV clip. Record again, or pick a WAV file.")
+        if wc["level"] == "stop":
+            raise Bad(wc["msg"])
     first = not voices.list_voices(S.shared)
     try:
         v = voices.save_voice(S.shared, name, path, prompt_text=text, consent_note=note)
@@ -518,12 +609,12 @@ def act(S, root, a):
             return {"ok": True, "state": state(S, root, a)}
         if op == "voices":
             return voices_list(S, a)
-        if op in ("check_clip", "save_voice"):
-            return {"check_clip": check_clip, "save_voice": save_new_voice}[op](S, a)
+        if op in ("check_clip", "save_voice", "transcribe_clip", "check_words"):
+            return {"check_clip": check_clip, "save_voice": save_new_voice, "transcribe_clip": transcribe_clip, "check_words": check_words}[op](S, a)
         if not S.dir:
             raise Bad("Open or create a video first.")
         fn = {"select": select, "filter": set_filter, "make": make, "make_all": make_all, "make_stale": make_stale, "stop": stop, "heard": heard, "edit": edit, "undo": undo, "use_take": use_take,
-              "delete_take": delete_take, "voice": set_voice, "pause": set_pause, "peaks": peaks}.get(op)
+              "delete_take": delete_take, "pin_take": pin_take, "voice": set_voice, "pause": set_pause, "peaks": peaks}.get(op)
         if fn is None:
             raise Bad(f"unknown action {op!r}")
         r = fn(S, a)

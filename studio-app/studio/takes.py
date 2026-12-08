@@ -1,5 +1,6 @@
 """Takes of a paragraph (v3-05 Voice step). The engine owns `audio/pNN.wav` (the CURRENT clip, everything downstream reads it). A take is a COPY of a finished clip kept in `audio/takes/pNN_tK.wav`,
-described in `takes.json` ({"p07": [{"id","file","seed","duration","made","fp","sig"}], ...}). At most MAX_TAKES per paragraph; when a new one arrives the oldest take that is not the current clip goes.
+described in `takes.json` ({"p07": [{"id","file","seed","duration","made","fp","sig","pinned"}], ...}). A take the person pinned ("Keep this take") is never removed by the app, only by the person's own Delete.
+At most MAX_UNPINNED unpinned takes per paragraph (v3-23, was 3 with a silent drop of the oldest): sync() never deletes anything; the page asks first (overflow() says what a new clip would push out, trim() removes exactly that after the person agreed).
 Crash safety: copies go to `<name>.part` and are renamed (the manifest ignores .part); takes.json is written atomically AFTER the wav; `sync()` is idempotent, so a kill between the clip and its take record is
 repaired the next time the page asks (the current clip is recorded then). The takes file never decides what is current: the engine's `audio_file` does."""
 import os
@@ -10,7 +11,7 @@ import time
 from . import audio, store
 
 FILE = "takes.json"
-MAX_TAKES = 3
+MAX_UNPINNED = 5                                              # MAIN-decided (Q2a); a named constant, not from a source
 _LK = threading.RLock()
 
 
@@ -84,19 +85,54 @@ def sync(d, i, q, fp, seed, enq=None):
         name = f"audio/takes/{k}_t{n}.wav"
         _copy_atomic(src, store.safe_join(d, name))
         cur.append({"id": n, "file": name, "seed": seed, "duration": round(q.get("duration") or 0, 2), "made": time.strftime("%H:%M"), "fp": fp, "sig": sig})
-        dropped = []
-        while len(cur) > MAX_TAKES:                           # oldest goes (the newest one is the current clip, never dropped)
-            dropped.append(cur.pop(0))
-        data[k] = cur
-        _save(d, data, enq)                                   # the record is written after the wav and before the old file goes
+        data[k] = cur                                         # nothing is deleted here: a take is only removed by trim() (after the person agreed) or by the person's Delete
+        _save(d, data, enq)
         if enq:
             enq(name)
-        for t in dropped:
-            try:
-                os.remove(store.safe_join(d, t["file"]))
-            except (OSError, ValueError):
-                pass
         return True
+
+
+def unpinned(d, i):
+    return [t for t in listing(d, i) if not t.get("pinned")]
+
+
+def overflow(d, i, cur_id):
+    """Ids of the takes a NEW clip for paragraph i would push out (oldest unpinned first, never a pinned one, never the current clip). Empty when there is room."""
+    up = unpinned(d, i)
+    need = len(up) + 1 - MAX_UNPINNED
+    if need <= 0:
+        return []
+    return [t["id"] for t in up if t["id"] != cur_id][:need]
+
+
+def trim(d, i, ids, enq=None):
+    """Remove exactly these (unpinned) takes. Refuses a pinned one. Returns the ids removed."""
+    done = []
+    with _LK:
+        for tid in ids:
+            t = next((x for x in _load(d).get(_key(i), []) if x.get("id") == tid), None)
+            if t is None:
+                continue
+            if t.get("pinned"):
+                raise ValueError("A kept take is never removed by the app.")
+            remove(d, i, tid, enq)
+            done.append(tid)
+    return done
+
+
+def pin(d, i, take_id, pinned, enq=None):
+    """Mark a take as kept (or not). Pinned takes sync to Drive like the other media (the file is queued again)."""
+    with _LK:
+        data = _load(d)
+        k = _key(i)
+        t = next((x for x in data.get(k, []) if x.get("id") == take_id), None)
+        if t is None:
+            raise ValueError("That take no longer exists.")
+        t["pinned"] = bool(pinned)
+        _save(d, data, enq)
+        if pinned and enq:
+            enq(t["file"])
+        return t
 
 
 def use(d, i, take_id, q, fp, enq=None):
