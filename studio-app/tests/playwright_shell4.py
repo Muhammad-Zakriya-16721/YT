@@ -150,7 +150,7 @@ with sync_playwright() as pw:
     pg.evaluate("(() => { const c = navigator.clipboard; })()")
     pg.focus("#st-steps"); pg.click("#st-steps"); time.sleep(0.6)
     cp_txt = txt(pg, "#st-steps")
-    check("copy button says 'Copied' for a moment after a copy", "Copied" in cp_txt or "copied" in (txt(pg, ".vs-toast") or "").lower(), cp_txt)
+    check("copy button gets the is-copied overlay after a copy", pg.evaluate("document.getElementById('st-steps').classList.contains('is-copied')") or "copied" in (txt(pg, ".vs-toast") or "").lower(), cp_txt)
 
     # ------------------------------------------------------------------ 7. Connection card with real data
     real_probe = settings_api.probe_gpu

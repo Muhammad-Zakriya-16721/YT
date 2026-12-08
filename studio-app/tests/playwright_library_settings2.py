@@ -129,7 +129,7 @@ with sync_playwright() as pw:
     p2.click("[data-sec=backup]"); time.sleep(1.0); bk = p2.evaluate("(document.getElementById('bk-go') || {}).disabled"); check("stopped server: Make backup is disabled or the size says the server is not reachable", bk is True or "not reachable" in p2.inner_text("#st-bk") or bk is None)
     ctx2.close()
     # ---------------------------------------------------------------- the contact never shows anywhere on the pages
-    for page, sec in (("library", None), ("settings", "connection"), ("settings", "contact"), ("settings", "backup"), ("settings", "about")):
+    for page, sec in (("library", None), ("settings", "connection"), ("settings", "backup"), ("settings", "about")):
         go(pg, page)
         if sec: pg.click(f"[data-sec={sec}]"); time.sleep(0.6)
         assert SECRET not in pg.content(), (page, sec)

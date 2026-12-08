@@ -336,9 +336,8 @@
   /* ---------- "Copied" feedback (v3-21): after any successful clipboard write, the button that was pressed shows a check and "Copied" for 1.6 s (no motion; the toast stays) ---------- */
   function flashCopied(b) {
     if (!b || !b.classList || !(b.classList.contains('vs-btn') || b.classList.contains('vs-ibtn')) || b._copied) return;
-    var html = b.innerHTML, w = b.offsetWidth; b._copied = 1; b.style.minWidth = w + 'px';
-    b.innerHTML = icon('check', 14) + (b.classList.contains('vs-btn') ? '<span>Copied</span>' : '');
-    setTimeout(function () { if (doc.contains(b)) { b.innerHTML = html; b.style.minWidth = ''; } b._copied = 0; init(b); }, 1600);
+    b._copied = 1; b.style.minWidth = b.offsetWidth + 'px'; b.classList.add('is-copied');            // CSS draws the check + "Copied" over the button; its children are never touched (pages hold references to them)
+    setTimeout(function () { b.classList.remove('is-copied'); b.style.minWidth = ''; b._copied = 0; }, 1600);
   }
   try {
     if (navigator.clipboard && navigator.clipboard.writeText && !navigator.clipboard._vs) {

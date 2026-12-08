@@ -352,3 +352,7 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
 .vs-search.has-text kbd,.vs-search:focus-within kbd{display:none}
 /* labels that are not text to copy */
 .vs-btn,.vs-ibtn,.vs-tabs__tab,.vs-seg__opt,.vs-cap{-webkit-user-select:none;user-select:none}
+/* "Copied" feedback: overlay only, no layout change */
+.vs-btn.is-copied>*,.vs-ibtn.is-copied>*{opacity:0}
+.vs-btn.is-copied::after{content:"Copied";position:absolute;inset:0;display:grid;place-items:center;color:var(--vs-ok);font-weight:600}
+.vs-ibtn.is-copied::after{content:"\2713";position:absolute;inset:0;display:grid;place-items:center;color:var(--vs-ok);font-weight:700}
