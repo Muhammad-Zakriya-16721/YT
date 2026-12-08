@@ -13,7 +13,7 @@ import re
 import threading
 import time
 
-from . import estimate, looks as looks_mod, script_api, script_settings, storage, store, textprep, voices
+from . import estimate, looks as looks_mod, modelload, script_api, script_settings, storage, store, textprep, voices
 from .session import split_paragraphs
 
 MAX_BYTES = 1024 * 1024                       # the whole script, UTF-8 (same cap as a file import)
@@ -315,6 +315,12 @@ def check(S, root, a):
 
 def create(S, root, a):
     nonce = a.get("nonce") if isinstance(a.get("nonce"), str) else None
+    with _lock:
+        if nonce and nonce in _done:
+            return {**_done[nonce], "again": True}
+    ld = modelload.ensure(S)                                                     # reload outside every lock; the page waits on `loading` and repeats this call
+    if ld:
+        return {"ok": False, "loading": ld}
     with _lock:
         if nonce and nonce in _done:
             return {**_done[nonce], "again": True}

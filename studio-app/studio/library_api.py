@@ -38,6 +38,8 @@ def act(S, root, a):
             return {"ok": True, "title": S.project["title"], "beats": [{"id": b.id, "text": b.text[:70] + ("…" if len(b.text) > 70 else "")} for b in S.beats()]}
         if op == "set_connection":
             return {"ok": True, **settings_api.connection(S)}
+        if op == "set_notebook":
+            return {"ok": True, "notebook": settings_api.notebook_set(S, a.get("url"))}
         if op == "backup_estimate":
             return {"ok": True, **backup.estimate(root, S.shared, a.get("opts"))}
         if op == "backup_start":

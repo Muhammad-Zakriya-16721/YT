@@ -186,8 +186,8 @@ with sync_playwright() as pw:
     pg.click("#sto-mp-voice [data-value=auto]"); time.sleep(0.8); pg.fill("#sto-mi-voice", "5"); pg.keyboard.press("Tab"); time.sleep(0.8)
     sp = shell_api.act(S, root, {"op": "insp_get", "section": "app_prefs"})["value"]["storage"]
     check("per-model policy + idle minutes saved (voice: auto, 5)", sp["models"]["voice"] == {"idle_minutes": 5, "policy": "auto"} and sp["models"]["checker"]["policy"] == "ask", str(sp["models"]))
-    pg.click("[data-unl=checker]"); time.sleep(1.2)
-    check("Unload now really unloads the model (and the row says Not loaded)", not fake.loaded("checker") and "Not loaded" in txt(pg, "#sto-card"))
+    pg.click("[data-unl=aligner]"); time.sleep(1.2)
+    check("Unload now really unloads the model (and the row says Not loaded)", not fake.loaded("aligner") and fake.loaded("checker") and "Not loaded" in txt(pg, "#sto-card"))
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector("#vs-shell"); time.sleep(1.5); go(pg, "settings"); pg.click("[data-sec=storage]"); pg.wait_for_selector("#sto-card .stk"); time.sleep(0.5)
     check("after F5 the card shows the saved values from the server", pg.evaluate("document.getElementById('sto-vi').value") == "45" and pg.evaluate("document.getElementById('sto-mi-voice').value") == "5")
     pg.fill("#sto-vi", "0"); pg.keyboard.press("Tab"); time.sleep(0.8)

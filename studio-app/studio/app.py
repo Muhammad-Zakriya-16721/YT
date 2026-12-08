@@ -3,10 +3,11 @@ Rules from the design review: nothing technical (GPU, Drive sync, timings) is sh
 that opens a card. Every section can be pasted as JSON, and every tab can copy its AI instructions."""
 import json
 import os
+import threading
 
 import gradio as gr
 
-from . import assets, media_ui, spec, store, visuals_ui, voices
+from . import assets, idle, media_ui, spec, store, visuals_ui, voices
 from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui, voices_ui, scenes_ui, card_ui, diagram_ui, prompts_ui, subtitle_ui
 from .session import Session, split_paragraphs, whole_number
 
@@ -226,6 +227,9 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     S.hub, S.models = hub, models
     if models is not None:
         models.on_use = lambda k: S.idle.touch("model:" + k)
+        for k in idle.PINNED:                                                                    # the pinned model must be loaded from the start (a reload takes 24 s); in the background so the page can open
+            if not models.loaded(k):
+                threading.Thread(target=models.get, args=(k,), daemon=True).start()
     if S.drive_root:
         from . import storage
         errs = []

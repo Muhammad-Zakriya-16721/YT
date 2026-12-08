@@ -5,7 +5,7 @@ import shutil
 import threading
 import time
 
-from . import backup, home_api, idle as idle_mod, settings_api, steps as steps_mod, storage, store
+from . import backup, home_api, idle as idle_mod, modelload, settings_api, steps as steps_mod, storage, store
 
 POLL_EVERY_S = 15.0                                   # the idle check is recomputed at most this often (it walks folders)
 
@@ -39,7 +39,7 @@ def _busy(S, vid=None):
 
 
 def job_running(S):
-    return _busy(S) or bool(S.restores.running())
+    return _busy(S) or bool(S.restores.running()) or modelload.running(S)
 
 
 def _pending(S, vid):
@@ -98,6 +98,7 @@ def _models_info(S):
     inf = S.models.info()
     for i in inf:
         i["label"] = idle_mod.MODEL_LABEL[i["kind"]]
+        i["pinned"] = i["kind"] in idle_mod.PINNED
     return inf
 
 
@@ -205,6 +206,8 @@ def unload_model(S, kind, why="by you"):
         raise storage.StorageError("The AI models are not part of this run.")
     if kind not in idle_mod.MODEL_KINDS:
         raise storage.StorageError("Unknown model.")
+    if kind in idle_mod.PINNED:
+        raise storage.StorageError(idle_mod.PINNED_WHY)
     if job_running(S):
         raise storage.StorageError("A job is running. Unload after it finishes (models reload by themselves when needed).")
     r = S.models.unload(kind)
@@ -242,7 +245,7 @@ def poll_part(S, root):
     busy = job_running(S)
     hub = S.hub.status() if S.hub else None
     out = {"drive": ({"pending": hub["pending"], "open_pending": hub["per_video"].get(_vid(S) or "", 0), "failing": hub["failing"], "error": hub["last_error"]} if hub else None), "restoring": S.restores.running(), "events": list(S.events[-5:]),
-           "loading": ({"kind": S.models.loading, "last_s": S.models.load_s.get(S.models.loading)} if S.models and S.models.loading else None)}
+           "loading": ({"kind": S.models.loading, "last_s": S.models.load_s.get(S.models.loading)} if S.models and S.models.loading else None), "mload": modelload.status(S)}
     if c.get("at", 0) + POLL_EVERY_S > now and c.get("busy") == busy:
         out["idle"] = c.get("idle", [])
         return out
@@ -251,13 +254,13 @@ def poll_part(S, root):
     for v in video_rows(S, root):
         videos.append({"id": v["id"], "title": v["title"], "mtime": v["mtime"], "size": v["size"], "local": v["state"] == "local",
                        "on_drive_ok": _has_drive(S) and v["pending"] == 0 and v["state"] == "local"})
-    models = [{"kind": i["kind"], "loaded": i["loaded"], "mb": i["mb"]} for i in _models_info(S)]
+    models = [{"kind": i["kind"], "loaded": i["loaded"], "mb": i["mb"], "load_s": i["load_s"]} for i in _models_info(S)]
     for it in S.idle.due(prefs, videos, models, open_id=_vid(S), busy=_busy(S), job_running=busy):
         (auto if it["policy"] == "auto" else ask).append(it)
     out["idle"] = c["idle"] = ask
     c["at"], c["busy"] = now, busy
     if prefs.get("unload_after_work") and S._was_busy and not busy and S.models:
-        auto += [{"key": "model:" + i["kind"], "kind": i["kind"], "id": i["kind"], "policy": "auto", "after_work": True} for i in _models_info(S) if i["loaded"]]
+        auto += [{"key": "model:" + i["kind"], "kind": i["kind"], "id": i["kind"], "policy": "auto", "after_work": True} for i in _models_info(S) if i["loaded"] and not i["pinned"]]
     S._was_busy = busy
     if auto and not (S._auto and S._auto.is_alive()) and not busy:
         S._auto = threading.Thread(target=_run_auto, args=(S, root, auto), daemon=True)
@@ -372,9 +375,11 @@ def act(S, root, a):
         if op == "sto_unload":
             return {"ok": True, **unload_model(S, a.get("kind"))}
         if op == "sto_unload_all":
+            freed = 0.0
             for k in idle_mod.MODEL_KINDS:
-                unload_model(S, k)
-            return {"ok": True}
+                if k not in idle_mod.PINNED and S.models is not None and S.models.loaded(k):          # "Free GPU memory": the big model(s) only; the pinned one stays
+                    freed += unload_model(S, k).get("freed_mb") or 0.0
+            return {"ok": True, "freed_mb": round(freed, 1)}
         if op == "sto_idle":
             return {"ok": True, **idle_answer(S, root, a.get("key") or "", a.get("choice"), a.get("minutes"))}
         if op == "sto_files":

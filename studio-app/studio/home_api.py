@@ -1,6 +1,6 @@
 """Home screen data (no Gradio): the project list with stage progress, and opening a project. Pure functions over the project folder and the Session."""
 import os, time
-from . import steps as steps_mod, storage as storage_mod, store
+from . import modelload, steps as steps_mod, storage as storage_mod, store
 
 
 def list_projects(root):
@@ -198,6 +198,9 @@ def open_project(S, root, pid):
         return {"ok": False, "error": "This folder has no project file (project.json). Nothing was changed. If it is still being copied from Drive, try again in a minute."}
     if found[pid].get("broken"):
         return {"ok": False, "error": "This project file cannot be read (it may be half-written or damaged). The folder was left exactly as it is; nothing was opened."}
+    ld = modelload.ensure(S)                                                  # an unloaded voice model is loaded first, outside Session.lock; the page waits on `loading` and asks again
+    if ld:
+        return {"ok": False, "loading": ld}
     ch, v = pid.split("/", 1)
     try:
         p = store.load_project(os.path.join(root, "channels", ch, v, "project.json"))
