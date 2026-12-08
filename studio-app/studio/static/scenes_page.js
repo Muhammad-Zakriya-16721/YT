@@ -110,17 +110,28 @@ function drawList() {
 }
 
 // ------------------------------------------------------------------ centre
+let aiq = null;                                   // the AI-made quick row is open on this beat: {beat, tool, ptype}
+const Q_TOOLS = [['ai_chatgpt', 'ChatGPT'], ['ai_flow', 'Google Flow']];
+function quickRow(b) {
+  const m = b.media; if (!m || b.state !== 'blocked' || b.stale) return '';
+  const btn = (id, q, label, on) => `<button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-q-${id}" type="button" data-q="${q}" data-need-server${on ? ' aria-pressed="true"' : ''}>${label}</button>`;
+  if (!m.origin) {
+    if (aiq && aiq.beat === b.beat) return `<div class="scn-quick" role="group" aria-label="Which AI made it?"><span class="scn-ql">Source</span>${Q_TOOLS.map(([v, l]) => btn(v, 'tool:' + v, l, aiq.tool === v)).join('')}<span class="scn-ql">Picture type</span>${S.ptypes.filter(p => p[0] !== 'none').map(([v, l]) => btn(v, 'pt:' + v, l, aiq.ptype === v)).join('')}<button class="vs-btn vs-btn--ghost vs-btn--sm" id="scn-q-back" type="button" data-q="back">Back</button></div>`;
+    return `<div class="scn-quick" role="group" aria-label="Where does this file come from?"><span class="scn-ql">Source</span>${btn('ai', 'ai', 'AI-made')}${btn('own', 'own', 'My own')}${btn('pd', 'public_domain', 'Public domain')}${btn('other', 'other', 'Other')}</div>`;
+  }
+  if (!m.ai_class) return `<div class="scn-quick" role="group" aria-label="What kind of picture is it?"><span class="scn-ql">Picture type</span>${S.ptypes.map(([v, l]) => btn('pt-' + v, 'pt:' + v, l)).join('')}</div>`;
+  return '';
+}
 function stateLine(b) {
   const word = b.state === 'needs media' ? 'Needs media' : b.state === 'check' ? 'Ready, with a note' : b.state === 'blocked' ? 'Blocked' : 'Ready';
   let fix = '';
   if (b.state === 'blocked') {
-    if (b.stale) fix = `<button class="vs-btn vs-btn--primary vs-btn--sm" type="button" data-a="confirm">${U().xi('stale', 14)}<span>Still fits</span></button>`;
-    else if (b.media && !b.media.origin) fix = `<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-a="fix-source">Say where it comes from</button>`;
-    else if (b.media && !b.ptype) fix = `<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-a="fix-ptype">Choose the picture type</button>`;
+    if (b.stale) fix = `<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-a="confirm">${U().xi('stale', 14)}<span>Still fits</span></button>`;
+    else if (b.media && (!b.media.origin || !b.media.ai_class || !b.ptype)) fix = '';          // the one-click row below says what is missing
     else if (b.media && b.ptype === 'photoreal') fix = `<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-a="fix-tag">Set the on-screen tag</button>`;
     else fix = `<button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-a="focus-drop">Add a file</button>`;
   }
-  return `<div class="scn-state" data-s="${b.state === 'needs media' ? 'need' : b.state}" role="status">${gi(b)}<b>${word}</b>${b.detail ? `<span>${esc(b.detail)}</span>` : ''}${fix}</div>`;
+  return `<div class="scn-state" data-s="${b.state === 'needs media' ? 'need' : b.state}" role="status">${gi(b)}<b>${word}</b>${b.detail ? `<span>${esc(b.detail)}</span>` : ''}${fix}${quickRow(b)}</div>`;
 }
 function dropHtml(b) {
   const lim = S.limits.mb, why = online() ? '' : ' aria-disabled="true"';
@@ -136,7 +147,7 @@ function dropHtml(b) {
       <div class="scn-drop__t"><b class="scn-fn" title="${esc(m.orig_name)}">${esc(m.orig_name || 'media')}</b><span class="vs-num">${dims}</span>${b.dup_of && b.dup_of.length ? `<span class="scn-warn">${U().xi('note', 13)}Same file as beat ${b.dup_of.join(', ')}</span>` : ''}<span class="scn-faint">Drop, paste or choose another file to replace it (you will be asked).</span></div></div>`;
   }
   if (b.kind === 'card' || b.kind === 'diagram') {
-    return `<div class="scn-drop has-media is-made" id="scn-drop" tabindex="0" role="button" aria-label="This beat shows a ${b.kind}. Drop or paste a file to replace it"${why}><span class="scn-pv">${b.frame ? `<img src="${esc(fileURL(b.frame))}" alt="The ${b.kind} drawn on beat ${b.beat}" draggable="false">` : ''}</span><div class="scn-drop__t"><b>A ${b.kind} drawn in the app</b><span class="scn-faint">${esc(b.detail)}. Drop a file to use media here instead (you will be asked).</span></div></div>`;
+    return `<div class="scn-drop has-media is-made" id="scn-drop" tabindex="0" role="button" aria-label="This beat shows a ${b.kind}. Drop or paste a file to replace it"${why}><span class="scn-pv">${b.frame ? `<img src="${esc(fileURL(b.frame))}" alt="The ${b.kind} drawn on beat ${b.beat}" draggable="false">` : ''}</span><div class="scn-drop__t"><b>${b.kind === 'card' ? 'A title card' : 'A diagram'}</b><span class="scn-faint">${b.kind === 'diagram' ? 'A schematic, not a picture. ' : ''}Drop a file to use media here instead (you will be asked).</span></div></div>`;
   }
   if (b.kind === 'picture') return `<div class="scn-drop" id="scn-drop" tabindex="0" role="button" aria-label="Archive pick on beat ${b.beat}"${why}><div class="scn-drop__t"><b>${U().xi('lib', 16)} Archive pick</b><span class="scn-faint">${esc(b.detail)}. Picked earlier from the archive search (read only). Drop your own file to use it instead.</span></div></div>`;
   return `<div class="scn-drop is-empty" id="scn-drop" tabindex="0" role="button" aria-label="Drop a picture, clip or GIF for beat ${b.beat}, or press Enter to choose a file"${why}><span class="scn-up">${U().xi('upload', 22)}</span>
@@ -147,38 +158,44 @@ function adjustHtml(b) {
   const vid = b.media.kind !== 'image';
   return `<div class="scn-adj" id="scn-adj"><span class="scn-lab">Fit${info('Auto keeps the whole picture when it nearly fits the frame and fills it otherwise. Fit always shows the whole picture with bars; Fill crops to cover the frame.', 'scenes-fit')}</span>
     <div class="vs-seg scn-seg" data-vs="seg" role="radiogroup" aria-label="Fit" id="scn-fit"><i class="vs-seg__thumb"></i>${[['auto', 'Auto'], ['fit', 'Fit'], ['fill', 'Fill']].map(([v, l]) => `<button class="vs-seg__opt" type="button" role="radio" data-value="${v}" aria-checked="${b.fit === v}">${l}</button>`).join('')}</div>
-    ${vid ? `<label class="scn-fld scn-fld--in"><span class="scn-lab">Start at (s)</span>${VS.stepper({id: 'scn-in', value: esc(b.in_s || 0), min: 0, step: 0.1, label: 'Start the clip at this second', cls: 'scn-st'})}</label>` : ''}</div>`;
+    ${vid ? `<label class="scn-fld scn-fld--in"><span class="scn-lab">Start at (s)</span>${VS.stepper({id: 'scn-in', value: esc(b.in_s || 0), min: 0, step: 0.1, label: 'Start the clip at this second', cls: 'scn-st'})}</label>` : ''}
+    <button class="vs-btn vs-btn--ghost vs-btn--sm scn-rm" id="scn-rm" type="button" data-need-server>${U().xi('trash', 14)}<span>Remove media</span></button></div>`;
 }
+function bulkWhy(miss) { return !S.look.chosen && miss ? 'Copy prompts is off: choose a look in the Look step first, it is part of every prompt.' : !miss ? 'Copy prompts is off: every beat already has media or a card.' : ''; }
 function bulkCopy(miss) {
   const st = (S.look.stale_beats || []).length, ok = S.look.chosen && miss;
   const one = ok ? `<button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-bcopy" type="button" data-a="copy-missing" data-need-server>${U().xi('copy', 14)}<span>Copy prompts for ${miss} missing</span></button>` : dis('scn-bcopy', miss ? `Copy prompts for ${miss} missing` : 'Copy prompts for the missing', !miss ? 'Every beat already has media or a card' : 'Choose a look in the Look step first: it is part of every prompt', 'copy');
   return one + (st ? `<button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-bagain" type="button" data-a="copy-stale" data-need-server>${U().xi('stale', 14)}<span>Copy again: ${st} out of date</span></button>` : '');
+}
+function bulkInner(miss) {
+  const w = bulkWhy(miss);
+  return `<span class="scn-lab">All beats at once</span><div class="scn-bgrid">${bulkCopy(miss)}<button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-bmany" type="button" data-a="many" data-need-server>${U().xi('upload', 14)}<span>Upload many, auto-assign</span></button></div>${w ? `<p class="scn-reason" id="scn-bwhy">${esc(w)}</p>` : ''}`;
 }
 function mainHtml(b) {
   const c = S.counts, st = S.look;
   const miss = c.need;
   const banner = S.banner ? `<div class="scn-banner" id="scn-banner" role="note">${U().xi('info', 16)}<span>This video was made before Looks existed, so no look is chosen. Scenes works without one; prompts get a look once you choose it.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" data-a="go-look">Choose a look</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="banner-done" data-vs-offline-ok>Skip</button></div>` : '';
   const lookChip = st.chosen ? `<button class="scn-look" type="button" data-a="go-look" data-vs-offline-ok data-vs-tip="Open the Look step">${U().xi('palette', 13)}<span>Look: ${esc(st.name || 'chosen')}</span></button>` : `<button class="scn-look is-none" type="button" data-a="go-look" data-vs-offline-ok>${U().xi('palette', 13)}<span>No look chosen</span></button>`;
+  const libWhy = S.library ? '' : 'From Library is off: the Library is empty. Add files on the Library page.';
   return `${banner}
-  <div class="scn-eyeb"><span class="vs-cap">Step 4 of 8 · Beat ${b.beat} of ${c.total} · ${mmss(b.start_s)}</span>${lookChip}</div>
+  <div class="scn-stick" id="scn-stick"><div class="scn-eyeb"><span class="vs-cap">Step 4 of 8 · Beat ${b.beat} of ${c.total} · ${mmss(b.start_s)}</span>${lookChip}</div>
   <div class="scn-titlerow"><h1 class="scn-h1" id="scn-h1" tabindex="-1" title="${esc(b.text)}">${esc(b.text)}</h1><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="edit-text" data-vs-offline-ok data-vs-tip="Opens the Script step">${U().xi('edit', 14)}<span>Edit beat text</span></button></div>
-  ${stateLine(b)}
-  <div class="scn-bulk"><span class="scn-lab">All beats at once</span>
-    ${bulkCopy(miss)}
-    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-bmany" type="button" data-a="many" data-need-server>${U().xi('upload', 14)}<span>Upload many, auto-assign</span></button></div>
+  ${stateLine(b)}</div>
+  <div class="scn-bulk" id="scn-bulk" role="group" aria-label="All beats at once">${bulkInner(miss)}</div>
   <p class="scn-why vs-sr" id="scn-why">This control is unavailable right now. Its tooltip says why.</p>
   ${dropHtml(b)}
   <input type="file" id="scn-file" accept="image/*,video/*,.gif,.webp,.mp4,.mov,.webm" hidden aria-label="Choose a file for this beat" tabindex="-1"><input type="file" id="scn-files" multiple accept="image/*,video/*,.gif,.webp,.mp4,.mov,.webm" hidden aria-label="Choose several files to spread over the beats" tabindex="-1">
-  <div class="scn-acts"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-choose" type="button" data-need-server>${U().xi('upload', 14)}<span>Choose file</span></button>
-    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-lib" type="button" data-need-server ${S.library ? '' : 'disabled data-vs-tip="The Library is empty. Add files on the Library page."'}>${U().xi('lib', 14)}<span>From Library${S.library ? ' (' + S.library + ')' : ''}</span></button>
-    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-builder" type="button" data-a="builder" data-vs-offline-ok>${U().xi('spark', 14)}<span>Prompt builder</span><kbd>B</kbd></button>
-    <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-card" type="button" data-a="card" data-need-server>${U().xi('cards', 14)}<span>${b.kind === 'card' ? 'Edit the card' : 'Make a card'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-diag" type="button" data-a="diagram" data-need-server>${U().xi('diagram', 14)}<span>${b.kind === 'diagram' ? 'Edit the diagram' : 'Make a diagram'}</span></button>
-    ${b.media ? `<button class="vs-btn vs-btn--ghost vs-btn--sm scn-rm" id="scn-rm" type="button" data-need-server>${U().xi('trash', 14)}<span>Remove media</span></button>` : ''}</div>
+  <div class="scn-groups" id="scn-groups">
+    <div class="scn-grp" role="group" aria-labelledby="scn-g1"><span class="scn-gl" id="scn-g1">Get media</span><div class="scn-grow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-choose" type="button" data-need-server>${U().xi('upload', 14)}<span>Choose file</span></button>
+      <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-lib" type="button" data-need-server ${S.library ? '' : 'disabled data-vs-tip="The Library is empty. Add files on the Library page."'}>${U().xi('lib', 14)}<span>From Library${S.library ? ' (' + S.library + ')' : ''}</span></button></div></div>
+    <div class="scn-grp" role="group" aria-labelledby="scn-g2"><span class="scn-gl" id="scn-g2">Make it here</span><div class="scn-grow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-card" type="button" data-a="card" data-need-server>${U().xi('cards', 14)}<span>${b.kind === 'card' ? 'Edit the card' : 'Make a card'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-diag" type="button" data-a="diagram" data-need-server>${U().xi('diagram', 14)}<span>${b.kind === 'diagram' ? 'Edit the diagram' : 'Make a diagram'}</span></button></div></div>
+    <div class="scn-grp" role="group" aria-labelledby="scn-g3"><span class="scn-gl" id="scn-g3">Prompt</span><div class="scn-grow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-builder" type="button" data-a="builder" data-vs-offline-ok>${U().xi('spark', 14)}<span>Prompt builder</span><kbd>B</kbd></button></div></div></div>
+  ${libWhy ? `<p class="scn-reason" id="scn-awhy">${esc(libWhy)}</p>` : ''}
   ${adjustHtml(b)}
   <section class="scn-sec" aria-labelledby="scn-tb"><h2 class="vs-cap" id="scn-tb">This beat</h2><div class="scn-two">
-    ${sel('scn-tag', 'On-screen tag', S.tags, b.tag, {info: ['A small word drawn in the corner of the picture. AI-made adds the AI label; Legend, Disputed and Reconstruction mark a claim. Realistic AI needs a label before Review. Example: Disputed on a picture of a contested site.', 'scenes-tag'], dis: b.media ? '' : 'Add media to this beat first'})}
-    ${sel('scn-pt', 'Picture type', S.ptypes, b.ptype, {info: ['Real is a photo, scan or drawing. AI realistic could be mistaken for a real photo and needs a label. AI stylised is clearly an illustration. Example: a Flow render that looks like a photograph is AI realistic.', 'scenes-ptype'], ph: 'Choose', dis: b.media ? '' : 'Add media to this beat first'})}</div>
-    <p class="scn-hint" id="scn-hint">${b.media ? (b.ptype === 'photoreal' ? 'Realistic AI needs an on-screen label before Review, or an explicit "None".' : 'A small label drawn on the picture. Needed for disputed or reconstructed scenes.') : 'Add media first: the tag and the picture type belong to the picture.'}</p></section>`;
+    ${sel('scn-tag', 'On-screen tag', S.tags, b.tag, {info: ['A small word drawn in the corner of the picture. AI-made adds the AI tag; Legend, Disputed and Reconstruction mark a claim. Realistic AI needs a tag before Review. Example: Disputed on a picture of a contested site.', 'scenes-tag'], dis: b.media ? '' : 'Add media to this beat first'})}
+    ${sel('scn-pt', 'Picture type', S.ptypes, b.ptype, {info: ['Real is a photo, scan or drawing. AI realistic could be mistaken for a real photo and needs a tag. AI stylised is clearly an illustration. Example: a Flow render that looks like a photograph is AI realistic.', 'scenes-ptype'], ph: 'Choose', dis: b.media ? '' : 'Add media to this beat first'})}</div>
+    <p class="scn-hint" id="scn-hint">${b.media ? (b.ptype === 'photoreal' ? 'Realistic AI needs an on-screen tag before Review, or None chosen on purpose.' : 'A small tag drawn on the picture. Needed for disputed or reconstructed scenes.') : 'Add media first: the tag and the picture type belong to the picture.'}</p></section>`;
 }
 const keepFocus = fn => {                      // a redraw (state refresh) must not throw the keyboard focus away: put it back on the same control (by id)
   const a = document.activeElement, id = a && a.id && a.closest && a.closest('#scn-main, #scn-side') ? a.id : ''; fn();
@@ -215,30 +232,29 @@ function sideHtml(b) {
   const m = b.media, ch = S.look.chosen, tl = S.tool || 'image', ov = (b.override || []).includes(tl), canCopy = !!(ch || ov);
   const stale = b.stale_copy && !ov ? `<p class="scn-stalep" id="scn-stalep">${U().xi('stale', 13)}<span>Copied before the look changed. Copy again to get the new look.</span></p>` : '';
   const originOpts = [['', 'Choose source'], ...S.origins];
-  const lic = m ? (m.credit ? [m.credit.licence, m.credit.author && ('by ' + m.credit.author), m.credit.source].filter(Boolean).join(' · ') : (m.licence_note || (m.origin === 'own' ? 'Your own work' : m.origin && m.origin.startsWith('ai_') ? 'AI-made (' + (b.origin_label || '') + ')' : ''))) : '';
+  const lic = m ? (b.credit ? [b.credit.licence, b.credit.author && ('by ' + b.credit.author), b.credit.source].filter(Boolean).join(' · ') : (m.licence_note || (m.origin === 'own' ? 'Your own work' : m.origin && m.origin.startsWith('ai_') ? 'AI-made (' + (b.origin_label || '') + ')' : ''))) : '';
   const word = tl === 'video' ? 'video' : 'image';
   return `<div class="scn-sidehead"><span class="vs-cap">Prompt for your ${word} AI${info('The prompt is built from your look and this beat. You see the part you can change; the hidden instructions of the tool are added only when you copy. Image AI and Video AI have their own instructions. Copying a prompt remembers which look it used, so a later look change can mark it out of date.', 'scenes-prompt')}</span><button class="vs-btn vs-btn--ghost vs-btn--sm" id="scn-bset" type="button" data-a="beat-settings" data-need-server data-vs-tip="Advanced settings of this beat (Alt .)">${U().xi('sliders', 14)}<span>Beat settings</span></button></div>
   <div class="vs-seg scn-seg scn-tabs" data-vs="seg" role="radiogroup" aria-label="Tool" id="scn-tabs"><i class="vs-seg__thumb"></i><button class="vs-seg__opt" type="button" role="radio" aria-checked="${tl === 'image'}" data-value="image">Image AI</button><button class="vs-seg__opt" type="button" role="radio" aria-checked="${tl === 'video'}" data-value="video">Video AI</button></div>
   <div class="scn-pr" id="scn-pr" role="region" aria-label="Prompt, visible part"><div class="scn-pr__b" id="scn-prb">${ov ? '' : ch ? '<div class="vs-skel" style="height:56px"></div>' : '<p class="scn-faint">Choose a look in the Look step: it is part of every prompt.</p>'}</div></div>
   ${ch && !ov ? `<p class="scn-lookline">Built with the look <button class="scn-link" type="button" data-a="go-look" data-vs-offline-ok>${esc(S.look.name || 'chosen')}</button></p>` : ''}
   ${stale}<div class="scn-btnrow"><button class="vs-btn vs-btn--primary scn-copy" id="scn-copy" type="button" data-a="copy" data-need-server ${canCopy ? '' : 'disabled data-vs-tip="Choose a look in the Look step first: it is part of every prompt"'}>${U().xi('copy', 14)}<span>${ov ? 'Copy your prompt' : 'Copy prompt'}</span><kbd>C</kbd></button></div>
+  <p class="scn-copyhint">Paste it into your AI tool, then drop the picture it makes onto this beat (or press Ctrl V).</p>
   <section class="scn-sec" aria-labelledby="scn-ovh"><h2 class="vs-cap" id="scn-ovh">Paste a prompt another AI wrote${info('Use this when another AI wrote a better prompt for this beat. Plain text, 10 to 4000 characters. It replaces the built prompt for this beat and tool, and nothing hidden is added to it. You can go back to the built prompt at any time.', 'scenes-override')}</h2>
     <textarea class="scn-ta" id="scn-ovt" aria-label="Prompt another AI wrote for this beat" aria-describedby="scn-ove" placeholder="Paste the prompt (or JSON with a prompt field) another AI wrote for this beat" data-need-server></textarea><p class="scn-err" id="scn-ove" role="alert" hidden></p>
     <div class="scn-row2"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-ovr" type="button" data-a="ovr-set" data-need-server>Use as this beat's prompt</button>${ov ? `<button class="vs-btn vs-btn--ghost vs-btn--sm" id="scn-ovc" type="button" data-a="ovr-clear" data-need-server>Back to the built prompt</button>` : ''}</div></section>
   <section class="scn-sec scn-meta" aria-label="Source and licence">
-    <div class="scn-mrow"><span class="scn-lab">Source${info('Where this file comes from: AI tool, your own work, or another source. Another source needs a licence note: why you may use the file.', 'scenes-source')}</span><div class="scn-mval">${m ? sel('scn-or', 'Source', originOpts, m.origin || '', {ph: 'Choose source', bare: true, short: ORIGIN_SHORT}) : '<span class="scn-faint">no media yet</span>'}</div></div>
-    ${m && m.origin === 'other' ? `<div class="scn-mrow"><span class="scn-lab">Licence note</span><div class="scn-mval"><input class="scn-in" id="scn-lic" type="text" maxlength="300" value="${esc(m.licence_note || '')}" aria-label="Licence note: why you may use this file" placeholder="Where it is from and why you may use it"></div></div>` : ''}
-    <div class="scn-mrow"><span class="scn-lab">Licence</span><div class="scn-mval"><span id="scn-licv">${m ? (esc(lic) || '<span class="scn-faint">not set yet</span>') : '—'}</span></div></div>
+    <div class="scn-mrow"><span class="scn-lab">Source${info('Where this file comes from: AI tool, your own work, or another source. Another source needs a licence: say why you may use the file.', 'scenes-source')}</span><div class="scn-mval">${m ? sel('scn-or', 'Source', originOpts, m.origin || '', {ph: 'Choose source', bare: true, short: ORIGIN_SHORT}) : '<span class="scn-faint">no media yet</span>'}</div></div>
+    ${m && m.origin === 'other' && !b.credit ? `<div class="scn-mrow"><span class="scn-lab">Licence</span><div class="scn-mval"><input class="scn-in" id="scn-lic" type="text" maxlength="300" value="${esc(m.licence_note || '')}" aria-label="Licence: why you may use this file" placeholder="Where it is from and why you may use it"></div></div>` : `<div class="scn-mrow"><span class="scn-lab">Licence</span><div class="scn-mval"><span id="scn-licv">${m ? (esc(lic) || '<span class="scn-faint">not set yet</span>') : '—'}</span></div></div>`}
     ${m && b.credit && b.credit.url ? `<div class="scn-mrow"><span class="scn-lab">Credit</span><div class="scn-mval"><span class="scn-cr">${esc(b.credit.title || '')}${b.credit.author ? ' by ' + esc(b.credit.author) : ''}</span></div></div>` : ''}
-    ${m && (b.tag === 'ai' || m.ai_class === 'photoreal') ? `<div class="scn-mrow"><span class="scn-lab">Label text</span><div class="scn-mval"><input class="scn-in" id="scn-lab" type="text" maxlength="60" value="${esc(m.label || '')}" aria-label="On-screen label text" placeholder="${m.ai_class === 'photoreal' ? 'Needed for realistic AI' : 'Label drawn on the picture'}"></div></div>` : ''}
-    <div class="scn-mrow"><span class="scn-lab">On screen</span><div class="scn-mval"><b>${esc((S.tags.find(t => t[0] === b.tag) || [0, 'None'])[1])}${b.tag === 'none' ? ' tag' : ''}</b>${m && b.ptype === 'photoreal' && b.claim ? '<span class="scn-faint"> · the AI label stays on realistic AI</span>' : ''}</div></div></section>`;
+    ${m && (b.tag === 'ai' || m.ai_class === 'photoreal') ? `<div class="scn-mrow"><span class="scn-lab">Tag text</span><div class="scn-mval"><input class="scn-in" id="scn-lab" type="text" maxlength="60" value="${esc(m.label || '')}" aria-label="On-screen tag text" placeholder="${m.ai_class === 'photoreal' ? 'Needed for realistic AI' : 'Tag drawn on the picture'}"></div></div>` : ''}</section>`;
 }
 async function drawSide() {
   const b = beatOf(cur), s = $('#scn-side'); if (!b) { s.innerHTML = ''; return; }
   const top = s.scrollTop; keepFocus(() => { s.innerHTML = sideHtml(b); VS.init(s); s.scrollTop = top; });
   const or = $('#scn-or'); if (or) or.addEventListener('vs:change', e => { if (e.detail.value && e.detail.value !== (b.media.origin || '')) opBeat({op: 'source', beat: b.beat, origin: e.detail.value}, 'Source saved'); });
-  const li = $('#scn-lic'); if (li) li.addEventListener('change', () => opBeat({op: 'source', beat: b.beat, licence_note: li.value}, 'Licence note saved'));
-  const lb = $('#scn-lab'); if (lb) lb.addEventListener('change', () => opBeat({op: 'source', beat: b.beat, label: lb.value}, 'Label saved'));
+  const li = $('#scn-lic'); if (li) li.addEventListener('change', () => opBeat({op: 'source', beat: b.beat, licence_note: li.value}, 'Licence saved'));
+  const lb = $('#scn-lab'); if (lb) lb.addEventListener('change', () => opBeat({op: 'source', beat: b.beat, label: lb.value}, 'Tag text saved'));
   const tb = $('#scn-tabs'); if (tb) tb.addEventListener('vs:change', e => setTool(e.detail.value));
   const n = b.beat, tl = S.tool || 'image', ov = (b.override || []).includes(tl);
   if (S.look.chosen || ov) { const r = await call({op: 'prompt', beat: n, tool: tl}); if (!alive() || cur !== n || (S.tool || 'image') !== tl) return; const box = $('#scn-prb'); if (!box) return;
@@ -382,7 +398,7 @@ async function clipCopy(pending) {
 Studio.clipCopy = clipCopy;          // shared with the Prompt builder page (one clipboard routine)
 function mergeStale(sb, sig) {
   sb = sb || []; S.look.stale_beats = sb; S.look.stale = sb.length; if (sig) S.sig = sig; S.beats.forEach(b => { b.stale_copy = sb.includes(b.beat); });
-  drawList(); const bc = $('#scn-bmany') && $('#scn-bmany').parentNode; if (bc) { const miss = S.counts.need; const old = $('#scn-bcopy'), oldA = $('#scn-bagain'); if (old) old.remove(); if (oldA) oldA.remove(); const t = document.createElement('div'); t.innerHTML = bulkCopy(miss); const first = $('#scn-bmany'); [...t.children].forEach(x => bc.insertBefore(x, first)); VS.init(bc); applyOnline(); }
+  drawList(); const bc = $('#scn-bulk'); if (bc) { const ae = document.activeElement, id = ae && bc.contains(ae) ? ae.id : ''; bc.innerHTML = bulkInner(S.counts.need); VS.init(bc); applyOnline(); if (id) { const n = document.getElementById(id); if (n && !n.disabled) n.focus({preventScroll: true}); } }
   const sp = $('#scn-stalep'); const b = beatOf(cur); if (sp && b && !b.stale_copy) sp.remove();
 }
 function flashCopy(label) { const bt = $('#scn-copy'); if (!bt) return; const sp = bt.querySelector('span'), was = sp.textContent; bt.classList.add('is-done'); sp.textContent = label; setTimeout(() => { if (bt.isConnected) { bt.classList.remove('is-done'); sp.textContent = was; } }, 1500); }
@@ -520,6 +536,19 @@ async function refresh(force) {
 }
 function showFail(r) { $('#scn-main').innerHTML = `<div class="scn-closed"><p class="scn-err" role="alert">${esc(r.error || 'The Scenes step could not be loaded.')}</p><button class="vs-btn vs-btn--secondary" type="button" id="scn-retry">Retry</button></div>`; $('#scn-retry').onclick = () => { $('#scn-main').innerHTML = '<div class="vs-skel" style="height:80px"></div>'; refresh(true); }; }
 async function poll() { if (!alive() || polling || document.hidden || !S || busy || up || dlg || !online()) return; polling = true; try { await refresh(false); } finally { polling = false; } }
+async function quickPick(q) {
+  const b = beatOf(cur); if (!b || !b.media) return;
+  if (q === 'other') { aiq = null; const x = $('#scn-or .vs-select__btn'); if (x) { x.focus(); x.click(); } return; }
+  if (q === 'ai') { aiq = {beat: b.beat, tool: null, ptype: null}; drawMain(); const f = $('#scn-q-ai_chatgpt'); if (f) f.focus(); return; }
+  if (q === 'back') { aiq = null; drawMain(); const f = $('#scn-q-ai'); if (f) f.focus(); return; }
+  if (q.startsWith('tool:') || (q.startsWith('pt:') && aiq && aiq.beat === b.beat && !b.media.origin)) {          // AI-made: both answers are needed, then one write
+    if (q.startsWith('tool:')) aiq.tool = q.slice(5); else aiq.ptype = q.slice(3);
+    if (aiq.tool && aiq.ptype) { const a = aiq; aiq = null; await opBeat({op: 'quick', beat: b.beat, choice: 'ai', tool: a.tool, ptype: a.ptype}, 'Source and picture type saved'); } else { drawMain(); const f = $('#scn-q-' + (aiq.tool ? 'photoreal' : 'ai_chatgpt')); if (f) f.focus(); }
+    return;
+  }
+  if (q.startsWith('pt:')) { await opBeat({op: 'ptype', beat: b.beat, value: q.slice(3)}, 'Picture type saved'); return; }
+  aiq = null; await opBeat({op: 'quick', beat: b.beat, choice: q}, 'Source saved');
+}
 function wire(layer) {
   document.querySelectorAll('.scn-over,.scn-drw-wrap').forEach(e => e.remove()); drw = null;
   R = {root: layer.querySelector('#scn') || layer}; S = null; up = null; dlg = null; busy = 0; promptCache = {};
@@ -529,10 +558,9 @@ function wire(layer) {
     const row = e.target.closest('.scn-row'); if (row) { select(+row.dataset.b, {focusRow: true}); return; }
     const tk = e.target.closest('.scn-tick'); if (tk) { select(+tk.dataset.b, {focusRow: true}); return; }
     if (e.target.closest('#scn-next')) { jumpNeeding(); return; }
+    const q = e.target.closest('[data-q]'); if (q) { quickPick(q.dataset.q); return; }
     const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a, b = beatOf(cur);
     if (k === 'confirm') opBeat({op: 'confirm', beat: cur}, 'Still fits');
-    else if (k === 'fix-source') { const x = $('#scn-or .vs-select__btn'); if (x) x.focus(); }
-    else if (k === 'fix-ptype') { const x = $('#scn-pt .vs-select__btn'); if (x) x.focus(); }
     else if (k === 'fix-tag') { const x = $('#scn-tag .vs-select__btn'); if (x) x.focus(); }
     else if (k === 'focus-drop') { const x = $('#scn-drop'); if (x) x.focus(); }
     else if (k === 'go-look') Studio.go('video', 'look');
@@ -553,6 +581,7 @@ function wire(layer) {
     else if (k === 'unused') reviewUnused();
   });
   root.addEventListener('keydown', e => { const row = e.target.closest('.scn-row'); if (row && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); } else if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(+row.dataset.b, {focusDrop: true}); } });
+  { const m = $('#scn-main'); if (m) m.addEventListener('scroll', () => m.classList.toggle('is-scrolled', m.scrollTop > 2), {passive: true}); }
   mountHelpKeys();
   const lv = () => { if (!alive() || (Studio.view && Studio.view().step !== 'scenes')) { unmountHelpKeys(); closeDlg(null); closeDrawer(); document.querySelectorAll('.scn-over,.scn-drw-wrap').forEach(e => e.remove()); document.removeEventListener('studio:view', lv); } };
   document.addEventListener('studio:view', lv); __mine.push(() => document.removeEventListener('studio:view', lv));

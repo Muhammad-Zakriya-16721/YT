@@ -242,6 +242,14 @@ with sync_playwright() as pw:
             bx = pg.evaluate("""() => { const c = document.querySelector('.gradio-container').getBoundingClientRect(), sh = document.querySelector('#vs-shell').getBoundingClientRect(), f = document.querySelector('#vs-foot'), ft = f.hidden ? innerHeight : f.getBoundingClientRect().top; return {top: c.top - sh.bottom, bottom: ft - c.bottom, ov: getComputedStyle(document.querySelector('.gradio-container')).overflowY}; }""")
             check(f"R1 {nm} @{w}: the scrolling content column sits exactly between the rows and the footer {bx}", abs(bx["top"]) <= 1 and abs(bx["bottom"]) <= 1 and bx["ov"] == "auto")
             shot(pg, nm, w)
+    # ------------------------------------------------------------------ v3-24 R1 for the three-column step pages at 1100x700: the page layer itself never scrolls, only the columns do (hidden covered containers are not scrollers)
+    R1_COLS_JS = """() => { const o = []; for (const e of document.querySelectorAll('*')) { if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue; const s = getComputedStyle(e); if (/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1 && !e.matches('.col, textarea, .vs-list, .json-holder, .cm-scroller, .sp-scriptbox, .vs-pop')) o.push((e.id || e.className.split(' ')[0]) + ' ' + e.scrollHeight + '/' + e.clientHeight); } return {page: document.scrollingElement.scrollHeight - innerHeight, bad: o}; }"""
+    for stp in ("look", "scenes"):
+        pg.set_viewport_size({"width": 1100, "height": 700}); go(pg, "video", stp, True); time.sleep(1.0)
+        if stp == "scenes" and not pg.locator("#scn").count(): continue          # this fixture video shows the legacy Visuals tab on Scenes; the real Scenes page is linted at 1100x700 in playwright_scenes.py (v324 S3)
+        r = pg.evaluate(R1_COLS_JS)
+        check(f"v3-24 R1 {stp} @1100x700: only columns scroll; the page layer and the page do not (found {r['bad']})", r["page"] <= 0 and not r["bad"], str(r))
+    pg.set_viewport_size({"width": 1440, "height": 900})
     # ------------------------------------------------------------------ R2 hover/pressed, R3 chevron, R5 natives, R9, R10, R12, R18
     pg.set_viewport_size({"width": 1440, "height": 900}); go(pg, "video", "voice"); time.sleep(0.5)
     COL = """(el) => { const eff = e => { let r = 0, g = 0, b = 0, a = 0; const chain = []; for (let n = e; n; n = n.parentElement) chain.push(n); const cs = chain.map(n => getComputedStyle(n).backgroundColor.match(/[\\d.]+/g).map(Number)); let out = [23, 22, 20]; for (const c of cs.reverse()) { const al = c.length > 3 ? c[3] : 1; out = out.map((v, i) => v * (1 - al) + c[i] * al); } return out; };

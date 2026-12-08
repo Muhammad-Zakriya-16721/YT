@@ -105,11 +105,17 @@ def tag_of(c):
     return "ai" if m and (m.get("label") or "").strip() else "none"
 
 
+# v3-24 S11: this page names things once: Source (where it comes from), Licence, On-screen tag, Picture type. The shared checker (media_ctl) keeps its own sentences for the other pages.
+DETAIL_WORDS = {"say where it comes from and whether it is AI": "choose the source and the picture type",
+                "photoreal AI needs an on-screen label, or tick 'no label'": "realistic AI needs an on-screen tag, or None chosen on purpose"}
+
+
 def beat_json(S, c, dups, stale=frozenset(), ovr=frozenset()):
     out = MA.card_json(S, c)
     out["stale_copy"] = c["beat"] in stale
     out["override"] = sorted(t for t in TOOLS2 if f"{c['beat']}:{t}" in ovr)
     out["detail"] = (out.get("detail") or "").replace(" (Adjust)", "").replace("(Adjust)", "")      # the legacy Adjust panel does not exist on this page
+    out["detail"] = DETAIL_WORDS.get(out["detail"], out["detail"])
     m = c["media"]
     out["tag"] = tag_of(c)
     out["ptype"] = (m.get("ai_class") or "") if m else ""
@@ -395,6 +401,36 @@ def op_source(S, a):
     except M.MediaError as e:
         return _fail(str(e))
     return _changed(S, beat, U.Msg("ok", "Saved."))
+
+
+QUICK_TOOLS = ("ai_chatgpt", "ai_flow")
+
+
+def op_quick(S, a):
+    """One click on the Blocked bar (v3-24 S14): the source, and the picture type when it is still empty, in ONE write.
+    'own' = My own (a photo or drawing: not AI); 'public_domain' = Other source with the licence "Public domain" (not AI); 'ai' = an AI tool plus AI realistic / AI stylised (both are needed, the page asks for both first).
+    Everything stays editable in the Source and Picture type fields afterwards."""
+    beat, ch = int(a.get("beat") or 0), a.get("choice")
+    mid = _media_of(S, beat)
+    e = S.media().get(mid)
+    if ch == "own":
+        f = {"origin": "own"}
+    elif ch == "public_domain":
+        f = {"origin": "other", "licence_note": "Public domain"}
+    elif ch == "ai":
+        if a.get("tool") not in QUICK_TOOLS:
+            return _fail("Choose which AI made it.")
+        if a.get("ptype") not in ("photoreal", "stylised"):
+            return _fail("Choose AI realistic or AI stylised.")
+        f = {"origin": a["tool"], "ai_class": a["ptype"]}
+    else:
+        return _fail("Unknown choice.")
+    if ch != "ai" and not e.get("ai_class"):
+        f["ai_class"] = "none"
+    S.media().update(mid, **f)
+    if f.get("ai_class", e.get("ai_class")) != "photoreal":
+        S.set_no_label(mid, False)
+    return _changed(S, beat, U.Msg("ok", f"Beat {beat}: source saved."))
 
 
 def op_adjust(S, a):
@@ -787,7 +823,7 @@ def op_diagram_example(S, a):
 OPS = {"drop": op_drop, "use_existing": op_use_existing, "library": op_library, "use_library": op_use_library, "undo": op_undo, "purge": op_purge, "remove": op_remove, "tag": op_tag, "ptype": op_ptype,
        "source": op_source, "adjust": op_adjust, "prompt": op_prompt, "copy": op_copy, "copy_many": op_copy_many, "override": op_override, "override_clear": op_override_clear, "tool": op_tool,
        "many_plan": op_many_plan, "many_apply": op_many_apply, "many_undo": op_many_undo, "make_card": op_make_card, "make_diagram": op_make_diagram, "diagram_example": op_diagram_example, "diagram_ai": op_diagram_ai,
-       "delete_unused": op_delete_unused}
+       "delete_unused": op_delete_unused, "quick": op_quick}
 
 
 def act(S, root, a):
