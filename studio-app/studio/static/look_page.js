@@ -11,14 +11,14 @@ const info = (t, d) => VS.infoBtn(t, d).replace('<button ', '<button data-vs-off
 const online = () => !(Studio.conn && Studio.conn.state !== 'connected');
 const NEEDS = 'Needs the server';
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
-const toast = (kind, title, text) => Studio.toast && Studio.toast({kind, title, text: text || ''});
+const toast = (kind, title, text, o) => Studio.toast && Studio.toast(Object.assign({kind, title, text: text || ''}, o || {}));
 const $ = (s, r) => (r || R.root).querySelector(s), $$ = (s, r) => [...(r || R.root).querySelectorAll(s)];
 const MEDIUMS = {engraving: 'Engraving / etching', oil: 'Oil painting', photo: 'Archival photograph', watercolour: 'Watercolour / ink wash', blueprint: 'Technical drawing / blueprint', fresco: 'Fresco / mural', illustration: 'Flat illustration', render3d: '3D render', cinematic: 'Cinematic still'};
 const TOOLS = [['image', 'Image'], ['video', 'Video'], ['search', 'Search']];
 const HEX = /^#[0-9a-f]{6}$/i;
 const base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
 
-let S = null, R = null, tool = 'image', testBeat = 3, last = null, lastCopy = null, draft = null, saveT = null, drawn = '', polling = false, busyOp = '', cmp = null, confirmEl = null;
+let S = null, R = null, tool = 'image', testBeat = 3, last = null, lastCopy = null, draft = null, saveT = null, drawn = '', polling = false, busyOp = '', cmp = null, confirmEl = null, pasted = false, thumbRet = null;
 const alive = () => !!(R && R.root.isConnected);
 
 async function call(a) {
@@ -82,6 +82,7 @@ function html() {
     <div class="lp-skel" id="lp-skel" aria-hidden="true"><div class="vs-skel" style="width:30%;height:14px"></div><div class="vs-skel" style="width:60%;height:34px"></div><div class="vs-skel" style="width:100%;height:150px"></div></div>
     <div class="lp-body" id="lp-body" hidden>
       <div id="lp-banner" class="lp-bslot"></div>
+      <div class="lp-flow" id="lp-flow" hidden></div>
       <div class="lp-eyeb"><span class="vs-cap">Step 3 of 8 · Picture style for this video</span><span class="lp-tools"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="lp-test1" type="button" data-need-server>${U().xi('play', 14)}<span>Test on beat 3</span><kbd>T</kbd></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="lp-cmp" type="button" data-need-server>${U().xi('grid', 14)}<span>Compare</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="lp-adv" type="button" data-need-server>${U().xi('sliders', 14)}<span>All look settings</span></button>${info('The look is written into every picture, clip and search prompt together with hidden instructions the AI tool needs. Choose it once here; Scenes only uses it. Changing it later marks prompts you already copied as stale.', 'step-look')}</span></div>
       <h1 class="lp-h1" id="lp-h1" tabindex="-1"></h1>
       <p class="lp-lede" id="lp-lede"></p>
@@ -107,8 +108,9 @@ function html() {
       <div class="lp-pasterow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="lp-check" type="button" data-need-server>Check and fill fields</button><span class="lp-note" id="lp-pn">Nothing changes until it is valid.</span></div>
       <ul class="lp-errs" id="lp-errs" role="alert" hidden></ul></details>
     <div class="lp-sep"></div>
-    <div class="lp-saverow"><button class="vs-btn vs-btn--secondary" id="lp-savenew" type="button" data-need-server>Save as new look</button><button class="vs-btn vs-btn--ghost" id="lp-reset" type="button" data-need-server>Reset</button></div>
-    <p class="lp-note" id="lp-savenote"></p>
+    <details class="lp-det" id="lp-advd"><summary>Advanced: save a copy, reset${info('Use this look (the card at the top) saves the filled-in look and chooses it. These two are for the rest: Save as new look keeps a copy under another name, Reset returns this video to the saved version of its look.', 'look-save')}</summary>
+      <div class="lp-saverow"><button class="vs-btn vs-btn--secondary" id="lp-savenew" type="button" data-need-server>Save as new look</button><button class="vs-btn vs-btn--ghost" id="lp-reset" type="button" data-need-server>Reset</button></div>
+      <p class="lp-note" id="lp-savenote"></p></details>
   </aside>
   <div class="lp-closed" id="lp-closed" hidden><div class="vs-cap">Look</div><h1>Create the video first</h1><p>The Look step sets the picture style of a video. Create the video on the Script step, then come back.</p><button class="vs-btn vs-btn--secondary" type="button" id="lp-closed-go" data-vs-offline-ok>Go to Script</button></div>
 </div>`;
@@ -152,6 +154,7 @@ function edit(fn, now) {
 }
 async function flush() {
   clearTimeout(saveT); saveT = null; if (!draft || !alive()) return; const mine = draft;
+  if (!String(mine.name || '').trim()) return;          // an empty name cannot be saved: keep the draft, no error toast (Use this look says why it waits)
   const r = await save({op: 'apply', look: mine});
   if (!alive()) return;
   if (r.ok === false) { toast('error', 'Not saved', r.error || ''); return; }
@@ -177,15 +180,14 @@ function drawLive() {                                         // everything that
   if (!alive() || !S) return; const lk = cur(), has = !!lk; syncQuick();
   $('#lp-h1').textContent = has ? 'Look: ' + lk.name : 'Choose a look';
   $('#lp-lede').textContent = has ? 'The look is written into every picture and video prompt, together with hidden instructions the AI tool needs. Choose it once here; Scenes only uses it. Changing it later marks AI prompts as stale.' : 'Pick a saved look, start a new one, or paste a description. Scenes opens when a look is chosen and saved.';
-  $('#lp-thumbs').innerHTML = has ? [['Beat 1 · arches', 'a'], ['Beat 6 · ' + (MEDIUMS[lk.medium] || '').split(' ')[0], 'b'], ['Title card', 'card']].map(([l, v]) => `<figure class="lp-fig">${thumb(lk, v, 260, 150)}<figcaption>${esc(l)}</figcaption></figure>`).join('') : '';
-  $('#lp-thumbs').hidden = !has;
+  drawThumbs(lk);
   const d = S.changed || {state: 'none'}, wd = S.wdiff || [];
   let dh = '';
   if (has && S.chosen && S.chosen.id) {
     if (d.state === 'deleted') dh = `<span class="lp-dchip" data-t="warn">${U().xi('warn', 14)}This saved look was deleted. This video keeps its own copy.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" id="lp-keep" type="button" data-need-server>Save this video's look as a new look</button>`;
     else if (d.state === 'changed') dh = `<span class="lp-dchip" data-t="warn">${U().xi('warn', 14)}The saved look changed since you chose it: ${d.diff.map(x => esc(x.field)).join(', ')}.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" id="lp-upd" type="button" data-need-server>Update this video</button><details class="lp-dd"><summary>What differs</summary>${d.diff.map(x => `<div><b>${esc(x.field)}</b> <span class="lp-bf">${esc(JSON.stringify(x.before))}</span> → <span class="lp-af">${esc(JSON.stringify(x.after))}</span></div>`).join('')}</details>`;
-    else if (wd.length) dh = `<span class="lp-dchip" data-t="info">${U().xi('info', 14)}${plural(wd.length, 'change')} on this video only: ${wd.map(x => esc(x.field)).join(', ')}. The saved look stays as it is.</span>`;
-  } else if (has) dh = `<span class="lp-dchip" data-t="warn">${U().xi('warn', 14)}This look is not saved yet. Press Save as new look: Scenes opens when it is saved.</span>`;
+    else if (wd.length) dh = `<span class="lp-dchip" data-t="info">${U().xi('info', 14)}${plural(wd.length, 'change')} on this video only: ${wd.map(x => esc(x.field)).join(', ')}. The saved look stays as it is. Save a copy or reset under Advanced on the right.</span>`;
+  }
   if (S.rules_changed && S.rules_changed.length) dh += `<span class="lp-dchip" data-t="warn">${U().xi('warn', 14)}The default hidden instructions for ${esc(S.rules_changed.join(', '))} changed.</span><button class="vs-btn vs-btn--secondary vs-btn--sm" id="lp-rules" type="button" data-need-server>Use the new defaults</button>`;
   $('#lp-diff').innerHTML = dh; $('#lp-diff').hidden = !dh;
   const k = $('#lp-keep'); if (k) k.onclick = () => act({op: 'save_new'}, ''); const u = $('#lp-upd'); if (u) u.onclick = () => act({op: 'update_saved'}, 'This video now uses the saved look'); const rl = $('#lp-rules'); if (rl) rl.onclick = () => act({op: 'accept_rules'}, 'Using the new defaults');
@@ -194,6 +196,7 @@ function drawLive() {                                         // everything that
   $('#lp-tcap').firstChild.textContent = 'Test prompt for beat ' + testBeat; $('#lp-test1 span').textContent = 'Test on beat ' + testBeat;
   const st = S.stale || {}; const sl = $('#lp-stale');
   if (st.stale) { sl.hidden = false; sl.innerHTML = `${U().xi('warn', 14)} ${plural(st.stale, 'copied prompt')} ${st.stale === 1 ? 'is' : 'are'} now stale: the look changed after you copied ${st.stale === 1 ? 'it' : 'them'}. Copy again; Scenes shows the same chip.`; } else if (st.copies) { sl.hidden = false; sl.innerHTML = `${U().xi('done', 14)} ${plural(st.copies, 'prompt')} copied, up to date with this look.`; } else sl.hidden = true;
+  drawFlow(lk); const nm0 = $('#lp-name'); if (nm0 && lk && document.activeElement !== nm0 && nm0.value !== lk.name) nm0.value = lk.name;
   const sn = $('#lp-savenew'), rs = $('#lp-reset');
   const dirty = has && ((S.chosen && !S.chosen.id) || wd.length > 0);
   sn.disabled = !has || !online(); sn.title = ''; sn.setAttribute('data-vs-tip', !has ? 'Choose or create a look first' : !online() ? NEEDS : S.chosen && S.chosen.id && !wd.length ? 'Saves a copy under a new name' : 'Saves these fields as a new look in Styles');
@@ -220,6 +223,51 @@ function drawAll(full) {
 function mountFoot() { const fx = document.querySelector('#vs-foot .fx'); if (!fx || document.getElementById('lp-combo')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'lp-combo'; b.className = 'vs-btn vs-btn--secondary lp-combo'; b.innerHTML = `${U().xi('play', 14)}<span>Test look on 3 beats</span>`; b.onclick = () => runTest(false, 'three'); fx.after(b); drawFoot(); }
 function unmountFoot() { const b = document.getElementById('lp-combo'); if (b) b.remove(); }
 function drawFoot() { const b = document.getElementById('lp-combo'); if (!b || !S) return; const why = !cur() ? 'Choose or create a look first' : !online() ? NEEDS : !S.beats ? 'This video has no beats yet' : ''; b.disabled = !!why; if (why) b.setAttribute('data-vs-tip', why); else b.removeAttribute('data-vs-tip'); }
+
+// ------------------------------------------------------------------ thumbnails (v3-24: buttons: click = enlarge, with "Test on that beat")
+const thumbBeats = () => { const n = (S && S.beats) || 0; return [1, n ? Math.min(6, n) : 6]; };
+function drawThumbs(lk) {
+  const box = $('#lp-thumbs'); box.hidden = !lk; if (!lk) { box.innerHTML = ''; box.dataset.k = ''; return; }
+  const [b1, b2] = thumbBeats(), n = (S && S.beats) || 0;
+  const key = JSON.stringify([lk.palette, lk.medium, lk.lighting, lk.grain, testBeat, n]); if (box.dataset.k === key) return; box.dataset.k = key;
+  const T = [[`Beat ${b1} · arches`, 'a', b1], [`Beat ${b2} · ${(MEDIUMS[lk.medium] || '').split(' ')[0]}`, 'b', b2], ['Title card', 'card', 0]];
+  const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('#lp-thumbs') ? document.activeElement.dataset.v : '';
+  box.innerHTML = T.map(([l, v, b]) => `<button class="lp-fig" type="button" data-v="${v}" data-b="${b}" aria-pressed="${!!b && b === testBeat}" data-vs-offline-ok data-vs-tip="${b ? 'Enlarge, or test the prompt on beat ' + b : 'Enlarge'}" aria-label="${esc(l)}: enlarge${b ? ', or test the prompt on beat ' + b : ''}">${thumb(lk, v, 260, 150)}<span class="lp-fig__c">${esc(l)}</span></button>`).join('');
+  if (had) { const f = box.querySelector(`[data-v="${had}"]`); if (f) f.focus({preventScroll: true}); }
+}
+function openThumb(v, b) {
+  const lk = cur(); if (!lk) return; closeCompare(); const T = {a: 'Beat ' + b + ' · arches', b: 'Beat ' + b + ' · ' + (MEDIUMS[lk.medium] || '').split(' ')[0], card: 'Title card'};
+  const d = document.createElement('div'); d.className = 'lp-over'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'lp-th-t');
+  d.innerHTML = `<div class="lp-over__c lp-big"><div class="lp-over__h"><h2 id="lp-th-t">${esc(T[v])}</h2><button class="vs-ibtn" type="button" id="lp-th-x" aria-label="Close">${U().xi('close', 16)}</button></div>
+    <div class="lp-big__i">${thumb(lk, v, 640, 370)}</div>
+    <p class="lp-note">${v === 'card' ? 'Title cards are drawn by the app in this look\'s colours (Scenes, Make a card). They have no AI prompt.' : 'A sketch from this look\'s palette, medium and lighting. It shows the mood only; the AI tool makes the real picture.'}</p>
+    <div class="lp-over__b">${b && v !== 'card' ? `<button class="vs-btn vs-btn--secondary" type="button" id="lp-th-test" ${online() && S.beats ? '' : 'disabled data-vs-tip="' + (S.beats ? NEEDS : 'This video has no beats yet') + '"'}>Test on beat ${b}</button>` : ''}<button class="vs-btn vs-btn--ghost" type="button" id="lp-th-ok">Close</button></div></div>`;
+  document.body.appendChild(d); thumbRet = document.activeElement; const close = () => { d.remove(); if (thumbRet && thumbRet.isConnected) thumbRet.focus(); };
+  d.querySelector('#lp-th-x').onclick = close; d.querySelector('#lp-th-ok').onclick = close; d.addEventListener('mousedown', e => { if (e.target === d) close(); });
+  const t = d.querySelector('#lp-th-test'); if (t && !t.disabled) t.onclick = () => { testBeat = b; close(); drawLive(); runTest(false); };
+  d.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Tab') { const f = [...d.querySelectorAll('button:not([disabled])')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1) + f.length) % f.length].focus(); } });
+  (t && !t.disabled ? t : d.querySelector('#lp-th-ok')).focus();
+}
+
+// ------------------------------------------------------------------ the flow card (v3-24 L1): a filled-in look is not saved yet; Use this look saves it, chooses it, and offers Next
+function drawFlow(lk) {
+  const box = $('#lp-flow'); if (!box) return; const unsaved = !!lk && !!S.chosen && !S.chosen.id;
+  box.hidden = !unsaved; const copy = $('#lp-copy'); if (copy) { copy.classList.toggle('vs-btn--primary', !unsaved); copy.classList.toggle('vs-btn--secondary', unsaved); }
+  if (!unsaved) { box.innerHTML = ''; pasted = false; return; }
+  const name = lk.name, ae = document.activeElement, typing = ae && ae.id === 'lp-fname';
+  if (!box.firstChild) box.innerHTML = `<div class="lp-flow__t" id="lp-flow-t" role="status" tabindex="-1"></div>
+    <ol class="lp-flow__s"><li><b>Step 1</b><span>Check the fields below. Change anything you want.</span></li>
+      <li><b>Step 2</b><label class="lp-flow__n"><span class="vs-sr">Name of the look</span><input class="lp-in" id="lp-fname" type="text" maxlength="60" autocomplete="off" spellcheck="false" data-vs-offline-ok></label><button class="vs-btn vs-btn--primary" id="lp-use" type="button" data-need-server>${U().xi('done', 14)}<span>Use this look</span></button>${info('A look you pasted or started is only filled in. Use this look saves it in Styles under this name and chooses it for this video. Scenes opens after that.', 'look-use')}</li></ol>`;
+  $('#lp-flow-t').textContent = pasted ? `Look “${name}” is filled in.` : `Look “${name}” is not saved yet.`;
+  const fn = $('#lp-fname'); if (!typing && fn.value !== name) fn.value = name;
+  const u = $('#lp-use'); u.disabled = !online() || !name.trim(); if (u.disabled) u.setAttribute('data-vs-tip', !online() ? NEEDS : 'Give the look a name first'); else u.removeAttribute('data-vs-tip');
+}
+async function useThis() {
+  if (busyOp || !S || !cur()) return; if (saveT || draft) await flush(); if (!alive()) return;
+  const name = (($('#lp-fname') || {}).value || '').trim() || cur().name;
+  const u = $('#lp-use'); if (u) u.setAttribute('aria-busy', 'true'); const r = await act({op: 'save_new', name}, ''); const u2 = $('#lp-use'); if (u2) u2.removeAttribute('aria-busy'); if (!r || r.ok === false || !alive()) return;
+  pasted = false; toast('ok', 'Look saved and chosen', `“${r.chosen ? r.chosen.name : name}” is this video's look.`, {key: 'lp-used', action: {label: 'Next: Scenes', fn: () => Studio.go('video', 'scenes')}});
+}
 
 // ------------------------------------------------------------------ test prompts
 let promptText = {};                                          // key -> full clipboard text (kept out of the DOM: R13)
@@ -248,15 +296,16 @@ function segHtml(p) {
 async function doCopy(beat) {
   const t = beat ? promptText[beat] : Object.values(promptText).join('\n\n---\n\n'); if (!t) return;
   const ok = await copyOut(t, beat ? 'The prompt for beat ' + beat + ' is on the clipboard' : 'All prompts are on the clipboard', null);
-  if (ok) { lastCopy = t; const r = await call({op: 'copied', tool}); if (r.ok && S) { S.stale = {...(S.stale || {}), copies: Math.max(1, (S.stale || {}).copies || 0), stale: r.stale}; refreshState(); } const l = $('#lp-copy-l'); const keep = l.textContent; l.textContent = 'Copied'; setTimeout(() => { if (alive()) l.textContent = keep; }, 1400); }
+  if (ok) { lastCopy = t; const r = await call({op: 'copied', tool}); if (r.ok && S) { S.stale = {...(S.stale || {}), copies: Math.max(1, (S.stale || {}).copies || 0), stale: r.stale}; refreshState(); } }
 }
 
 // ------------------------------------------------------------------ actions
+const frameRefresh = () => { try { Studio.refresh && Studio.refresh(true); } catch (e) { /* the frame polls too */ } };          // footer and step row follow at once (one derivation: steps.derive)
 async function act(a, okText, opts) {
   if (busyOp) return null; busyOp = a.op; document.body.setAttribute('aria-busy', 'true');
   const r = await save(a); busyOp = ''; document.body.removeAttribute('aria-busy'); if (!alive()) return r;
   if (r.ok === false) { if (!(opts && opts.quiet)) toast('error', 'Not done', r.error || ''); return r; }
-  if (r.sig) { draft = null; S = r; drawAll(true); runTest(true); } if (okText) toast('ok', okText, '');
+  if (r.sig) { draft = null; S = r; drawAll(true); runTest(true); frameRefresh(); } if (okText) toast('ok', okText, '');
   return r;
 }
 async function refreshState(force) { const r = await call({op: 'state', sig: force ? '' : (S && S.sig) || '', force: !!force}); if (!alive() || r.ok === false || r.same) return; if (!draft && !busyOp) { const was = JSON.stringify(S && S.chosen); S = r; drawAll(was !== JSON.stringify(r.chosen)); } }
@@ -287,7 +336,7 @@ async function checkPaste() {
   const t = $('#lp-ta').value; if (!t.trim()) { showErrs({errors: [{path: '', msg: 'Paste a description or JSON first.'}]}); return; }
   const b = $('#lp-check'); b.setAttribute('aria-busy', 'true'); const r = await save({op: 'paste', text: t}); b.removeAttribute('aria-busy'); if (!alive()) return;
   if (r.ok === false) { showErrs({errors: [{path: '', msg: r.error}]}); return; }
-  showErrs(r); if (r.applied) { S = r.state; draft = null; $('#lp-ta').value = ''; drawAll(true); runTest(true); }                       // UX-01: the result line under the box already says it (no toast)
+  showErrs(r); if (r.applied) { S = r.state; draft = null; pasted = !r.proposed && !(S.chosen && S.chosen.id); $('#lp-ta').value = ''; drawAll(true); runTest(true); frameRefresh(); if (pasted) { const m = $('#lp-main'); if (m) m.scrollTop = 0; const t = $('#lp-flow-t'); if (t) t.focus({preventScroll: true}); } }                       // UX-01: the result line under the box already says it (no toast)
 }
 async function copyAI(count) { const r = await call({op: 'instructions', count}); if (r.ok === false) { toast('error', 'Could not build the instructions', r.error || ''); return; } copyOut(r.text, count === 3 ? 'Instructions for 3 looks copied. Paste the AI answer on the right.' : 'AI instructions copied. Paste its answer below.'); }
 
@@ -331,6 +380,9 @@ function wire(layer) {
   $('#lp-test1').onclick = () => runTest(false); $('#lp-cmp').onclick = openCompare; $('#lp-adv').onclick = () => Studio.openInspector && Studio.openInspector('look', {}, {});
   $('#lp-copy').onclick = () => { const n = +($('#lp-prompts').dataset.n || 1); if (!Object.keys(promptText).length) { runTest(false).then(() => doCopy(n > 1 ? 0 : testBeat)); return; } doCopy(n > 1 ? 0 : Object.keys(promptText).map(Number)[0]); };
   $('#lp-tool').addEventListener('click', e => { const b = e.target.closest('.vs-seg__opt'); if (!b || b.disabled) return; tool = b.dataset.value; drawLive(); runTest(true); });
+  $('#lp-main').addEventListener('click', e => { const f = e.target.closest('.lp-fig'); if (f) { openThumb(f.dataset.v, +f.dataset.b); return; } if (e.target.closest('#lp-use')) useThis(); });
+  $('#lp-main').addEventListener('input', e => { if (e.target.id === 'lp-fname') edit(d => { d.name = e.target.value; }); });
+  $('#lp-main').addEventListener('keydown', e => { if (e.target.id === 'lp-fname' && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); useThis(); } });
   $('#lp-closed-go').onclick = () => Studio.go('video', 'script');
   const why = document.createElement('span'); why.id = 'lp-why'; why.className = 'vs-sr'; why.textContent = 'This control is unavailable right now. Its tooltip says why.'; R.root.appendChild(why);
   mountFoot(); mountHelpKeys();

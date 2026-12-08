@@ -1,6 +1,8 @@
 /* Scenes step layout. Colours, type, radii and motion come from the VS kit tokens (static/vs/ui.css). Only .col scrolls (R1); motion is transform / opacity only. */
 .scn{display:grid;grid-template-columns:clamp(250px,22vw,360px) minmax(0,1fr) clamp(290px,23vw,380px);height:100%;max-width:1920px;margin:0 auto;color:var(--vs-text);font:13px/1.45 var(--vs-ui);position:relative}
 .scn *{box-sizing:border-box}.scn [hidden]{display:none!important}.scn .col{min-height:0;overflow:auto}
+/* v3-24 S3 (R1): every scrolling column is the containing block of its own absolutely placed bits (hidden select labels, sr-only text). Otherwise they escape the column's clip and make #vs-layer scroll a second time. */
+.scn-rail,.scn .col{position:relative}
 .scn kbd{font:11px var(--vs-mono);padding:0 6px;border:1px solid var(--vs-line2);border-radius:5px;color:var(--vs-faint);margin-left:4px}
 .scn-rail{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--vs-line);background:var(--vs-rail);padding:16px 12px 0}
 .scn-railtop{display:grid;gap:10px;padding:0 4px 10px}

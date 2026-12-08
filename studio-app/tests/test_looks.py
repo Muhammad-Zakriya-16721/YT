@@ -48,7 +48,7 @@ except ValueError as ex:
 ok(os.path.exists(os.path.join(S.dir, "look.json")))
 def derive(S, **kw):
     f = T.facts_open(S); f.update(kw); return T.derive(f)
-ok(L.video_facts(S.dir) == {"look_gate": True, "look_chosen": False, "look_name": ""})
+ok(L.video_facts(S.dir) == {"look_gate": True, "look_chosen": False, "look_name": "", "look_unsaved": False})
 full = dict(paras=4, audio_ok=4)
 d = T.derive({**T.facts_open(S), **full}); st = {s["key"]: s for s in d["steps"]}
 ok(st["voice"]["done"] and st["look"]["state"] == "todo" and st["look"]["unlocked"] and not st["scenes"]["unlocked"], [(s["key"], s["state"]) for s in d["steps"]])
@@ -64,7 +64,7 @@ L.init_video(S); ok(L.video_facts(S.dir)["look_gate"] is True)
 
 # ---- choose: snapshot, base, overrides, reset, save as new
 ch = L.choose(S, lid); ok(ch["id"] == lid and ch["look"]["name"] == "Engraved sepia" and ch["base"] == ch["look"])
-ok(L.video_facts(S.dir) == {"look_gate": True, "look_chosen": True, "look_name": "Engraved sepia"})
+ok(L.video_facts(S.dir) == {"look_gate": True, "look_chosen": True, "look_name": "Engraved sepia", "look_unsaved": False})
 w = dict(ch["look"]); w["grain"] = "high"; L.set_working(S, w); ok(L.snapshot(S)["look"]["grain"] == "high" and [x["field"] for x in L.working_diff(S)] == ["grain"])
 ok(L.get_saved(S.shared, lid)["grain"] == "low", "per-video override never forks or changes the saved look")
 L.reset_working(S); ok(L.snapshot(S)["look"]["grain"] == "low" and L.working_diff(S) == [])
@@ -137,7 +137,10 @@ ins = A.act(S, root, {"op": "instructions", "count": 3})["text"]; ok(ins.startsw
 
 # ---- starters when nothing is saved; chosen starter is saved as a real look
 S3, root3 = mk(); st3 = A.state(S3, root3); ok(st3["starters"] and [x["id"] for x in st3["saved"]] == [s["id"] for s in L.starter_looks()] and all(x["starter"] for x in st3["saved"]))
-r = A.act(S3, root3, {"op": "choose", "id": "blueprint"}); ok(r["done"] and not r["starters"] and [x["id"] for x in r["saved"]] == ["blueprint"] and r["saved"][0]["chosen"])
+r = A.act(S3, root3, {"op": "choose", "id": "blueprint"}); ok(r["done"] and r["starters"] and [x["id"] for x in r["saved"]] == ["blueprint", "engraving-sepia", "marble-daylight", "torchlight-night"] and r["saved"][0]["chosen"] and not r["saved"][0]["starter"] and all(x["starter"] and not x["chosen"] for x in r["saved"][1:]), "v3-24 L4: the list keeps the starters, the saved one first and marked chosen")
+r = A.act(S3, root3, {"op": "choose", "id": "marble-daylight"}); ok([x["id"] for x in L.list_saved(S3.shared)[0]] == ["marble-daylight", "blueprint"] or sorted(x["id"] for x in L.list_saved(S3.shared)[0]) == ["blueprint", "marble-daylight"], "choosing a second starter saves it too and keeps the first")
+ok(len(r["saved"]) == 4 and sum(1 for x in r["saved"] if x["chosen"]) == 1 and next(x for x in r["saved"] if x["chosen"])["id"] == "marble-daylight" and sum(1 for x in r["saved"] if x["starter"]) == 2)
+A.act(S3, root3, {"op": "delete", "id": "blueprint", "confirm": True}); r = A.act(S3, root3, {"op": "state"}); ok(any(x["id"] == "blueprint" and x["starter"] for x in r["saved"]) and len(r["saved"]) == 4, "a deleted starter-made look comes back as a starter")
 ok(len({json.dumps(x["palette"]) for x in st3["saved"]}) == 4, "starter thumbnails come from four different palettes")
 
 # ---- damaged look.json: reported, never overwritten silently, steps do not crash
@@ -174,6 +177,15 @@ except ValueError as ex:
     ok("Choose or create a look" in str(ex))
 # ---- poll signature: the same sig returns no body
 sg = A.state(S, root)["sig"]; ok(A.act(S, root, {"op": "state", "sig": sg}) == {"ok": True, "same": True} and A.act(S, root, {"op": "state", "sig": "x"}).get("chosen"))
+# ---- v3-24 L1: a pasted / new look that is filled in but not saved says the real reason in the footer and the step row
+S4, root4 = mk(); A.act(S4, root4, {"op": "paste", "text": json.dumps({"name": "Pasted blueprint", "medium": "blueprint", "palette": ["#1b2a4a", "#f2efe6", "#6fb3b0"]})})
+ok(L.video_facts(S4.dir)["look_unsaved"] and not L.video_facts(S4.dir)["look_chosen"])
+d = T.derive({**T.facts_open(S4), "paras": 4, "audio_ok": 4}); st = {s["key"]: s for s in d["steps"]}
+ok(st["look"]["next"]["reason"] == "Press Use this look first" and st["scenes"]["reason"] == "Press Use this look first" and not st["look"]["next"]["enabled"], st["look"]["next"])
+ok(st["look"]["footer"]["missing"] == [{"text": "press Use this look", "step": "look"}] and "not saved yet" in st["look"]["footer"]["text"], st["look"]["footer"])
+r = A.act(S4, root4, {"op": "save_new", "name": "My blueprint"}); ok(r["ok"] and r["done"] and r["chosen"]["name"] == "My blueprint" and r["chosen"]["id"], "Use this look = save as new look with the typed name, and it is chosen")
+d = T.derive({**T.facts_open(S4), "paras": 4, "audio_ok": 4}); st = {s["key"]: s for s in d["steps"]}
+ok(st["look"]["done"] and st["scenes"]["unlocked"] and st["look"]["next"]["enabled"] and not L.video_facts(S4.dir)["look_unsaved"])
 # ---- compare
 r = A.act(S, root, {"op": "compare", "a": "__video__", "b": "blueprint" if os.path.exists(os.path.join(L.looks_dir(S.shared), "blueprint.json")) else nid, "tool": "image", "beat": 2}); ok(r["ok"] and len(r["sides"]) == 2 and r["sides"][0]["visible"] and P["image_ai"] not in json.dumps(r))
 # ---- storage: look.json is queued for Drive on every write, listed in the manifest, and travels in the per-video zip; saved looks are plain files in the shared folder
