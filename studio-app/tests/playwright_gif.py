@@ -74,6 +74,9 @@ def settle(pg, t=60):
 def server_cfg(): return gif_api.read_cfg(S)
 def wait_job(pg, t=90, states=("done",)):
     return waitf(pg, "Studio.gifStudio._state() && Studio.gifStudio._state().job && %s.includes(Studio.gifStudio._state().job.state)" % json.dumps(list(states)), t * 1000)
+def fresh_job(pg):
+    """Forget the last finished job (server and page) so the next wait_job sees the NEW one."""
+    gif_api.rt(S)["make"].state = {"state": "idle"}; pg.evaluate("(() => { const G = Studio.gifStudio._state(); if (G) G.job = {state: 'idle'}; })()")
 def pick_sel(pg, sid, val):
     pg.locator(f"#{sid} .vs-select__btn").click(); time.sleep(0.3); pg.locator(f".vs-list [data-value='{val}']:visible").first.click(); time.sleep(0.2)
 def clear_dlg(pg):
@@ -179,7 +182,7 @@ with sync_playwright() as p:
         gif_api.write_cfg(S, {**gif_api.read_cfg(S), "settings": {**gif_core.DEFAULTS, "width": 320, "fps": 8}, "trim": {"start": 0.0, "length": 2.0}, "target_mb": 5})
         open_gif(pg, **{"from": "Scenes", "source": {"type": "beat", "beat": 1}}); settle(pg)
         check("make: Download, Save to Library and Use are off until a GIF exists, with a reason", all(pg.locator(f"#{i}").is_disabled() and "Make the GIF first" in (pg.locator(f"#{i}").get_attribute("data-vs-tip") or "") for i in ("gf-dl", "gf-lib", "gf-use")))
-        pg.locator("#gf-make").click(); pg.locator("#gf-make").click(force=True)
+        fresh_job(pg); pg.locator("#gf-make").click(); pg.locator("#gf-make").click(force=True)
         check("make: the button shows the working state (aria-busy, equaliser, verb, percent)", waitf(pg, "document.querySelector('#gf-make[aria-busy=true] .vs-working__eq')", 8000) and "Encoding" in pg.locator("#gf-make").inner_text())
         check("make: a progress bar and Cancel are shown while it runs", pg.locator(".gf-prog").count() == 1 and pg.locator("#gf-cancel").count() == 1)
         check("make: the job finishes", wait_job(pg) and G_(pg, "G.job.state") == "done", G_(pg, "JSON.stringify(G.job)"))
@@ -294,7 +297,7 @@ with sync_playwright() as p:
         good = F.mp4(TMP, "up.mp4", "1280x720", 30, 4); pg.set_input_files("#gf-file", good)
         check("upload: a real clip becomes the source", until(lambda: server_cfg()["source"]["type"] == "upload", 30) and waitf(pg, "document.querySelector('#gf-droptx') && document.querySelector('#gf-droptx').innerText.includes('up.mp4')", 30000) and settle(pg), server_cfg()["source"])
         check("upload: the drop zone names the file", waitf(pg, "document.querySelector('#gf-droptx') && document.querySelector('#gf-droptx').innerText.includes('up.mp4')", 30000), pg.locator("#gf-droptx").inner_text())
-        pg.locator("#gf-make").click(); wait_job(pg, 120); itu = G_(pg, "G.job.result.item"); check("upload: it makes a GIF", G_(pg, "G.job.state") == "done")
+        fresh_job(pg); pg.locator("#gf-make").click(); wait_job(pg, 120); itu = G_(pg, "G.job.result.item"); check("upload: it makes a GIF", G_(pg, "G.job.state") == "done")
         n_lib = LIB.list_items(S.shared, root, kind="gif")["total"]; pg.locator("#gf-lib").click(); time.sleep(0.8)
         check("upload: Save to Library asks for the licence (an upload has none on record)", pg.locator(".cd-over [data-f=licence]").count() == 1 and pg.locator(".cd-over [data-f=source]").count() == 1)
         pg.locator(".cd-over [data-k=go]").click(); time.sleep(0.8); check("upload: saving without a source is refused with a message, nothing added", LIB.list_items(S.shared, root, kind="gif")["total"] == n_lib and pg.locator(".vs-toast").count() >= 1)
@@ -351,7 +354,7 @@ with sync_playwright() as p:
         check("keys: Space toggles play and pause", pg.evaluate("document.querySelector('#gf-vid').paused") != v0)
         pg.keyboard.press("Space"); time.sleep(0.3)
         pg.keyboard.press("?"); time.sleep(0.4); check("keys: ? opens the Docs tab", pg.locator("#gf-t-docs").get_attribute("aria-selected") == "true"); pg.locator("#gf-t-opts").click(); time.sleep(0.3)
-        n0 = len([f for f in os.listdir(os.path.join(S.dir, "exports")) if f.endswith(".gif")]); pg.locator("#gf-stage").click(position={"x": 4, "y": 40}); pg.keyboard.press("Control+Enter")
+        n0 = len([f for f in os.listdir(os.path.join(S.dir, "exports")) if f.endswith(".gif")]); fresh_job(pg); pg.locator("#gf-stage").click(position={"x": 4, "y": 40}); pg.keyboard.press("Control+Enter")
         check("keys: Ctrl Enter makes the GIF", wait_job(pg, 90) and len([f for f in os.listdir(os.path.join(S.dir, "exports")) if f.endswith(".gif")]) == n0 + 1)
         pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4)
     # ---------------------------------------------------------------- entries from the card editor, diagram editor and Library

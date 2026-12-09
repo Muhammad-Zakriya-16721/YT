@@ -320,7 +320,10 @@ def inherit(S, info):
 # ------------------------------------------------------------------ state
 def _job_json(j):
     s = j.snapshot()
-    return {k: v for k, v in s.items() if k in ("state", "key", "progress", "result", "error", "elapsed", "meta", "stage")}
+    out = {k: v for k, v in s.items() if k in ("state", "key", "progress", "result", "error", "elapsed", "meta", "stage")}
+    if s.get("t1"):
+        out["age"] = round(time.time() - s["t1"], 1)                 # seconds since it ended: the page shows a result it missed only while it is fresh
+    return out
 
 
 def _names(S):

@@ -427,7 +427,8 @@ async function open(o) {
   document.addEventListener('keydown', onKey, true);
   const r = await call({op: 'state', full: true}); if (!rootEl) return;
   if (r.ok === false) { rootEl.innerHTML = `<div class="cd-load" role="alert"><p>${esc(r.error || 'Could not open the GIF studio.')}</p><button class="vs-btn vs-btn--secondary" type="button" id="gf-x">Back to ${esc(G.from)}</button></div>`; $('#gf-x').onclick = () => close(); return; }
-  adopt(r); rootEl.setAttribute('aria-busy', 'false'); rootEl.innerHTML = shell(); VS.init(rootEl); wire(); if (r.job && r.job.state === 'running') poll(true);
+  adopt(r); if (r.job && r.job.state !== 'running' && r.job.state !== 'idle' && (r.job.age || 0) > 120) { call({op: 'clear_job'}); G.job = {state: 'idle'}; }          // a result or error older than two minutes is not shown again (the History tab has the files)
+  rootEl.setAttribute('aria-busy', 'false'); rootEl.innerHTML = shell(); VS.init(rootEl); wire(); if (r.job && r.job.state === 'running') poll(true);
   if (o.source) await pickSource(o.source); else if (o.type) await chooseType(o.type); else if (!A()) { const t0 = S().sources.beats.some(x => x.clip) ? 'beat' : S().sources.beats.some(x => x.anim) ? 'anim' : null; if (t0) await chooseType(t0); }
   paintAll(); if (A() && !o.source) kickAux(0); chip('clean'); const f = $('#gf-src .gf-sc'); if (f) f.focus({preventScroll: true});
 }
