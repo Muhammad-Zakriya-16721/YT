@@ -63,12 +63,12 @@ for pid, dp in disk.items():
     assert [s["count"] for s in row["steps"]] == [s["count"] for s in frame["steps"]] == [s["count"] for s in dp["steps"]], dp["title"]
     assert row["step"] == frame["current"] == dp["step"] and row["status"] == dp["status"], (row["status"], dp["status"])
     seen.add(frame["done_n"])
-assert seen == {1, 2, 5}, seen
+assert seen == {1, 2, 4}, seen          # v3-25: Render is not built, so the finished-fixture video counts 4 (it was 5)
 # EXACT, not approximate: a video that is only on disk is derived by the same function on the same facts as the open one (state, counts, status line, done count)
 assert not any(p["approx"] for p in disk.values())
 st6, st7 = disk["H/EP06_Stale_beat"], disk["H/EP07_Locked_but_done_flags"]
 assert st6["steps"][3]["state"] == "attn" and st6["done_n"] == 2 and not st6["finished"] and st6["step"] == "scenes", (st6["steps"][3], st6["done_n"])       # Scenes needs attention, nothing after it counts
-assert st7["done_n"] == 2 and [s["state"] for s in st7["steps"]][4:] == ["locked", "notbuilt", "locked", "locked"], (st7["done_n"], [s["state"] for s in st7["steps"]])  # ONE count rule: locked steps never count as done
-assert disk["H/EP04_All_scenes"]["finished"] and disk["H/EP04_All_scenes"]["done_n"] == 5 and not disk["H/EP02_Voiced"]["finished"]
+assert st7["done_n"] == 2 and [s["state"] for s in st7["steps"]][4:] == ["locked", "notbuilt", "notbuilt", "locked"], (st7["done_n"], [s["state"] for s in st7["steps"]])  # ONE count rule: locked steps never count as done
+assert disk["H/EP04_All_scenes"]["finished"] and disk["H/EP04_All_scenes"]["done_n"] == 4 and not disk["H/EP02_Voiced"]["finished"]
 assert disk["H/EP05_Stale_clip"]["attn"] and [s["state"] for s in disk["H/EP05_Stale_clip"]["steps"]][1] == "attn"
 print("test_home_consistency OK", sorted(seen))

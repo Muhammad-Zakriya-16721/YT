@@ -20,26 +20,27 @@ a, b = st["projects"][0], st["projects"][1]
 assert a["current"] and not b["current"] and a["storage"] == b["storage"] == "local"
 # the strip is the derived state: 8 steps in the locked order, with the same states the frame shows
 assert [s["key"] for s in b["steps"]] == list(T.STEPS) and b["total"] == 8
-assert [s["state"] for s in b["steps"]] == ["done", "todo", "locked", "locked", "locked", "notbuilt", "locked", "locked"], [s["state"] for s in b["steps"]]
+assert [s["state"] for s in b["steps"]] == ["done", "todo", "locked", "locked", "locked", "notbuilt", "notbuilt", "locked"], [s["state"] for s in b["steps"]]
 assert b["done_n"] == 1 and b["step"] == "voice" and b["step_label"] == "Voice" and not b["finished"] and not b["attn"]
 # the status line names the exact blocker of the current step (same text as the footer of that step)
 assert b["status"] == "Voice: 2 clips without current audio", b["status"]
 foot = T.derive(T.facts_open(S))["steps"][1]["footer"]
 assert a["status"] == "Voice: " + foot["missing"][0]["text"] and a["edited"].startswith("Today") and b["paras"] == 2
 # Done = every BUILT step done: the built set is read from steps.py, never hard-coded
-assert H.built() == tuple(k for k in T.STEPS if k not in T.NOT_BUILT and k not in T.NEVER_DONE) == ("script", "voice", "look", "scenes", "subtitles", "render")
+assert H.built() == tuple(k for k in T.STEPS if k not in T.NOT_BUILT and k not in T.NEVER_DONE) == ("script", "voice", "look", "scenes", "subtitles")
 d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "style_applied": True, "rendered": True, "look_chosen": True})
-assert H.finished(d) is True and d["done_n"] == 6
+assert H.finished(d) is True and d["done_n"] == 5          # v3-25: Render is not built, so it no longer counts (it was 6)
 d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "style_applied": True, "rendered": True, "look_gate": False})
-assert H.finished(d) is True and d["done_n"] == 5, "an older video (no look.json) is finished without a look"
+assert H.finished(d) is True and d["done_n"] == 4, "an older video (no look.json) is finished without a look"
 d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "style_applied": True, "rendered": True})
 assert H.finished(d) is False and d["current"] == "look", "a new video is not finished until its look is chosen"
 d = T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "style_applied": True, "rendered": True, "look_chosen": True})
-assert H.finished(T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "style_applied": True})) is False      # no render yet
+assert H.finished(T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "look_chosen": True, "style_applied": True})) is True      # v3-25: Render is not built, so a rendered file is not needed for Done
+assert H.finished(T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "look_chosen": True})) is False      # no caption style yet
 assert H.status_line(d) == "Package: Available after the Package step is built", H.status_line(d)
 T.NOT_BUILT.add("subtitles")                                                                                 # the built set follows steps.py at call time (no copy, no hard-coded list)
 try:
-    assert H.built() == ("script", "voice", "look", "scenes", "render"), H.built()
+    assert H.built() == ("script", "voice", "look", "scenes"), H.built()
     assert H.finished(T.derive({"exists": True, "paras": 2, "audio_ok": 2, "beats": 2, "beats_ready": 2, "rendered": True, "look_chosen": True})) is True       # no caption style, but Subtitles is not built here
 finally:
     T.NOT_BUILT.discard("subtitles")
@@ -65,7 +66,7 @@ try:
     ch, v = closed["id"].split("/")
     open(_os.path.join(root, "channels", ch, v, "draft.mp4"), "w").close()
     H.state(S, root); assert len(calls) == n1 + 1, "a changed file must invalidate the cache"
-    assert [s["state"] for s in [x for x in H.state(S, root)["projects"] if x["id"] == closed["id"]][0]["steps"]][6] == "locked"          # render still locked (earlier steps not done) but the file counted
+    assert [s["state"] for s in [x for x in H.state(S, root)["projects"] if x["id"] == closed["id"]][0]["steps"]][6] == "notbuilt"          # v3-25: render is not built (it never reads as locked or done)
     _os.remove(_os.path.join(root, "channels", ch, v, "draft.mp4"))
 finally:
     H.facts_closed = orig
