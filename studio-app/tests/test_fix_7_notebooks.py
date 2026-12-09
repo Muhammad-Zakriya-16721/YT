@@ -21,7 +21,7 @@ for path in (os.path.join(ROOT, "deliver", "colab_app.ipynb"), os.path.join(HERE
     assert launch.index("demo.block_thread()") > 0 and "colab_smoke" not in launch and "diag_dump" not in launch, name
     # first step: GPU and Python checks come BEFORE the install, each with a plain sentence
     assert setup.index("nvidia-smi") < setup.index("pip") and "NO GPU on this runtime" in setup, name
-    assert re.search(r"sys\.version_info >= \(3, 13\)", setup) and "Python 3.10 to 3.12" in setup and setup.index("version_info") < setup.index("pip"), name
+    assert re.search(r"sys\.version_info < \(3, 10\)", setup) and "SystemExit" in setup.split("version_info")[1] and "(3, 13)" in setup and "Python 3.13" in setup and "raise SystemExit" not in setup.split("(3, 13)")[1].split("print('Python'")[0] and setup.index("version_info") < setup.index("pip"), name
     # install: constraints mechanism, no pins added (USER: mechanism only), plain fallback, candidate freeze never overwrites constraints.txt
     assert "constraints.txt" in setup and "'-c', CONS" in setup and "the plain install runs instead" in setup, name
     assert not re.search(r"voxcpm\s*==", allsrc) and "gradio==6.32.0" in setup and "fastapi<0.140" in setup, name

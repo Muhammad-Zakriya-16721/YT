@@ -11,8 +11,10 @@ _g = subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True) if __i
 if _g is None or _g.returncode != 0 or 'GPU' not in _g.stdout:
     raise SystemExit('NO GPU on this runtime. Runtime > Change runtime type > pick a T4 or L4 GPU, Save, then Runtime > Run all again.')
 print('GPU:', _g.stdout.strip().splitlines()[0])
+if sys.version_info < (3, 10):
+    raise SystemExit(f'This runtime uses Python {sys.version_info.major}.{sys.version_info.minor}, but the voice model needs Python 3.10 or newer. Pick a newer runtime version, or tell Claude.')
 if sys.version_info >= (3, 13):
-    raise SystemExit(f'This runtime uses Python {sys.version_info.major}.{sys.version_info.minor}, but the voice model needs Python 3.10 to 3.12 (VoxCPM README). Pick an older runtime version if Colab offers one (UNVERIFIED that it does), or tell Claude.')
+    print('Note: Python 3.13. The VoxCPM README lists 3.10 to 3.12; install, model load and a real generation were checked on a Colab T4 with 3.13 on 2026-12-09, so this continues. If the install fails below, tell Claude.')
 print('Python', sys.version.split()[0])
 from google.colab import drive
 drive.mount('/content/drive')
