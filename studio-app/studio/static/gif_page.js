@@ -300,7 +300,7 @@ function paintOpts() {
   const item = curItem();
   if (!G.built) { G.built = true; p.innerHTML = `<div class="gf-o" id="gf-o"><div id="gf-ctl"></div><div id="gf-act"></div></div>`; }
   const ctl = `<div class="cd-f"><span class="cd-lab">Width</span>${seg('gf-w', 'Width', o.widths.map(w => [w, w]), s.width)}</div><div class="cd-f"><span class="cd-lab">Frame rate</span>${seg('gf-f', 'Frame rate', o.fps.map(w => [w, w]), s.fps)}</div>
-    <div class="cd-row2"><div class="cd-f"><span class="cd-lab">Dither ${info('How colours missing from the palette are faked: flat, patterned (small) or smooth (bigger).', 'gif-dither')}</span>${sel('gf-d', 'Dither', Object.entries(o.dithers), s.dither)}</div><div class="cd-f"><span class="cd-lab">Palette</span>${sel('gf-pa', 'Palette', Object.entries(o.palettes), s.palette)}</div></div>
+    <div class="gf-dp"><div class="cd-f"><span class="cd-lab">Dither ${info('How colours missing from the palette are faked: flat, patterned (small) or smooth (bigger).', 'gif-dither')}</span>${sel('gf-d', 'Dither', Object.entries(o.dithers), s.dither)}</div><div class="cd-f"><span class="cd-lab">Palette</span>${sel('gf-pa', 'Palette', Object.entries(o.palettes), s.palette)}</div></div>
     <div class="cd-f"><span class="cd-lab">Colours ${info('Fewer colours make a smaller file and show bands in gradients. 256 looks best.', 'gif-options')}</span>${seg('gf-c', 'Colours', o.colors.map(w => [w, w]), s.colors)}</div>
     <label class="gf-sw"><span class="vs-switch"><input type="checkbox" id="gf-loop" ${s.loop ? 'checked' : ''}><span class="vs-switch__track"><i></i></span></span><span>Loop forever <small>${s.loop ? 'On' : 'Off: plays once'}</small></span></label><hr class="gf-hr">`;
   const c1 = $('#gf-ctl'); if (c1.dataset.h !== ctl && !c1.querySelector('.vs-select.is-open')) { c1.dataset.h = ctl; c1.innerHTML = ctl; VS.init(c1);
@@ -366,7 +366,7 @@ function paintDocs() {
   const p = $('#gf-p-docs'); if (!p || p.dataset.done) return; p.dataset.done = 1;
   p.innerHTML = `<h3 class="cd-h3">Keys</h3><table class="cd-keys">${[['Space', 'play or pause the preview'], ['[ and ]', 'set the trim start and end at the playhead'], ['Ctrl Enter', 'make the GIF'], ['Alt .', 'the advanced settings form'], ['Esc', 'go back'], ['Arrows on the trim bar', 'move the start (Alt: change the length, Shift: whole seconds)']].map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</table>
   <h3 class="cd-h3">Good to know</h3><ul class="cd-dl"><li>The size follows width times frame rate. The fastest way to a smaller file is a lower width or frame rate.</li><li>YouTube does not accept GIF files. The MP4 copy next to every GIF is what you use inside the video.</li><li>The same settings on the same clip are never encoded twice.</li><li>A GIF over ${S().limits.cap_mb} MB is not saved.</li></ul><button class="vs-btn vs-btn--secondary vs-btn--sm" type="button" id="gf-doc">Read the GIF docs</button>`;
-  $('#gf-doc').onclick = () => { const b = rootEl.querySelector('.vs-info-btn[data-doc]'); if (b) b.click(); };
+  $('#gf-doc').onclick = () => { if (VS.onDoc) VS.onDoc('gif-studio'); else toast('info', 'The docs are not available here', '', {key: 'gf-doc'}); };
 }
 function paintAI() {
   const p = $('#gf-p-ai'); if (!p || p.dataset.done) return; p.dataset.done = 1;
@@ -387,6 +387,7 @@ function paintHist() {
 // ------------------------------------------------------------------ keys, close, open
 onKey = e => {
   if (!G || dlg) return; if (Studio.inspector && Studio.inspector.open && !(e.altKey && e.key === '.')) return;
+  if (document.querySelector('.vs-modal:not([hidden])')) return;                  // a kit modal (the docs reader) is on top: it owns the keys
   const t = e.target, typing = typingIn(t), mod = e.ctrlKey || e.metaKey, k = e.key;
   if (k === 'Escape') { if (rootEl.querySelector('.vs-select.is-open,.vs-pop:not([hidden])')) return; if (typing) { t.blur(); e.preventDefault(); e.stopPropagation(); return; } e.preventDefault(); e.stopPropagation(); close(); return; }
   if (e.altKey && k === '.' && !mod) { e.preventDefault(); e.stopPropagation(); if (Studio.openInspector) Studio.openInspector('gif', {}, {opener: document.activeElement}); return; }

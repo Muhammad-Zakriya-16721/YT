@@ -36,8 +36,12 @@ S.set_beat_card_doc(2, C.starting_point("title", None)); S.set_beat_diagram_doc(
 S.attach_media(5, F.png(SRC, "p5.png", "800x600"), origin="own", ai_class="none", label="P5"); S.attach_media(6, F.png(SRC, "p6.png", "1000x400"), origin="ai_flow", ai_class="stylised", label="P6")
 lib_gif = LIB.add(S.shared, F.gif(SRC, "lib.gif", "320x180", 10, 2), "lib.gif", {"licence": "CC0", "source": "Test source", "name": "Lib loop"})
 checks, errors = [], []
+LAST = {"pg": None}
 def check(name, ok, extra=""):
     checks.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name, extra if not ok or extra else "")
+    if not ok and LAST["pg"] is not None:
+        try: LAST["pg"].screenshot(path=os.path.join(OUT, "FAIL_%02d.png" % len(checks)))
+        except Exception: pass
 def want(name): return not ONLY or name in ONLY.split(",")
 def waitf(pg, js, t=8000):
     try: pg.wait_for_function("(() => { try { return !!(" + js + "); } catch (e) { return false; } })()", timeout=t); return True
@@ -56,7 +60,7 @@ def shot(pg, name, w=None, h=None):
 def open_page(b, w=1440, h=900, reduced=False, **kw):
     ctx = b.new_context(viewport={"width": w, "height": h}, reduced_motion="reduce" if reduced else "no-preference", **kw)
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)[:300])); pg.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" and "favicon" not in m.text and "ERR_INTERNET_DISCONNECTED" not in m.text and "Failed to load resource" not in m.text else None)
-    pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
+    LAST["pg"] = pg; pg.goto(f"http://127.0.0.1:{PORT}"); pg.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); time.sleep(0.8); return ctx, pg
 def goto_scenes(pg):
     pg.evaluate("Studio.go('video','scenes',{force:true})"); pg.wait_for_selector("#scn:not([data-loading]) .scn-row", timeout=20000); time.sleep(0.4)
 def G_(pg, expr): return pg.evaluate(f"(() => {{ const G = Studio.gifStudio._state(); return G ? ({expr}) : null; }})()")
@@ -68,8 +72,8 @@ def settle(pg, t=60):
     """Preview and the measured estimate are there (no fixed sleeps: a predicate)."""
     return waitf(pg, "(() => { const G = Studio.gifStudio._state(); return G && G.est && G.est.from === 'sample' && G.pv && G.pv.sig === JSON.stringify([G.cfg.source, G.cfg.trim, G.cfg.settings]) && !document.querySelector('#gf-ph:not([hidden]) .vs-working__eq'); })()", t * 1000)
 def server_cfg(): return gif_api.read_cfg(S)
-def wait_job(pg, t=90):
-    return waitf(pg, "Studio.gifStudio._state() && Studio.gifStudio._state().job && Studio.gifStudio._state().job.state !== 'running' && Studio.gifStudio._state().job.state !== 'idle'", t * 1000)
+def wait_job(pg, t=90, states=("done",)):
+    return waitf(pg, "Studio.gifStudio._state() && Studio.gifStudio._state().job && %s.includes(Studio.gifStudio._state().job.state)" % json.dumps(list(states)), t * 1000)
 def pick_sel(pg, sid, val):
     pg.locator(f"#{sid} .vs-select__btn").click(); time.sleep(0.3); pg.locator(f".vs-list [data-value='{val}']:visible").first.click(); time.sleep(0.2)
 def clear_dlg(pg):
@@ -228,7 +232,7 @@ with sync_playwright() as p:
             return real_encode(*a, **k)
         gif_core.encode = slow_encode
         pg.locator("#gf-make").click(); waitf(pg, "document.querySelector('#gf-cancel')", 8000); pg.locator("#gf-cancel").click()
-        check("cancel: Cancel stops the job and nothing is saved", wait_job(pg, 30) and G_(pg, "G.job.state") == "cancelled" and not [f for f in os.listdir(os.path.join(S.dir, "exports")) if f.endswith(".gif") and f.count("_") >= 0 and os.path.getsize(os.path.join(S.dir, "exports", f)) > 20 * 1048576], G_(pg, "G.job.state"))
+        check("cancel: Cancel stops the job and nothing is saved", wait_job(pg, 30, ("cancelled",)) and G_(pg, "G.job.state") == "cancelled" and not [f for f in os.listdir(os.path.join(S.dir, "exports")) if f.endswith(".gif") and f.count("_") >= 0 and os.path.getsize(os.path.join(S.dir, "exports", f)) > 20 * 1048576], G_(pg, "G.job.state"))
         gif_core.encode = real_encode
         n0 = len([f for f in os.listdir(os.path.join(S.dir, "exports")) if f.endswith(".gif")]) if os.path.isdir(os.path.join(S.dir, "exports")) else 0
         # disk-full style failure: the encoder raises; the page shows the log excerpt + Retry; nothing half-written
@@ -274,12 +278,12 @@ with sync_playwright() as p:
         wav = F.wav(TMP, "snd.wav"); pg.evaluate("document.querySelectorAll('.vs-toast button').forEach(b => b.click())"); pg.set_input_files("#gf-file", wav); time.sleep(1.0)
         check("upload: a sound file is refused before it is sent", server_cfg()["source"]["type"] == "pictures")
         good = F.mp4(TMP, "up.mp4", "1280x720", 30, 4); pg.set_input_files("#gf-file", good)
-        check("upload: a real clip becomes the source", until(lambda: server_cfg()["source"]["type"] == "upload", 30) and settle(pg), server_cfg()["source"])
-        check("upload: the drop zone names the file", "up.mp4" in pg.locator("#gf-droptx").inner_text(), pg.locator("#gf-droptx").inner_text())
+        check("upload: a real clip becomes the source", until(lambda: server_cfg()["source"]["type"] == "upload", 30) and waitf(pg, "document.querySelector('#gf-droptx') && document.querySelector('#gf-droptx').innerText.includes('up.mp4')", 30000) and settle(pg), server_cfg()["source"])
+        check("upload: the drop zone names the file", waitf(pg, "document.querySelector('#gf-droptx') && document.querySelector('#gf-droptx').innerText.includes('up.mp4')", 30000), pg.locator("#gf-droptx").inner_text())
         pg.locator("#gf-make").click(); wait_job(pg, 120); itu = G_(pg, "G.job.result.item"); check("upload: it makes a GIF", G_(pg, "G.job.state") == "done")
-        pg.locator("#gf-lib").click(); time.sleep(0.8)
+        n_lib = LIB.list_items(S.shared, root, kind="gif")["total"]; pg.locator("#gf-lib").click(); time.sleep(0.8)
         check("upload: Save to Library asks for the licence (an upload has none on record)", pg.locator(".cd-over [data-f=licence]").count() == 1 and pg.locator(".cd-over [data-f=source]").count() == 1)
-        pg.locator(".cd-over [data-k=go]").click(); time.sleep(0.8); check("upload: saving without a source is refused with a message", LIB.list_items(S.shared, root, kind="gif")["total"] == 2)
+        pg.locator(".cd-over [data-k=go]").click(); time.sleep(0.8); check("upload: saving without a source is refused with a message, nothing added", LIB.list_items(S.shared, root, kind="gif")["total"] == n_lib and pg.locator(".vs-toast").count() >= 1)
         pg.locator(".cd-over [data-f=source]").fill("Filmed by me") if pg.locator(".cd-over").count() else None
         pg.locator(".cd-over [data-k=go]").click() if pg.locator(".cd-over").count() else None; time.sleep(1.0)
         pg.locator("#gf-use").click(); time.sleep(0.6); pg.locator(".cd-over [data-k=go]").click(); time.sleep(1.0)
@@ -321,8 +325,8 @@ with sync_playwright() as p:
         check("ai: a pasted answer (even inside a code fence) is applied", server_cfg()["settings"]["width"] == 320 and server_cfg()["target_mb"] == 2.0, server_cfg())
         pg.locator("#gf-aipaste").fill("{\"settings\": {\"width\": 5}}"); pg.locator("#gf-aiuse").click(); time.sleep(0.8); check("ai: a bad answer is explained and changes nothing", server_cfg()["settings"]["width"] == 320 and pg.locator("#gf-aierr .cd-err").count() == 1)
         pg.locator("#gf-t-docs").click(); time.sleep(0.4); check("docs: keys and good-to-know are listed, with a Read the GIF docs button", "Ctrl Enter" in pg.locator("#gf-p-docs").inner_text() and pg.locator("#gf-doc").count() == 1)
-        pg.locator("#gf-doc").click(); time.sleep(0.8); check("docs: the docs page opens (inspector docs)", pg.evaluate("Studio.inspector.open") is True)
-        pg.keyboard.press("Escape"); time.sleep(0.3)
+        pg.locator("#gf-doc").click(); time.sleep(0.8); check("docs: the docs page (GIF studio) opens in the reader", waitf(pg, "document.getElementById('dr-t') && document.getElementById('dr-t').textContent === 'GIF studio'", 5000))
+        pg.keyboard.press("Escape"); waitf(pg, "!document.querySelector('.vs-layer .vs-scrim') || !document.querySelector('.vs-layer:not([hidden]) .vs-scrim')", 5000); time.sleep(0.4)
         pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4); open_gif(pg, **{"from": "Scenes", "source": {"type": "beat", "beat": 1}}); settle(pg)
         pg.locator("#gf-adv").click(); time.sleep(1.2)
         check("inspector: Advanced opens the GIF settings form (section gif)", pg.evaluate("Studio.inspector && Studio.inspector.open") and "GIF settings" in pg.evaluate("document.querySelector('.insp') ? document.querySelector('.insp').innerText : ''"))
@@ -352,7 +356,7 @@ with sync_playwright() as p:
         pg.locator("#gf-back").click(); time.sleep(0.7); check("diagram editor: Back returns to the editor", not pg.evaluate("Studio.gifStudio.isOpen()") and pg.evaluate("Studio.diagramEditor.isOpen()"))
         pg.evaluate("Studio.diagramEditor.close()"); time.sleep(0.8)
         if pg.locator(".cd-over [data-k=leave]").count(): pg.locator(".cd-over [data-k=leave]").click(); time.sleep(0.5)
-        pg.evaluate("Studio.go('library')"); pg.wait_for_selector("#lbs .lbr", timeout=15000); time.sleep(0.5); pg.locator(f".lbr[data-id='{lib_gif['id']}']").click(); time.sleep(0.5)
+        pg.evaluate("Studio.go('library', null, {force: true})"); time.sleep(1.2); pg.wait_for_selector(".kc[data-kind=gif]", timeout=15000); pg.locator(".kc[data-kind=gif]").click(); pg.wait_for_selector(".lbr", timeout=15000); time.sleep(0.5); pg.locator(f".lbr[data-id='{lib_gif['id']}']").click(); time.sleep(0.5)
         check("library page: a GIF has a Make a GIF button", pg.locator("#lbd-gif").count() == 1)
         pg.locator("#lbd-gif").click(); ok = waitf(pg, "Studio.gifStudio.isOpen() && Studio.gifStudio._state().S && Studio.gifStudio._state().S.cfg.source && Studio.gifStudio._state().S.cfg.source.type === 'library'", 15000)
         check("library page: it opens the studio on that file with Back to Library", ok and pg.locator("#gf-back").inner_text().strip() == "Back to Library")
