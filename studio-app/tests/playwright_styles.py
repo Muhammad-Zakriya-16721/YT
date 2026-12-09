@@ -122,7 +122,7 @@ with sync_playwright() as p:
         n_rows = pg.locator("#sys .syr:not(.bad)").count(); check("list: one row per style (broken files are not rows)", n_rows == len(srv["rows"]) and n_rows >= 12, (n_rows, len(srv["rows"])))
         # real thumbnails
         for i in range(40): SL._save(S, "cards", C.starting_point("fact", None), f"Bulk {i:02d}", "new")
-        os.environ["STY_FAIL_CHAPTER"] = "1"; reload_list(pg); time.sleep(3.5); n_loaded = st(pg, "Object.keys(Y.thumbs).length"); n_total = st(pg, "Y.data.rows.filter(r => r.kind !== 'looks').length")
+        os.environ["STY_FAIL_CHAPTER"] = "1"; pg.evaluate("Studio.stylesState.thumbs = {}; Studio.stylesState.tfail = {};"); reload_list(pg); time.sleep(3.5); n_loaded = st(pg, "Object.keys(Y.thumbs).length"); n_total = st(pg, "Y.data.rows.filter(r => r.kind !== 'looks').length")
         check("list: previews render lazily: with 40 more styles only the rows near the screen are drawn first, not all", 0 < n_loaded < n_total - 10, (n_loaded, n_total))
         for _ in range(16): pg.locator("#sy-col").evaluate("e => { e.scrollTop += 400; }"); time.sleep(0.7)          # row by row: previews exist only for rows that came near the screen
         check("list: scrolling to the end renders the rest", waitf(pg, "Object.keys(Studio.stylesState.thumbs).length + Object.keys(Studio.stylesState.tfail).length >= Studio.stylesState.data.rows.filter(r => r.kind !== 'looks').length", 90000), st(pg, "[Object.keys(Y.thumbs).length, Object.keys(Y.tfail).length]"))
@@ -444,7 +444,7 @@ with sync_playwright() as p:
         pg.keyboard.press("Control+k"); time.sleep(0.3); pg.keyboard.type("Edit style: Siphon"); time.sleep(0.4); check("misc: Ctrl K can jump straight to 'Edit style: <name>'", "Edit style: Siphon" in pg.evaluate("document.body.innerText")); pg.keyboard.press("Escape"); time.sleep(0.3)
         pg2 = ctx.new_page(); pg2.on("pageerror", lambda e: errors.append("tab2: " + str(e)[:200])); pg2.goto(f"http://127.0.0.1:{PORT}"); pg2.wait_for_function("window.Studio && Studio.state && Studio.state() && Studio.state().open", timeout=25000); go_styles(pg2)
         tab(pg, "cards"); pick_row(pg, "Title card")
-        tab(pg2, "cards"); pick_row(pg2, "Title card"); pg2.locator("#sy-d-del").click(); waitf(pg2, "document.querySelector('.vs-modal:not([hidden]) #dl-go')", 4000); pg2.locator("#dl-go").click(); waitf(pg2, "!document.querySelector('.vs-modal:not([hidden]) #dl-go')", 8000); time.sleep(0.5)
+        tab(pg2, "cards"); pick_row(pg2, "Title card"); pg2.locator("#sy-d-del").click(); waitf(pg2, "![...document.querySelectorAll('#sys .syr .nm')].some(e => e.textContent === 'Title card')", 8000); time.sleep(0.5)
         pg.locator("#sy-d-rn").click(); waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #rn-n')", 4000); pg.locator("#rn-n").fill("Stale rename"); pg.locator("#rn-go").click(); waitf(pg, "!document.querySelector('#rn-e').hidden", 6000)
         check("misc: two tabs: renaming a style the other tab deleted says it is gone, inline, and writes nothing", "not there any more" in pg.locator("#rn-e").inner_text() and not os.path.exists(file_of("cards", "title-card")), pg.locator("#rn-e").inner_text())
         clear_ui(pg); pg.locator("#sy-col").evaluate("e => e.scrollTop = 0"); reload_list(pg); check("misc: a reload of the list drops the deleted style", "Title card" not in rows_txt(pg))
