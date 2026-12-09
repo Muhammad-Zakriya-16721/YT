@@ -69,6 +69,9 @@ class Session:
             raise ValueError(f"a render is running: wait for it (or cancel it) before {what}")
         if self.engine is not None and self.engine.state in ("running", "paused"):
             raise ValueError(f"voice generation is running: stop it before {what}")
+        from . import gif_api                                                      # v3-12: a GIF being made writes into this video's exports folder
+        if gif_api.busy(self):
+            raise ValueError(f"a GIF is being made: wait for it (or cancel it) before {what}")
 
     def _no_search(self, what):
         if self._sjob and self._sjob.running():

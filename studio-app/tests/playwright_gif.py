@@ -218,6 +218,20 @@ with sync_playwright() as p:
         pg.locator("#gf-t-hist").click(); time.sleep(0.4); pg.locator("[data-a=del]").first.click(); time.sleep(0.5); pg.locator(".cd-over [data-k=go]").click(); time.sleep(0.8)
         check("history: delete removes the GIF and its MP4 from exports", len(os.listdir(os.path.join(S.dir, "exports"))) >= 1 and len([f for f in os.listdir(os.path.join(S.dir, "exports")) if f.endswith(".gif")]) == 1)
         S.clear_beat(4); pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4)
+    # ---------------------------------------------------------------- extras: frame strip, batch
+    if want("extras"):
+        gif_api.write_cfg(S, {**gif_api.read_cfg(S), "source": {"type": "beat", "beat": 1}, "settings": {**gif_core.DEFAULTS, "width": 320, "fps": 8}, "trim": {"start": 0.0, "length": 2.0}, "target_mb": 5})
+        open_gif(pg, **{"from": "Scenes", "source": {"type": "beat", "beat": 1}}); settle(pg)
+        check("strip: small pictures every 0.5 s are drawn along the trim bar", waitf(pg, "(() => { const i = document.querySelector('#gf-strip'); return i && i.complete && i.naturalWidth > 100 && i.naturalHeight === 44; })()", 20000))
+        pg.locator("#gf-t-hist").click(); time.sleep(0.5); n_anim = G_(pg, "G.S.sources.beats.filter(x => x.anim).length")
+        check("batch: History offers one GIF for every card and diagram and says how many", pg.locator("#gf-batch").count() == 1 and f"({n_anim})" in pg.locator("#gf-batch").inner_text() and n_anim >= 2, n_anim)
+        h0 = len(gif_api.read_history(S)); pg.locator("#gf-batch").click(); time.sleep(0.5)
+        check("batch: a dialog states the count and the settings before anything starts", f"{n_anim} GIFs" in pg.locator(".cd-over").inner_text() and "320 px" in pg.locator(".cd-over").inner_text() and len(gif_api.read_history(S)) == h0)
+        pg.locator(".cd-over [data-k=cancel]").click(); time.sleep(0.3); check("batch: Cancel starts nothing", len(gif_api.read_history(S)) == h0 and not gif_api.rt(S)["make"].running())
+        pg.locator("#gf-batch").click(); time.sleep(0.4); pg.locator(".cd-over [data-k=go]").click()
+        check("batch: the job runs and finishes with one GIF per card and diagram", waitf(pg, "Studio.gifStudio._state().job && Studio.gifStudio._state().job.state === 'done' && Studio.gifStudio._state().job.result.batch", 120000) and len(gif_api.read_history(S)) == h0 + n_anim, (h0, len(gif_api.read_history(S))))
+        check("batch: History lists the new GIFs", until(lambda: pg.locator(".gf-hi").count() == h0 + n_anim, 15), pg.locator(".gf-hi").count())
+        pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4)
     # ---------------------------------------------------------------- failure, cancel, cap, offline
     if want("fail"):
         gif_api.write_cfg(S, {**gif_api.read_cfg(S), "settings": {**gif_core.DEFAULTS, "width": 640, "fps": 15}, "trim": {"start": 0.0, "length": 6.0}, "target_mb": 5})

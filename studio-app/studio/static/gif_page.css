@@ -68,3 +68,4 @@ body.gf-on .insp-scrim{z-index:9290}body.gf-on .insp{z-index:9300}
 
 .gf-dp{display:grid;grid-template-columns:minmax(0,1fr);gap:0}.gf .vs-select{min-width:0;max-width:100%}.gf .vs-select__val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .gf .cd-mid>*{flex:none}
+.gf-strip{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;border-radius:var(--vs-r2);opacity:.55;pointer-events:none}.gf-batch{margin:0 0 12px}

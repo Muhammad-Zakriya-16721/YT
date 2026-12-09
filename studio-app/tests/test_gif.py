@@ -208,6 +208,22 @@ t0 = time.time()
 while time.time() - t0 < 60 and act({"op": "poll"})["job"]["state"] == "running": time.sleep(0.1)
 jp = act({"op": "poll"})["job"]; ok(jp["state"] == "done" and jp["result"]["item"]["frames"] == 12, jp)
 
+# ---- batch: one GIF per card and diagram, same settings, one job; a strip along the trim bar
+act({"op": "set", "settings": {"width": 320, "fps": 8, "colors": 64, "mode": "loop"}})
+act({"op": "clear_job"}); r = act({"op": "batch"}); ok(r["ok"] and r["beats"] == [I[2], I[3]], r)
+t0 = time.time()
+while time.time() - t0 < 90 and act({"op": "poll"})["job"]["state"] == "running": time.sleep(0.1)
+jb = act({"op": "poll"})["job"]; ok(jb["state"] == "done" and len(jb["result"]["items"]) == 2 and jb["result"]["failed"] == [], jb)
+hist_ids = [h["id"] for h in act({"op": "state", "full": True})["history"]]; ok(all(i["id"] in hist_ids for i in jb["result"]["items"]))
+ok(all(os.path.isfile(os.path.join(S.dir, h["mp4"])) for h in act({"op": "state", "full": True})["history"] if h["beat"] in (I[2], I[3])))
+act({"op": "clear_job"}); r2 = act({"op": "batch"}); t0 = time.time()
+while time.time() - t0 < 60 and act({"op": "poll"})["job"]["state"] == "running": time.sleep(0.1)
+ok(act({"op": "poll"})["job"]["result"]["items"] and all(h["cached"] for h in act({"op": "state", "full": True})["history"][-2:]))          # the second batch reuses the cache
+act({"op": "pick", "source": {"type": "beat", "beat": I[0]}}); st_ = act({"op": "strip"}); ok(st_["ok"] and os.path.isfile(st_["path"]) and st_["n"] == 8, st_)
+from PIL import Image as _I
+im_ = _I.open(st_["path"]); ok(im_.size[1] == 44 and im_.size[0] == st_["n"] * 78, im_.size)
+act({"op": "pick", "source": {"type": "anim", "beat": I[2]}}); st2 = act({"op": "strip"}); ok(st2["ok"] and os.path.isfile(st2["path"]))
+act({"op": "pick", "source": {"type": "pictures", "ids": [e1["id"]], "seconds": 2}}); ok(act({"op": "strip"})["ok"])
 # ---- upload: type checks and the upload-folder rule
 ok(act({"op": "upload", "path": "/etc/passwd"})["ok"] is False and act({"op": "upload", "path": None})["ok"] is False)
 fake = F.text_as(usrc, "fake.gif"); ok("not a readable" in act({"op": "upload", "path": fake})["error"] or "not accepted" in act({"op": "upload", "path": fake})["error"])
@@ -264,6 +280,20 @@ ok(act({"op": "json_apply", "text": json.dumps({"settings": {"width": 7}})})["ok
 ok("GIF STUDIO SETTINGS" in act({"op": "ai"})["text"] and "pingpong" in act({"op": "ai"})["text"])
 r = act({"op": "reset"}); ok(r["cfg"]["settings"] == G.DEFAULTS and r["cfg"]["target_mb"] == 5)
 ok(act({"op": "nonsense"})["ok"] is False and act({"op": "_name"})["ok"] is False)
+# a running GIF job stops another video from being opened (its files would land in the wrong video)
+gate2 = {"go": False}
+def hold(prog, cancel):
+    while not gate2["go"] and not cancel(): time.sleep(0.02)
+    return {}
+A.rt(S)["make"].state = {"state": "idle"}; A.rt(S)["make"].start("hold", hold)
+ok(A.busy(S))
+try: S.open_video("History", 1, "V1"); ok(False)
+except ValueError as e: ok("GIF is being made" in str(e))
+try: S.new_video("History", 2, "V2", TEXTS, "narrator"); ok(False)
+except ValueError as e: ok("GIF is being made" in str(e))
+gate2["go"] = True; A.rt(S)["make"].join(5); ok(not A.busy(S))
+# 8K upload refused by the media limits before anything is decoded
+big8 = F.mp4(usrc, "k8.mp4", "8192x4320", 25, 1); r = act({"op": "upload", "path": big8}); ok(r["ok"] is False and "4096" in r["error"], r)
 # damaged settings file: moved aside, the page still opens on defaults? (refused with a clear message, raw kept)
 open(os.path.join(S.dir, "gif_settings.json"), "w").write("{broken")
 r = act({"op": "state", "full": True}); ok(r["ok"] is False and "damaged" in r["error"].lower() or r["ok"] is False, r)

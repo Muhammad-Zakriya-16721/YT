@@ -581,7 +581,7 @@ function drawPal() {
   const toks = q.split(/\s+/).filter(Boolean), recent = (store.get('vs-recent') || '').split('|');
   items = items.filter(c => toks.every(t => c.label.toLowerCase().includes(t)) && (toks.length || c.ok));
   if (!toks.length) items.sort((a, b) => (recent.indexOf(b.label) + 1 || 0) - (recent.indexOf(a.label) + 1 || 0));
-  palItems = items.slice(0, 12); palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
+  palItems = items.slice(0, 16); palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
   let g = '';
   list.innerHTML = palItems.length ? palItems.map((c, i) => { const h = c.g !== g ? `<li class="st-pg vs-cap" role="presentation">${c.g}</li>` : ''; g = c.g; return `${h}<li role="option" id="st-po${i}" class="st-po" aria-selected="${i === palSel}"${c.ok ? '' : ' aria-disabled="true"'}><span>${esc(c.label)}${c.ok ? '' : ` <small>· ${esc(c.why || 'Not available now')}</small>`}</span><small>${esc(c.hint || '')}${c.kbd ? ` <kbd>${esc(c.kbd)}</kbd>` : ''}</small></li>`; }).join('') : '<li class="sh-info__n" style="padding:10px 12px">Nothing found. Try a step name.</li>';
   $d('st-pal-in').setAttribute('aria-activedescendant', palItems.length ? 'st-po' + palSel : '');

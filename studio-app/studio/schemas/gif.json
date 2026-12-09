@@ -28,7 +28,7 @@
   },
   "fps": {
    "default": 12,
-   "description": "Frames per second. Browsers play GIF in steps of 1/100 s, so 12 plays at about 12.5.",
+   "description": "Frames per second. A GIF stores delays in hundredths of a second, so the encoder alternates delays to keep the average at this rate.",
    "type": "integer",
    "enum": [
     8,

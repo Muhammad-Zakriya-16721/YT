@@ -52,6 +52,12 @@ def rt(S):
         return r
 
 
+def busy(S):
+    """True while a GIF is being made for the open video (Session._check_idle refuses to open another video then)."""
+    r = _RT.get(S.dir) if S.dir else None
+    return bool(r and r["make"].running())
+
+
 def ffmpeg_ok():
     return bool(shutil.which(G.FFMPEG)) and bool(shutil.which("ffprobe"))
 
@@ -590,6 +596,50 @@ def _name(S, info, ext="gif"):
     return name
 
 
+def _make_one(S, src, info, start, length, s, source_spec, lic, prog, cancel, est=None):
+    """Encode (or reuse the cached GIF), enforce the cap, write exports/<name>.gif + .mp4 atomically, add to the history. Used by Make and by Batch."""
+    cap, cache, work = G.MAX_BYTES, _cache(S), _work(S)
+    W, H = G.out_size(src.w, src.h, s["width"])
+    key = _k(src, start, length, s)
+    os.makedirs(_exp(S), exist_ok=True)
+    gif = cache.has(key, "gif")
+    cached = bool(gif)
+    t0 = time.time()
+    if not gif:
+        os.makedirs(cache.dir, exist_ok=True)
+        G.encode(src, start, length, s, cache.path(key, "gif"), work, on_progress=lambda x: prog(x * 0.9), cancel=cancel)
+        gif = cache.path(key, "gif")
+    size = os.path.getsize(gif)
+    if size > cap:
+        try:
+            os.remove(gif)
+        except OSError:
+            pass
+        raise G.GifError(f"The GIF came out at {size / 1048576:.1f} MB, over the {cap // 1048576} MB limit, so it was not saved. Use a smaller setting (try Best that fits).")
+    name = _name(S, info)
+    final = os.path.join(_exp(S), name + ".gif")
+    part = final + ".part"
+    try:
+        shutil.copyfile(gif, part)
+        os.replace(part, final)
+    except OSError as e:
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        raise G.GifError(f"Could not write the GIF into exports ({e.strerror or e}). Check the free disk space.")
+    G.mp4_from_gif(final, os.path.join(_exp(S), name + ".mp4"), work)
+    prog(0.98)
+    cache.trim()
+    item = {"id": name, "name": name, "gif": f"{EXPORTS}/{name}.gif", "mp4": f"{EXPORTS}/{name}.mp4", "bytes": size, "frames": G.frame_count(length, s["fps"], s["mode"]), "w": W, "h": H, "settings": s,
+            "source": source_spec, "label": info["label"], "trim": {"start": start, "length": length}, "t": time.time(), "beat": info.get("beat"), "cached": cached, "licence": lic["note"],
+            "seconds": round(time.time() - t0, 1), "estimate": est}
+    _write_history(S, read_history(S) + [item])
+    for rel in (item["gif"], item["mp4"]):
+        S._enq(rel)
+    return item
+
+
 def op_make(S, a):
     _need(S)
     S._need()
@@ -599,60 +649,75 @@ def op_make(S, a):
     src, info, (start, length), frames, (w, h) = plan(S, cfg)
     s = cfg["settings"]
     r = rt(S)
-    cap = G.MAX_BYTES
     key = _k(src, start, length, s)
-    cache, work = _cache(S), _work(S)
     r["aux"].cancel()
     r["aux"].join(5)
-    d_video, sdir = S.dir, S
     lic = inherit(S, info)
-    mp4_loops = 1
 
     def run(prog, cancel):
-        os.makedirs(_exp(S), exist_ok=True)
-        gif = cache.has(key, "gif")
-        cached = bool(gif)
-        t0 = time.time()
-        if not gif:
-            os.makedirs(cache.dir, exist_ok=True)
-            res = G.encode(src, start, length, s, cache.path(key, "gif"), work, on_progress=lambda x: prog(x * 0.9), cancel=cancel)
-            gif = cache.path(key, "gif")
-        size = os.path.getsize(gif)
-        if size > cap:
-            try:
-                os.remove(gif)
-            except OSError:
-                pass
-            raise G.GifError(f"The GIF came out at {size / 1048576:.1f} MB, over the {cap // 1048576} MB limit, so it was not saved. Use a smaller setting (try Best that fits).")
-        name = _name(S, info)
-        final = os.path.join(_exp(S), name + ".gif")
-        part = final + ".part"
-        try:
-            shutil.copyfile(gif, part)
-            os.replace(part, final)
-        except OSError as e:
-            try:
-                os.remove(part)
-            except OSError:
-                pass
-            raise G.GifError(f"Could not write the GIF into exports ({e.strerror or e}). Check the free disk space.")
-        mp4 = os.path.join(_exp(S), name + ".mp4")
-        G.mp4_from_gif(final, mp4, work, mp4_loops)
-        prog(0.98)
-        cache.trim()
-        item = {"id": name, "name": name, "gif": f"{EXPORTS}/{name}.gif", "mp4": f"{EXPORTS}/{name}.mp4", "bytes": size, "frames": G.probe_frames(final) if hasattr(G, "probe_frames") else frames,
-                "w": w, "h": h, "settings": s, "source": cfg["source"], "label": info["label"], "trim": {"start": start, "length": length}, "t": time.time(), "beat": info.get("beat"), "cached": cached,
-                "licence": lic["note"], "seconds": round(time.time() - t0, 1), "estimate": a.get("estimate")}
-        hist = read_history(S) + [item]
-        _write_history(S, hist)
-        for rel in (item["gif"], item["mp4"]):
-            S._enq(rel)
-        return {"item": item}
+        return {"item": _make_one(S, src, info, start, length, s, cfg["source"], lic, prog, cancel, a.get("estimate"))}
     try:
         snap, new = r["make"].start(key, run, {"label": info["label"]})
     except G.GifError as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "job": snap, "started": new}
+
+
+def op_batch(S, a):
+    """One GIF per card and diagram of the video with the current settings (each at the length of its own animation). One background job; a beat that fails does not stop the others."""
+    _need(S)
+    S._need()
+    if not ffmpeg_ok():
+        raise Bad("ffmpeg is not installed on this machine, so no GIF can be made.")
+    cfg = read_cfg(S)
+    s = cfg["settings"]
+    beats = [r["beat"] for r in _beat_rows(S) if r["anim"]]
+    if not beats:
+        raise Bad("No beat has a card or diagram yet.")
+    r = rt(S)
+    r["aux"].cancel()
+    r["aux"].join(5)
+    key = "batch-" + hashlib.sha1(json.dumps([beats, s, S.dir], sort_keys=True).encode()).hexdigest()[:12]
+
+    def run(prog, cancel):
+        items, failed = [], []
+        for i, n in enumerate(beats):
+            if cancel():
+                raise G.Cancelled("Cancelled.")
+            sp = {"type": "anim", "beat": n}
+            try:
+                src, info = resolve(S, sp)
+                start, length = G.clean_trim(0, min(info["natural"], G.MAX_SECONDS), info["avail"])
+                items.append(_make_one(S, src, info, start, length, s, sp, inherit(S, info), lambda x, i=i: prog((i + x) / len(beats)), cancel))
+            except G.Cancelled:
+                raise
+            except (Bad, G.GifError, ValueError) as e:
+                failed.append({"beat": n, "error": str(e)})
+        if not items and failed:
+            raise G.GifError("No GIF was made. " + failed[0]["error"])
+        return {"batch": True, "items": [{"id": x["id"], "beat": x["beat"], "bytes": x["bytes"]} for x in items], "failed": failed, "item": items[-1] if items else None}
+    try:
+        snap, new = r["make"].start(key, run, {"label": f"{len(beats)} cards and diagrams"})
+    except G.GifError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "job": snap, "started": new, "beats": beats}
+
+
+def op_strip(S, a):
+    """A strip of small pictures along the trim bar (one every 0.5 s, at most 40) so in and out points can be set by eye. Cached; the path is a PNG under exports/.cache."""
+    _need(S)
+    cfg = read_cfg(S)
+    src, info = resolve(S, cfg["source"])
+    total = max(info.get("avail") or 10.0, cfg["trim"]["start"] + cfg["trim"]["length"])
+    n = int(min(40, max(2, round(total / 0.5))))
+    key = "strip" + G._cache_key(src, 0, total, {"n": n}, "strip")
+    cache = _cache(S)
+    out = cache.path(key, "png")
+    if not os.path.isfile(out):
+        os.makedirs(cache.dir, exist_ok=True)
+        G.make_strip(src, total, n, out, _work(S))
+        cache.trim()
+    return {"ok": True, "path": out, "n": n}
 
 
 def op_cancel(S, a):

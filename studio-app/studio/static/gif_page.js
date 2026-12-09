@@ -217,6 +217,7 @@ function onAux() {
 async function refreshInfo() { const sg = sig(); const r = await call({op: 'state', full: true}); if (!G || r.ok === false || sg !== sig()) return; G.S = Object.assign(G.S, {info: r.info, presets: r.presets, error: r.error}); paintPre(); paintEst(); }
 function onJob(prev) {
   const j = G.job; paintEst(); paintTabs();
+  if (prev === 'running' && j.state === 'done' && j.result.batch) { const nF = j.result.failed.length; toast(nF ? 'info' : 'ok', `${j.result.items.length} GIF${j.result.items.length === 1 ? '' : 's'} made`, nF ? `${nF} skipped: ${j.result.failed.map(f => 'beat ' + f.beat).join(', ')}. ${j.result.failed[0].error}` : 'Find them in History.', {key: 'gf-done'}); reloadHistory(); return; }
   if (prev === 'running' && j.state === 'done') { const it = j.result.item; G.cur = it.id; if (!S().history.some(h => h.id === it.id)) S().history.push(it); toast('ok', 'GIF saved', `${it.name}.gif · ${mbs(it.bytes)}${it.cached ? ' (reused, not encoded again)' : ''}`, {key: 'gf-done'}); Studio.save && Studio.save('saved'); G.tab = G.tab; paintTabs(); }
   if (prev === 'running' && j.state === 'failed') toast('error', 'GIF not made', j.error, {key: 'gf-fail'});
   if (prev === 'running' && j.state === 'cancelled') toast('info', 'Cancelled', 'Nothing was saved.', {key: 'gf-fail'});
@@ -249,12 +250,17 @@ function paintStage() {
 // ------------------------------------------------------------------ trim
 const trackLen = () => Math.max(((I() && I().avail) || 10), C().trim.start + C().trim.length, 0.5);
 function paintTrim() {
-  const f = $('#gf-trimf'), w = $('#gf-win'); if (!f) return; const i = I(), t = C().trim, T = trackLen(); const max = S().limits.max_s;
+  const f = $('#gf-trimf'), w = $('#gf-win'); if (!f) return; loadStrip(); const i = I(), t = C().trim, T = trackLen(); const max = S().limits.max_s;
   f.innerHTML = `<label>start <input class="cd-in gf-n" id="gf-ts" type="text" inputmode="decimal" value="${sec(t.start)}" aria-label="Trim start in seconds" data-vs-offline-ok> s</label><label>length <input class="cd-in gf-n" id="gf-tl" type="text" inputmode="decimal" value="${sec(t.length)}" aria-label="Trim length in seconds" data-vs-offline-ok> s</label><span>max ${max} s</span>`;
   w.style.left = (t.start / T * 100) + '%'; w.style.width = Math.max(1.5, t.length / T * 100) + '%'; $('#gf-track').setAttribute('aria-disabled', i ? 'false' : 'true');
   const bad = G.S.error && /past the end/.test(G.S.error) ? G.S.error : ''; f.dataset.bad = bad ? '1' : ''; f.title = bad;
   const num = (el, fn) => el.onchange = () => { const v = +String(el.value).replace(',', '.'); if (!isFinite(v)) { el.value = sec(t[fn]); return; } fn === 'start' ? setStart(v) : setLen(v); };
   num($('#gf-ts'), 'start'); num($('#gf-tl'), 'length');
+}
+async function loadStrip() {
+  const tr = $('#gf-track'); if (!tr || !I() || !online()) return; const k = JSON.stringify(C().source) + '|' + Math.round(trackLen()); if (G.stripKey === k) return; G.stripKey = k;
+  const r = await call({op: 'strip'}, 60000); if (!G || G.stripKey !== k) return; let im = $('#gf-strip');
+  if (r.ok === false) { if (im) im.remove(); return; } if (!im) { im = document.createElement('img'); im.id = 'gf-strip'; im.className = 'gf-strip'; im.alt = ''; im.draggable = false; tr.insertBefore(im, tr.firstChild); } im.src = fileURL(r.path);
 }
 const maxEnd = () => (I() && I().avail) || 1e9;
 function setStart(v) { const t = C().trim; v = clamp(v, 0, Math.max(0, maxEnd() - 0.1)); setCfg({trim: {start: +v.toFixed(2), length: clamp(Math.min(t.length, maxEnd() - v), 0.1, S().limits.max_s)}}); }
@@ -374,9 +380,15 @@ function paintAI() {
   $('#gf-aicopy').onclick = async e => { const b = e.currentTarget; b.setAttribute('aria-busy', 'true'); const r = await call({op: 'ai'}); b.removeAttribute('aria-busy'); if (r.ok === false) { toast('error', 'Not copied', r.error); return; } clip(r.text, 'the AI instructions', 'gf-copy'); };
   $('#gf-aiuse').onclick = async () => { const t = $('#gf-aipaste').value; if (!t.trim()) { $('#gf-aierr').innerHTML = `<p class="cd-mut">Paste the AI's answer first.</p>`; return; } const text = window.EditorKit.stripFence(t); const r = await call({op: 'json_apply', text}); if (r.ok === false) { $('#gf-aierr').innerHTML = `<p class="cd-err">${ic('warn', 14)} ${esc(r.error)}</p>`; return; } adopt(r); G.est = null; G.pv = null; paintAll(); kickAux(0); $('#gf-aipaste').value = ''; $('#gf-aierr').innerHTML = `<p class="cd-okl">${ic('ok', 14)} Applied.</p>`; };
 }
+async function reloadHistory() { const r = await call({op: 'state', full: true}); if (!G || r.ok === false) return; G.S = Object.assign(G.S, {history: r.history}); paintHist(); paintOpts(); }
+async function batchAll() {
+  const n = S().sources.beats.filter(x => x.anim).length, s = C().settings; const r = await openDlg({title: `Make a GIF of every card and diagram?`, body: `${n} GIF${n === 1 ? '' : 's'}, one per card or diagram, at ${s.width} px, ${s.fps} fps, ${s.colors} colours. Each uses the length of its own animation. A GIF that comes out over the limit is skipped and listed.`, buttons: [['go', `Make ${n}`, 'primary'], ['cancel', 'Cancel', 'ghost']], first: 'go'}); if (!r || r.k !== 'go') return;
+  await flush(); const x = await call({op: 'batch'}); if (!G) return; if (x.ok === false) { toast('error', 'Not started', x.error); return; } G.job = x.job; poll(true); paintOpts(); paintEst();
+}
 function paintHist() {
-  const p = $('#gf-p-hist'); if (!p) return; const h = S().history.slice().reverse();
-  p.innerHTML = h.length ? `<p class="cd-mut">GIFs made in this video, newest first. They live in the exports folder.</p><ul class="gf-hl">${h.map(it => `<li class="gf-hi${it.id === (curItem() || {}).id ? ' is-cur' : ''}"><img alt="" data-gif="${esc(it.id)}"><div class="gf-hm"><b>${esc(it.name)}.gif</b><small>${mbs(it.bytes)} · ${it.frames} frames · ${it.w} px · ${esc(it.label)}</small><span class="gf-ha"><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="sel" data-id="${esc(it.id)}">Select</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="gif" data-id="${esc(it.id)}">GIF</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="mp4" data-id="${esc(it.id)}">MP4</button><button class="vs-ibtn" type="button" data-a="del" data-id="${esc(it.id)}" aria-label="Delete ${esc(it.name)}" data-vs-tip="Delete this GIF and its MP4">${ic('trash', 13)}</button></span></div></li>`).join('')}</ul>` : `<p class="cd-mut">Nothing made yet. Your GIFs appear here with Download, MP4 and Delete.</p>`;
+  const p = $('#gf-p-hist'); if (!p) return; const h = S().history.slice().reverse(); const nA = S().sources.beats.filter(x => x.anim).length, offB = why0() || ((G.job && G.job.state === 'running') ? 'A GIF is being made' : '');
+  p.innerHTML = (nA ? `<button class="vs-btn vs-btn--secondary vs-btn--sm gf-batch" id="gf-batch" type="button"${offB ? ` disabled data-vs-tip="${esc(offB)}"` : ''}>${ic('gif', 14)}<span>One GIF for every card and diagram (${nA})</span></button>` : '') + (h.length ? `<p class="cd-mut">GIFs made in this video, newest first. They live in the exports folder.</p><ul class="gf-hl">${h.map(it => `<li class="gf-hi${it.id === (curItem() || {}).id ? ' is-cur' : ''}"><img alt="" data-gif="${esc(it.id)}"><div class="gf-hm"><b>${esc(it.name)}.gif</b><small>${mbs(it.bytes)} · ${it.frames} frames · ${it.w} px · ${esc(it.label)}</small><span class="gf-ha"><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="sel" data-id="${esc(it.id)}">Select</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="gif" data-id="${esc(it.id)}">GIF</button><button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-a="mp4" data-id="${esc(it.id)}">MP4</button><button class="vs-ibtn" type="button" data-a="del" data-id="${esc(it.id)}" aria-label="Delete ${esc(it.name)}" data-vs-tip="Delete this GIF and its MP4">${ic('trash', 13)}</button></span></div></li>`).join('')}</ul>` : `<p class="cd-mut">Nothing made yet. Your GIFs appear here with Download, MP4 and Delete.</p>`);
+  { const b = $('#gf-batch'); if (b) b.onclick = batchAll; }
   $$('#gf-p-hist img[data-gif]').forEach(async im => { const r = await call({op: 'file', id: im.dataset.gif, kind: 'gif'}); if (r.ok !== false && im.isConnected) im.src = fileURL(r.path); else im.remove(); });
   $$('#gf-p-hist [data-a]').forEach(b => b.onclick = async () => { const it = S().history.find(x => x.id === b.dataset.id); if (!it) return; const a = b.dataset.a;
     if (a === 'sel') { G.cur = it.id; paintHist(); paintOpts(); return; } if (a === 'gif' || a === 'mp4') { downloadItem(it, a); return; }

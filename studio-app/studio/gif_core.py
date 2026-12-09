@@ -385,6 +385,39 @@ def candidates(target_bytes, base, w_src, h_src, frames_for, factor):
     return [c for b, c in out if b <= target_bytes]
 
 
+def make_strip(src, total, n, out, work_root):
+    """One PNG, n small pictures side by side (44 px tall), spread over `total` seconds of the source. Atomic."""
+    from PIL import Image
+    os.makedirs(work_root, exist_ok=True)
+    work = tempfile.mkdtemp(dir=work_root, prefix="strip_")
+    H = 44
+    W = max(2, int(round(H * src.w / max(src.h, 1))) // 2 * 2)
+    part = out + ".part.png"
+    try:
+        sheet = Image.new("RGB", (W * n, H), (24, 22, 20))
+        for i in range(n):
+            t = min((i + 0.5) * total / n, max(total - 0.05, 0))
+            if isinstance(src, FrameSource):
+                im = src.fn(min(t, src.natural), W, H).convert("RGB")
+            else:
+                p = os.path.join(work, f"f{i}.png")
+                pre = ["-loop", "1"] if src.p["kind"] == "image" else (["-ss", f"{min(t, (src.avail or t)):.3f}"] if t else [])
+                _run([FFMPEG, "-y", *M.SAFE, *pre, "-i", src.path, "-frames:v", "1", "-vf", f"scale={W}:{H}:flags=fast_bilinear", p], work)
+                im = Image.open(p).convert("RGB")
+            sheet.paste(im.resize((W, H)), (i * W, 0))
+        sheet.save(part, "PNG")
+        os.replace(part, out)
+        return out
+    except OSError as e:
+        raise GifError(f"Could not write the strip ({e.strerror or e}).")
+    finally:
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        shutil.rmtree(work, ignore_errors=True)
+
+
 # ------------------------------------------------------------------ MP4 copy (YouTube takes MP4, not GIF)
 def mp4_from_gif(gif, out, work_root, loops=1):
     """Even-sized yuv420p H.264 copy of the GIF (research/login_colab_gif.md: TESTED with -stream_loop). Atomic."""
