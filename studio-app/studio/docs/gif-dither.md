@@ -1,0 +1,2 @@
+title: GIF dither and palette
+A GIF has at most 256 colours. Dither fakes the missing ones. None is flat and the smallest. Bayer is small and patterned (the default). Floyd-Steinberg and Sierra are smooth and bigger. Palette: Per clip builds one palette from the parts that move (best for most clips). Whole clip counts every pixel the same, which suits still backgrounds. New palette per frame gives the cleanest colours and the biggest file. Fewer colours (128, 64) make the file smaller and gradients show bands.

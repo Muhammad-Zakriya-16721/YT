@@ -201,6 +201,16 @@ def resolve(S, source):
             raise Bad("The uploaded file is gone from this runtime: upload it again.")
         src = G.FileSource(path, None, source.get("name") or "Upload")
         return src, {"label": source.get("name") or "Upload", "kind": src.p["kind"], "w": src.w, "h": src.h, "avail": src.avail, "natural": src.natural, "media_ids": [], "upload": True}
+    if t == "library":
+        try:
+            it = LIB.get(S.shared, str(source.get("id") or ""))
+            path = LIB.abs_path(S.shared, it["file"])
+        except (LIB.LibraryError, ValueError) as e:
+            raise Bad(str(e))
+        if it["kind"] == "image" or not os.path.isfile(path):
+            raise Bad("Choose a clip or a GIF from the Library." if it["kind"] == "image" else "The library file is missing from the folder.")
+        src = G.FileSource(path, None, it["name"])
+        return src, {"label": it["name"], "kind": src.p["kind"], "w": src.w, "h": src.h, "avail": src.avail, "natural": src.natural, "media_ids": [], "library": it["id"]}
     if t == "draft":
         name = str(source.get("file") or "")
         if name not in ("draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4") or not os.path.isfile(os.path.join(S.dir, name)):
@@ -277,6 +287,10 @@ def _entry_licence(e):
 
 def inherit(S, info):
     """-> {'known': bool, 'fields': library form fields, 'note': plain-text explanation, 'ai_class': ...}. Unknown (an upload): the person must fill the Library form."""
+    if info.get("library"):
+        it = LIB.get(S.shared, info["library"])
+        f = {k: it.get(k, "") for k in ("licence", "source", "author", "title", "source_url", "licence_note", "ai_tool")}
+        return {"known": True, "fields": f, "note": f"{it['licence']}: same as the Library file", "ai_class": "stylised" if it["licence"] == "AI-made" else "none"}
     if info.get("upload"):
         return {"known": False, "fields": {}, "note": "An uploaded file has no licence on record: choose it in the Library form."}
     reg = S._media_by_id()
@@ -313,6 +327,31 @@ def _names(S):
     return out
 
 
+def _estimates(S, src, info, cfg, start, length):
+    """The instant model guess for the chosen settings, the measured number when a sample of exactly these settings is cached, and the model sizes of the three presets for THIS clip
+    (scaled by the measured content factor when there is one)."""
+    s = cfg["settings"]
+    cache = _cache(S)
+    W, H = G.out_size(src.w, src.h, s["width"])
+    n0 = G.frame_count(length, s["fps"], "loop")
+    model = G.model_bytes(s, W, H, G.frame_count(length, s["fps"], s["mode"]))
+    sm = None
+    p = cache.path("s" + _k(src, start, length, {**s, "mode": "loop"}, "sample"), "json")
+    if os.path.isfile(p):
+        try:
+            sm = json.load(open(p))
+        except (OSError, ValueError):
+            sm = None
+    factor = (G.estimate_from_sample(sm, n0) / max(G.model_bytes(s, W, H, n0), 1)) if sm else 1.0
+    measured = G.estimate_from_sample(sm, G.frame_count(length, s["fps"], s["mode"])) if sm else None
+    ps = {}
+    for k, pr in G.PRESETS.items():
+        c = {**s, **pr}
+        w2, h2 = G.out_size(src.w, src.h, c["width"])
+        ps[k] = G.model_bytes(c, w2, h2, G.frame_count(length, c["fps"], s["mode"]), factor)
+    return {"model_bytes": model, "measured_bytes": measured, "preset_bytes": ps, "preset_measured": bool(sm)}
+
+
 def state(S, root, a=None):
     _need(S)
     cfg = read_cfg(S)
@@ -322,7 +361,9 @@ def state(S, root, a=None):
         try:
             src, info, (start, length), frames, (w, h) = plan(S, cfg)
             info = {k: v for k, v in info.items() if k not in ("media_ids",)}
+            info["pic_ids"] = cfg["source"].get("ids") if cfg["source"].get("type") == "pictures" else None
             info.update(start=start, length=length, frames=frames, out_w=w, out_h=h, lic=inherit(S, resolve(S, cfg["source"])[1])["note"])
+            info.update(_estimates(S, src, info, cfg, start, length))
         except (Bad, G.GifError) as e:
             err = str(e)
     beats = _beat_rows(S)
@@ -442,7 +483,10 @@ def _aux_job(S, kind, a):
     r["aux"].cancel()
     r["aux"].join(5)
     r["aux_seq"] += 1
-    target = int(cfg["target_mb"] * 1048576)
+    try:
+        target = int(min(max(float(a.get("target_mb") or cfg["target_mb"]), 1.0), 10.0) * 1048576)
+    except (TypeError, ValueError):
+        target = int(cfg["target_mb"] * 1048576)
     key = f"{kind}-{_k(src, start, length, s)}-{round(play, 1) if kind == 'preview' else ''}-{target if kind == 'combo' else ''}"
 
     def run(prog, cancel):
@@ -783,8 +827,8 @@ def check_doc(S, d):
             G.clean_trim((t or {}).get("start", 0), (t or {}).get("length", 1), None)
         except G.GifError as e:
             errs.append({"path": "trim", "msg": str(e)})
-    if d.get("source") is not None and not (isinstance(d["source"], dict) and d["source"].get("type") in ("beat", "anim", "pictures", "upload", "draft")):
-        errs.append({"path": "source", "msg": "source.type must be beat, anim, pictures, upload or draft."})
+    if d.get("source") is not None and not (isinstance(d["source"], dict) and d["source"].get("type") in ("beat", "anim", "pictures", "upload", "draft", "library")):
+        errs.append({"path": "source", "msg": "source.type must be beat, anim, pictures, upload, draft or library."})
     return {"valid": not errs, "errors": errs}
 
 

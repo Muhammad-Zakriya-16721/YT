@@ -1,0 +1,2 @@
+title: GIF preview
+The preview is a real GIF encoded at your exact settings, about 2 seconds around the playhead, then shown as a small video so you can play, pause and scrub it. It is made after you stop changing settings, and the same preview is never encoded twice. Loop, Ping-pong and Reverse change the direction the GIF plays. With reduced motion switched on the preview does not start by itself: it shows the first frame and a Play button.

@@ -323,7 +323,8 @@ function drawBar() {
   <span class="cd-hint">Drag to move · arrows nudge 1% (Shift 5%) · Ctrl D copies · snaps to the centre and edges</span><span class="cd-sp"></span>
   <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="cd-zb" aria-pressed="${!!E.zones}" data-vs-tip="Show where Render draws the AI label (top left) and the claim tag (top right)">${ic('shield', 14)}<span>Safe zones</span></button>
   <span class="cd-zoom" role="group" aria-label="Zoom"><button class="vs-ibtn" type="button" id="cd-zo" aria-label="Zoom out" ${E.zoom <= 50 ? 'disabled data-vs-tip="Smallest"' : ''}>${ic('minus', 14)}</button><button class="vs-btn vs-btn--ghost vs-btn--sm vs-num" type="button" id="cd-zf" data-vs-tip="Fit to the window">${E.zoom}%</button><button class="vs-ibtn" type="button" id="cd-zi" aria-label="Zoom in" ${E.zoom >= 200 ? 'disabled data-vs-tip="Largest"' : ''}>${ic('plus', 14)}</button></span>
-  <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="cd-gif" disabled data-vs-tip="Make GIF is built in session 12" aria-describedby="cd-gifwhy">${ic('film', 14)}<span>Make GIF</span></button><span class="cd-sr" id="cd-gifwhy">Built in session 12</span>`;
+  <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" id="cd-gif" data-vs-tip="${online() && Studio.gifStudio ? 'Make a GIF of this card\'s animation (uses the card saved on this beat)' : 'Needs the server'}"${online() && Studio.gifStudio ? '' : ' disabled'}>${ic('film', 14)}<span>Make GIF</span></button>`;
+  $('#cd-gif').onclick = () => { if (!Studio.gifStudio) return; if (dirty()) toast('info', 'The GIF uses the card saved on this beat', 'Changes you have not saved with Done are not in it.', {key: 'cd-gif'}); Studio.gifStudio.open({from: 'Card editor', source: {type: 'anim', beat: E.beat}}); };
   $('#cd-undo').onclick = undo; $('#cd-redo').onclick = redo; $('#cd-zb').onclick = () => { E.zones = !E.zones; drawZones(); drawBar(); }; $('#cd-zo').onclick = () => zoom(-25); $('#cd-zi').onclick = () => zoom(25); $('#cd-zf').onclick = () => { E.zoom = 100; applyZoom(); drawBar(); };
 }
 function zoom(d) { E.zoom = clamp(E.zoom + d, 50, 200); applyZoom(); drawBar(); }
@@ -411,7 +412,7 @@ function close(used) { if (!E) return; closeDlg('cancel'); document.removeEventL
 
 // ------------------------------------------------------------------ keys
 onKey = e => {
-  if (!E || dlg) return; if (Studio.inspector && Studio.inspector.open && !(e.altKey && e.key === '.')) return;     // the full inspector is on top: it owns the keys (Esc closes it)
+  if (!E || dlg || (Studio.gifStudio && Studio.gifStudio.isOpen())) return; if (Studio.inspector && Studio.inspector.open && !(e.altKey && e.key === '.')) return;     // the full inspector is on top: it owns the keys (Esc closes it)
   const t = e.target, typing = typingIn(t), mod = e.ctrlKey || e.metaKey, k = e.key;
   if (e.altKey && k === '.' && !mod) { e.preventDefault(); e.stopPropagation(); openInsp(); return; }
   if (k === 'Escape') { if (rootEl.querySelector('.vs-select.is-open,.vs-pop:not([hidden])')) return; e.preventDefault(); e.stopPropagation(); back(); return; }

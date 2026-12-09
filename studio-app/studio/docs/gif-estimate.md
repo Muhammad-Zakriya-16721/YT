@@ -1,0 +1,2 @@
+title: GIF size estimate
+The number under the preview says where it came from. First it is a model guess, instant but rough. Then the studio encodes two tiny samples at your exact settings and uses those: first frame plus a typical frame times the number of frames. That number is normally within 20 percent of the real file. The bar shows the size against the 10 MB limit and your target. Over the limit the Make GIF button stays off and a lower setting is suggested. A GIF that still comes out over 10 MB is not saved.

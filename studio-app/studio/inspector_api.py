@@ -63,6 +63,10 @@ def read_value(S, section, ctx):
         if rec is None:
             rec = S._placeholder(beats[n])
         return st.merge_defaults(sch, rec), {"beat": n, "stale": stale, "beats": [{"id": i, "text": b.text[:60]} for i, b in sorted(beats.items())], "sha": beats[n].sha}
+    if section == "gif":                                        # v3-12: the GIF studio's encode settings of this video (gif_settings.json)
+        from . import gif_api
+        cfg = gif_api.read_cfg(S)
+        return st.merge_defaults(sch, {**cfg["settings"], "target_mb": cfg["target_mb"]}), {}
     if section == "diagram":                                    # v3-11: the nodes/links document of one beat (the Diagram editor edits the same record)
         from . import diagram_doc as DD
         beats = {b.id: b for b in S.beats()}
@@ -232,6 +236,13 @@ def apply(S, root, a):
         _apply_voice(S, value)
     elif section == "beat":
         _apply_beat(S, value, ctx)
+    elif section == "gif":
+        from . import gif_api
+        cfg = gif_api.read_cfg(S)
+        v = dict(value)
+        cfg["target_mb"] = v.pop("target_mb", cfg["target_mb"])
+        cfg["settings"] = gif_api.G.clean_settings(v)
+        gif_api.write_cfg(S, cfg)
     elif section == "card":
         n = int((ctx or {}).get("beat") or 0)
         if not any(b.id == n for b in S.beats()):

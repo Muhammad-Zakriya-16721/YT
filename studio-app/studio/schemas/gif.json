@@ -1,0 +1,114 @@
+{
+ "$id": "gif",
+ "title": "GIF settings",
+ "description": "How the GIF studio encodes: size, speed, colours and play direction. Remembered per video.",
+ "type": "object",
+ "additionalProperties": false,
+ "x-owner": "GIF studio",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-doc": "gif-studio",
+ "x-task": "Write the GIF settings for the video \"{video}\". Return only JSON.",
+ "x-intro": "The encode settings of the GIF studio: width, frame rate, colours, dither, palette, loop and play direction. The studio edits the same values; this is the advanced form.",
+ "properties": {
+  "width": {
+   "default": 480,
+   "description": "Width of the GIF in pixels. The height follows the picture; a source narrower than this is never enlarged.",
+   "type": "integer",
+   "enum": [
+    320,
+    480,
+    640
+   ],
+   "x-label": "Width",
+   "x-help": "Width in pixels (320, 480 or 640).",
+   "x-group": "Size"
+  },
+  "fps": {
+   "default": 12,
+   "description": "Frames per second. Browsers play GIF in steps of 1/100 s, so 12 plays at about 12.5.",
+   "type": "integer",
+   "enum": [
+    8,
+    12,
+    15
+   ],
+   "x-label": "Frame rate",
+   "x-help": "Frames per second (8, 12 or 15).",
+   "x-group": "Size"
+  },
+  "colors": {
+   "default": 256,
+   "description": "Number of colours in the palette. Fewer colours make a smaller file and show banding in gradients.",
+   "type": "integer",
+   "enum": [
+    64,
+    128,
+    256
+   ],
+   "x-label": "Colours",
+   "x-help": "Palette size (64, 128 or 256).",
+   "x-group": "Look"
+  },
+  "dither": {
+   "default": "bayer",
+   "description": "How colours missing from the palette are faked. none = flat and smallest; bayer = small, patterned; floyd = smooth, bigger; sierra = smooth.",
+   "type": "string",
+   "enum": [
+    "none",
+    "bayer",
+    "floyd",
+    "sierra"
+   ],
+   "x-label": "Dither",
+   "x-help": "none, bayer, floyd or sierra.",
+   "x-group": "Look"
+  },
+  "palette": {
+   "default": "clip",
+   "description": "How the palette is chosen. clip = best for most clips; full = every pixel counts the same (good for still backgrounds); frame = a new palette for every frame (biggest file).",
+   "type": "string",
+   "enum": [
+    "clip",
+    "full",
+    "frame"
+   ],
+   "x-label": "Palette",
+   "x-help": "clip, full or frame.",
+   "x-group": "Look"
+  },
+  "loop": {
+   "default": true,
+   "description": "Loop forever. Off plays the GIF once.",
+   "type": "boolean",
+   "x-label": "Loop forever",
+   "x-help": "On repeats the GIF forever.",
+   "x-group": "Play"
+  },
+  "mode": {
+   "default": "loop",
+   "description": "Play direction: loop = start to end and again; pingpong = forward then backward (about twice the frames); reverse = end to start.",
+   "type": "string",
+   "enum": [
+    "loop",
+    "pingpong",
+    "reverse"
+   ],
+   "x-label": "Play direction",
+   "x-help": "loop, pingpong or reverse.",
+   "x-group": "Play"
+  },
+  "target_mb": {
+   "default": 5,
+   "description": "The size the Best that fits button aims for, in MB. The hard limit stays 10 MB.",
+   "type": "number",
+   "minimum": 1,
+   "maximum": 10,
+   "x-label": "Target size (MB)",
+   "x-help": "Aim of Best that fits.",
+   "x-group": "Size"
+  }
+ }
+}

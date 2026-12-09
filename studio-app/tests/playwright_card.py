@@ -264,7 +264,7 @@ with sync_playwright() as pw:
     if want("misc"):
         open_card_for(pg, 7); pg.locator("#cd-a-in").scroll_into_view_if_needed(); pg.locator("#cd-prev").scroll_into_view_if_needed(); pg.locator("#cd-prev").click(); time.sleep(0.9)
         check("misc: Preview animation plays and ends on the finished card", pg.evaluate("Studio.cardEditor.isOpen()") and not errors)
-        check("misc: Make GIF is present, really disabled, and says why", pg.locator("#cd-gif").is_disabled() and "session 12" in (pg.locator("#cd-gif").get_attribute("data-vs-tip") or ""))
+        check("misc: Make GIF is enabled (session 12) and says what it uses", (not pg.locator("#cd-gif").is_disabled()) and "saved on this beat" in (pg.locator("#cd-gif").get_attribute("data-vs-tip") or ""))
         # a failed write: the chip says Not saved and Retry is offered; then it recovers
         orig = card_api.store.atomic_write_json
         def boom(path, obj):

@@ -1,0 +1,2 @@
+title: GIF studio
+Turns a clip, a card or diagram animation, pictures, an upload or a range of the rendered draft into a GIF, with a size estimate that is checked against a real encode. A GIF is for sharing and for the Library. YouTube does not take GIF files for upload, so inside the video the app uses the MP4 copy that is made next to every GIF. Settings are remembered per video. Press Esc to go back, Ctrl Enter to make the GIF, Space to play the preview, [ and ] to set the start and end of the trim at the playhead.

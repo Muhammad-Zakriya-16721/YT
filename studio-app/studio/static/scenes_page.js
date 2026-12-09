@@ -40,7 +40,7 @@ const save = async a => {                          // a refused file says "Not a
 // ------------------------------------------------------------------ icons (kit style, added to the frame's set)
 function ensureIcons() {
   const I = U() && U().ICON; if (!I) return;
-  const add = {upload: '<path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"/>', trash: '<path d="M5.5 7.5h13M10 7.5V5.5h4v2M7.5 7.5l.7 11a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-11"/>', close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  const add = {gif: '<rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M9 10.5H7.5v3H9M11.5 10.5v3M14 13.5v-3h2"/>', upload: '<path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"/>', trash: '<path d="M5.5 7.5h13M10 7.5V5.5h4v2M7.5 7.5l.7 11a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-11"/>', close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
     undo: '<path d="M9 7L5 11l4 4M5 11h8a5 5 0 0 1 0 10h-2"/>', lib: '<rect x="4.5" y="5" width="15" height="14" rx="2"/><path d="M4.5 15l4-4 3.5 3.5 2.5-2.5 5 5"/>', ready: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/>',
     need: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="2.6 3"/>', block: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>', note: '<path d="M12 4.5l8 14H4z"/><path d="M12 10v4M12 16.4v.1"/>', stale: '<path d="M19 12a7 7 0 1 1-2.2-5.1M19 5v4h-4"/>',
     edit: '<path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/>', film: '<rect x="4.5" y="5.5" width="15" height="13" rx="2"/><path d="M9 5.5v13M15 5.5v13M4.5 10h4.5M15 10h4.5M4.5 14h4.5M15 14h4.5"/>', cards: '<rect x="5" y="6" width="14" height="12" rx="2"/><path d="M8.5 10h7M8.5 13.5h4.5"/>',
@@ -188,7 +188,7 @@ function mainHtml(b) {
   <div class="scn-groups" id="scn-groups">
     <div class="scn-grp" role="group" aria-labelledby="scn-g1"><span class="scn-gl" id="scn-g1">Get media</span><div class="scn-grow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-choose" type="button" data-need-server>${U().xi('upload', 14)}<span>Choose file</span></button>
       <button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-lib" type="button" data-need-server ${S.library ? '' : 'disabled data-vs-tip="The Library is empty. Add files on the Library page."'}>${U().xi('lib', 14)}<span>From Library${S.library ? ' (' + S.library + ')' : ''}</span></button></div></div>
-    <div class="scn-grp" role="group" aria-labelledby="scn-g2"><span class="scn-gl" id="scn-g2">Make it here</span><div class="scn-grow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-card" type="button" data-a="card" data-need-server>${U().xi('cards', 14)}<span>${b.kind === 'card' ? 'Edit the card' : 'Make a card'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-diag" type="button" data-a="diagram" data-need-server>${U().xi('diagram', 14)}<span>${b.kind === 'diagram' ? 'Edit the diagram' : 'Make a diagram'}</span></button></div></div>
+    <div class="scn-grp" role="group" aria-labelledby="scn-g2"><span class="scn-gl" id="scn-g2">Make it here</span><div class="scn-grow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-card" type="button" data-a="card" data-need-server>${U().xi('cards', 14)}<span>${b.kind === 'card' ? 'Edit the card' : 'Make a card'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-diag" type="button" data-a="diagram" data-need-server>${U().xi('diagram', 14)}<span>${b.kind === 'diagram' ? 'Edit the diagram' : 'Make a diagram'}</span></button><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-gif" type="button" data-a="gif" data-need-server${gifWhy(b) ? ` disabled data-vs-tip="${esc(gifWhy(b))}"` : ''}>${U().xi('gif', 14)}<span>Make a GIF</span></button></div></div>
     <div class="scn-grp" role="group" aria-labelledby="scn-g3"><span class="scn-gl" id="scn-g3">Prompt</span><div class="scn-grow"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="scn-builder" type="button" data-a="builder" data-vs-offline-ok>${U().xi('spark', 14)}<span>Prompt builder</span><kbd>B</kbd></button></div></div></div>
   ${libWhy ? `<p class="scn-reason" id="scn-awhy">${esc(libWhy)}</p>` : ''}
   ${adjustHtml(b)}
@@ -464,6 +464,8 @@ function openCard() {
   const cnt = (i, n, mx) => { const f = () => { n.textContent = `${i.value.length} / ${mx}`; }; i.addEventListener('input', f); f(); }; cnt(el.querySelector('#scn-ct'), el.querySelector('#scn-ctn'), 80); cnt(el.querySelector('#scn-cx'), el.querySelector('#scn-cxn'), 120);
   el.querySelector('#scn-ct').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runMaker('card', b, el, el.querySelector('[data-k=save]')); } });
 }
+const gifWhy = b => (b.kind === 'card' || b.kind === 'diagram' || (b.media && (b.media.kind === 'video' || b.media.kind === 'gif'))) ? '' : 'Needs a clip, card or diagram on this beat';
+function openGif(b) { if (!online() || !Studio.gifStudio) return; Studio.gifStudio.open({from: 'Scenes', beat: b.beat, source: (b.kind === 'card' || b.kind === 'diagram') ? {type: 'anim', beat: b.beat} : {type: 'beat', beat: b.beat}}); }
 function openDiagram() {
   { const b0 = beatOf(cur); if (b0 && online() && Studio.diagramEditor && !window.__noDiagramEditor) { Studio.diagramEditor.open({beat: b0.beat}); return; } } // session 11: the full Diagram editor replaces this small drawer (kept as the fallback)
   const b = beatOf(cur); if (!b || !online()) return;
@@ -575,6 +577,7 @@ function wire(layer) {
     else if (k === 'many') { if (online()) { const f = $('#scn-files'); if (f) f.click(); } }
     else if (k === 'card') openCard();
     else if (k === 'diagram') openDiagram();
+    else if (k === 'gif') openGif(b);
     else if (k === 'beat-settings') Studio.openInspector && Studio.openInspector('beat', {beat: cur}, {opener: a});
     else if (k === 'ovr-set') setOverride();
     else if (k === 'ovr-clear') clearOverride();
@@ -615,6 +618,7 @@ on(window, 'dragover', e => { if (alive() && e.dataTransfer && [...e.dataTransfe
 on(window, 'drop', e => { if (alive() && e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !e.target.closest('#scn-drop')) e.preventDefault(); });
 on(window, 'beforeunload', e => { if (alive() && ((up && !up.err) || manyBusy)) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('scenes', poll, 3000, 3000); Studio.conn.on(() => { if (alive() && S) { applyOnline(); } }); }
+on(document, 'studio:gif-used', () => { if (alive() && S) refresh(true); });
 on(document, 'studio:diagram-done', e => { if (alive() && S && e.detail) makerDone(e.detail.reply, e.detail.beat, 'diagram'); });
 on(document, 'studio:card-done', e => { if (alive() && S && e.detail) makerDone(e.detail.reply, e.detail.beat, 'card'); });
 Studio.scenesStep = {html, wire, _state: () => S, _cur: () => cur, _openInspector: () => Studio.openInspector && Studio.openInspector('beat', {beat: cur}, {})};

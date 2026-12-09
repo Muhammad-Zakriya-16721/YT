@@ -1,0 +1,2 @@
+title: GIF source
+Choose what the GIF is made from. A clip from this video: the clip on one beat. A card or diagram animation: the card or diagram of one beat, drawn frame by frame with the same renderer as the video. Pictures in order: pictures of this video, each shown for the seconds you set. Upload a clip or GIF: mp4, webm, mov or gif, checked like every other upload. The whole draft: the draft or final render of this video, where you cut a range. A source that cannot be used says why, for example a beat with no clip yet.
