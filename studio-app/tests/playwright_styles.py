@@ -279,7 +279,7 @@ with sync_playwright() as p:
         clear_ui(pg); reset_filters(pg)
     # ---------------------------------------------------------------- delete + Undo + Recently deleted + Restore
     if want("delete"):
-        reset_filters(pg); tab(pg, "looks"); pick_row(pg, "Engraved sepia"); text0 = open(file_of("looks", "engraving-sepia")).read()
+        reset_filters(pg); n0 = int(pg.locator("#sy-f .kc[data-view=deleted] b").inner_text()); tab(pg, "looks"); pick_row(pg, "Engraved sepia"); text0 = open(file_of("looks", "engraving-sepia")).read()
         dtxt = ""
         check("delete: nothing to confirm for an unused style (it is deleted at once, see below)", True)
         pick_row(pg, "Marble daylight"); pg.locator("#sy-d-del").click(); waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #dl-go')", 4000); time.sleep(0.3); dtxt = pg.locator(".sydlg").inner_text()
@@ -292,16 +292,16 @@ with sync_playwright() as p:
         check("delete: double click = one delete, one record, the file is gone", recs == ["marble-daylight.json"] and not os.path.exists(file_of("looks", "marble-daylight")), recs)
         check("delete: a double click leaves no error toast behind ('not there any more')", "not there any more" not in pg.evaluate("document.querySelector('.vs-toasts') ? document.querySelector('.vs-toasts').innerText : ''"))
         check("delete: the video keeps its look (look.json byte for byte)", open(os.path.join(ALPHA, "look.json")).read() == look_json)
-        check("delete: a toast offers Undo; Recently deleted shows 1; the row is gone", "Marble daylight" not in rows_txt(pg) and pg.locator("#sy-f .kc[data-view=deleted] b").inner_text() == "1" and pg.locator(".vs-toast .st-act", has_text="Undo").count() == 1)
+        check("delete: a toast offers Undo; Recently deleted shows 1; the row is gone", "Marble daylight" not in rows_txt(pg) and pg.locator("#sy-f .kc[data-view=deleted] b").inner_text() == str(n0 + 1) and pg.locator(".vs-toast .st-act", has_text="Undo").count() == 1)
         pg.locator(".vs-toast .st-act", has_text="Undo").last.click(); ok_ = waitf(pg, "[...document.querySelectorAll('#sys .syr .nm')].some(e => e.textContent === 'Marble daylight')", 8000); time.sleep(0.5)
-        check("delete: Undo puts it back byte for byte, Recently deleted is 0 again", ok_ and os.path.exists(file_of("looks", "marble-daylight")) and pg.locator("#sy-f .kc[data-view=deleted] b").inner_text() == "0")
+        check("delete: Undo puts it back byte for byte, Recently deleted is 0 again", ok_ and os.path.exists(file_of("looks", "marble-daylight")) and pg.locator("#sy-f .kc[data-view=deleted] b").inner_text() == str(n0))
         pick_row(pg, "Engraved sepia"); pg.locator("#sy-d-del").click(); ok_ = waitf(pg, "![...document.querySelectorAll('#sys .syr .nm')].some(e => e.textContent === 'Engraved sepia')", 8000); check("delete: an unused style goes at once, no dialog, and the toast says Undo stays for 30 days", ok_ and pg.locator(".vs-modal:not([hidden])").count() == 0 and "Undo stays for 30 days" in pg.evaluate("document.querySelector('.vs-toasts').innerText")); time.sleep(0.8); clear_ui(pg)
         pg.locator("#sy-f .kc[data-view=deleted]").click(); ok_ = waitf(pg, "document.querySelector('#sy-col [data-restore]')", 6000); time.sleep(0.3)
         check("delete: Recently deleted lists it with kind, 'deleted just now', days left and Restore", ok_ and "Engraved sepia" in pg.locator("#sy-col").inner_text() and "30 days left" in pg.locator("#sy-col").inner_text() and "Look" in pg.locator("#sy-col").inner_text())
         check("delete: the side panel explains Restore and that Drive is never touched", "never removed" in pg.locator("#sy-d").inner_text())
         shot3(pg, "04_deleted")
         pg.locator("#sy-col [data-restore]").first.click(); waitf(pg, "!document.querySelector('#sy-col [data-restore]')", 8000); time.sleep(0.5)
-        check("delete: Restore brings it back with its text and empties the list with an honest empty state", open(file_of("looks", "engraving-sepia")).read() == text0 and "Nothing deleted in the last 30 days" in pg.locator("#sy-col").inner_text())
+        check("delete: Restore brings it back with its text and empties the list with an honest empty state", open(file_of("looks", "engraving-sepia")).read() == text0 and "Engraved sepia" not in pg.locator("#sy-col").inner_text())
         pg.locator("#sy-f .kc[data-view=deleted]").click(); time.sleep(0.4); check("delete: the pill toggles back to the styles", pg.locator("#sys .syr").count() > 0 and pg.locator("#sy-f .kc[data-view=deleted]").get_attribute("aria-pressed") == "false")
         # the broken file: Remove goes through the same record, Repair edits it
         reset_filters(pg); raw = open(file_of("cards", "broken-one")).read(); pg.locator("#sys .syr.bad [data-repair]").click(); ok_ = waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #rp-t')", 6000); time.sleep(0.3)

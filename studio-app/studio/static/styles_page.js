@@ -330,6 +330,23 @@ async function undoApply(token) {
   if (!online()) { toast('warn', 'The app is not reachable', 'Undo needs the server.'); return false; } saving(); const z = await call({op: 'sty_apply_undo', token}); if (!z.ok) { failed(z.error); toast('error', 'Could not undo', z.error); return false; }
   saved(); await load(true); if (Studio.refresh) Studio.refresh(); toast(z.failed.length ? 'warn' : 'ok', `Put ${plural(z.restored, 'video')} back`, z.failed.map(f => f.vid + ': ' + f.error).join(' · ')); return true;
 }
+// Compare two styles of one kind: both previews, then every field that differs (a look's hidden prompt text is never shown here)
+async function compareDialog(r) {
+  const others = rows().filter(x => x.kind === r.kind && x.id !== r.id); if (!others.length) { toast('info', 'Nothing to compare with', 'There is only one ' + ONE[r.kind] + '.'); return; }
+  const op = document.activeElement; let other = others[0];
+  const side = (x, id) => { queueThumb(x); return `<div class="cmp-s" id="${id}"><div class="sph" data-thumb="${esc(x.key)}">${thumbBox(x)}</div><div class="cmp-n">${esc(x.name)}</div></div>`; };
+  const m = modal(`<h3>Compare ${esc(ONE[r.kind])}s</h3><p>The preview of each, then every field that is different. Nothing is changed here.</p><div class="cmp" id="cp-v">${side(r, 'cp-a')}${side(other, 'cp-b')}</div>
+    ${sel('cp-pick', 'Compare with', others.map(x => [x.id, x.name]), other.id)}<div id="cp-t" role="status" aria-live="polite"></div><div class="msg" id="cp-e" role="alert" hidden></div>
+    <div class="vs-dialog__foot"><button class="vs-btn vs-btn--secondary" type="button" data-x data-autofocus>Close</button></div>`, 'Compare styles'); m.querySelector('.sydlg').classList.add('wide');
+  openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
+  async function run() {
+    const t = m.querySelector('#cp-t'), e = m.querySelector('#cp-e'); e.hidden = true; t.innerHTML = '<div class="vs-skel" style="height:60px"></div>';
+    m.querySelector('#cp-b').outerHTML = side(other, 'cp-b'); const x = await call({op: 'sty_compare', kind: r.kind, id: r.id, other: other.id});
+    if (!x.ok) { t.innerHTML = ''; e.hidden = false; e.textContent = x.error; return; }
+    t.innerHTML = (x.diffs.length ? `<table class="cmp-t"><thead><tr><th>Field</th><th>${esc(x.a.name)}</th><th>${esc(x.b.name)}</th></tr></thead><tbody>${x.diffs.map(d => `<tr><td class="mono">${esc(d.path)}</td><td>${esc(d.a)}</td><td>${esc(d.b)}</td></tr>`).join('')}</tbody></table>` : '<p class="why">No field differs: only the name.</p>') + (x.note ? `<p class="why">${esc(x.note)}</p>` : '');
+  }
+  const pk = m.querySelector('#cp-pick'); pk.addEventListener('vs:change', ev => { other = others.find(o => o.id === ev.detail.value) || other; run(); }); run();
+}
 // Repair a broken file
 async function repairDialog(kind, id) {
   const op = document.activeElement, x = await call({op: 'sty_raw', kind, id}); if (!x.ok) { toast('error', 'Cannot open the file', x.error); return; }
