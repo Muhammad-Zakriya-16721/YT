@@ -26,6 +26,15 @@ Format: what | why | cost S/M/L | risk | where | status. Cost and risk are my es
 - Strict validation for imports (a card with `layers: "x"` is refused; the lenient reader that repairs old files is not used for new data). | S | low | BUILT
 - "Same name across kinds" is allowed, within a kind a rename or import never silently overwrites. | S | low | BUILT
 
+## B2. Added after MAIN's answers (2026-12-09, all built)
+- Previews render lazily (IntersectionObserver, two at a time), a neutral pulsing skeleton while waiting, a clean tile with the style's name if a render fails (never a broken image). | S | low | BUILT
+- Rename: whitespace squeezed, empty / duplicate refused inline, Enter saves, Esc cancels, **Undo toast** puts the old name back. | S | low | BUILT
+- Delete: a style no video uses is deleted at once with an Undo toast (30 days); one that is in use asks first and says how many videos. A repeated toast key would have merged two deletes into ONE toast with the FIRST Undo: each delete has its own key (found by a test, fixed). | S | medium | BUILT
+- Use in videos: search, per-video "Now: …", "Already uses it", **"has its own edits" never replaced without a ticked confirm**, a result per video (Applied / Skipped + why / Failed + why), **one-step Undo** (snapshot of each video's files, restored together; open video through the session). | M | medium | BUILT
+- Edit says what it opens ("Edit in editor" / "Edit in settings") and why; the editors in style mode say **"Editing style: <name>"** with a chip "no beat of your video changes"; after "Update style" a toast on the page says how many videos use it and (looks, subtitles) offers "Apply to other videos…". Test: the video folder is byte-identical after a style-only edit. | S | low | BUILT
+- `D` duplicates the selected row (single key, only when no text field has focus); F2 renames; Delete deletes; Enter edits. | S | low | BUILT
+- Tombstone folder is `styles/_deleted/` (not `.deleted/`): the sync queue skips dot-prefixed paths (`compare_with_remote` ignores files starting with "."), so a dot folder would never be re-queued after a restart. | note
+
 ## C. Not built (with the reason)
 1. **Delete for good / empty the trash**: removes data, never done without the user (parked in notes/questions/styles.md Q1). Items older than 30 days just stop being listed; the record and the Drive file stay.
 2. **Bulk actions** (select many, delete all unused, tag styles): L, needs a selection model + a confirm design; ask first.
@@ -37,7 +46,7 @@ Format: what | why | cost S/M/L | risk | where | status. Cost and risk are my es
 8. **Rename that also rewrites references** (Q2 option b): rejected by the USER decision (display name only).
 9. **Undo for rename / import**: the old text is not kept. Cheap idea: write `<id>.json.prev` on every update (S, low risk, doubles file count): NOT BUILT, ask.
 10. **Apply a card style / diagram design to other videos' beats**: per-beat decision, belongs in the editors; the Styles page links to them.
-11. **Style-only mode for the Subtitles studio and the Look page** (Edit = live frame, not the Inspector): L, edits session 13/7 files; asked MAIN (Q5 option c).
+11. **Style-only mode for the Subtitles studio and the Look page** (FUTURE UPGRADE; MAIN said NOT (c) now, structure of those pages untouched). What: Edit on a subtitle style / look opens the studio on a real frame with the pure saved style loaded, no change to the video, Done = "Update style". Cost: L (two sessions' pages). Files: `subtitle_page.js` (+ `subtitle_api.py` open op taking `style`), `look_page.js` (+ `look_api.py`), `subtitle_styles.py` / `looks.py` untouched. Pattern to copy: `card_page.js` `styleMode()/doneStyle()` + `card_api.op_open(style=)` (about 25 lines each).
 12. **Sync of "Starting look" / channel default to Drive**: `defaults/*.json` are not in the SyncQueue (same gap as the Inspector's channel default); noted for the storage owner.
 13. **Per-style export as .zip with preview PNG**: S-M, nothing needs it yet.
 14. **Searching used-in video titles**: S; skipped, the Library has the same limit.

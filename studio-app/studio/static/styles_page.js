@@ -92,10 +92,17 @@ function thumbBox(r) {
   if (r.kind === 'looks') return `<div class="sy-pal" role="img" aria-label="Palette: ${esc((r.palette || []).join(', '))}">${(r.palette || []).map(c => `<i style="background:${esc(c)}"></i>`).join('')}</div>`;
   const u = Y.thumbs[r.key];
   if (u) return `<img class="on" alt="Preview of ${esc(r.name)}" src="${fileURL(u)}" data-key="${esc(r.key)}">`;
-  if (Y.tfail[r.key]) return `<span class="no" title="${esc(Y.tfail[r.key])}">No preview</span>`;
-  queueThumb(r); return `<span class="wait" data-key="${esc(r.key)}" aria-hidden="true"></span><span class="no" style="opacity:0">Preview</span>`;
+  if (Y.tfail[r.key]) return `<span class="no" title="${esc(Y.tfail[r.key])}">${esc(r.name)}</span>`;          // a clean tile with the style's name, never a broken image
+  return `<span class="wait" data-key="${esc(r.key)}" aria-hidden="true"></span>`;
 }
-function queueThumb(r) { if (!Y.tq.find(x => x.key === r.key) && !Y.thumbs[r.key] && !Y.tfail[r.key]) { Y.tq.push({key: r.key, kind: r.kind, id: r.id}); setTimeout(pumpThumbs, 0); } }
+function queueThumb(r) { if (r.kind !== 'looks' && !Y.tq.find(x => x.key === r.key) && !Y.thumbs[r.key] && !Y.tfail[r.key]) { Y.tq.push({key: r.key, kind: r.kind, id: r.id}); setTimeout(pumpThumbs, 0); } }
+// previews render only for rows that are (nearly) on screen, two at a time, so 200 styles never start 200 renders
+function observeThumbs() {
+  if (Y.io) { Y.io.disconnect(); Y.io = null; } const boxes = $$('#sy-col .th[data-thumb]'); if (!boxes.length) return;
+  if (!window.IntersectionObserver) { boxes.forEach(b => { const r = rows().find(x => x.key === b.dataset.thumb); if (r) queueThumb(r); }); return; }
+  Y.io = new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return; Y.io && Y.io.unobserve(en.target); const r = rows().find(x => x.key === en.target.dataset.thumb); if (r) queueThumb(r); }), {root: $('#sy-col'), rootMargin: '240px'});
+  boxes.forEach(b => Y.io.observe(b));
+}
 async function pumpThumbs() {
   while (Y.trun < 2 && Y.tq.length) {
     const t = Y.tq.shift(); Y.trun++;
@@ -106,7 +113,6 @@ async function pumpThumbs() {
   }
 }
 function paintThumb(k) {
-  if (!Y.root || !document.body.contains(Y.root)) return;
   document.querySelectorAll('[data-thumb="' + k + '"]').forEach(box => { const r = rows().find(x => x.key === k); if (r) box.innerHTML = thumbBox(r); });          // the list, the detail panel and the Compare dialog
 }
 // ---------------------------------------------------------------- the list
@@ -117,7 +123,7 @@ function row(r) {
     <div><div class="nm">${esc(r.name)}</div><div class="sub">${Y.kind ? '' : esc(kn) + ' · '}${esc(r.summary)}</div></div>
     ${r.default ? `<span class="chp ok" data-vs-tip="${r.kind === 'looks' ? 'New videos start with this look' : 'New videos start with this caption style'}">${xi('done', 12)}<span>${r.kind === 'looks' ? 'Starting look' : 'Default'}</span></span>` : '<span></span>'}
     <span class="use-t"${r.used_titles && r.used_titles.length ? ` data-vs-tip="${esc(r.used_titles.join(', ') + (r.used_n > r.used_titles.length ? ' and ' + (r.used_n - r.used_titles.length) + ' more' : ''))}"` : ''}>${esc(useText(r))}</span>
-    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-edit>${ic('edit', 13)}<span>Edit</span></button>
+    <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-edit data-vs-tip="${esc(editLabel(r.kind))}">${ic('edit', 13)}<span>Edit</span></button>
     <button class="vs-btn vs-btn--ghost vs-btn--sm more" type="button" data-more data-vs-popover="sy-rowpop" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${esc(r.name)}">${ic('dots', 16)}</button></li>`;
 }
 function badRow(b) {
@@ -138,7 +144,7 @@ function paintList() {
     col.innerHTML = h; ft.textContent = ''; const x = $('#sy-clr'); if (x) x.onclick = () => { Y.q = ''; Y.used = ''; Y.kind = ''; $('#sy-q').value = ''; paintFilters(); keepSel(); paintList(); paintDetail(); }; wireEmpty(); return;
   }
   if (v.length) h += (bad.length ? `<div class="grp">Styles · ${v.length}</div>` : '') + `<ul class="syl" role="list" aria-label="${Y.kind ? kindName(Y.kind) : 'All styles'}">${shown.map(row).join('')}</ul>`;
-  col.innerHTML = h; wireRows();
+  col.innerHTML = h; wireRows(); observeThumbs();
   ft.innerHTML = `<span>${v.length ? `Showing ${shown.length} of ${plural(v.length, 'style')}` : ''}${Y.data && Y.data.pending ? `${v.length ? ' · ' : ''}${plural(Y.data.pending, 'style file')} still to copy to Drive` : ''}</span>${v.length > shown.length ? '<button class="vs-btn vs-btn--secondary vs-btn--sm" id="sy-more" type="button">Show more</button>' : ''}`;
   const m = $('#sy-more'); if (m) m.onclick = () => { Y.shown += PAGE_N; paintList(); }; void filtered;
 }
@@ -158,7 +164,7 @@ function wireRows() {
   $$('[data-edit]').forEach(b => b.onclick = e => { e.stopPropagation(); const li = b.closest('.syr'); pick(li.dataset.k + ':' + li.dataset.id); doAct('edit', li.dataset.k, li.dataset.id); });
   $$('[data-more]').forEach(b => b.addEventListener('click', () => { const li = b.closest('.syr'); fillMenu(li.dataset.k, li.dataset.id); pick(li.dataset.k + ':' + li.dataset.id, true); }));
   $$('.syr.bad').forEach(li => { const [k, id] = li.dataset.bad.split(/:(.*)/s); const rp = li.querySelector('[data-repair]'), rm = li.querySelector('[data-rmbad]');
-    [rp, rm].forEach(b => { if (!online()) { b.disabled = true; b.setAttribute('data-vs-tip', OFFWHY); } }); rp.onclick = () => repairDialog(k, id); rm.onclick = () => deleteDialog({kind: k, id, name: li.querySelector('.nm').textContent, used_n: null, broken: true}); });
+    [rp, rm].forEach(b => { if (!online()) { b.disabled = true; b.setAttribute('data-vs-tip', OFFWHY); } }); rp.onclick = () => repairDialog(k, id); rm.onclick = () => deleteDialog({kind: k, id, name: li.querySelector('.nm').textContent, used_n: 0, broken: true}); });
   $$('.syr:not(.bad)').forEach(li => { li.setAttribute('aria-label', (find(li.dataset.k + ':' + li.dataset.id) || {}).name || ''); });
 }
 function pick(k, noFocus) {
@@ -171,15 +177,18 @@ function menuItem(act, k, id, icon, label, sub, dis) {
 }
 function fillMenu(k, id) {
   const r = find(k + ':' + id), p = document.getElementById('sy-rowpop'); if (!r || !p) return; const off = online() ? '' : OFFWHY, two = k === 'subtitles' || k === 'looks';
-  p.innerHTML = `<div class="mh">${esc(r.name)}</div>` + menuItem('edit', k, id, 'edit', 'Edit', editWhere(k)) + menuItem('dup', k, id, 'copy', 'Duplicate', 'Makes “' + r.name.slice(0, 30) + ' copy”', off) + menuItem('rename', k, id, 'edit', 'Rename…', 'Display name only; videos keep working', off)
+  p.innerHTML = `<div class="mh">${esc(r.name)}</div>` + menuItem('edit', k, id, 'edit', editLabel(k), editWhere(k)) + menuItem('dup', k, id, 'copy', 'Duplicate', 'Makes “' + r.name.slice(0, 30) + ' copy”', off) + menuItem('rename', k, id, 'edit', 'Rename…', 'Display name only; videos keep working', off)
     + menuItem('compare', k, id, 'copy', 'Compare with…', 'Side by side, with every field that differs', off || (rows().filter(x => x.kind === k).length < 2 ? 'Needs a second ' + ONE[k] + ' to compare with' : '')) + (two ? menuItem('apply', k, id, 'film', 'Use in videos…', 'Choose the videos that switch to it', off) : '') + (two ? menuItem('default', k, id, 'star', k === 'looks' ? 'Use as starting look' : 'Use as channel default', r.default ? 'It is already the one' : 'For new videos', off || (r.default ? 'It is already the one new videos start with' : '')) : '')
     + menuItem('inspect', k, id, 'edit', 'Open in settings', 'Form, JSON, docs, AI', '') + menuItem('export', k, id, 'down', 'Export JSON', 'One file you can import again', off) + menuItem('delete', k, id, 'trash', 'Delete…', 'Undo for 30 days', off);
 }
-const editWhere = k => (k === 'cards' || k === 'diagrams') ? (Studio.state() && Studio.state().open ? 'In the editor, on a beat of the open video' : 'In settings (open a video for the editor)') : 'In settings: form and JSON';
+const hasEditor = k => (k === 'cards' || k === 'diagrams') && !!(Studio.state() && Studio.state().open) && online();
+const editLabel = k => hasEditor(k) ? 'Edit in editor' : 'Edit in settings';
+const editWhere = k => (k === 'cards' || k === 'diagrams') ? (hasEditor(k) ? 'Opens the ' + (k === 'cards' ? 'card' : 'diagram') + ' editor for this style only: no beat of your video changes.' : 'Open a video to edit with the live editor. Until then Edit opens the settings: form, JSON, docs and AI.')
+  : 'Opens the settings: form, JSON, docs and AI. “Use in videos…” tries it on a real video.';
 // ---------------------------------------------------------------- the detail panel
 async function paintDetail() {
   const d = $('#sy-d'); if (!d) return;
-  if (Y.view === 'deleted') { d.innerHTML = `<div class="vs-cap">Recently deleted</div><p class="note">Deleted styles stay here for 30 days. Restore puts the style back with its name; if that name is taken now, it comes back as “name (2)”.</p><p class="note">The copy on Drive is never removed, so nothing is lost even after the 30 days.</p>`; return; }
+  if (Y.view === 'deleted') { d.innerHTML = `<div class="vs-cap">Recently deleted ${VS.infoBtn('A deleted style waits here for 30 days. Videos that used it keep their own copy, and the copy on Drive is never removed.', 'styles-deleted')}</div><p class="note">Deleted styles stay here for 30 days. Restore puts the style back with its name; if that name is taken now, it comes back as “name (2)”.</p><p class="note">The copy on Drive is never removed, so nothing is lost even after the 30 days.</p>`; return; }
   const r = Y.sel && find(Y.sel);
   if (!r) { d.innerHTML = `<div class="vs-cap">Details</div><p class="note">${Y.state === 'ready' ? (rows().length ? 'Choose a style to see its preview, where it is used and its settings.' : 'Nothing to show yet.') : ''}</p>`; return; }
   const k = key(r), token = Y.dkey = k + '@' + r.saved;
@@ -197,7 +206,7 @@ function drawDetail(s, r) {
   d.innerHTML = `<div class="vs-cap">${esc(LBL[s.kind])} · ${esc(s.name)}</div><div class="sph" data-thumb="${esc(r.key)}">${thumbBox(r)}</div>
     <dl class="kv"><dt>Name</dt><dd>${esc(s.name)}</dd><dt>Kind</dt><dd>${esc(LBL[s.kind])}</dd><dt>Summary</dt><dd>${esc(s.summary)}</dd><dt>Used in</dt><dd>${used}</dd>${two ? `<dt>${s.kind === 'looks' ? 'Starts' : 'Default'}</dt><dd>${s.default ? (s.kind === 'looks' ? 'New videos start with this look' : 'New videos start with this caption style') : 'No'}</dd>` : ''}<dt>Saved</dt><dd>${esc(ago(s.saved))}</dd></dl>
     ${s.kind === 'looks' ? lookExtras(s) : ''}
-    <div class="btns"><button class="vs-btn vs-btn--secondary fx" id="sy-d-edit" type="button">${ic('edit', 14)}<span>Edit</span></button><button class="vs-btn vs-btn--secondary fx" id="sy-d-dup" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>${ic('copy', 14)}<span>Duplicate</span></button></div>
+    <div class="btns"><button class="vs-btn vs-btn--secondary fx" id="sy-d-edit" type="button">${ic('edit', 14)}<span>${esc(editLabel(s.kind))}</span></button><button class="vs-btn vs-btn--secondary fx" id="sy-d-dup" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>${ic('copy', 14)}<span>Duplicate</span></button></div>
     <div class="btns"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-insp" type="button" data-vs-tip="Open in settings: form, JSON, docs, AI (Alt .)">${xi('braces', 13)}<span>Settings</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-rn" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>Rename…</button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-del" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>${ic('trash', 13)}<span>Delete…</span></button></div>
     <p class="why" id="sy-d-why">${esc(editWhere(s.kind))}</p>`;
   $('#sy-d-edit').onclick = () => doAct('edit', s.kind, s.id); $('#sy-d-dup').onclick = () => doAct('dup', s.kind, s.id); $('#sy-d-insp').onclick = () => doAct('inspect', s.kind, s.id); $('#sy-d-rn').onclick = () => doAct('rename', s.kind, s.id); $('#sy-d-del').onclick = () => doAct('delete', s.kind, s.id);
@@ -221,7 +230,7 @@ function doAct(a, k, id) {
   const r = find(k + ':' + id) || (Y.detail && Y.detail.kind === k && Y.detail.id === id ? Y.detail : null); if (!r) return;
   if (['dup', 'rename', 'apply', 'default', 'export', 'delete', 'compare'].includes(a) && !online()) { toast('warn', 'The app is not reachable', 'Changes to styles need the server.'); return; }
   if (a === 'edit') return edit(r); if (a === 'inspect') return inspect(r);
-  if (a === 'dup') return duplicate(r); if (a === 'rename') return renameDialog(r); if (a === 'delete') return deleteDialog(r);
+  if (a === 'dup') return duplicate(r); if (a === 'rename') return renameDialog(r); if (a === 'delete') return usedCount(r) > 0 ? deleteDialog(r) : doDelete(r);
   if (a === 'compare') return compareDialog(r); if (a === 'apply') return applyDialog(r); if (a === 'default') return setDefault(r); if (a === 'export') return exportFile([{kind: k, id}]);
 }
 function inspect(r, tab) { Y.sel = key(r); Studio.openInspector(SECTION[r.kind], {id: r.id}, {opener: document.activeElement, tab: tab || 'form'}); }
@@ -248,19 +257,33 @@ function renameDialog(r) {
     <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" id="rn-go" type="button">Rename</button></div>`, 'Rename');
   openM(m, op); const inp = m.querySelector('#rn-n'), go = m.querySelector('#rn-go'), err = m.querySelector('#rn-e'); setTimeout(() => { inp.focus(); inp.select(); }, 60); m.querySelector('[data-x]').onclick = () => closeM(m);
   const run = async () => { if (go.getAttribute('aria-busy')) return; const n = inp.value.trim(); if (!n) { err.hidden = false; err.textContent = 'Give the style a name.'; return; } if (n === r.name) { closeM(m); return; } VS.busy(go, true); saving();
-    const x = await call({op: 'sty_rename', kind: r.kind, id: r.id, name: n}); VS.busy(go, false); if (!x.ok) { err.hidden = false; err.textContent = x.error; failed(x.error); inp.focus(); return; } saved(); closeM(m); await load(true); toast('ok', 'Renamed', x.style.name); };
+    const old = r.name, x = await call({op: 'sty_rename', kind: r.kind, id: r.id, name: n}); VS.busy(go, false); if (!x.ok) { err.hidden = false; err.textContent = x.error; failed(x.error); inp.focus(); return; } saved(); closeM(m); await load(true);
+    toast2('Renamed to “' + x.style.name + '”', 'Only the name changed.', () => renameBack(r.kind, r.id, old)); };
   go.onclick = run; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(); } };
 }
+async function renameBack(kind, id, name) {
+  if (!online()) { toast('warn', 'The app is not reachable', 'Undo needs the server.'); return; }
+  saving(); const x = await call({op: 'sty_rename', kind, id, name}); if (!x.ok) { failed(x.error); toast('error', 'Could not undo the rename', x.error); return; } saved(); await load(true); toast('ok', 'Name put back', x.style.name);
+}
+function usedCount(r) { return r.used_n != null ? r.used_n : (r.used_in ? r.used_in.length : 0); }
+// a style no video uses is deleted at once (Undo for 30 days); one that is in use asks first
+async function doDelete(r) {
+  if (Y.deleting) return; Y.deleting = true; saving();
+  try {
+    const x = await call({op: 'sty_delete', kind: r.kind, id: r.id}); if (!x.ok) { failed(x.error); toast('error', 'Not deleted', x.error); return x; } saved();
+    if (Y.sel === r.kind + ':' + r.id) Y.sel = null; await load(); keepSel(); paintList(); paintDetail();
+    toast2('Deleted “' + x.name + '”', x.used_n ? `Used in ${plural(x.used_n, 'video')}; they keep their copy. Undo stays for 30 days.` : 'Undo stays for 30 days.', () => restore(r.kind, r.id, x.name)); return x;
+  } finally { Y.deleting = false; }
+}
 function deleteDialog(r) {
-  const op = document.activeElement, used = r.used_n || 0, broken = !!r.broken;
+  const op = document.activeElement, used = usedCount(r), broken = !!r.broken;
   const m = modal(`<h3>Delete ${esc(r.name)}?</h3><p>${broken ? 'This file cannot be read. It is moved to Recently deleted as plain text, so you can still get it back.' : used ? `It is used in ${plural(used, 'video')}. Those videos keep their own copy and do not change.` : 'No video on this machine uses it.'} You can undo this for 30 days in Recently deleted. A copy of the file is kept, and the copy on Drive is never removed.</p>
     <div class="msg" id="dl-e" role="alert" hidden></div><div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x data-autofocus>Keep it</button><button class="vs-btn vs-btn--secondary" id="dl-go" type="button">${used ? 'Delete anyway' : 'Delete'}</button></div>`, 'Delete style');
   openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
-  m.querySelector('#dl-go').onclick = async () => { const b = m.querySelector('#dl-go'); if (b.getAttribute('aria-busy')) return; VS.busy(b, true); saving(); const x = await call({op: 'sty_delete', kind: r.kind, id: r.id}); VS.busy(b, false);
-    if (!x.ok) { const e = m.querySelector('#dl-e'); e.hidden = false; e.textContent = x.error; failed(x.error); return; } saved(); closeM(m); if (Y.sel === r.kind + ':' + r.id) Y.sel = null; await load(); keepSel(); paintList(); paintDetail();
-    toast2('Deleted “' + x.name + '”', 'Undo stays for 30 days.', () => restore(r.kind, r.id, x.name)); };
+  m.querySelector('#dl-go').onclick = async () => { const b = m.querySelector('#dl-go'); if (b.getAttribute('aria-busy')) return; VS.busy(b, true); const x = await doDelete(r); VS.busy(b, false);
+    if (!x || !x.ok) { const e = m.querySelector('#dl-e'); if (e && x) { e.hidden = false; e.textContent = x.error; } return; } closeM(m); };
 }
-function toast2(title, text, undo) { Studio.toast({kind: 'ok', title, text, key: 'sy-del', timeout: 9000, action: undo ? {label: 'Undo', fn: undo} : null}); }
+function toast2(title, text, undo) { Studio.toast({kind: 'ok', title, text, key: 'sy-del-' + Date.now(), timeout: 9000, action: undo ? {label: 'Undo', fn: undo} : null}); }          // a key of its own: a repeated key would merge two deletes into one toast that keeps the FIRST Undo
 async function restore(kind, id, name) {
   if (!online()) { toast('warn', 'The app is not reachable', 'Undo needs the server. It is still in Recently deleted.'); return; }
   saving(); const x = await call({op: 'sty_restore', kind, id}); if (!x.ok) { failed(x.error); toast('error', 'Not restored', x.error); return; } saved(); Y.sel = kind + ':' + x.style.id; if (Y.view === 'deleted') { await loadDeleted(); } await load(true); paintList(); toast('ok', 'Restored', x.style.name);
@@ -268,38 +291,44 @@ async function restore(kind, id, name) {
 async function setDefault(r) {
   saving(); const x = await call({op: 'sty_default', kind: r.kind, id: r.id}); if (!x.ok) { failed(x.error); toast('error', 'Not set', x.error); return; } saved(); await load(true); toast('ok', r.kind === 'looks' ? 'New videos start with this look' : 'New videos start with this caption style', r.name);
 }
-// Use in videos
+// Use in videos: search, tick videos, see what each has now, never replace a video's own edits without a clear confirm, a result for every video, one-step Undo
 async function applyDialog(r) {
-  const op = document.activeElement, m = modal(`<h3>Use “${esc(r.name)}” in videos</h3><p>The videos you tick switch to this ${esc(ONE[r.kind])}. Each video gets its own copy, as when you choose it in the step.${r.kind === 'looks' ? ' Prompts you already copied are marked as needing a fresh copy; nothing is regenerated.' : ''}</p>
-    <div class="bl" id="ap-l" role="group" aria-label="Videos"><div class="vs-skel" style="height:30px"></div></div><div class="msg" id="ap-e" role="alert" hidden></div>
-    <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" id="ap-go" type="button" disabled aria-describedby="ap-why">Use in 0 videos</button></div><p class="why" id="ap-why" style="font:12px var(--vs-ui);color:var(--vs-faint);margin:6px 0 0">Tick at least one video.</p>`, 'Use in videos');
-  openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
-  const x = await call({op: 'sty_videos'}); const l = m.querySelector('#ap-l'); if (!x.ok) { l.innerHTML = `<p>${esc(x.error)}</p>`; return; }
-  if (!x.videos.length) { l.innerHTML = '<p>There is no video on this machine yet. Create one first.</p>'; return; }
-  const cur = v => r.kind === 'looks' ? v.look : v.subtitle;
-  l.innerHTML = x.videos.map(v => `<label class="vs-check"><input type="checkbox" value="${esc(v.vid)}"><span class="vs-check__box" aria-hidden="true"></span><span><b>${esc(v.title)}${v.open ? ' · open now' : ''}</b><small>${cur(v) ? 'Now: ' + esc(cur(v)) : r.kind === 'looks' ? 'No look chosen yet' : 'Default caption style'}</small></span></label>`).join('');
-  const go = m.querySelector('#ap-go'), why = m.querySelector('#ap-why'), sync = () => { const n = l.querySelectorAll('input:checked').length; go.disabled = !n; go.textContent = 'Use in ' + plural(n, 'video'); why.hidden = !!n; }; l.onchange = sync;
-  go.onclick = async () => { if (go.getAttribute('aria-busy')) return; const vids = [...l.querySelectorAll('input:checked')].map(i => i.value); VS.busy(go, true); saving(); const y = await call({op: 'sty_apply', kind: r.kind, id: r.id, vids}); VS.busy(go, false);
-    if (!y.ok) { const e = m.querySelector('#ap-e'); e.hidden = false; e.textContent = y.error; failed(y.error); return; } saved();
-    if (y.failed.length) { const e = m.querySelector('#ap-e'); e.hidden = false; e.textContent = y.failed.map(f => f.vid + ': ' + f.error).join(' · ') + (y.done.length ? ` (${plural(y.done.length, 'video')} done)` : ''); await load(true); return; }
-    closeM(m); await load(true); toast('ok', `Now used in ${plural(y.done.length, 'video')}`, r.name); if (Studio.refresh) Studio.refresh(); };
+  const op = document.activeElement, noun = r.kind === 'looks' ? 'look' : 'caption style';
+  const m = modal(`<h3>Use “${esc(r.name)}” in videos</h3><p>The videos you tick switch to this ${esc(noun)}. Each video gets its own copy, as when you choose it in the step.${r.kind === 'looks' ? ' Prompts you already copied are marked as needing a fresh copy; nothing is regenerated.' : ''}</p>
+    <label class="vs-search" data-vs="search">${xi('search', 14)}<input id="ap-q" type="search" placeholder="Search videos" autocomplete="off" aria-label="Search videos"></label>
+    <div class="bl" id="ap-l" role="group" aria-label="Videos"><div class="vs-skel" style="height:30px"></div></div>
+    <label class="vs-check" id="ap-ok-w" hidden><input type="checkbox" id="ap-ok"><span class="vs-check__box" aria-hidden="true"></span><span><b>Replace their own edits</b><small id="ap-ok-t"></small></span></label>
+    <div id="ap-res" hidden></div><div class="msg" id="ap-e" role="alert" hidden></div>
+    <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" id="ap-go" type="button" disabled aria-describedby="ap-why">Use in 0 videos</button></div><p class="why" id="ap-why">Tick at least one video.</p>`, 'Use in videos');
+  m.querySelector('.sydlg').classList.add('wide'); openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
+  const x = await call({op: 'sty_videos', kind: r.kind, id: r.id}); const l = m.querySelector('#ap-l'); if (!x.ok) { l.innerHTML = `<p>${esc(x.error)}</p>`; return; }
+  if (!x.videos.length) { l.innerHTML = '<p>There is no video on this machine yet. Create one first.</p>'; m.querySelector('#ap-q').closest('label').hidden = true; return; }
+  const V = x.videos, go = m.querySelector('#ap-go'), why = m.querySelector('#ap-why'), okw = m.querySelector('#ap-ok-w'), ok = m.querySelector('#ap-ok'); let q = '';
+  const ticked = () => [...l.querySelectorAll('input:checked')].map(i => i.value), byId = id => V.find(v => v.vid === id);
+  const draw = () => {
+    const keep = new Set(ticked()), shown = V.filter(v => !q || v.title.toLowerCase().includes(q));
+    l.innerHTML = shown.length ? shown.map(v => { const off = v.damaged || v.uses;
+      return `<label class="vs-check"><input type="checkbox" value="${esc(v.vid)}" ${off ? 'disabled' : ''} ${keep.has(v.vid) ? 'checked' : ''}><span class="vs-check__box" aria-hidden="true"></span><span><b>${esc(v.title)}${v.open ? ' · open now' : ''}</b><small>${v.damaged ? esc(v.now) + ': it is kept as it is' : v.uses ? 'Already uses it' : v.now ? 'Now: ' + esc(v.now) : r.kind === 'looks' ? 'No look chosen yet' : 'Default caption style'}${v.edits && !v.damaged ? ' · has its own edits' : ''}</small></span></label>`; }).join('') : '<p>No video matches.</p>'; sync();
+  };
+  const sync = () => {
+    const t = ticked(), ed = t.filter(id => (byId(id) || {}).edits); go.textContent = 'Use in ' + plural(t.length, 'video'); okw.hidden = !ed.length;
+    if (ed.length) m.querySelector('#ap-ok-t').textContent = `${plural(ed.length, 'ticked video')} ${ed.length === 1 ? 'has' : 'have'} changes of ${ed.length === 1 ? 'its' : 'their'} own on top of the copy: ${ed.map(id => byId(id).title).join(', ')}. They stay as they are unless you tick this.`;
+    const needOk = ed.length && !ok.checked; go.disabled = !t.length || !!needOk; why.hidden = !!t.length && !needOk; why.textContent = !t.length ? 'Tick at least one video.' : 'Tick “Replace their own edits” or untick the videos that have them.';
+  };
+  l.onchange = sync; ok.onchange = sync; m.querySelector('#ap-q').oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); }; draw();
+  go.onclick = async () => {
+    if (go.getAttribute('aria-busy')) return; const vids = ticked(); VS.busy(go, true); saving(); const y = await call({op: 'sty_apply', kind: r.kind, id: r.id, vids, replace_edits: ok.checked}); VS.busy(go, false);
+    if (!y.ok) { const e = m.querySelector('#ap-e'); e.hidden = false; e.textContent = y.error; failed(y.error); return; } saved(); await load(true); if (Studio.refresh) Studio.refresh();
+    const res = m.querySelector('#ap-res'); res.hidden = false; ['#ap-l', '#ap-ok-w', '#ap-q'].forEach(sl => { const e = m.querySelector(sl); if (e) (sl === '#ap-q' ? e.closest('label') : e).hidden = true; });
+    res.innerHTML = `<div class="its">${y.done.map(d => `<div class="it"><div><div class="nm">${esc(d.title)}</div><div class="st">Switched to “${esc(r.name)}”</div></div><span class="chp ok">${xi('done', 12)}<span>Applied</span></span></div>`).join('')}${y.skipped.map(d => `<div class="it"><div><div class="nm">${esc(d.title)}</div><div class="st">${esc(d.why)}</div></div><span class="chp">${xi('dash', 12)}<span>Skipped</span></span></div>`).join('')}${y.failed.map(d => `<div class="it"><div><div class="nm">${esc(d.title)}</div><div class="st">${esc(d.error)}</div></div><span class="chp warn">${xi('warn', 12)}<span>Failed</span></span></div>`).join('')}</div>`;
+    const foot = m.querySelector('.vs-dialog__foot'); foot.innerHTML = `${y.undo ? '<button class="vs-btn vs-btn--secondary" id="ap-undo" type="button">' + ic('undo', 14) + '<span>Undo</span></button>' : ''}<button class="vs-btn vs-btn--primary" type="button" data-x data-autofocus>Done</button>`; m.querySelector('h3').textContent = `Used in ${plural(y.done.length, 'video')}`; m.querySelector('p').textContent = y.done.length ? `${plural(y.skipped.length, 'video')} skipped, ${y.failed.length} failed.` : 'Nothing was changed.'; why.hidden = true;
+    foot.querySelector('[data-x]').onclick = () => closeM(m); const u = foot.querySelector('#ap-undo'); if (u) u.onclick = async () => { VS.busy(u, true); const z = await undoApply(y.undo); VS.busy(u, false); if (z) closeM(m); };
+    toast2(`Now used in ${plural(y.done.length, 'video')}`, y.undo ? 'Undo puts them back as they were.' : (y.skipped.length ? y.skipped.length + ' skipped.' : ''), y.undo ? () => undoApply(y.undo) : null);
+  };
 }
-// Compare two styles of one kind: both previews, then every field that differs (a look's hidden prompt text is never shown here)
-async function compareDialog(r) {
-  const others = rows().filter(x => x.kind === r.kind && x.id !== r.id); if (!others.length) { toast('info', 'Nothing to compare with', 'There is only one ' + ONE[r.kind] + '.'); return; }
-  const op = document.activeElement; let other = others[0];
-  const side = (x, id) => `<div class="cmp-s" id="${id}"><div class="sph" data-thumb="${esc(x.key)}">${thumbBox(x)}</div><div class="cmp-n">${esc(x.name)}</div></div>`;
-  const m = modal(`<h3>Compare ${esc(ONE[r.kind])}s</h3><p>The preview of each, then every field that is different. Nothing is changed here.</p><div class="cmp" id="cp-v">${side(r, 'cp-a')}${side(other, 'cp-b')}</div>
-    ${sel('cp-pick', 'Compare with', others.map(x => [x.id, x.name]), other.id)}<div id="cp-t" role="status" aria-live="polite"></div><div class="msg" id="cp-e" role="alert" hidden></div>
-    <div class="vs-dialog__foot"><button class="vs-btn vs-btn--secondary" type="button" data-x data-autofocus>Close</button></div>`, 'Compare styles'); m.querySelector('.sydlg').classList.add('wide');
-  openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
-  async function run() {
-    const t = m.querySelector('#cp-t'), e = m.querySelector('#cp-e'); e.hidden = true; t.innerHTML = '<div class="vs-skel" style="height:60px"></div>';
-    m.querySelector('#cp-b').outerHTML = side(other, 'cp-b'); const x = await call({op: 'sty_compare', kind: r.kind, id: r.id, other: other.id});
-    if (!x.ok) { t.innerHTML = ''; e.hidden = false; e.textContent = x.error; return; }
-    t.innerHTML = (x.diffs.length ? `<table class="cmp-t"><thead><tr><th>Field</th><th>${esc(x.a.name)}</th><th>${esc(x.b.name)}</th></tr></thead><tbody>${x.diffs.map(d => `<tr><td class="mono">${esc(d.path)}</td><td>${esc(d.a)}</td><td>${esc(d.b)}</td></tr>`).join('')}</tbody></table>` : '<p class="why">No field differs: only the name.</p>') + (x.note ? `<p class="why">${esc(x.note)}</p>` : '');
-  }
-  const pk = m.querySelector('#cp-pick'); pk.addEventListener('vs:change', ev => { other = others.find(o => o.id === ev.detail.value) || other; run(); }); run();
+async function undoApply(token) {
+  if (!online()) { toast('warn', 'The app is not reachable', 'Undo needs the server.'); return false; } saving(); const z = await call({op: 'sty_apply_undo', token}); if (!z.ok) { failed(z.error); toast('error', 'Could not undo', z.error); return false; }
+  saved(); await load(true); if (Studio.refresh) Studio.refresh(); toast(z.failed.length ? 'warn' : 'ok', `Put ${plural(z.restored, 'video')} back`, z.failed.map(f => f.vid + ': ' + f.error).join(' · ')); return true;
 }
 // Repair a broken file
 async function repairDialog(kind, id) {
@@ -369,6 +398,7 @@ function onKey(e) {
   else if (!t.closest('.syr') && !t.matches('.col')) return;
   else if (e.key === 'Enter' && cur && !t.closest('button')) { e.preventDefault(); doAct('edit', cur.dataset.k, cur.dataset.id); }
   else if (e.key === 'F2' && cur) { e.preventDefault(); doAct('rename', cur.dataset.k, cur.dataset.id); }
+  else if ((e.key === 'd' || e.key === 'D') && cur && !e.shiftKey) { e.preventDefault(); doAct('dup', cur.dataset.k, cur.dataset.id); }
   else if (e.key === 'Delete' && cur) { e.preventDefault(); doAct('delete', cur.dataset.k, cur.dataset.id); }
 }
 document.addEventListener('keydown', e => { if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !Y.root || !document.body.contains(Y.root) || Studio.view().page !== 'styles') return; const t = e.target; if (t.matches && t.matches('input,textarea,[contenteditable]')) return; if (document.querySelector('.vs-modal:not([hidden]), #insp[data-open]')) return; e.preventDefault(); const q = document.getElementById('sy-q'); if (q) q.focus(); });
@@ -379,7 +409,11 @@ Studio.pages.styles = {html, wire, refresh: () => { if (Y.root && document.body.
 Studio.stylesState = Y;
 document.addEventListener('studio:conn', () => { if (!Y.root || !document.body.contains(Y.root) || Studio.view().page !== 'styles') return; const on = online(); if (on === Y.wasOn) return; Y.wasOn = on; syncOnline(); if (on) { Y.dtoken = ''; load(true); } else { paintList(); paintDetail(); } });          // only when it changes: no repaint loop while the connection manager keeps probing
 document.addEventListener('studio:card-done', () => { if (Studio.view().page === 'styles') Studio.pages.styles.refresh(); });
-document.addEventListener('studio:style-changed', () => { if (Studio.view().page === 'styles') Studio.pages.styles.refresh(); });
+document.addEventListener('studio:style-changed', async e => {
+  if (Studio.view().page !== 'styles') return; await load(true); const d = e.detail || {}; if (!d.kind || !d.id) return;          // from an editor's "Update style": say who uses it and offer the next step in the same toast
+  const r = find(d.kind + ':' + d.id); if (!r) return; const n = r.used_n || 0, two = d.kind === 'looks' || d.kind === 'subtitles';
+  Studio.toast({kind: 'ok', title: 'Style “' + r.name + '” updated', text: d.kind === 'diagrams' ? 'Designs are copied into a beat, so no video changes.' : n ? `Used in ${plural(n, 'video')}; they keep their own copy.` : 'No video uses it yet.', key: 'sy-upd-' + Date.now(), timeout: 9000, action: two ? {label: 'Apply to other videos…', fn: () => applyDialog(r)} : null});
+});
 Studio.addCommands && Studio.addCommands('styles', () => {
   const on = conn.state === 'connected', go = fn => () => { Studio.go('styles'); setTimeout(fn, 160); };
   const out = KINDS.map(([k]) => ({g: 'Open', label: 'New ' + ONE[k], hint: 'Styles', ok: on, why: OFFWHY, run: go(() => newStyle(k))}));

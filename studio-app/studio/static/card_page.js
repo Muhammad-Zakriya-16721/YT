@@ -410,11 +410,15 @@ async function back() {
   close(false);
 }
 // v3-14: opened from the Styles page for ONE saved style: the editor shows the pure style, no draft is written, the beat is never touched, Done becomes Update style
-function styleMode() { const t = $('#cd-beatn').parentElement; t.textContent = '· style “' + E.styleEdit.name + '”'; $('#cd-done span').textContent = 'Update style'; $('#cd-back span').textContent = 'Back to Styles'; }
+function styleMode() {
+  const h = $('.cd-title'), name = E.styleEdit.name; h.firstChild.textContent = 'Editing style: '; const t = $('#cd-beatn').parentElement; t.textContent = name; t.style.color = 'var(--vs-text)';
+  const chip = document.createElement('span'); chip.className = 'cd-chip'; chip.setAttribute('data-s', 'clean'); chip.id = 'cd-stylechip'; chip.innerHTML = '<span>Style only: no beat of your video changes</span>'; h.insertAdjacentElement('afterend', chip);
+  $('#cd-done span').textContent = 'Update style'; $('#cd-back span').textContent = 'Back to Styles';
+}
 async function doneStyle() {
   if (!online()) return; const b = $('#cd-done'), st = E.styleEdit; b.setAttribute('aria-busy', 'true'); const r = await call({op: 'style_save', doc: E.doc, name: st.name, mode: 'update', id: st.id}); b.removeAttribute('aria-busy'); if (!E) return;
   if (r.ok === false) { toast('error', 'Style not saved', r.error); return; }
-  E.baseline = E.json(); close(true); document.dispatchEvent(new CustomEvent('studio:style-changed', {detail: {kind: 'cards', id: st.id}})); toast('ok', 'Style “' + st.name + '” updated', 'Videos keep their own copy.', {key: 'cd-sty'});
+  E.baseline = E.json(); close(true); document.dispatchEvent(new CustomEvent('studio:style-changed', {detail: {kind: 'cards', id: st.id}}));          // the Styles page shows the toast (who uses it, Apply to other videos)
 }
 function close(used) { if (!E) return; closeDlg('cancel'); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('cd-on'); const el = rootEl, ret = E.ret; clearTimeout(draftT); clearTimeout(chkT); E = null; rootEl = null; el.classList.remove('is-open'); const gone = () => el.remove(); if (reduced()) gone(); else setTimeout(gone, 200); if (ret && ret.isConnected) ret.focus(); }
 

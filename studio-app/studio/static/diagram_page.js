@@ -366,12 +366,16 @@ async function back() {
   close(false);
 }
 // v3-14: opened from the Styles page for ONE saved design: the editor shows the pure design, no draft is written, the beat is never touched, Done becomes Update design
-function styleMode() { const t = $('#cd-beatn').parentElement; t.textContent = '· design “' + E.styleEdit.name + '”'; $('#cd-done span').textContent = 'Update design'; $('#cd-back span').textContent = 'Back to Styles'; }
+function styleMode() {
+  const h = $('.cd-title'), name = E.styleEdit.name; h.firstChild.textContent = 'Editing design: '; const t = $('#cd-beatn').parentElement; t.textContent = name; t.style.color = 'var(--vs-text)';
+  const chip = document.createElement('span'); chip.className = 'cd-chip'; chip.setAttribute('data-s', 'clean'); chip.id = 'cd-stylechip'; chip.innerHTML = '<span>Design only: no beat of your video changes</span>'; h.insertAdjacentElement('afterend', chip);
+  $('#cd-done span').textContent = 'Update design'; $('#cd-back span').textContent = 'Back to Styles';
+}
 async function doneStyle() {
   if (!online()) return; const b = $('#cd-done'), st = E.styleEdit; if (E.chk && E.chk.errors && E.chk.errors.length) { toast('error', 'Fix the diagram first', E.chk.errors[0].msg, {key: 'dg-sdone'}); return; }
   b.setAttribute('aria-busy', 'true'); const r = await call({op: 'design_save', doc: E.doc, name: st.name, mode: 'update', id: st.id}); b.removeAttribute('aria-busy'); if (!E) return;
   if (r.ok === false) { toast('error', 'Design not saved', r.error); return; }
-  E.baseline = snapshot(); close(true); document.dispatchEvent(new CustomEvent('studio:style-changed', {detail: {kind: 'diagrams', id: st.id}})); toast('ok', 'Design “' + st.name + '” updated', 'Videos keep their own copy.', {key: 'dg-sty'});
+  E.baseline = snapshot(); close(true); document.dispatchEvent(new CustomEvent('studio:style-changed', {detail: {kind: 'diagrams', id: st.id}}));          // the Styles page shows the toast
 }
 function close(used) { if (!E) return; stopPlay(); closeDlg('cancel'); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('cd-on'); const el = rootEl, ret = E.ret; clearTimeout(draftT); clearTimeout(chkT); E = null; rootEl = null; el.classList.remove('is-open'); const gone = () => el.remove(); if (reduced()) gone(); else setTimeout(gone, 200); if (ret && ret.isConnected) ret.focus(); }
 function onOffline() { if (!E || !rootEl) return; const off = !online(); const d = $('#cd-done'); if (d) { const bad = !(E.chk && E.chk.valid); d.disabled = off || bad; if (off) d.setAttribute('data-vs-tip', 'Needs the server'); else if (bad) d.setAttribute('data-vs-tip', 'Fix the red items first'); else d.removeAttribute('data-vs-tip'); } }

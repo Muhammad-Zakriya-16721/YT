@@ -497,38 +497,129 @@ def set_default(S, kind, sid):
     return detail(S, kind, sid)
 
 
-def videos(S):
-    """[{vid, title, look, subtitle, open}] of the videos on this machine, for the 'Use in videos' picker."""
+def _video_dir(S, vid):
+    base = os.path.join(S.root, "channels")
+    d = store.safe_join(base, *str(vid).split("/"))
+    if not os.path.isfile(os.path.join(d, "project.json")):
+        raise StyleError("That video is not on this machine.")
+    return d
+
+
+def _video_state(S, kind, d, sid):
+    """-> {now, uses, edits, damaged}: what the video has now, whether it already uses style `sid` as saved, whether it has its own edits on top of the copy it took (those must never be replaced silently)."""
+    is_open = bool(S.dir and os.path.abspath(S.dir) == os.path.abspath(d))
+    if kind == "looks":
+        r = L.read_video(d)
+        if r["damaged"]:
+            return {"now": "Damaged look file", "uses": False, "edits": False, "damaged": True}
+        ch = r["data"].get("chosen")
+        if not ch:
+            return {"now": None, "uses": False, "edits": False, "damaged": False}
+        base, look = ch.get("base"), ch.get("look") or {}
+        edits = (not ch.get("id")) or bool(base and any(base.get(k) != look.get(k) for k in L.FIELDS))
+        return {"now": ch.get("name") or "Unsaved look", "uses": ch.get("id") == sid and not edits, "edits": edits, "damaged": False}
+    try:
+        choice = store.read_json(os.path.join(d, ST.CHOICE), None)
+        sec = store.read_json(os.path.join(d, "sections.json"), {})
+    except store.DamagedFile:
+        return {"now": "Damaged style file", "uses": False, "edits": False, "damaged": True}
+    default = spec.validate("subtitle_style", {}).model_dump()
+    try:
+        cur = S.get("subtitle_style").model_dump() if is_open else spec.validate("subtitle_style", sec.get("subtitle_style") or {}).model_dump()
+    except (spec.SpecError, ValueError):
+        cur = default
+    if not isinstance(choice, dict):
+        return {"now": None, "uses": False, "edits": cur != default, "damaged": False}
+    edits = choice.get("base") != cur
+    return {"now": choice.get("name") or "Made for this video", "uses": choice.get("id") == sid and not edits, "edits": edits, "damaged": False}
+
+
+def videos(S, kind="looks", sid=None):
+    """[{vid, title, now, uses, edits, damaged, open}] of the videos on this machine for the 'Use in videos' picker of a look or subtitle style."""
     out, base = [], os.path.join(S.root, "channels")
     for d in ST.video_dirs(S.root):
-        look = sub = None
-        try:
-            with open(os.path.join(d, L.FILE), encoding="utf-8") as f:
-                ch = (json.load(f) or {}).get("chosen") or {}
-            look = ch.get("name") or ("Unsaved look" if ch else None)
-        except (OSError, ValueError, AttributeError):
-            pass
-        try:
-            with open(os.path.join(d, ST.CHOICE), encoding="utf-8") as f:
-                sub = (json.load(f) or {}).get("name") or None
-        except (OSError, ValueError, AttributeError):
-            pass
-        out.append({"vid": os.path.relpath(d, base).replace(os.sep, "/"), "title": _title(d), "look": look, "subtitle": sub, "open": bool(S.dir and os.path.abspath(S.dir) == os.path.abspath(d))})
+        st = _video_state(S, kind, d, sid)
+        out.append({"vid": os.path.relpath(d, base).replace(os.sep, "/"), "title": _title(d), "open": bool(S.dir and os.path.abspath(S.dir) == os.path.abspath(d)), **st})
     return out
 
 
-def apply_to(S, kind, sid, vids):
-    """'Use in videos': this look / subtitle style becomes the one of the chosen videos (each keeps its own copy from then on, like choosing it in the step). -> {done: [vid], failed: [{vid, error}]}."""
+_UNDO = {}
+
+
+def _snap(S, kind, d, is_open):
+    if kind == "looks":
+        r = L.read_video(d)
+        return {"kind": kind, "dir": d, "open": is_open, "had_file": os.path.exists(os.path.join(d, L.FILE)), "chosen": json.loads(json.dumps(r["data"].get("chosen")))}
+    sp, cp = os.path.join(d, "sections.json"), os.path.join(d, ST.CHOICE)
+    sec = store.read_json(sp, {})
+    try:
+        ctext = _read_text(cp) if os.path.exists(cp) else None
+    except (OSError, UnicodeDecodeError):
+        ctext = None
+    return {"kind": kind, "dir": d, "open": is_open, "sec": json.loads(json.dumps(sec.get("subtitle_style"))), "has_sec": "subtitle_style" in sec, "choice_text": ctext}
+
+
+def _restore(S, snap):
+    d, is_open = snap["dir"], snap["open"]
+    if snap["kind"] == "looks":
+        if not snap["had_file"]:
+            try:
+                os.unlink(os.path.join(d, L.FILE))
+            except OSError:
+                pass
+            return
+        T = S if is_open else types.SimpleNamespace(dir=d, shared=S.shared, _enq=_video_enq(S, d))
+
+        def f(dd):
+            dd["chosen"] = snap["chosen"]
+        L.txn(T, f)
+        return
+    cp, sp = os.path.join(d, ST.CHOICE), os.path.join(d, "sections.json")
+    if snap["choice_text"] is None:
+        try:
+            os.unlink(cp)
+        except OSError:
+            pass
+    else:
+        store.atomic_write_text(cp, snap["choice_text"])
+    if is_open:
+        S.set_section("subtitle_style", spec.validate("subtitle_style", snap["sec"] or {}))
+    else:
+        sec = store.read_json(sp, {})
+        if snap["has_sec"]:
+            sec["subtitle_style"] = snap["sec"]
+        else:
+            sec.pop("subtitle_style", None)
+        store.atomic_write_json(sp, sec)
+        enq = _video_enq(S, d)
+        enq("sections.json")
+        enq(ST.CHOICE)
+
+
+def apply_to(S, kind, sid, vids, replace_edits=False):
+    """'Use in videos': this look / subtitle style becomes the one of the chosen videos (each keeps its own copy from then on, like choosing it in the step).
+    A video that already uses it is skipped; a video with its OWN edits on top of its copy is skipped unless `replace_edits` is true; a damaged file is never overwritten.
+    -> {done: [{vid, title}], skipped: [{vid, title, why}], failed: [{vid, title, error}], undo: token or None}; `undo_apply(token)` puts every changed video back."""
     if kind not in ("subtitles", "looks"):
         raise StyleError("Only looks and subtitle styles are chosen per video here. Cards and diagrams are applied from the Scenes editors.")
     it = get_item(S, kind, sid)
-    base, done, failed = os.path.join(S.root, "channels"), [], []
+    done, skipped, failed, snaps = [], [], [], []
     for vid in vids or []:
+        title = str(vid)
         try:
-            d = store.safe_join(base, *str(vid).split("/"))
-            if not os.path.isfile(os.path.join(d, "project.json")):
-                raise StyleError("That video is not on this machine.")
+            d = _video_dir(S, vid)
+            title = _title(d)
+            st = _video_state(S, kind, d, sid)
+            if st["damaged"]:
+                raise StyleError(f"{st['now']}: it is kept as it is. Repair it in that video first.")
+            if st["uses"]:
+                skipped.append({"vid": vid, "title": title, "why": "Already uses it"})
+                continue
+            if st["edits"] and not replace_edits:
+                skipped.append({"vid": vid, "title": title, "why": "Has its own edits; not replaced"})
+                continue
             is_open = bool(S.dir and os.path.abspath(S.dir) == os.path.abspath(d))
+            snap = _snap(S, kind, d, is_open)
             if kind == "looks":
                 T = S if is_open else types.SimpleNamespace(dir=d, shared=S.shared, _enq=_video_enq(S, d))
                 L.choose(T, lid=sid)
@@ -546,10 +637,35 @@ def apply_to(S, kind, sid, vids):
                     enq = _video_enq(S, d)
                     enq("sections.json")
                     enq(ST.CHOICE)
-            done.append(vid)
+            snaps.append(snap)
+            done.append({"vid": vid, "title": title})
         except (ValueError, OSError, spec.SpecError, store.DamagedFile) as e:
-            failed.append({"vid": vid, "error": str(e)[:160]})
-    return {"done": done, "failed": failed}
+            failed.append({"vid": vid, "title": title, "error": str(e)[:160]})
+    token = None
+    if snaps:
+        import uuid
+        token = uuid.uuid4().hex[:12]
+        for k in [k for k, v in _UNDO.items() if time.time() - v["at"] > 1800][:]:
+            _UNDO.pop(k, None)
+        while len(_UNDO) >= 10:
+            _UNDO.pop(next(iter(_UNDO)))
+        _UNDO[token] = {"at": time.time(), "snaps": snaps, "kind": kind}
+    return {"done": done, "skipped": skipped, "failed": failed, "undo": token}
+
+
+def undo_apply(S, token):
+    """Put every video changed by one apply_to back as it was. One step, once. -> {restored: n, failed: [{vid, error}]}."""
+    rec = _UNDO.pop(token, None)
+    if rec is None:
+        raise StyleError("That change can no longer be undone here. Choose the previous style in each video.")
+    n, failed = 0, []
+    for snap in rec["snaps"]:
+        try:
+            _restore(S, snap)
+            n += 1
+        except (ValueError, OSError, spec.SpecError, store.DamagedFile) as e:
+            failed.append({"vid": os.path.basename(snap["dir"]), "error": str(e)[:160]})
+    return {"restored": n, "failed": failed}
 
 
 def _video_enq(S, d):

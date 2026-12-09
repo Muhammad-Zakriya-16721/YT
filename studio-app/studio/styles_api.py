@@ -34,9 +34,11 @@ def act(S, root, a):
         if op == "sty_default":
             return {"ok": True, "style": SL.set_default(S, k, sid)}
         if op == "sty_videos":
-            return {"ok": True, "videos": SL.videos(S)}
+            return {"ok": True, "videos": SL.videos(S, k or "looks", sid)}
         if op == "sty_apply":
-            return {"ok": True, **SL.apply_to(S, k, sid, a.get("vids") or [])}
+            return {"ok": True, **SL.apply_to(S, k, sid, a.get("vids") or [], bool(a.get("replace_edits")))}
+        if op == "sty_apply_undo":
+            return {"ok": True, **SL.undo_apply(S, a.get("token"))}
         if op == "sty_export":
             fn, text = SL.export_bundle(S, a.get("items"), a.get("kinds"))
             return {"ok": True, "name": fn, "text": text}

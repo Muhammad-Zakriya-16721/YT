@@ -1,4 +1,4 @@
-# Questions parked by the Styles build (v3-14). Irreversible / data / licence / dependency choices: not answered by MAIN, safe default built.
+# Questions parked by the Styles build (v3-14). Q1-Q4 of the page (thumbnails, rename, share between videos, delete) and Q5 (Edit) were answered by MAIN, USER-approved, 2026-12-09; what is parked here is only what MAIN does not answer. Irreversible / data / licence / dependency choices: not answered by MAIN, safe default built.
 Each: question | options | recommendation | what it blocks | what I built meanwhile.
 
 ## Q1. Real removal ("Delete for good")
@@ -21,7 +21,7 @@ Each: question | options | recommendation | what it blocks | what I built meanwh
 ## Q4. Backup zip now contains `styles/` (saved styles + deleted records)
 - It did not before. Built because losing styles in a restore is data loss. Adds `shared/styles/**` and `local/styles/**` to the "Library, presets and defaults" category. Say if you would rather have its own checkbox.
 
-## Q5. (answered by build, tell me if wrong) What "Edit" opens
+## Q5. What "Edit" opens (ANSWERED: MAIN-decided, USER-approved option (a); style-only mode for the Subtitles studio and the Look page is NOT built, see suggestions 11)
 - Built option (a) from my message to MAIN: card/diagram styles open the real editor in style mode when a video is open; subtitle styles and looks (no style-only editor exists) and every kind with no video open open the Inspector. If MAIN wants (c) (style-only mode in the Subtitles studio and Look page) it is a separate session.
 
 ## Q6. Cap
