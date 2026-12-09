@@ -95,7 +95,7 @@ with sync_playwright() as pw:
         check("entry: elements header counts nodes and links", "2 nodes, 1 link" in pg.locator("#dg-count").inner_text().lower(), pg.locator("#dg-count").inner_text())
         check("entry: the picture is a data URL from the server renderer", pg.evaluate("document.querySelector('#cd-img').src.startsWith('data:image/png')"))
         check("entry: persistent hints line names drag / edge / bend / Space", all(w in pg.locator("#dg-help").inner_text() for w in ("Drag a node", "node edge", "double-click", "Space")))
-        check("R21: no Make GIF placeholder button in the diagram editor", not pg.evaluate("[...document.querySelectorAll('#cd-bar button')].some(x => x.innerText.includes('Make GIF'))"))
+        check("R21: Make GIF in the diagram editor is the real thing (session 12): enabled, opens the GIF studio", pg.locator("#dg-gif").count() == 1 and not pg.locator("#dg-gif").is_disabled() and "saved on this beat" in (pg.locator("#dg-gif").get_attribute("data-vs-tip") or ""))
         shot(pg, "01_entry", 1440); shot(pg, "01_entry", 1100); shot(pg, "01_entry", 1920, 1080); pg.set_viewport_size({"width": 1440, "height": 900}); time.sleep(0.4)
     # ---------------------------------------------------------------- picture == renderer, acceptance 1 (link edit -> JSON), nodes
     if want("canvas"):

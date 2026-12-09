@@ -225,7 +225,7 @@ with sync_playwright() as pw:
     # ================================================================ makers
     if want("make"):
         reset_media(); goto(pg); sync(pg); pg.locator("#scn-r1").click(); time.sleep(0.3)
-        check("makers: no GIF or bulk-cards placeholder; the Prompt builder button is enabled (session 9)", pg.locator("#scn-gif").count() == 0 and pg.locator("#scn-bmake").count() == 0 and pg.locator("#scn-builder").is_enabled())
+        check("makers: no bulk-cards placeholder; the Make a GIF button is the real one (session 12); the Prompt builder button is enabled (session 9)", pg.locator("#scn-gif").count() == 1 and pg.locator("#scn-bmake").count() == 0 and pg.locator("#scn-builder").is_enabled())
         pg.locator("#scn-card").click(); pg.wait_for_selector(".scn-drw.scn-drw, .scn-drw", timeout=5000); time.sleep(0.5); shot(pg, "26_card_drawer", 1440)
         check("card drawer: opens as a dialog, focus is in the Title box, Esc/close/Cancel are available", pg.evaluate("document.activeElement.id") == "scn-ct" and pg.locator(".scn-drw[role=dialog][aria-modal=true]").count() == 1)
         pg.locator(".scn-drw [data-k=save]").click(); time.sleep(0.8); check("card drawer: an empty title is refused with the reason inside the drawer; nothing changed", "title" in txt(pg, ".scn-drw .scn-err").lower() and beats()[0]["kind"] != "card")

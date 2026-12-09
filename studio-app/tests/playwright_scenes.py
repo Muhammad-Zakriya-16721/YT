@@ -111,8 +111,8 @@ with sync_playwright() as pw:
     if want("states"):
         check("states: counter says 0 / 8 ready, second line names the 8 that need media", "0" in pg.locator("#scn-big").inner_text() and "/ 8 ready" in pg.locator("#scn-big").inner_text() and "8 need media" in pg.locator("#scn-sub").inner_text())
         check("states: empty beat shows the striped drop zone and 'Drop a picture, clip or GIF here'", pg.locator(".scn-drop.is-empty").count() == 1 and "Drop a picture, clip or GIF here" in pg.locator("#scn-drop").inner_text())
-        gone = pg.evaluate("['scn-bsearch','scn-bmake','scn-again','scn-gif','scn-cuse','scn-var'].map(i => !document.getElementById(i))")
-        check("R21: no placeholder controls (search, GIF, Variants, bulk cards) are drawn", all(gone) and pg.locator('[data-value=search]').count() == 0, gone)
+        gone = pg.evaluate("['scn-bsearch','scn-bmake','scn-again','scn-cuse','scn-var'].map(i => !document.getElementById(i))")
+        check("R21: no placeholder controls (search, Variants, bulk cards) are drawn; Make a GIF (session 12) is real: disabled with its reason on an empty beat", all(gone) and pg.locator('[data-value=search]').count() == 0 and pg.locator("#scn-gif").is_disabled() and "clip, card or diagram" in (pg.locator("#scn-gif").get_attribute("data-vs-tip") or ""), gone)
         check("R21: no 'Search comes later' text on the page", 'Search comes later' not in pg.inner_text('body'))
         check("prompt panel (part 2): Copy and the own-prompt box are enabled, Video AI is enabled, prompt shows the look and no hidden text", pg.locator(".scn-copy").is_enabled() and pg.locator("#scn-ovt").is_enabled() and pg.locator("[data-value=video]").is_enabled() and pg.locator("#scn-bcopy").is_enabled() and pg.locator("#scn-bmany").is_enabled() and pg.locator("#scn-card").is_enabled() and "[look]" in pg.locator("#scn-prb").inner_text())
         hid = L.build(L.snapshot(S)["look"], "image", PARAS[0], "16:9", S.shared, 1)["hidden"].strip().splitlines()[0][:40]
