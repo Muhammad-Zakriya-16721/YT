@@ -32,6 +32,11 @@ def _release():
             torch.cuda.empty_cache()
     except Exception:
         pass
+    try:                                      # measured on a Colab T4 (2026-12-09): without this each unload left 1-2 GB of the 12.7 GB RAM behind and reloads grew (1.2 -> 2.3 -> 4.5 GB); with it RAM returns to 0.9 GB every time
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:                          # not Linux/glibc: nothing to do
+        pass
 
 
 class Models:
