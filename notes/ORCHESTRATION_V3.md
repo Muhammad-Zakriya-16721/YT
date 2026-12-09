@@ -146,3 +146,8 @@ Merged v3-23-voice-page (1eec0b5). MAIN runs in /tmp/v319c: run_all 99/99; voice
 - Screenshots checked (Scenes 1100, Look flow card 1440): contained picture, one footer reason, "Use this look" card OK.
 - Overrulable choices (report): "Public domain" = source Other + licence Public domain; "My own" = source own + picture type Real. Ctrl+Enter primary action and one-reason footer on other steps: only in notes/suggestions/look_scenes.md.
 - STOPPED BY USER (usage nearly full) after v3-24. NOT started: v3-25 (brief BUILD_V3_25_SCRIPT_RENDER.md ready on main), then 12 GIF, 14 Styles, 15 Review, 16 Render, 17 Package.
+
+## 2026-12-09 v3-25 Script Shift+Enter + Render stop-gap: MERGED + verified (MAIN)
+- MAIN own runs on merged tree: run_all 100/100 (one transient failure in a job-timing test on the first run: "float + NoneType ... halted", clean on two reruns: flake), playwright script_step 231/231, home 179, shell3 298, shell4 79. Mutation: NOT_BUILT without "render" -> test_steps fails. Screenshot checked (Script after Shift+Enter, hint line).
+- Q1/Q2 answered by MAIN, USER-approved: Next skips all NOT_BUILT steps (driven by steps.NOT_BUILT), Continue falls back to Package (session 17 revisits). R21 exception owned by 16: Render "not available yet" page. Reading text of the New-voice drawer cut 64 -> 41 words.
+- Open from report: svelte-i18n console warning (A7 #5, part), "Split here" for phones (suggestions), real keyboard/IME unverified.
