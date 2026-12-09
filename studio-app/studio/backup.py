@@ -1,5 +1,5 @@
 """Backup / export of all videos as ONE zip, built in a background thread (no Gradio). Scope (USER, via MAIN 2026-12-04):
-ON by default: project JSON (every video's small text files), the media you uploaded, the Library + presets + defaults.
+ON by default: project JSON (every video's small text files), the media you uploaded, the Library + presets + defaults + saved styles.
 OFF by default (checkboxes, each with its size): generated voice audio (caption timings in the project JSON depend on it) and rendered videos.
 NEVER included: settings.json (it holds the Wikimedia contact), voice reference clips (voices/), the UI prefs, caches, derived posters/previews, the exports folder itself.
 The zip holds manifest.json: every file with path, size and sha256, plus the app label and the date (a later Storage session reuses it)."""
@@ -18,7 +18,7 @@ DEFAULT_ON = {"project": True, "media": True, "library": True, "audio": False, "
 LABEL = {"project": "Project files (JSON)", "media": "Your uploaded pictures, GIFs and clips", "library": "Library, presets and defaults", "audio": "Generated voice audio", "renders": "Rendered videos"}
 TEXT_EXT = (".json", ".srt", ".ass", ".vtt", ".html", ".txt")
 DERIVED = (".poster.jpg", ".preview.mp4", ".part", ".tmp")
-SHARED_DIRS = ("library", "presets", "defaults")
+SHARED_DIRS = ("library", "presets", "defaults", "styles")          # v3-14: saved styles (looks live here) and the "deleted" records are part of the backup
 SHARED_FILES = ("pronunciations.json",)
 NEVER = ("settings.json",)
 STATE = {"state": "idle", "done": 0, "total": 0, "file": None, "error": None, "bytes": 0, "name": None}
@@ -60,6 +60,11 @@ def collect(root, shared):
         if os.path.isdir(p):
             for full, rel in _walk(p, sd + "/"):
                 out.append(("library", full, "shared/" + rel, os.path.getsize(full)))
+    if os.path.abspath(root) != os.path.abspath(shared):                  # Colab: cards, diagrams and subtitle styles live on the local disk first, looks on Drive
+        p = os.path.join(root, "styles")
+        if os.path.isdir(p):
+            for full, rel in _walk(p, "styles/"):
+                out.append(("library", full, "local/" + rel, os.path.getsize(full)))
     for sf in SHARED_FILES:
         p = os.path.join(shared, sf)
         if os.path.isfile(p):

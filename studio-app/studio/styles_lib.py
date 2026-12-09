@@ -203,14 +203,14 @@ def used_in_rows(S, kind, sid, use=None):
     return [{"vid": r["vid"], "title": _title(r["dir"]), "n": r["n"]} for r in sorted(rows, key=lambda r: r["vid"])]
 
 
-def defaults(S):
-    """{subtitles: id or None, looks: id or None}: what a new video starts with (the channel default subtitle style; the Starting look of the Script form)."""
+def defaults(S, subs=None):
+    """{subtitles: id or None, looks: id or None}: what a new video starts with (the channel default subtitle style; the Starting look of the Script form). `subs` = the subtitle items when the caller read them already."""
     out = {"subtitles": None, "looks": None}
     d = store.load_default(S.shared, "subtitle_style")
     if isinstance(d, dict):
         try:
             cur = spec.validate("subtitle_style", d).model_dump()
-            for it in read_all(S, "subtitles")[0]:
+            for it in subs if subs is not None else read_all(S, "subtitles")[0]:
                 if it["doc"] == cur:
                     out["subtitles"] = it["id"]
                     break
@@ -227,17 +227,18 @@ def listing(S):
     """The rows of the page, ALL kinds in one answer (the page filters, searches and sorts them locally: one read of the style folders per load, which matters when they live on Drive).
     NO hidden prompt text and no full document: `detail` returns those for the detail panel only. -> {rows, bad, counts, deleted_n, defaults, pending}."""
     use = usage(S)
-    dflt = defaults(S)
-    rows, bad, counts = [], [], {}
+    rows, bad, counts, read = [], [], {}, {}
     for k in KINDS:
-        items, b = read_all(S, k)
+        items, b = read[k] = read_all(S, k)
         counts[k] = len(items) + len(b)
         for it in items:
-            u = use[k].get(it["id"]) or []
             doc = it["doc"]
-            rows.append({"kind": k, "id": it["id"], "name": it["name"], "saved": it["saved"], "summary": summary_of(k, doc), "used_n": len(u) if k != "diagrams" else None,
-                         "palette": doc["palette"] if k == "looks" else None, "medium": doc["medium"] if k == "looks" else None, "default": dflt.get(k) == it["id"], "key": _thumb_key(k, it["text"])})
+            rows.append({"kind": k, "id": it["id"], "name": it["name"], "saved": it["saved"], "summary": summary_of(k, doc), "used_n": len(use[k].get(it["id"]) or []) if k != "diagrams" else None, "used_titles": [_title(u["dir"]) for u in sorted(use[k].get(it["id"]) or [], key=lambda u: u["vid"])[:5]],
+                         "palette": doc["palette"] if k == "looks" else None, "medium": doc["medium"] if k == "looks" else None, "default": False, "key": _thumb_key(k, it["text"])})
         bad += b
+    dflt = defaults(S, read["subtitles"][0])
+    for r in rows:
+        r["default"] = dflt.get(r["kind"]) == r["id"]
     rows.sort(key=lambda r: -r["saved"])
     return {"rows": rows, "bad": bad, "counts": counts, "deleted_n": len(deleted_list(S)), "defaults": dflt, "pending": pending(S)}
 
@@ -484,11 +485,6 @@ def restore(S, kind, sid):
     return detail(S, kind, new)
 
 
-def remove_broken(S, kind, sid):
-    """Remove a file that cannot be read: it goes through the same record + backup, so it can be restored as text."""
-    return delete(S, kind, sid)
-
-
 # ------------------------------------------------------------------ defaults, apply to videos
 def set_default(S, kind, sid):
     it = get_item(S, kind, sid)
@@ -564,6 +560,58 @@ def _video_enq(S, d):
             except (OSError, ValueError):
                 pass
     return enq
+
+
+# ------------------------------------------------------------------ compare two styles of one kind
+def _short(v, n=110):
+    t = json.dumps(v, ensure_ascii=False, sort_keys=True) if not isinstance(v, str) else v
+    return t if len(t) <= n else t[:n - 1] + "…"
+
+
+def _flat(v, path=""):
+    """{path: value}: dicts by key, lists of {id: ...} objects (card layers, diagram nodes and links) by id, other lists whole. So a card compare names the layer and the field."""
+    out = {}
+    if isinstance(v, dict):
+        for k, x in v.items():
+            out.update(_flat(x, f"{path}.{k}" if path else str(k)))
+    elif isinstance(v, list) and v and all(isinstance(x, dict) and isinstance(x.get("id"), str) for x in v):
+        for x in v:
+            out.update(_flat(x, f"{path}[{x['id']}]"))
+    else:
+        out[path] = v
+    return out
+
+
+def compare(S, kind, a, b):
+    """-> {a: {id, name}, b: {id, name}, diffs: [{path, a, b}], note}. Name and id are not compared. A look's hidden prompt text is NEVER returned (R13): the note only says whether it differs."""
+    if a == b:
+        raise StyleError("Choose two different styles to compare.")
+    A, B = get_item(S, kind, a), get_item(S, kind, b)
+    da, db, note = dict(A["doc"]), dict(B["doc"]), None
+    if kind == "looks":
+        if da.pop("preambles", {}) != db.pop("preambles", {}):
+            note = "The hidden prompt text differs. Open each look to read it."
+    for d in (da, db):
+        d.pop("name", None)
+        d.pop("style", None)
+    fa, fb, missing = _flat(da), _flat(db), object()
+    diffs = []
+    for path in sorted(set(fa) | set(fb)):
+        x, y = fa.get(path, missing), fb.get(path, missing)
+        if x != y:
+            diffs.append({"path": path, "a": "(not there)" if x is missing else _short(x), "b": "(not there)" if y is missing else _short(y)})
+    groups = {}
+    for d in diffs:
+        m = re.match(r"(.*\[[^\]]+\])\.", d["path"])
+        if m:
+            groups.setdefault(m.group(1), []).append(d)
+    for pre, ds in groups.items():                                    # a whole layer / node that only one side has is ONE row, not one row per field
+        for side, other in (("a", "b"), ("b", "a")):
+            if all(d[other] == "(not there)" for d in ds) and len(ds) == len([k for k in set(fa) | set(fb) if k.startswith(pre + ".")]):
+                diffs = [d for d in diffs if d not in ds] + [{"path": pre, "a": "present" if side == "a" else "(not there)", "b": "present" if side == "b" else "(not there)"}]
+                break
+    diffs.sort(key=lambda d: d["path"])
+    return {"a": {"id": a, "name": A["name"]}, "b": {"id": b, "name": B["name"]}, "diffs": diffs[:200], "note": note}
 
 
 # ------------------------------------------------------------------ export / import

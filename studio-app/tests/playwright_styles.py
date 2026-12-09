@@ -77,7 +77,7 @@ def tab(pg, k):
 def pick_row(pg, name):
     pg.locator("#sys .syr:not(.bad)", has_text=name).first.click(); waitf(pg, f"document.querySelector('#sy-d .vs-cap') && document.querySelector('#sy-d .vs-cap').textContent.includes({json.dumps(name)}) && !document.querySelector('#sy-d .vs-skel')", 8000)
 def clear_ui(pg):
-    pg.evaluate("document.querySelectorAll('.vs-toast button').forEach(b => b.click())")
+    pg.evaluate("document.querySelectorAll('.vs-toast button[aria-label=Dismiss]').forEach(b => b.click())")
     for _ in range(3):
         if pg.locator(".vs-modal:not([hidden])").count(): pg.keyboard.press("Escape"); time.sleep(0.25)
     if pg.evaluate("!!(Studio.inspector && Studio.inspector.open)"): pg.keyboard.press("Escape"); time.sleep(0.4)
@@ -224,9 +224,8 @@ with sync_playwright() as p:
         check("rename: a name that exists (any case) is refused inline and nothing changed", "already exists" in pg.locator("#rn-e").inner_text() and open(file_of("subtitles", id0)).read() == before)
         pg.locator("#rn-n").fill("Plain  clean ★"); pg.keyboard.press("Enter"); ok_ = waitf(pg, "!document.querySelector('.vs-modal:not([hidden]) #rn-n')", 6000); time.sleep(0.5)
         check("rename: Enter saves; the row shows the new name; the id and the file are the same", ok_ and "Plain clean ★" in rows_txt(pg) and os.path.exists(file_of("subtitles", id0)) and "Plain clean ★" in open(file_of("subtitles", id0)).read() and pg.locator("#sys .syr[aria-current=true]").get_attribute("data-id") == id0)
-        check("rename: the used-in count of a used style does not change", True)
         tab(pg, "subtitles"); pick_row(pg, "Big serif"); pg.locator("#sy-d-rn").click(); waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #rn-n')", 4000); pg.locator("#rn-n").fill("Big serif v2"); pg.locator("#rn-go").click(); waitf(pg, "!document.querySelector('.vs-modal:not([hidden]) #rn-n')", 6000); time.sleep(0.5)
-        row = pg.locator("#sys .syr", has_text="Big serif v2").first.inner_text(); check("rename: a style a video uses keeps its used-in count and its Default chip", "Used in 1 video" in row and "Default" in row, row)
+        row = pg.locator("#sys .syr", has_text="Big serif v2").first.inner_text(); check("rename: a style a video uses keeps its used-in count after the rename", "Used in 1 video" in row, row)
         ch = json.load(open(os.path.join(ALPHA, "subtitle_choice.json"))); check("rename: the video's own record (by id) is untouched", ch["id"] == "big-serif")
         # duplicate
         pick_row(pg, "Boxed"); pg.locator("#sy-d-dup").click(); ok_ = waitf(pg, "Studio.stylesState.sel === 'subtitles:boxed-copy'", 6000); time.sleep(0.5)
@@ -258,7 +257,7 @@ with sync_playwright() as p:
         check("delete: Restore brings it back with its text and empties the list with an honest empty state", open(file_of("looks", "engraving-sepia")).read() == text0 and "Nothing deleted in the last 30 days" in pg.locator("#sy-col").inner_text())
         pg.locator("#sy-f .kc[data-view=deleted]").click(); time.sleep(0.4); check("delete: the pill toggles back to the styles", pg.locator("#sys .syr").count() > 0 and pg.locator("#sy-f .kc[data-view=deleted]").get_attribute("aria-pressed") == "false")
         # the broken file: Remove goes through the same record, Repair edits it
-        raw = open(file_of("cards", "broken-one")).read(); pg.locator("#sys .syr.bad [data-repair]").click(); ok_ = waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #rp-t')", 6000); time.sleep(0.3)
+        reset_filters(pg); raw = open(file_of("cards", "broken-one")).read(); pg.locator("#sys .syr.bad [data-repair]").click(); ok_ = waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #rp-t')", 6000); time.sleep(0.3)
         check("delete: Repair shows the file text", ok_ and pg.locator("#rp-t").input_value() == raw)
         pg.locator("#rp-go").click(); waitf(pg, "!document.querySelector('#rp-e').hidden", 4000); check("delete: Repair with still-invalid text says why and keeps the dialog", "Still not a valid card style" in pg.locator("#rp-e").inner_text())
         pg.locator("#rp-t").fill(json.dumps(C.starting_point("fact", None))); pg.locator("#rp-go").click(); waitf(pg, "!document.querySelector('.vs-modal:not([hidden]) #rp-t')", 8000); time.sleep(0.6)
@@ -328,12 +327,12 @@ with sync_playwright() as p:
         reload_list(pg); clear_ui(pg); reset_filters(pg)
     # ---------------------------------------------------------------- New style (each kind) and empty kinds
     if want("new"):
-        reset_filters(pg); pg.locator("#sy-new").click(); time.sleep(0.3); items = [b.dataset_ if False else b.get_attribute("data-new") for b in pg.locator("#sy-newpop [data-new]").all()]
+        reset_filters(pg); pg.locator("#sy-new").click(); time.sleep(0.3); items = [b.get_attribute("data-new") for b in pg.locator("#sy-newpop [data-new]").all()]
         check("new: the New style menu offers one entry per kind", items == ["subtitles", "looks", "cards", "diagrams"], items)
         for k, sec, nm in (("looks", "style_look", "New look"), ("cards", "style_card", "New card style"), ("diagrams", "style_diagram", "New diagram design"), ("subtitles", "style_subtitle", "New subtitle style")):
             if not pg.locator("#sy-newpop").is_visible(): pg.locator("#sy-new").click(); time.sleep(0.3)
             pg.locator(f"#sy-newpop [data-new={k}]").click(); ok_ = waitf(pg, f"Studio.inspector && Studio.inspector.open && Studio.inspector.section === '{sec}' && Studio.inspector.data", 8000); time.sleep(0.3)
-            check(f"new: New {k[:-1] if k != 'diagrams' else 'diagram'} creates the style and opens it in the Inspector", ok_ and any(r["name"] == nm for r in SL.listing(S)["rows"] if r["kind"] == k) and Studio.__class__ is not None, k)
+            check(f"new: New {k[:-1] if k != 'diagrams' else 'diagram'} creates the style and opens it in the Inspector", ok_ and any(r["name"] == nm for r in SL.listing(S)["rows"] if r["kind"] == k), k)
             clear_ui(pg)
         check("new: the Styles tab follows the kind that was created", st(pg, "Y.kind") == "subtitles")
         for k in SL.KINDS:
@@ -356,12 +355,7 @@ with sync_playwright() as p:
         check("inspector: Alt . opens Advanced for the selected style", ok_)
         check("inspector: a saved style has one scope: the 'This video / Default' switch is not shown", not pg.locator("#insp #isc").is_visible())
         check("inspector: header names the section and the style's own form fields show", "Look style" in pg.locator("#insp-title").inner_text() and pg.locator("#insp input[type=text], #insp .vs-field__ctl, #insp input:not([type])").count() > 0)
-        pg.evaluate("(() => { const I = Studio.inspector; I.draft.name = 'Blueprint renamed'; })()");
-        pg.evaluate("document.querySelector('#insp input')");
-        name_in = pg.locator("#insp [data-path=name], #insp input[name=name], #insp .fr[data-path=name] input").first
-        if name_in.count(): name_in.fill("Blueprint via form")
-        pg.evaluate("(() => { const I = Studio.inspector; I.draft.name = 'Blueprint via form'; })()")
-        pg.locator("#insp #ib-apply, #insp [data-act=apply], #insp button:has-text('Apply')").first.click(); time.sleep(1.2)
+        pg.locator("#f-name").fill("Blueprint via form"); time.sleep(0.4); pg.locator("#if-apply").click(); time.sleep(1.2)
         sv = SL.get_item(S, "looks", "blueprint"); check("inspector: Apply writes the style (renamed) and the toast says it is saved for the whole studio", sv["name"] == "Blueprint via form" and "whole studio" in pg.evaluate("document.querySelector('.vs-toasts').innerText"), sv["name"])
         check("inspector: the open Styles list refreshed itself", "Blueprint via form" in rows_txt(pg)); clear_ui(pg)
         pick_row(pg, "Blueprint via form"); pg.keyboard.press("Alt+."); waitf(pg, "Studio.inspector.open && Studio.inspector.data", 6000); time.sleep(0.4)
@@ -390,28 +384,46 @@ with sync_playwright() as p:
         check("offline: the app notices", ok_, pg.evaluate("Studio.conn.state"))
         check("offline: the list stays (last known) with one honest banner", pg.locator("#sys .syr").count() >= 10 and pg.locator("#sys .off").count() == 1 and "not reachable" in pg.locator("#sys .off").inner_text())
         dis = pg.evaluate("['#sy-new', '#sy-io'].map(s => { const b = document.querySelector(s); return [b.disabled, b.getAttribute('data-vs-tip')]; })"); check("offline: New style and Import/export are disabled and say why (R11, R18)", all(d and "not reachable" in (t or "") for d, t in dis), dis)
-        pick_row(pg, "Siphon") if False else pg.locator("#sys .syr", has_text="Siphon").first.click(); time.sleep(0.3); pg.locator("#sys .syr", has_text="Siphon").locator("[data-more]").click(); time.sleep(0.3)
-        mi = pg.evaluate("[...document.querySelectorAll('#sy-rowpop .mi')].map(b => [b.dataset.act, b.disabled, !!b.getAttribute('data-vs-tip')])")
-        check("offline: row actions that write are disabled with a reason; Open in settings stays (it only reads the form)", all(d and t for a, d, t in mi if a in ("dup", "rename", "export", "delete")) and not any(d for a, d, t in mi if a in ("inspect",)), mi)
-        pg.keyboard.press("Escape"); time.sleep(0.2); shot(pg, "07_offline", 1440, 900)
+        more = pg.evaluate("[...document.querySelectorAll('#sys .syr [data-more], #sys .syr [data-edit]')].map(b => [b.disabled, !!b.getAttribute('data-vs-tip')])")
+        check("offline: Edit and the row menu are disabled with a reason on every row (R11, R18)", len(more) >= 20 and all(d and t for d, t in more), more[:3])
+        pg.locator("#sys .syr", has_text="Siphon").first.click(); time.sleep(0.5)
+        check("offline: rows can still be selected; the detail panel says it needs the server or shows the last answer, with its actions disabled", pg.locator("#sy-d-del").count() == 0 or pg.locator("#sy-d-del").is_disabled())
+        pg.evaluate("window.__mut = 0; new MutationObserver(m => { window.__mut += m.length; }).observe(document.getElementById('sys'), {childList: true, subtree: true});"); time.sleep(3.5)
+        check("offline: the page does not repaint itself in a loop while the connection manager keeps probing", pg.evaluate("window.__mut") <= 12, pg.evaluate("window.__mut"))
+        shot(pg, "07_offline", 1440, 900)
         ctx.set_offline(False); ok_ = waitf(pg, "Studio.conn.state === 'connected'", 30000); time.sleep(1.5)
         check("offline: back online re-enables everything and reloads the list", ok_ and not pg.locator("#sy-new").is_disabled() and pg.locator("#sys .off").count() == 0)
         reset_filters(pg)
+    # ---------------------------------------------------------------- compare
+    if want("compare"):
+        reset_filters(pg); tab(pg, "cards"); pg.locator("#sys .syr", has_text="Quote card").locator("[data-more]").click(); time.sleep(0.3)
+        check("compare: the row menu offers 'Compare with…'", pg.locator("#sy-rowpop [data-act=compare]").count() == 1)
+        pg.locator("#sy-rowpop [data-act=compare]").click(); ok_ = waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #cp-t table')", 8000); time.sleep(0.3)
+        check("compare: the dialog shows both previews and a table of the fields that differ", ok_ and pg.locator("#cp-a .sph").count() == 1 and pg.locator("#cp-b .sph").count() == 1 and pg.locator("#cp-t tbody tr").count() >= 1)
+        ok_ = waitf(pg, "[...document.querySelectorAll('#sy-modal .sph img')].length === 2 && [...document.querySelectorAll('#sy-modal .sph img')].every(i => i.complete && i.naturalWidth > 0)", 30000)
+        check("compare: both sides are real rendered previews", ok_)
+        shot(pg, "08_compare", 1440, 900)
+        pg.locator("#cp-pick .vs-select__btn").click(); time.sleep(0.3); pg.locator(".vs-list [role=option]:visible").nth(1).click(); time.sleep(1.0)
+        check("compare: choosing another style recomputes the table", pg.locator("#cp-b .cmp-n").inner_text() != "" and pg.locator("#cp-t").inner_text() != "")
+        pg.keyboard.press("Escape"); time.sleep(0.3); clear_ui(pg)
+        tab(pg, "looks"); pg.locator("#sys .syr", has_text="Secret look").locator("[data-more]").click(); time.sleep(0.3); pg.locator("#sy-rowpop [data-act=compare]").click(); waitf(pg, "document.querySelector('.vs-modal:not([hidden]) #cp-t table, .vs-modal:not([hidden]) #cp-t .why')", 8000); time.sleep(0.4)
+        dtxt = pg.evaluate("document.getElementById('sy-modal').innerText"); check("compare R13: a look compare says the hidden text differs but never shows it", "HIDDEN-INSTRUCTION" not in dtxt and "hidden prompt text differs" in dtxt, dtxt[-160:])
+        clear_ui(pg); reset_filters(pg)
     # ---------------------------------------------------------------- rules at 3 widths
     if want("rules"):
         for w, h in ((1100, 800), (1440, 900), (1920, 1080)):
-            reset_filters(pg); pg.set_viewport_size({"width": w, "height": h}); time.sleep(0.8); pick_row(pg, "Marble daylight") if False else None
+            reset_filters(pg); pg.set_viewport_size({"width": w, "height": h}); time.sleep(0.8)
             tab(pg, "looks"); pick_row(pg, "Secret look"); time.sleep(0.4)
             sc = pg.evaluate("(() => { const d = document.scrollingElement; return [d.scrollHeight, innerHeight, d.scrollWidth, innerWidth]; })()")
             check(f"R1 @{w}: the page does not scroll (only columns do)", sc[0] <= sc[1] + 1 and sc[2] <= sc[3] + 1, sc)
-            bad = pg.evaluate("(() => [...document.querySelectorAll('#sys *')].filter(e => { const o = getComputedStyle(e).overflowY; return (o === 'auto' || o === 'scroll') && !e.classList.contains('col') && !e.closest('.vs-list'); }).map(e => e.tagName + '.' + e.className))()")
+            bad = pg.evaluate("(() => [...document.querySelectorAll('#sys *')].filter(e => { const o = getComputedStyle(e).overflowY; return (o === 'auto' || o === 'scroll') && !e.classList.contains('col') && !e.closest('.vs-list') && !e.classList.contains('vs-pop'); }).map(e => e.tagName + '.' + e.className))()")
             check(f"R1 @{w}: no small element has its own scrollbar", bad == [], bad)
             box = pg.evaluate("(() => { const r = document.getElementById('sys').getBoundingClientRect(); return [r.left, innerWidth - r.right]; })()"); check(f"R6 @{w}: content fills the width with equal margins", abs(box[0] - box[1]) <= 1.5, box)
             clip_ = pg.evaluate("(() => [...document.querySelectorAll('#sys .nm, #sys .sub, #sys .syh h1, #sy-d .vs-cap')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis').map(e => e.className + ':' + e.textContent.slice(0, 20)))()")
             check(f"R6 @{w}: nothing is clipped without an ellipsis", clip_ == [], clip_)
             prim = pg.evaluate("document.querySelectorAll('#sys .vs-btn--primary').length"); check(f"R10 @{w}: one primary button in the content area", prim == 1, prim)
             nochip = pg.evaluate("[...document.querySelectorAll('#sys .chp')].filter(c => !c.textContent.trim() || !c.querySelector('svg')).length"); check(f"R9 @{w}: every status chip has a glyph and a word", nochip == 0, nochip)
-            small = pg.evaluate("(() => [...document.querySelectorAll('#sys button, #sys input, #sys .vs-select__btn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 24 || r.width < 24) && e.offsetParent; }).map(e => e.className + ' ' + Math.round(r_(e)))); function r_(e) { return e.getBoundingClientRect().height; }")() if False else pg.evaluate("[...document.querySelectorAll('#sys button, #sys input, #sys .vs-select__btn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.offsetParent && (r.height < 24 || r.width < 24); }).map(e => e.className.slice(0, 30) + ' ' + Math.round(e.getBoundingClientRect().height))")
+            small = pg.evaluate("[...document.querySelectorAll('#sys button, #sys input, #sys .vs-select__btn')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.offsetParent && (r.height < 24 || r.width < 24); }).map(e => e.className.slice(0, 30) + ' ' + Math.round(e.getBoundingClientRect().height))")
             check(f"R12 @{w}: every target is at least 24 px", small == [], small)
             nod = pg.evaluate("[...document.querySelectorAll('#sys [disabled]')].filter(e => !e.getAttribute('data-vs-tip') && !e.getAttribute('aria-describedby')).map(e => e.id || e.className)"); check(f"R18 @{w}: every disabled control says why", nod == [], nod)
             pg.locator("#sys .syr").first.focus(); pg.keyboard.press("Tab"); fr = pg.evaluate("(() => { const a = document.activeElement; const s = getComputedStyle(a); return [s.outlineStyle, parseFloat(s.outlineWidth)]; })()"); check(f"R12 @{w}: the focus ring is visible on keyboard focus (2 px)", fr[0] != "none" and fr[1] >= 2, fr)

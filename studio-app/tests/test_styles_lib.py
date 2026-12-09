@@ -242,6 +242,21 @@ SL.restore(Sp, "subtitles", "old-one"); ok(ids(Sp, "subtitles") == ["old-one"], 
 Sl, rootl = mk(drive=True); Sl.shared = Sl.drive_root
 lid2 = SL._save(Sl, "looks", L.blank_look(), "Drive look", "new"); SL.delete(Sl, "looks", lid2)
 ok(os.path.exists(os.path.join(Sl.drive_root, "styles", "_deleted", "looks", lid2 + ".json")) and os.path.isdir(os.path.join(rootl, ".trash", "styles", "looks")), "look record on Drive + backup on the local disk")
+# ---------------------------------------------------------------- compare two styles
+c1 = SL._save(S, "cards", C.starting_point("title", None), "Cmp one", "new"); c2doc = C.starting_point("title", None); c2doc["animation"]["ms"] = 750; c2 = SL._save(S, "cards", c2doc, "Cmp two", "new")
+cp = SL.compare(S, "cards", c1, c2); ok(cp["a"]["name"] == "Cmp one" and cp["b"]["name"] == "Cmp two" and any(d["path"] == "animation.ms" and d["a"] != d["b"] for d in cp["diffs"]) and not any(d["path"] in ("name", "style") for d in cp["diffs"]), cp)
+raises(lambda: SL.compare(S, "cards", c1, c1), "two different")
+raises(lambda: SL.compare(S, "cards", c1, "ghost"), "not there")
+l1 = SL._save(S, "looks", dict(L.blank_look(), preambles={"image": HID}), "Cmp look A", "new"); l2 = SL._save(S, "looks", dict(L.blank_look(), medium="oil"), "Cmp look B", "new")
+cl = SL.compare(S, "looks", l1, l2); ok(any(d["path"] == "medium" for d in cl["diffs"]) and cl["note"] and "hidden prompt text differs" in cl["note"] and HID not in json.dumps(cl) and "preambles" not in json.dumps(cl["diffs"]), "R13: a look compare never carries the hidden text")
+ok(SL.compare(S, "looks", l2, SL._save(S, "looks", dict(L.blank_look(), medium="oil"), "Cmp look C", "new"))["diffs"] == [], "identical apart from the name")
+ok(API.act(S, S.root, {"op": "sty_compare", "kind": "cards", "id": c1, "other": c2})["ok"] and not API.act(S, S.root, {"op": "sty_compare", "kind": "cards", "id": c1, "other": None})["ok"], "api")
+# ---------------------------------------------------------------- the backup zip carries saved styles and the deleted records
+from studio import backup
+Sb, rootb = mk(); sh = tempfile.mkdtemp(); Sb.shared = sh
+SL._save(Sb, "cards", C.starting_point("title", None), "Backed up card", "new"); SL._save(Sb, "looks", L.blank_look(), "Backed up look", "new"); SL.delete(Sb, "cards", "backed-up-card")
+z = {rel for _c, _f, rel, _n in backup.collect(rootb, sh)}
+ok("shared/styles/looks/backed-up-look.json" in z and "local/styles/_deleted/cards/backed-up-card.json" in z and not any("styles_cache" in x or ".trash" in x for x in z), sorted(z)[:6])
 # ---------------------------------------------------------------- the shipped starters are untouched by the Styles page
 ok(all(isinstance(r["name"], str) and r["name"] for r in SL.listing(S)["rows"]), "every row has a name")
 print(f"styles lib OK ({N[0]} checks)")

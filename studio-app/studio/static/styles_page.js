@@ -10,7 +10,9 @@ const SECTION = {subtitles: 'style_subtitle', looks: 'style_look', cards: 'style
 const PAGE_N = 60, MAX_IMPORT = 5 * 1024 * 1024;
 const base = () => ((window.gradio_config && window.gradio_config.root) || location.origin).replace(/\/$/, '');
 const fileURL = p => p ? base() + '/gradio_api/file=' + p.split('/').map(encodeURIComponent).join('/') : '';
-const Y = {kind: '', q: '', sort: 'recent', used: '', view: 'styles', shown: PAGE_N, sel: null, data: null, state: 'loading', err: '', root: null, detail: null, dkey: '', deleted: null, thumbs: {}, tq: [], trun: 0, tfail: {}};
+const KEEP = 'vs-styles-view', keep = () => { try { return JSON.parse(sessionStorage.getItem(KEEP) || '{}') || {}; } catch (e) { return {}; } };          // F5 returns to the same tab, sort and filter
+const Y0 = keep(), pickv = (v, ok, d) => (ok.includes(v) ? v : d);
+const Y = {kind: pickv(Y0.kind, ['', 'subtitles', 'looks', 'cards', 'diagrams'], ''), q: '', sort: pickv(Y0.sort, ['recent', 'used', 'name'], 'recent'), used: pickv(Y0.used, ['', 'yes', 'no'], ''), view: 'styles', shown: PAGE_N, sel: null, data: null, state: 'loading', err: '', root: null, detail: null, dkey: '', deleted: null, thumbs: {}, tq: [], trun: 0, tfail: {}};
 const $ = (s, r) => (r || Y.root).querySelector(s), $$ = (s, r) => [...(r || Y.root).querySelectorAll(s)];
 const online = () => conn.state === 'connected', OFFWHY = 'The app is not reachable: changes need the server';
 const sel = (id, label, opts, val) => `<div class="vs-select" data-vs="select" id="${id}" data-placeholder="${esc(label)}"><span class="vs-select__label">${esc(label)}</span><button class="vs-select__btn" type="button"><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${opts.map(([v, t]) => `<div role="option" data-value="${esc(v)}" data-label="${esc(t)}"${v === val ? ' data-selected' : ''}>${esc(t)}</div>`).join('')}</div></div>`;
@@ -48,7 +50,7 @@ function wire(layer) {
   $('#sy-q').onkeydown = e => { if (e.key === 'Escape' && Y.q) { e.stopPropagation(); Y.q = ''; e.target.value = ''; Y.shown = PAGE_N; const prev = Y.sel; keepSel(); paintList(); if (Y.sel !== prev) paintDetail(); } };
   $('#sy-imp').onclick = () => { closePops(); importDialog(); }; $('#sy-exp').onclick = () => { closePops(); exportFile(null); };
   $$('#sy-newpop [data-new]').forEach(b => b.onclick = () => { closePops(); newStyle(b.dataset.new); });
-  layer.onkeydown = onKey; layer.addEventListener('click', e => { const m = e.target.closest('#sy-rowpop [data-act]'); if (m && !m.disabled) { closePops(); doAct(m.dataset.act, m.dataset.k, m.dataset.id); } });
+  layer.onkeydown = onKey; $('#sy-rowpop').onclick = e => { const m = e.target.closest('[data-act]'); if (m && !m.disabled) { closePops(); doAct(m.dataset.act, m.dataset.k, m.dataset.id); } };          // the kit moves the popover out of the page layer, so the listener sits on the popover itself
   const dr = e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); };
   layer.ondragover = dr; layer.ondrop = e => { if (e.dataTransfer && e.dataTransfer.files[0]) { e.preventDefault(); importDialog(e.dataTransfer.files[0]); } };
   syncOnline(); paintFilters(); paintList(); paintDetail(); load();
@@ -58,6 +60,7 @@ function syncOnline() {
   const ex = $('#sy-exp'); if (ex) { const none = Y.data && !Y.data.rows.length; ex.disabled = !!none; if (none) ex.setAttribute('data-vs-tip', 'There is nothing to export yet'); else ex.removeAttribute('data-vs-tip'); }
 }
 async function load(keep) {
+  Y.dtoken = '';                                                  // a reload may change who uses a style: the detail is asked for again
   if (!Y.data) { Y.state = 'loading'; paintList(); }
   try {
     const r = await act({op: 'sty_list'});
@@ -75,7 +78,7 @@ function visible() {
   return a;
 }
 function paintFilters() {
-  const f = $('#sy-f'); if (!f) return; const c = (Y.data && Y.data.counts) || {}, tot = KINDS.reduce((n, [k]) => n + (c[k] || 0), 0), dn = (Y.data && Y.data.deleted_n) || 0;
+  const f = $('#sy-f'); if (!f) return; try { sessionStorage.setItem(KEEP, JSON.stringify({kind: Y.kind, sort: Y.sort, used: Y.used})); } catch (e) { /* private window: the view is simply not remembered */ } const c = (Y.data && Y.data.counts) || {}, tot = KINDS.reduce((n, [k]) => n + (c[k] || 0), 0), dn = (Y.data && Y.data.deleted_n) || 0;
   f.innerHTML = `<div class="sg"><button class="kc" type="button" data-kind="" aria-pressed="${Y.view === 'styles' && !Y.kind}">All <b>${Y.data ? tot : '–'}</b></button>` + KINDS.map(([k, t]) => `<button class="kc" type="button" data-kind="${k}" aria-pressed="${Y.view === 'styles' && Y.kind === k}">${t} <b>${c[k] == null ? '–' : c[k]}</b></button>`).join('')
     + `</div><div class="sg">` + (Y.view === 'styles' ? sel('sy-used', 'Used in', [['', 'Used in: any'], ['yes', 'Used in a video'], ['no', 'Not used yet']], Y.used) + sel('sy-sort', 'Sort', [['recent', 'Newest first'], ['used', 'Most used'], ['name', 'Name']], Y.sort) : '')
     + `<button class="kc" type="button" data-view="deleted" aria-pressed="${Y.view === 'deleted'}" data-vs-tip="Deleted styles stay here for 30 days. The Drive copy is never removed.">${ic('undo', 13)} Recently deleted <b>${dn}</b></button></div>`;
@@ -104,7 +107,7 @@ async function pumpThumbs() {
 }
 function paintThumb(k) {
   if (!Y.root || !document.body.contains(Y.root)) return;
-  $$('[data-thumb="' + k + '"]').forEach(box => { const r = rows().find(x => x.key === k); if (r) box.innerHTML = thumbBox(r); });
+  document.querySelectorAll('[data-thumb="' + k + '"]').forEach(box => { const r = rows().find(x => x.key === k); if (r) box.innerHTML = thumbBox(r); });          // the list, the detail panel and the Compare dialog
 }
 // ---------------------------------------------------------------- the list
 function useText(r) { return r.kind === 'diagrams' ? 'Copied into a beat' : r.used_n ? 'Used in ' + plural(r.used_n, 'video') : 'Not used yet'; }
@@ -113,7 +116,7 @@ function row(r) {
   return `<li class="syr" tabindex="${on ? 0 : -1}" data-k="${r.kind}" data-id="${esc(r.id)}" aria-current="${on}" role="listitem"><div class="th" data-thumb="${esc(r.key)}">${thumbBox(r)}</div>
     <div><div class="nm">${esc(r.name)}</div><div class="sub">${Y.kind ? '' : esc(kn) + ' · '}${esc(r.summary)}</div></div>
     ${r.default ? `<span class="chp ok" data-vs-tip="${r.kind === 'looks' ? 'New videos start with this look' : 'New videos start with this caption style'}">${xi('done', 12)}<span>${r.kind === 'looks' ? 'Starting look' : 'Default'}</span></span>` : '<span></span>'}
-    <span class="use-t">${esc(useText(r))}</span>
+    <span class="use-t"${r.used_titles && r.used_titles.length ? ` data-vs-tip="${esc(r.used_titles.join(', ') + (r.used_n > r.used_titles.length ? ' and ' + (r.used_n - r.used_titles.length) + ' more' : ''))}"` : ''}>${esc(useText(r))}</span>
     <button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-edit>${ic('edit', 13)}<span>Edit</span></button>
     <button class="vs-btn vs-btn--ghost vs-btn--sm more" type="button" data-more data-vs-popover="sy-rowpop" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${esc(r.name)}">${ic('dots', 16)}</button></li>`;
 }
@@ -169,7 +172,7 @@ function menuItem(act, k, id, icon, label, sub, dis) {
 function fillMenu(k, id) {
   const r = find(k + ':' + id), p = document.getElementById('sy-rowpop'); if (!r || !p) return; const off = online() ? '' : OFFWHY, two = k === 'subtitles' || k === 'looks';
   p.innerHTML = `<div class="mh">${esc(r.name)}</div>` + menuItem('edit', k, id, 'edit', 'Edit', editWhere(k)) + menuItem('dup', k, id, 'copy', 'Duplicate', 'Makes “' + r.name.slice(0, 30) + ' copy”', off) + menuItem('rename', k, id, 'edit', 'Rename…', 'Display name only; videos keep working', off)
-    + (two ? menuItem('apply', k, id, 'film', 'Use in videos…', 'Choose the videos that switch to it', off) : '') + (two ? menuItem('default', k, id, 'star', k === 'looks' ? 'Use as starting look' : 'Use as channel default', r.default ? 'It is already the one' : 'For new videos', off || (r.default ? 'It is already the one new videos start with' : '')) : '')
+    + menuItem('compare', k, id, 'copy', 'Compare with…', 'Side by side, with every field that differs', off || (rows().filter(x => x.kind === k).length < 2 ? 'Needs a second ' + ONE[k] + ' to compare with' : '')) + (two ? menuItem('apply', k, id, 'film', 'Use in videos…', 'Choose the videos that switch to it', off) : '') + (two ? menuItem('default', k, id, 'star', k === 'looks' ? 'Use as starting look' : 'Use as channel default', r.default ? 'It is already the one' : 'For new videos', off || (r.default ? 'It is already the one new videos start with' : '')) : '')
     + menuItem('inspect', k, id, 'edit', 'Open in settings', 'Form, JSON, docs, AI', '') + menuItem('export', k, id, 'down', 'Export JSON', 'One file you can import again', off) + menuItem('delete', k, id, 'trash', 'Delete…', 'Undo for 30 days', off);
 }
 const editWhere = k => (k === 'cards' || k === 'diagrams') ? (Studio.state() && Studio.state().open ? 'In the editor, on a beat of the open video' : 'In settings (open a video for the editor)') : 'In settings: form and JSON';
@@ -180,17 +183,22 @@ async function paintDetail() {
   const r = Y.sel && find(Y.sel);
   if (!r) { d.innerHTML = `<div class="vs-cap">Details</div><p class="note">${Y.state === 'ready' ? (rows().length ? 'Choose a style to see its preview, where it is used and its settings.' : 'Nothing to show yet.') : ''}</p>`; return; }
   const k = key(r), token = Y.dkey = k + '@' + r.saved;
+  if (Y.detail && Y.detail.kind === r.kind && Y.detail.id === r.id && Y.detail.saved === r.saved && (!online() || Y.dtoken === token)) { drawDetail(Y.detail, r); return; }          // same style, nothing changed: no second request (and none while offline)
+  if (!online()) { d.innerHTML = `<div class="vs-cap">${esc(LBL[r.kind])} · ${esc(r.name)}</div><div class="sph" data-thumb="${esc(r.key)}">${thumbBox(r)}</div><p class="note">The app is not reachable. The details of this style need the server.</p>`; return; }
   d.innerHTML = `<div class="vs-cap">${esc(LBL[r.kind])}</div><div class="sph" data-thumb="${esc(r.key)}">${thumbBox(r)}</div><div class="vs-skel" style="height:90px;margin-top:16px"></div>`;
   let x; try { x = await act({op: 'sty_get', kind: r.kind, id: r.id}); } catch (e) { x = {ok: false, error: 'The app did not answer.'}; }
   if (Y.dkey !== token || !document.body.contains(d)) return;
   if (!x.ok) { d.innerHTML = `<div class="vs-cap">${esc(LBL[r.kind])}</div><div class="err" role="alert">${xi('warn', 16)}<span>${esc(x.error)}</span></div><div class="btns"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="sy-reload" type="button">Reload the list</button></div>`; $('#sy-reload').onclick = () => load(true); return; }
-  Y.detail = x.style; Y.open = !!x.open; const s = x.style, off = online() ? '' : OFFWHY, two = s.can_default;
+  Y.detail = x.style; Y.dtoken = token; Y.open = !!x.open; drawDetail(x.style, r);
+}
+function drawDetail(s, r) {
+  const d = $('#sy-d'); if (!d) return; const off = online() ? '' : OFFWHY, two = s.can_default;
   const used = s.kind === 'diagrams' ? 'Designs are copied into a beat when you use one. Videos keep their own copy, so there is no count.' : s.used_in.length ? `<ul class="used">${s.used_in.slice(0, 8).map(u => `<li><button class="link" type="button" data-vid="${esc(u.vid)}" data-vs-tip="Open this video at its ${s.kind === 'looks' ? 'Look' : s.kind === 'subtitles' ? 'Subtitles' : 'Scenes'} step">${esc(u.title)}</button>${u.n > 1 ? ` <span class="use-t">${u.n} cards</span>` : ''}</li>`).join('')}${s.used_in.length > 8 ? `<li class="use-t">and ${s.used_in.length - 8} more</li>` : ''}</ul>` : 'No video on this machine uses it yet.';
   d.innerHTML = `<div class="vs-cap">${esc(LBL[s.kind])} · ${esc(s.name)}</div><div class="sph" data-thumb="${esc(r.key)}">${thumbBox(r)}</div>
     <dl class="kv"><dt>Name</dt><dd>${esc(s.name)}</dd><dt>Kind</dt><dd>${esc(LBL[s.kind])}</dd><dt>Summary</dt><dd>${esc(s.summary)}</dd><dt>Used in</dt><dd>${used}</dd>${two ? `<dt>${s.kind === 'looks' ? 'Starts' : 'Default'}</dt><dd>${s.default ? (s.kind === 'looks' ? 'New videos start with this look' : 'New videos start with this caption style') : 'No'}</dd>` : ''}<dt>Saved</dt><dd>${esc(ago(s.saved))}</dd></dl>
     ${s.kind === 'looks' ? lookExtras(s) : ''}
     <div class="btns"><button class="vs-btn vs-btn--secondary fx" id="sy-d-edit" type="button">${ic('edit', 14)}<span>Edit</span></button><button class="vs-btn vs-btn--secondary fx" id="sy-d-dup" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>${ic('copy', 14)}<span>Duplicate</span></button></div>
-    <div class="btns"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-insp" type="button">${xi('braces', 13)}<span>Open in settings</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-rn" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>Rename…</button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-del" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>${ic('trash', 13)}<span>Delete…</span></button></div>
+    <div class="btns"><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-insp" type="button" data-vs-tip="Open in settings: form, JSON, docs, AI (Alt .)">${xi('braces', 13)}<span>Settings</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-rn" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>Rename…</button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="sy-d-del" type="button" ${off ? `disabled data-vs-tip="${off}"` : ''}>${ic('trash', 13)}<span>Delete…</span></button></div>
     <p class="why" id="sy-d-why">${esc(editWhere(s.kind))}</p>`;
   $('#sy-d-edit').onclick = () => doAct('edit', s.kind, s.id); $('#sy-d-dup').onclick = () => doAct('dup', s.kind, s.id); $('#sy-d-insp').onclick = () => doAct('inspect', s.kind, s.id); $('#sy-d-rn').onclick = () => doAct('rename', s.kind, s.id); $('#sy-d-del').onclick = () => doAct('delete', s.kind, s.id);
   $$('[data-vid]', d).forEach(b => b.onclick = () => { if (Studio.openVideo) Studio.openVideo(b.dataset.vid, STEP[s.kind]); });
@@ -211,10 +219,10 @@ const saving = () => Studio.save && Studio.save('saving'), saved = () => Studio.
 async function call(a) { try { return await act(a); } catch (e) { return {ok: false, error: 'The app did not answer. Try again.'}; } }
 function doAct(a, k, id) {
   const r = find(k + ':' + id) || (Y.detail && Y.detail.kind === k && Y.detail.id === id ? Y.detail : null); if (!r) return;
-  if (['dup', 'rename', 'apply', 'default', 'export', 'delete'].includes(a) && !online()) { toast('warn', 'The app is not reachable', 'Changes to styles need the server.'); return; }
+  if (['dup', 'rename', 'apply', 'default', 'export', 'delete', 'compare'].includes(a) && !online()) { toast('warn', 'The app is not reachable', 'Changes to styles need the server.'); return; }
   if (a === 'edit') return edit(r); if (a === 'inspect') return inspect(r);
   if (a === 'dup') return duplicate(r); if (a === 'rename') return renameDialog(r); if (a === 'delete') return deleteDialog(r);
-  if (a === 'apply') return applyDialog(r); if (a === 'default') return setDefault(r); if (a === 'export') return exportFile([{kind: k, id}]);
+  if (a === 'compare') return compareDialog(r); if (a === 'apply') return applyDialog(r); if (a === 'default') return setDefault(r); if (a === 'export') return exportFile([{kind: k, id}]);
 }
 function inspect(r, tab) { Y.sel = key(r); Studio.openInspector(SECTION[r.kind], {id: r.id}, {opener: document.activeElement, tab: tab || 'form'}); }
 function edit(r) {
@@ -276,6 +284,23 @@ async function applyDialog(r) {
     if (y.failed.length) { const e = m.querySelector('#ap-e'); e.hidden = false; e.textContent = y.failed.map(f => f.vid + ': ' + f.error).join(' · ') + (y.done.length ? ` (${plural(y.done.length, 'video')} done)` : ''); await load(true); return; }
     closeM(m); await load(true); toast('ok', `Now used in ${plural(y.done.length, 'video')}`, r.name); if (Studio.refresh) Studio.refresh(); };
 }
+// Compare two styles of one kind: both previews, then every field that differs (a look's hidden prompt text is never shown here)
+async function compareDialog(r) {
+  const others = rows().filter(x => x.kind === r.kind && x.id !== r.id); if (!others.length) { toast('info', 'Nothing to compare with', 'There is only one ' + ONE[r.kind] + '.'); return; }
+  const op = document.activeElement; let other = others[0];
+  const side = (x, id) => `<div class="cmp-s" id="${id}"><div class="sph" data-thumb="${esc(x.key)}">${thumbBox(x)}</div><div class="cmp-n">${esc(x.name)}</div></div>`;
+  const m = modal(`<h3>Compare ${esc(ONE[r.kind])}s</h3><p>The preview of each, then every field that is different. Nothing is changed here.</p><div class="cmp" id="cp-v">${side(r, 'cp-a')}${side(other, 'cp-b')}</div>
+    ${sel('cp-pick', 'Compare with', others.map(x => [x.id, x.name]), other.id)}<div id="cp-t" role="status" aria-live="polite"></div><div class="msg" id="cp-e" role="alert" hidden></div>
+    <div class="vs-dialog__foot"><button class="vs-btn vs-btn--secondary" type="button" data-x data-autofocus>Close</button></div>`, 'Compare styles'); m.querySelector('.sydlg').classList.add('wide');
+  openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
+  async function run() {
+    const t = m.querySelector('#cp-t'), e = m.querySelector('#cp-e'); e.hidden = true; t.innerHTML = '<div class="vs-skel" style="height:60px"></div>';
+    m.querySelector('#cp-b').outerHTML = side(other, 'cp-b'); const x = await call({op: 'sty_compare', kind: r.kind, id: r.id, other: other.id});
+    if (!x.ok) { t.innerHTML = ''; e.hidden = false; e.textContent = x.error; return; }
+    t.innerHTML = (x.diffs.length ? `<table class="cmp-t"><thead><tr><th>Field</th><th>${esc(x.a.name)}</th><th>${esc(x.b.name)}</th></tr></thead><tbody>${x.diffs.map(d => `<tr><td class="mono">${esc(d.path)}</td><td>${esc(d.a)}</td><td>${esc(d.b)}</td></tr>`).join('')}</tbody></table>` : '<p class="why">No field differs: only the name.</p>') + (x.note ? `<p class="why">${esc(x.note)}</p>` : '');
+  }
+  const pk = m.querySelector('#cp-pick'); pk.addEventListener('vs:change', ev => { other = others.find(o => o.id === ev.detail.value) || other; run(); }); run();
+}
 // Repair a broken file
 async function repairDialog(kind, id) {
   const op = document.activeElement, x = await call({op: 'sty_raw', kind, id}); if (!x.ok) { toast('error', 'Cannot open the file', x.error); return; }
@@ -315,7 +340,7 @@ function importDialog(file0) {
     VS.init(l); const go = m.querySelector('#im-go'), sync = () => { const n = items.filter(it => it.status !== 'invalid' && (dec(it.i) !== 'skip')).length; go.disabled = !n; go.textContent = n ? 'Import ' + plural(n, 'style') : 'Import'; m.querySelector('#im-why').hidden = !!n; if (!n) m.querySelector('#im-why').textContent = 'Nothing is set to import.'; };
     items.forEach(it => { const e = m.querySelector('#im-d' + it.i); if (e) e.addEventListener('vs:change', sync); }); sync();
   }
-  const dec = i => { const e = m.querySelector('#im-d' + i); const v = e && e.querySelector('[data-selected]'); return v ? v.dataset.value : 'skip'; };
+  const dec = i => { const e = m.querySelector('#im-d' + i); if (!e) return 'skip'; const v = e.querySelector('[data-selected]'); return e.getAttribute('data-value') || (v && v.dataset.value) || 'skip'; };          // the kit moves the option list out of the select while it is open: its own data-value is the truth
   m.querySelector('#im-go').onclick = async () => { const go = m.querySelector('#im-go'), d = {}; if (go.getAttribute('aria-busy')) return; items.forEach(it => { if (it.status !== 'invalid') d[it.i] = dec(it.i); }); VS.busy(go, true); saving(); const x = await call({op: 'sty_import_apply', text, decisions: d}); VS.busy(go, false);
     if (!x.ok) { err(x.error); failed(x.error); return; } saved(); if (x.failed.length) { err(x.failed.map(f => `Item ${f.i + 1}: ${f.error}`).join(' · ')); } else closeM(m); await load(true);
     toast(x.failed.length ? 'warn' : 'ok', 'Imported', [x.added && plural(x.added, 'added'), x.updated && plural(x.updated, 'updated'), x.skipped && x.skipped + ' skipped', x.failed.length && x.failed.length + ' failed'].filter(Boolean).join(' · ')); };
@@ -352,7 +377,7 @@ Studio.pages = Studio.pages || {};
 Studio.pages.styles = {html, wire, refresh: () => { if (Y.root && document.body.contains(Y.root) && Studio.view().page === 'styles') { syncOnline(); load(true); } },
   section: () => { const r = Y.sel && find(Y.sel); return r && Y.view === 'styles' ? {section: SECTION[r.kind], ctx: {id: r.id}} : null; }};
 Studio.stylesState = Y;
-document.addEventListener('studio:conn', () => { if (Y.root && document.body.contains(Y.root) && Studio.view().page === 'styles') { syncOnline(); if (conn.state === 'connected') load(true); else { paintList(); paintDetail(); } } });
+document.addEventListener('studio:conn', () => { if (!Y.root || !document.body.contains(Y.root) || Studio.view().page !== 'styles') return; const on = online(); if (on === Y.wasOn) return; Y.wasOn = on; syncOnline(); if (on) { Y.dtoken = ''; load(true); } else { paintList(); paintDetail(); } });          // only when it changes: no repaint loop while the connection manager keeps probing
 document.addEventListener('studio:card-done', () => { if (Studio.view().page === 'styles') Studio.pages.styles.refresh(); });
 document.addEventListener('studio:style-changed', () => { if (Studio.view().page === 'styles') Studio.pages.styles.refresh(); });
 Studio.addCommands && Studio.addCommands('styles', () => {

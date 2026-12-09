@@ -2,8 +2,6 @@
 The work is in styles_lib.py; this file only maps ops to it. Reads never need a video; 'Use in videos' and the editors' Edit do."""
 from . import styles_lib as SL
 
-READ = ("sty_list", "sty_get", "sty_deleted", "sty_videos", "sty_thumb", "sty_raw", "sty_export", "sty_import_check")
-
 
 def act(S, root, a):
     op = (a or {}).get("op")
@@ -46,6 +44,8 @@ def act(S, root, a):
             return {"ok": True, **SL.import_check(S, a.get("text") or "")}
         if op == "sty_import_apply":
             return {"ok": True, **SL.import_apply(S, a.get("text") or "", a.get("decisions") or {})}
+        if op == "sty_compare":
+            return {"ok": True, **SL.compare(S, k, sid, a.get("other"))}
         if op == "sty_thumb":
             return {"ok": True, "path": SL.thumb(S, k, sid)}
         return {"ok": False, "error": f"unknown action {op!r}"}

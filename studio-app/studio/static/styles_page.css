@@ -3,10 +3,11 @@
 .sys .col{min-height:0;overflow:auto;overscroll-behavior:contain}
 .sym{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;padding:24px 24px 0}
 .syd{border-left:1px solid var(--vs-line);padding:22px 24px;background:var(--vs-rail)}
-.syh{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.syh{display:flex;align-items:flex-end;gap:10px;flex-wrap:nowrap}
+.syh>div:first-child{min-width:0;flex:none}
 .syh h1{font:500 30px/1.1 var(--vs-serif);margin:4px 0 0;color:var(--vs-text)}
 .syh .fx{flex:1;min-width:8px}
-.syh .sq{width:clamp(240px,22vw,340px)}
+.syh .sq{flex:0 1 340px;width:auto;min-width:150px}
 .syf{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:14px 0 8px}
 .syf .sg{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .syf .vs-select{min-width:150px}
@@ -64,6 +65,18 @@
 .sys .grp{font:500 11.5px var(--vs-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vs-faint);padding:12px 10px 6px}
 .sys .menu3 .mi[hidden]{display:none}
 /* dialogs */
+.sydlg.wide{max-width:780px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0 12px}
+.cmp-s .sph{--thw:100%;--thh:auto;aspect-ratio:16/9;width:100%;position:relative;border:1px solid var(--vs-line2);border-radius:8px;overflow:hidden;background:var(--vs-sunk);display:grid;place-items:center}
+.cmp-s .sph img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity var(--vs-d-2)}.cmp-s .sph img.on{opacity:1}
+.cmp-s .sph .no,.cmp-s .sph .wait{position:absolute;inset:0}.cmp-s .sph .no{display:grid;place-items:center;font:11px var(--vs-ui);color:var(--vs-faint)}.cmp-s .sph .wait{background:rgba(255,244,228,.05);animation:syw 1.4s ease-in-out infinite}
+.cmp-n{font:500 13.5px var(--vs-serif);color:var(--vs-text);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-t{width:100%;border-collapse:collapse;margin:12px 0 4px;font:12.5px/1.4 var(--vs-ui);table-layout:fixed}
+.cmp-t th{text-align:left;color:var(--vs-faint);font-weight:500;padding:4px 8px 6px 0;border-bottom:1px solid var(--vs-line2)}
+.cmp-t td{padding:6px 8px 6px 0;border-bottom:1px solid var(--vs-line);color:var(--vs-text);overflow-wrap:anywhere;vertical-align:top}
+.cmp-t td.mono{font:12px var(--vs-mono);color:var(--vs-mute)}
+#cp-t{max-height:34vh;overflow:auto}
+.sydlg .why{font:12px/1.4 var(--vs-ui);color:var(--vs-faint);margin:6px 0 0}
 .sydlg{max-width:620px;width:calc(100vw - 32px)}
 .sydlg h3{font:500 20px var(--vs-serif);margin:0 0 6px}
 .sydlg p{margin:0 0 12px;color:var(--vs-mute);font:13.5px/1.5 var(--vs-ui)}
@@ -83,4 +96,4 @@
 .sydlg .drop{border:1.5px dashed var(--vs-line3);border-radius:10px;padding:18px;text-align:center;color:var(--vs-mute);transition:border-color var(--vs-d-1),background-color var(--vs-d-1)}
 .sydlg .drop.over{border-color:var(--vs-clay);background:var(--vs-clay-soft)}
 .sydlg .drop button{margin-top:8px}
-@media (prefers-reduced-motion:reduce){.syr .th .wait{animation:none}.syr .th img,.syd .sph img{transition:none}}
+@media (prefers-reduced-motion:reduce){.syr .th .wait,.cmp-s .sph .wait{animation:none}.syr .th img,.syd .sph img,.cmp-s .sph img{transition:none}}
