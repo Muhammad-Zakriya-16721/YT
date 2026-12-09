@@ -1,0 +1,8 @@
+# Suggestions: v3-25 (Script Shift+Enter, Render stop-gap). Nothing here was built unasked. Format: what / why / cost / risk / where.
+
+1. **Shift+Enter on phones.** What: phone keyboards have no Shift+Enter; offer a "New paragraph here" button (or Alt+Enter) next to the editor. Why: the Script step is also used on small screens (UNVERIFIED how much). Cost: S (reuse `splitHere`). Risk: none. Where: `script_step.js` toolbar.
+2. **Window mirror update for every edit, not only line-break edits.** What: `tryWindow` (v3-25) already re-parses only the touched paragraphs; the old `tryIncremental` (one paragraph, no line break) could be dropped. Cost: XS. Risk: low (fuzz test covers it).
+3. **Number/hint boxes: one transform per box is the remaining cost in 2000-paragraph scripts** (about 70 ms of style work if all are rewritten; v3-25 places boxes near the viewport first and the rest in slices). A cleaner design: position boxes with CSS only (a grid row per paragraph in the mirror). Cost: M. Risk: touches the alignment tests (ALIGN).
+4. **Open video: "split paragraph" as a real feature.** Today the count is fixed because clips exist. A guided "split this paragraph and remake its clip" would need engine support (clip index shift) and a Scenes migration. Cost: L.
+5. **Keyboard hint as a one-time tip** instead of a permanent line under the editor once the user has pressed Shift+Enter 3 times. Cost: XS (localStorage counter).
+6. **Package fallback** (MAIN Q2): Home Continue lands on Package when every built step is done; Package is still the old Gradio tab. Session 17 should decide what Continue does at the end.

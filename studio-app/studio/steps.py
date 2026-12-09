@@ -13,7 +13,8 @@ from . import store
 
 STEPS = ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package")
 LABELS = {"script": "Script", "voice": "Voice", "look": "Look", "scenes": "Scenes", "subtitles": "Subtitles", "review": "Review", "render": "Render", "package": "Package"}
-NOT_BUILT = {"review"}                            # session 15 deletes this entry (session 7 removed "look")
+NOT_BUILT = {"review", "render"}                  # session 15 removes "review", session 16 removes "render" (session 7 removed "look"); Next and Continue follow this set, nothing else to edit
+RENDER_OFF = "Render is not available yet. Everything you made is saved."     # R21 exception owned by session 16 (Render is really not built)
 COMING_LATER = "Coming later"                       # ONE string for an unbuilt feature (UX-03); the JS twin is Studio.T.later in shell.js
 NEVER_DONE = {"package"}                          # session 17 gives Package its 5-item checklist
 RENDER_FILES = ("draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4")
@@ -75,10 +76,13 @@ def derive(f):
         missing["render"].append({"text": "render a draft", "step": "render"})
     for k in NOT_BUILT:
         done[k] = False
-        text[k] = COMING_LATER
+        text[k] = RENDER_OFF if k == "render" else COMING_LATER
     for k in NEVER_DONE:
         done[k] = False
         text[k] = "Available after the Package step is built"
+    for k in STEPS:                                  # a step taken out of NOT_BUILT before its own rules exist reads as not done, never a KeyError
+        done.setdefault(k, False)
+        text.setdefault(k, "")
     steps, gate, gate_name = [], True, None
     for k in STEPS:
         unlocked = gate
@@ -101,7 +105,9 @@ def derive(f):
             gate, gate_name = False, k                  # the first built step that is not done holds back everything after it
     for i, s in enumerate(steps):
         k = s["key"]
-        nxt = steps[i + 1] if i + 1 < len(steps) else None
+        later = steps[i + 1:]
+        nxt = next((x for x in later if x["key"] not in NOT_BUILT), None)          # Next skips every not-built step (MAIN Q1)
+        skipped = [x["label"] for x in later[:later.index(nxt) if nxt else len(later)] if x["key"] in NOT_BUILT]
         started = s["state"] in ("done", "progress", "attn")
         if s["state"] == "locked":
             tone, lead = "warn", "Locked"
@@ -123,6 +129,9 @@ def derive(f):
             nx = {"key": nxt["key"], "label": nxt["label"], "enabled": False, "reason": nxt["reason"]}
         else:
             nx = {"key": nxt["key"], "label": nxt["label"], "enabled": True, "reason": ""}
+        if nx.get("key") and skipped:
+            nx["skips"] = skipped
+            nx["note"] = f"Next: {nx['label']}. " + (" and ".join(skipped)) + (" is" if len(skipped) == 1 else " are") + " not available yet."
         s["footer"] = {"tone": tone, "lead": lead, "text": text[k], "missing": missing[k] if s["state"] not in ("locked", "notbuilt") else [], "optional": optional[k] if s["state"] not in ("locked", "notbuilt") else [],
                        "note": s["reason"] if s["state"] == "locked" else ("" if s["state"] != "notbuilt" else "This step has no page yet. It never blocks the next one.")}
         s["next"] = nx
@@ -142,7 +151,7 @@ def hints(steps, f):
          "scenes": "Give each beat a picture, clip or card. Use your own pictures, clips and Library files, or make a card or diagram.",
          "subtitles": "Choose a caption style and apply it. Next is Render.",
          "review": COMING_LATER + ". Continue to Render.",
-         "render": "Render a draft first, watch it, then make the final.",
+         "render": RENDER_OFF,
          "package": COMING_LATER + ": title, description and credits."}
     return h
 

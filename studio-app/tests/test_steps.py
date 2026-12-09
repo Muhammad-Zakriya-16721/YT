@@ -8,7 +8,7 @@ from studio import spec
 
 # R15: the step list is locked
 assert T.STEPS == ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package"), T.STEPS
-assert T.NOT_BUILT == {"review"} and T.NEVER_DONE == {"package"}          # v3-07: Look is built
+assert T.NOT_BUILT == {"review", "render"} and T.NEVER_DONE == {"package"}          # v3-07: Look is built
 S8 = lambda f: {s["key"]: s for s in T.derive(f)["steps"]}
 # empty studio / new video: everything locked after Script, Script is 'todo' and its footer says Ready (never a green Done)
 d = T.derive({})
@@ -45,12 +45,32 @@ st = S8({**f, "beats": 14, "beats_ready": 13, "beats_blocked": 1}); assert st["s
 # subtitles / render / package chain; the counter can never pass 5/8
 full = {**f, "beats": 14, "beats_ready": 14, "style_applied": True, "rendered": True}
 d = T.derive(full); st = {s["key"]: s for s in d["steps"]}
-assert d["done_n"] == 6 and st["render"]["done"] and st["package"]["unlocked"] and not st["package"]["done"] and st["package"]["state"] == "todo", d["done_n"]
+assert d["done_n"] == 5 and not st["render"]["done"] and st["render"]["state"] == "notbuilt" and st["package"]["unlocked"] and not st["package"]["done"] and st["package"]["state"] == "todo", d["done_n"]          # v3-25: Render is not built, so it never counts
 assert st["review"]["unlocked"] and st["render"]["unlocked"]
-assert d["current"] == "package" and st["package"]["next"]["enabled"] is False
+assert d["current"] == "package" and st["package"]["next"]["enabled"] is False          # Continue falls back to Package (MAIN-decided Q2; session 17 revisits)
+assert st["render"]["footer"]["text"] == "Render is not available yet. Everything you made is saved." == T.RENDER_OFF
+assert d["hints"]["render"] == T.RENDER_OFF
 assert "built" in st["package"]["footer"]["text"]
-# render needs subtitles done even though Review is passable
-st = S8({**f, "beats": 14, "beats_ready": 14, "rendered": True}); assert st["subtitles"]["state"] == "todo" and st["render"]["state"] == "locked"
+# Next skips every not-built step (v3-25, MAIN Q1); Continue never lands on one
+st = S8({**f, "beats": 14, "beats_ready": 14, "style_applied": True})
+nx = st["subtitles"]["next"]; assert nx["key"] == "package" and nx["enabled"] and nx["skips"] == ["Review", "Render"] and nx["note"] == "Next: Package. Review and Render are not available yet.", nx
+assert "skips" not in st["scenes"]["next"] and st["scenes"]["next"]["key"] == "subtitles"
+assert st["review"]["next"]["key"] == "package" and st["render"]["next"]["key"] == "package"
+d = T.derive({**f, "beats": 14, "beats_ready": 14, "style_applied": True}); assert d["current"] == "package"
+d = T.derive({**f, "beats": 14, "beats_ready": 14}); assert d["current"] == "subtitles"
+# the set drives it: mark Review built (as session 15 will) and Next follows with no other edit
+saved = set(T.NOT_BUILT)
+try:
+    T.NOT_BUILT.discard("review")
+    st2 = S8({**f, "beats": 14, "beats_ready": 14, "style_applied": True}); nx = st2["subtitles"]["next"]
+    assert nx["key"] == "review" and "skips" not in nx, nx
+    assert st2["review"]["next"]["key"] == "package" and st2["review"]["next"]["skips"] == ["Render"]
+    T.NOT_BUILT.discard("render")
+    st3 = S8({**f, "beats": 14, "beats_ready": 14, "style_applied": True}); assert st3["review"]["next"]["key"] == "render"
+finally:
+    T.NOT_BUILT.clear(); T.NOT_BUILT.update(saved)
+# render needs subtitles done: while it is not built it is just unlocked
+st = S8({**f, "beats": 14, "beats_ready": 14, "rendered": True}); assert st["subtitles"]["state"] == "todo" and st["render"]["state"] == "notbuilt" and st["package"]["state"] == "locked"
 # one derivation: row-2 counts equal footer numbers equal hint inputs
 d = T.derive({**f, "audio_ok": 11}); v = {s["key"]: s for s in d["steps"]}["voice"]
 assert v["count"] == "11/12" and v["footer"]["text"].startswith("11 of 12 clips ready")

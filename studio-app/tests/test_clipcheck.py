@@ -28,4 +28,12 @@ assert C.words_check(W(60), 26, "nothing alike at all")["level"] == "warn" and C
 assert C.words_check("Hi", 26, "x")["level"] == "stop"                       # a stop never turns into a warning
 r = {x["id"]: x for x in C.rows(check_clip(speechlike(12), sr))}
 assert "dB" in r["level"]["note"] and "dB quieter" in r["noise"]["note"] or "very clean" in r["noise"]["note"], r
+# v3-25: the default reading text in the New-voice drawer passes the words check (level ok, no warning) for a 13 to 20 s recording
+import re
+_js = open(os.path.join(os.path.dirname(__file__), "..", "studio", "static", "voice_page.js"), encoding="utf-8").read()
+_txt = re.search(r"DR\.text = DR\.text \|\| '([^']*)'", _js).group(1)
+for _d in (13, 14, 16, 18, 20):
+    _r = C.words_check(_txt, _d)
+    assert _r["level"] == "ok", (_d, _r)
+assert C.count_words(_txt) < 50, C.count_words(_txt)
 print("clipcheck tests passed")

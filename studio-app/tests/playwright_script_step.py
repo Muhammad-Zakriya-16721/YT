@@ -666,6 +666,131 @@ with sync_playwright() as pw:
         check("the demo video is deleted from its Home row like any video (moved to Recently deleted, gone from Home)", not os.path.isdir(os.path.join(root, "channels", dv.split('/')[0], dv.split('/')[1])) and not vis(pg, f".hp-row[data-id='{dv}']"))
         ctx.close()
 
+    # ================================================================== 16. v3-25: Shift+Enter = new paragraph
+    if sec("shiftenter"):
+        def idle(pg): pg.wait_for_function("Studio.idle()", timeout=8000)
+        def setc(pg, text, a, b=None):
+            """Put text in the editor (through the input event) and place the caret / selection."""
+            pg.evaluate("([t, a, b]) => { const ta = document.getElementById('ss-ta'); ta.focus(); ta.value = t; ta.dispatchEvent(new Event('input')); ta.setSelectionRange(a, b == null ? a : b); }", [text, a, b]); time.sleep(0.25)
+        def state(pg): return pg.evaluate("(() => { const ta = document.getElementById('ss-ta'); return [ta.value, ta.selectionStart, ta.selectionEnd]; })()")
+        def parity(pg):
+            """Mirror spans, numbers and the app's paragraph model equal a full parse of the text (the server's split_paragraphs)."""
+            time.sleep(0.3); v_ = pg.input_value("#ss-ta"); want = split_paragraphs(v_)
+            got = pg.evaluate("[...document.querySelectorAll('#ss-mirror span.p')].map(e => e.textContent)"); nums = pg.evaluate("document.querySelectorAll('#ss-nums li').length")
+            return got == want and nums == len(want)
+        def shift_enter(pg): pg.keyboard.press("Shift+Enter"); time.sleep(0.3)
+        ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg); idle(pg)
+        check("hint under the editor (New mode): Enter = new line, Shift+Enter = new paragraph, blank line = new paragraph", pg.inner_text("#ss-keys").strip() == "Enter = new line, Shift+Enter = new paragraph, blank line = new paragraph" and vis(pg, "#ss-keys"))
+        # plain Enter is untouched: a new line in the SAME paragraph
+        setc(pg, "One two three.", 3); pg.keyboard.press("Enter"); time.sleep(0.3); st = state(pg)
+        check("Enter: a new line inside the same paragraph (one paragraph, text 'One\n two three.')", st[0] == "One\n two three." and len(split_paragraphs(st[0])) == 1 and parity(pg), str(st))
+        pg.keyboard.press("Enter"); time.sleep(0.3)
+        check("two Enters in a row make a blank line = a new paragraph (rule unchanged)", len(split_paragraphs(pg.input_value("#ss-ta"))) == 2 and parity(pg))
+        # Shift+Enter in the middle of a sentence
+        setc(pg, "Hello world. Next part.", 12); shift_enter(pg); st = state(pg)
+        check("Shift+Enter: '\n\n' at the caret, the space after the caret removed, caret at the start of the new paragraph", st == ["Hello world.\n\nNext part.", 14, 14] and parity(pg), str(st))
+        setc(pg, "abc   def", 4); shift_enter(pg); st = state(pg)
+        check("spaces/tabs before AND after the caret on that line are removed", st == ["abc\n\ndef", 5, 5], str(st))
+        setc(pg, "abc \t def", 5); shift_enter(pg); st = state(pg)
+        check("tabs too", st[0] == "abc\n\ndef" and st[1] == 5, str(st))
+        # selection replaced
+        setc(pg, "one two three four", 4, 13); shift_enter(pg); st = state(pg)
+        check("a selection is replaced by the paragraph break", st == ["one\n\nfour", 5, 5] and parity(pg), str(st))
+        t = "aaa bbb\n\nccc ddd\n\neee"; setc(pg, t, t.index("bbb"), t.index("ccc") + 3); shift_enter(pg); st = state(pg)
+        check("a selection spanning paragraphs: becomes one break, paragraphs 'aaa' | 'ddd' | 'eee'", st[0] == "aaa\n\nddd\n\neee" and parity(pg) and len(split_paragraphs(st[0])) == 3, str(st))
+        # no empty paragraph at paragraph start / end / text start
+        for nm, t, c in [("paragraph start", "a b\n\nc d", 5), ("paragraph end", "a b\n\nc d", 3), ("text start", "a b", 0), ("paragraph start after spaces", "a b\n\n  c d", 6)]:
+            setc(pg, t, c); shift_enter(pg); st = state(pg)
+            check(f"caret at {nm}: nothing is inserted, no empty paragraph", st[0] == t and len(split_paragraphs(st[0])) == len(split_paragraphs(t)) and parity(pg), str(st))
+        setc(pg, "a\nb", 2); shift_enter(pg); st = state(pg)
+        check("caret at the start of a line inside a paragraph: the single line break is swallowed, exactly one blank line", st == ["a\n\nb", 3, 3], str(st))
+        setc(pg, "a\nb", 1); shift_enter(pg); st = state(pg)
+        check("caret at the end of a line inside a paragraph: same", st == ["a\n\nb", 3, 3], str(st))
+        setc(pg, "abc", 3); shift_enter(pg); st = state(pg)
+        check("caret at the end of the text: '\n\n' is added so you can keep typing the next paragraph (still ONE paragraph, none empty)", st[0] == "abc\n\n" and len(split_paragraphs(st[0])) == 1 and parity(pg), str(st))
+        shift_enter(pg)
+        check("a second Shift+Enter there adds nothing", state(pg)[0] == "abc\n\n")
+        pg.keyboard.type("next"); time.sleep(0.3)
+        check("typing after it makes paragraph 2", split_paragraphs(pg.input_value("#ss-ta")) == ["abc", "next"] and parity(pg))
+        # incremental mirror path equals a full parse after the split, and after typing in either half
+        setc(pg, "Alpha beta gamma delta.\n\nOmega.", 11); shift_enter(pg); okp = parity(pg)
+        pg.keyboard.type("XY"); time.sleep(0.3); okp2 = parity(pg)
+        pg.keyboard.press("Control+Home"); pg.keyboard.type("Q"); time.sleep(0.3)
+        check("incremental mirror path equals a full parse after Shift+Enter and after typing before/after it", okp and okp2 and parity(pg) and pg.input_value("#ss-ta").startswith("QAlpha"), pg.input_value("#ss-ta"))
+        # undo / redo: ONE Ctrl+Z undoes the split
+        setc(pg, "Hello world. Next part.", 12); pg.keyboard.press("Control+End"); pg.keyboard.type("!"); pg.keyboard.press("ArrowLeft"); pg.keyboard.press("ArrowLeft"); time.sleep(0.2)
+        pre = pg.input_value("#ss-ta"); cur = state(pg)[1]
+        shift_enter(pg); after = pg.input_value("#ss-ta")
+        pg.keyboard.press("Control+z"); time.sleep(0.3); u = pg.input_value("#ss-ta")
+        check("undo: one Ctrl+Z undoes the split (text equals the text before it)", after != pre and u == pre, f"{pre!r} {after!r} {u!r}")
+        pg.keyboard.press("Control+Shift+z"); time.sleep(0.3)
+        check("redo brings the split back; mirror still equals a parse", pg.input_value("#ss-ta") == after and parity(pg))
+        # IME composition: do nothing (not prevented, text untouched)
+        setc(pg, "ime test", 3)
+        r = pg.evaluate("""() => { const ta = document.getElementById('ss-ta'), out = []; for (const init of [{isComposing: true}, {keyCode: 229}]) { const e = new KeyboardEvent('keydown', Object.assign({key: 'Enter', shiftKey: true, bubbles: true, cancelable: true}, init)); ta.dispatchEvent(e); out.push(e.defaultPrevented); } return [out, ta.value]; }""")
+        check("IME composition (isComposing / keyCode 229): Shift+Enter is ignored (not prevented, no change)", r == [[False, False], "ime test"], str(r))
+        # CRLF: a paste with \r\n never leaves a \r in the editor and splits like \n
+        setc(pg, "", 0); pg.evaluate("(() => { const ta = document.getElementById('ss-ta'); ta.focus(); document.execCommand('insertText', false, 'first line\\r\\nsecond line\\r\\n\\r\\nthird'); })()"); time.sleep(0.3)
+        v1 = pg.input_value("#ss-ta"); pg.evaluate("(() => { const ta = document.getElementById('ss-ta'); ta.setSelectionRange(5, 5); })()"); shift_enter(pg)
+        v2 = pg.input_value("#ss-ta")
+        check("CRLF paste: no carriage return in the editor, 2 paragraphs, Shift+Enter then makes 3, parity holds", "\r" not in v1 and len(split_paragraphs(v1)) == 2 and "\r" not in v2 and len(split_paragraphs(v2)) == 3 and parity(pg), repr(v2))
+        # modified combos do not split
+        setc(pg, "no split here", 2); pg.keyboard.press("Alt+Shift+Enter"); time.sleep(0.3)
+        check("Alt+Shift+Enter is not the paragraph key (text unchanged)", pg.input_value("#ss-ta") in ("no split here", "no\n split here") and "\n\n" not in pg.input_value("#ss-ta"))
+        # draft autosave + the server's paragraph count agree with the editor after a split
+        setc(pg, "Server count one. Server count two.", 17); shift_enter(pg); time.sleep(3.0)
+        dr = json.load(open(os.path.join(root, "drafts", "script_draft.json"), encoding="utf-8"))
+        check("the draft saved on the server has the split (2 paragraphs by the server's rule)", len(split_paragraphs(dr.get("text", ""))) == 2, str(dr.get("text"))[:80])
+        ctx.close()
+
+        # ---- 2000 paragraphs: a split in the middle stays fast (numbers are stated; the budget is NOT weakened)
+        ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg)
+        many = "\n\n".join(["Short paragraph number %d here and a little more text." % i for i in range(2000)])
+        pg.evaluate("(t) => { const ta = document.getElementById('ss-ta'); ta.value = t; ta.dispatchEvent(new Event('input')); }", many); time.sleep(3.0); idle(pg)
+        ms = []
+        for k in range(14):          # real key presses (same measure as the typing check above: press round trip incl. the browser's own layout); the first 2 are warm-up, 0.4 s between presses
+            pg.evaluate("(i) => { const ta = document.getElementById('ss-ta'), p = ta.value.split('\\n\\n'); let o = 0; for (let j = 0; j < i; j++) o += p[j].length + 2; ta.focus(); ta.setSelectionRange(o + 12, o + 12); }", 1000 + k * 7)
+            t0 = time.time(); pg.keyboard.press("Shift+Enter"); ms.append((time.time() - t0) * 1000); time.sleep(0.4)
+        ms = sorted(ms[2:]); med = ms[len(ms) // 2]; print("Shift+Enter in the middle of 2000 paragraphs, real key press, ms:", [round(x) for x in ms], "median", round(med))
+        check("2000 paragraphs: Shift+Enter in the middle stays < 100 ms (median of 12 real key presses)", med < 100, f"median {med:.0f} ms, max {ms[-1]:.0f} ms")
+        time.sleep(0.5)
+        check("2000 paragraphs: after 14 splits there are 2014 paragraphs and the mirror/numbers equal a full parse", len(split_paragraphs(pg.input_value('#ss-ta'))) == 2014 and parity(pg))
+        ctx.close()
+
+        # ---- fuzz: the window path equals a full parse after random line-break edits (1-3 edits per frame, whole mirror text equal to the textarea)
+        ctx, pg = newpage(b); ready(pg); go_script(pg); blank(pg)
+        r = pg.evaluate("""async () => {
+          const ta = document.getElementById('ss-ta'), fr = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const ref = t => t.split(/\\n\\s*\\n/).map(x => x.trim()).filter(Boolean);
+          let seed = 12345; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+          const bits = ['a', ' ', '\\n', '\\n\\n', '\\t', 'xy ', '\\n \\n', 'word word', '[pause 1]', ''];
+          ta.value = Array.from({length: 30}, (_, i) => 'Para ' + i + ' text here and more.').join('\\n\\n'); ta.dispatchEvent(new Event('input')); await fr();
+          let bad = [], mode = 0;
+          for (let it = 0; it < 500; it++) {
+            const k = 1 + rnd(3);
+            for (let e = 0; e < k; e++) { const v = ta.value, a = rnd(v.length + 1), b = rnd(3) === 0 ? Math.min(v.length, a + rnd(25)) : a; ta.setRangeText(bits[rnd(bits.length)], a, b, 'end'); ta.dispatchEvent(new Event('input')); }
+            await fr(); const v = ta.value, want = ref(v), got = [...document.querySelectorAll('#ss-mirror span.p')].map(x => x.textContent), nums = document.querySelectorAll('#ss-nums li').length;
+            const ids = [...document.querySelectorAll('#ss-mirror span.p')].every((x, i) => x.dataset.i === String(i)), mt = document.getElementById('ss-mirror').textContent.replace(/\u200b$/, '');
+            if (JSON.stringify(got) !== JSON.stringify(want) || nums !== want.length || !ids || mt !== v) { bad.push({it, v: v.slice(0, 120), got: got.length, want: want.length, nums, ids, mtEq: mt === v}); if (bad.length > 2) break; }
+            if (want.length < 3) { ta.value = Array.from({length: 30}, (_, i) => 'Para ' + i + ' text here.').join('\\n\\n'); ta.dispatchEvent(new Event('input')); await fr(); }
+          }
+          return bad; }""")
+        check("fuzz: 500 rounds of random line-break edits (1-3 per frame): mirror spans, numbers, data-i and mirror text always equal a full parse", r == [], str(r))
+        ctx.close()
+
+        # ---- open video: refused with the reason, inline (not a toast), nothing changes
+        ctx, pg = newpage(b); ready(pg)
+        S.close_video(); S.new_video("History", 42, "Shift Enter open", ["Alpha paragraph one.", "Beta paragraph two."], None)
+        pg.evaluate("Studio.refresh(true)"); time.sleep(1.0); pg.evaluate("Studio.go('video','script')"); pg.wait_for_selector("#ss-ta", timeout=8000); time.sleep(1.4); idle(pg)
+        check("open video: no Shift+Enter hint line (paragraph count is fixed)", pg.evaluate("!document.getElementById('ss-keys')"))
+        before = pg.input_value("#ss-ta"); pg.click("#ss-ta"); pg.evaluate("document.getElementById('ss-ta').setSelectionRange(8, 8)"); pg.keyboard.press("Shift+Enter"); time.sleep(0.5)
+        msg = "This video already has voice clips: the number of paragraphs cannot change."
+        check("open video: Shift+Enter changes nothing and says why in the inline notice", pg.input_value("#ss-ta") == before and msg in pg.inner_text("#ss-notice") and vis(pg, "#ss-notice"), pg.inner_text("#ss-notice")[:120])
+        check("open video: the message is inline, not a toast", msg not in pg.evaluate("[...document.querySelectorAll('.vs-toast')].map(e => e.innerText).join(' | ')"))
+        pg.keyboard.press("Enter"); time.sleep(0.4)
+        check("open video: plain Enter still works (a new line), and the message goes away on the next edit", "\n" in pg.input_value("#ss-ta")[8:12] and msg not in pg.inner_text("#ss-notice"))
+        ctx.close()
+
     # ---- SECTIONS-END (new sections are inserted above this line)
     b.close()
 bad = [n for n, ok in checks if not ok]

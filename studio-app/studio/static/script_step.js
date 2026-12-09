@@ -71,7 +71,7 @@ function bodyHtml() {
       <div class="ss-bar"><span class="ss-cnt vs-num" id="ss-cnt" aria-live="polite"></span><span class="ss-sp"></span>
         <button class="ss-hintbtn" id="ss-hintbtn" type="button" data-vs-popover="ss-hintpop" aria-haspopup="dialog" aria-expanded="false" hidden></button>
         <button class="vs-btn vs-btn--secondary vs-btn--sm" id="ss-clean" type="button">Clean quotes &amp; spaces</button>
-        <button class="vs-btn vs-btn--secondary vs-btn--sm" id="ss-split" type="button">Split long paragraphs…</button>${info('Clean quotes & spaces turns smart quotes into plain ones and removes odd spaces and hidden characters (one undo). Split long paragraphs only suggests cuts at sentence ends; you confirm each one.', 'script-clean')}</div></section>
+        <button class="vs-btn vs-btn--secondary vs-btn--sm" id="ss-split" type="button">Split long paragraphs…</button>${info('Clean quotes & spaces turns smart quotes into plain ones and removes odd spaces and hidden characters (one undo). Split long paragraphs only suggests cuts at sentence ends; you confirm each one.', 'script-clean')}</div></section>${open ? '' : '<p class="ss-keys" id="ss-keys">Enter = new line, Shift+Enter = new paragraph, blank line = new paragraph</p>'}
       <p class="sr-only" id="ss-sr">Paragraph numbers and hints are shown to the left and right of the text. Use Alt Up and Alt Down to move the paragraph you are in.</p></div>
     <aside class="ss-side col" id="ss-side" aria-label="About this video"><div class="vs-cap ss-cap">About this video ${info('Title, channel, format and voice are stored with the video. The Look is chosen in its own step; here it is only a starting point.', 'script-new')}</div>
       <div class="vs-field" id="ss-title-w"><input class="vs-field__ctl" id="ss-title" placeholder=" " autocomplete="off" maxlength="120" aria-describedby="ss-title-h" value="${esc(vtitle)}"${open ? ' disabled' : ''}><label class="vs-field__label" for="ss-title">Title (working name)</label><i class="vs-field__line"></i></div>
@@ -116,10 +116,41 @@ function tryIncremental(text) {
   spanEls[k].innerHTML = escMirror(t);
   return true;
 }
+// A line-break edit (Shift+Enter, Enter, a deleted break, a small paste) re-parses only a WINDOW: the paragraphs the edit touches plus one neighbour on each side (the neighbours' own separators are
+// untouched, so the window's edges are paragraph edges) and swaps their mirror nodes. Same result as a full parse (tests fuzz it), without rebuilding 2000 spans.
+const WIN_MAX = 40;
+function tryWindow(text) {
+  if (prevText === null || !M.paras.length || spanEls.length !== M.paras.length || mirror.querySelectorAll('span.p').length !== spanEls.length) return false;
+  const old = prevText, n = M.paras.length, lo = Math.min(old.length, text.length); let p = 0;
+  while (p < lo && old.charCodeAt(p) === text.charCodeAt(p)) p++;
+  let so = old.length, sn = text.length; while (so > p && sn > p && old.charCodeAt(so - 1) === text.charCodeAt(sn - 1)) { so--; sn--; }
+  let kl = 0; while (kl < n && M.paras[kl].e < p) kl++;                                  // first paragraph that ends at or after the edit
+  let kh = n - 1; while (kh >= 0 && M.paras[kh].s > so) kh--;                            // last paragraph that starts at or before the end of the edit
+  const i = Math.max(0, kl - 1), j = Math.min(n - 1, Math.max(kh, kl) + 1);
+  if (j - i + 1 > WIN_MAX) return false;
+  const delta = text.length - old.length, first = i === 0, last = j === n - 1;
+  const ws = first ? 0 : M.paras[i].s, we = last ? text.length : M.paras[j].e + delta;
+  if (we < ws) return false;
+  const seg = text.slice(ws, we), ps = parse(seg).map(q => ({s: q.s + ws, e: q.e + ws, t: q.t}));
+  const rg = document.createRange();
+  if (first) rg.setStart(mirror, 0); else rg.setStartBefore(spanEls[i]);
+  if (last) rg.setEnd(mirror, mirror.childNodes.length); else rg.setEndAfter(spanEls[j]);
+  let h = '', prev = ws;
+  ps.forEach(q => { h += esc(text.slice(prev, q.s)) + '<span class="p">' + escMirror(text.slice(q.s, q.e)) + '</span>'; prev = q.e; });
+  h += esc(text.slice(prev, we)); if (last && (!text || /\n$/.test(text))) h += '\u200b';
+  const tpl = document.createElement('template'); tpl.innerHTML = h; const fresh = [...tpl.content.querySelectorAll('span.p')];
+  rg.deleteContents(); rg.insertNode(tpl.content);
+  const hc = hintsEl.children;                                                            // the hint boxes of the swapped paragraphs are swapped too, so every later box keeps its paragraph (no repaint of 1000 hints)
+  if (hc.length === n) { for (let k = 0; k < j - i + 1; k++) hc[i].remove(); const ref = hc[i] || null; for (let k = 0; k < ps.length; k++) { const hd = document.createElement('div'); hd.className = 'ss-hint'; hintsEl.insertBefore(hd, ref); } }
+  M.paras.splice(i, j - i + 1, ...ps); spanEls.splice(i, j - i + 1, ...fresh);
+  if (delta) for (let k = i + ps.length; k < M.paras.length; k++) { M.paras[k].s += delta; M.paras[k].e += delta; }
+  spanEls.forEach((e, k) => { if (k >= i && e.dataset.i !== String(k)) e.dataset.i = k; });
+  return true;
+}
 function renderDoc() {
   rafId = 0; if (!ta) return;
   const text = ta.value;
-  if (tryIncremental(text)) { prevText = text; finishRender(spanEls); return; }
+  if (tryIncremental(text) || tryWindow(text)) { prevText = text; finishRender(spanEls); return; }
   M.paras = parse(text);
   let h = '', prev = 0;
   M.paras.forEach((p, i) => { h += esc(text.slice(prev, p.s)) + `<span class="p" data-i="${i}">` + escMirror(text.slice(p.s, p.e)) + '</span>'; prev = p.e; });
@@ -129,13 +160,30 @@ function renderDoc() {
 }
 let ro = null;
 function remeasure() { if (!ta || !document.body.contains(ta)) return; if (spanEls.length === M.paras.length && spanEls.length && spanEls[0].isConnected) finishRender(spanEls); else schedule(); }
+// Number and hint boxes follow their paragraph with one transform each. In a long script a line break shifts every later box, and writing 2000 transforms costs ~70 ms of style work, so boxes near the
+// viewport are placed in this frame and the rest in small slices of the next frames (nothing off-screen is seen meanwhile; a newer render cancels the slices and does the diff again).
+let placeTok = 0;
+function placeOne(i, ys) {
+  const li = numsEl.children[i], hd = hintsEl.children[i]; if (!li || !hd) return; const y = ys[i], t = `translateY(${y}px)`;
+  if (li.dataset.y !== String(y)) { li.dataset.y = y; li.style.transform = t; } if (hd.dataset.y !== String(y)) { hd.dataset.y = y; hd.style.transform = t; } if (!li.firstChild) li.textContent = i + 1;
+}
+function placeAll(ys, n) {
+  const tok = ++placeTok;
+  if (n <= 300 || !scroller) { for (let i = 0; i < n; i++) placeOne(i, ys); return; }
+  const top = scroller.scrollTop - 800, bot = scroller.scrollTop + scroller.clientHeight + 800, rest = [];
+  for (let i = 0; i < n; i++) { if (ys[i] >= top && ys[i] <= bot) placeOne(i, ys); else rest.push(i); }
+  let at = 0; const slice = () => { if (tok !== placeTok || !numsEl) return; const end = Math.min(rest.length, at + 250); for (; at < end; at++) placeOne(rest[at], ys); if (at < rest.length) requestAnimationFrame(slice); };
+  if (rest.length) requestAnimationFrame(slice);
+}
 function finishRender(spans) {
   const docEl = document.getElementById('ss-doc'); if (!docEl) return;                       // a frame callback that outlived its page
   const top0 = docEl.getBoundingClientRect().top, n = spans.length;
-  while (numsEl.children.length > n) numsEl.lastChild.remove(), hintsEl.lastChild.remove();
-  const addN = n - numsEl.children.length; if (addN > 0) { const f1 = document.createDocumentFragment(), f2 = document.createDocumentFragment(); for (let i = 0; i < addN; i++) { const li = document.createElement('li'); li.textContent = numsEl.children.length + i + 1; f1.appendChild(li); const hd = document.createElement('div'); hd.className = 'ss-hint'; f2.appendChild(hd); } numsEl.appendChild(f1); hintsEl.appendChild(f2); }
+  while (numsEl.children.length > n) numsEl.lastChild.remove();
+  while (hintsEl.children.length > n) hintsEl.lastChild.remove();
+  const addN = n - numsEl.children.length; if (addN > 0) { const f1 = document.createDocumentFragment(); for (let i = 0; i < addN; i++) { const li = document.createElement('li'); li.textContent = numsEl.children.length + i + 1; f1.appendChild(li); } numsEl.appendChild(f1); }
+  const addH = n - hintsEl.children.length; if (addH > 0) { const f2 = document.createDocumentFragment(); for (let i = 0; i < addH; i++) { const hd = document.createElement('div'); hd.className = 'ss-hint'; f2.appendChild(hd); } hintsEl.appendChild(f2); }
   const ys = new Array(n); for (let i = 0; i < n; i++) { const r = spans[i].getClientRects()[0]; ys[i] = r ? Math.round(r.top - top0) : 0; }          // read every position first, then write: one layout, not one per paragraph
-  for (let i = 0; i < n; i++) { const li = numsEl.children[i], hd = hintsEl.children[i], t = `translateY(${ys[i]}px)`; if (li.dataset.y !== String(ys[i])) { li.dataset.y = ys[i]; li.style.transform = hd.style.transform = t; } if (!li.firstChild) li.textContent = i + 1; }
+  placeAll(ys, n);
   paintHints(); paintCounts(); queueAnalyze(); markCur(); footerSync();
 }
 const schedule = () => { if (!rafId) rafId = requestAnimationFrame(renderDoc); };
@@ -194,7 +242,7 @@ function setText(t, keepSel) {
 const setSave = (st, retry, why) => Studio.save && Studio.save(st, retry, why);
 function backup() { store.set(LS_DRAFT, JSON.stringify({text: ta.value, title: M.title, channel: M.channel, number: M.number, aspect: M.aspect, voice: M.voice, look: M.look, ts: Date.now() / 1000, base: M.lastTs})); }
 function onEdit() {
-  M.saveErr = ''; if (M.importErr) { M.importErr = ''; showNotice(); }
+  M.saveErr = ''; if (M.importErr || M.splitMsg) { M.importErr = ''; M.splitMsg = ''; showNotice(); }
   M.text = ta.value; if (M.mode === 'new') backup();
   const tooBig = bytes(M.text) > MAXB; M.tooBig = tooBig;
   M.dirty = true; clearTimeout(M.saveT); M.saveT = setTimeout(saveNow, 2000); setSave('saving');
@@ -214,6 +262,7 @@ function showNotice() {
   else if (M.stash) { h = `<span>${ico('info', 14)}<b>A draft from ${esc(M.stash.saved_at)} is stored</b> (${parse(M.stash.text).length} paragraph${parse(M.stash.text).length === 1 ? '' : 's'}). New video started empty.</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="restore-stash">Restore that draft</button><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-stash">Dismiss</button></span>`; }
   else if (M.saveErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>Not saved.</b> ${esc(M.saveErr)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--secondary vs-btn--sm" data-act="retry-save">Try again</button></span>`; }
   else if (M.importErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>Not imported.</b> ${esc(M.importErr)}</span><span class="ss-act"><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-import">Dismiss</button></span>`; }
+  else if (M.splitMsg) { h = `<span>${ico('info', 14)}<b>${esc(M.splitMsg)}</b></span><span class="ss-act"><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-split">Dismiss</button></span>`; }
   else if (M.startErr) { tone = 'bad'; h = `<span>${ico('warn', 14)}<b>${esc(M.startErr)}</b></span><span class="ss-act"><button type="button" class="vs-btn vs-btn--ghost vs-btn--sm" data-act="dismiss-err">Dismiss</button></span>`; }
   const was = el.hidden; if (el.dataset.h === h) return; el.dataset.h = h; el.dataset.tone = tone; el.innerHTML = h; el.hidden = !h;
   if (h && was && !reduced() && el.animate) el.animate([{opacity: 0, transform: 'translateY(-4px)'}, {opacity: 1, transform: 'none'}], {duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)'});
@@ -457,6 +506,7 @@ function buildPage(layer) {
   const lk = $('#ss-look .vs-select__btn'); if (lk && M.mode === 'open') { lk.disabled = true; lk.setAttribute('aria-describedby', 'ss-look-why'); }
   wireSide();
   ta.addEventListener('input', () => { clearErr(); onEdit(); });
+  ta.addEventListener('keydown', onTaKey);
   ta.addEventListener('keyup', e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') { markCur(); caretVisible(); } });
   ta.addEventListener('click', () => { markCur(); savePos(); });
   let posT = 0; scroller.addEventListener('scroll', () => { clearTimeout(posT); posT = setTimeout(savePos, 250); }, {passive: true}); ta.addEventListener('keyup', () => { clearTimeout(posT); posT = setTimeout(savePos, 250); });
@@ -486,6 +536,7 @@ function onNotice(e) {
   else if (a === 'restore-stash') { const d = M.stash; M.stash = null; showNotice(); if (d) offerFill(d.text, 'The stored draft', {fields: {title: d.title || M.title, channel: d.channel || M.channel, number: d.number || M.number, aspect: d.aspect || M.aspect, voice: d.voice || ''}, stashFirst: true}); return; }
   else if (a === 'dismiss-err') { M.startErr = ''; }
   else if (a === 'dismiss-import') { M.importErr = ''; }
+  else if (a === 'dismiss-split') { M.splitMsg = ''; }
   else if (a === 'retry-save') { M.saveErr = ''; showNotice(); saveNow(true); return; }
   else if (a === 'take-theirs') { const d = M.conflict; M.conflict = null; M.lastTs = d.saved_ts || 0; Object.assign(M, {title: d.title || '', channel: d.channel || '', number: d.number || 1, aspect: d.aspect || '16:9', voice: d.voice || ''}); setText(d.text); paintSide(); M.dirty = false; setSave('saved'); }
   else if (a === 'keep-mine') { M.conflict = null; saveNow('mine'); }
@@ -515,6 +566,36 @@ on(document, 'drop', async e => {
   const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
   try { const text = await readFile(f); M.pendingImport = {text, name: f.name}; M.loaded = false; if (Studio.newVideo) await Studio.newVideo(); } catch (err) { toast('error', 'Not imported', err.message + ' Nothing was changed.'); }
 });
+// ------------------------------------------------------------------ Shift+Enter = new paragraph (v3-25)
+// Whitespace run around an offset: where it starts/ends and how many line breaks it holds (so we never pile up blank lines and never make an empty paragraph).
+function wsBack(t, i) { let n = 0; while (i > 0 && ISWS.test(t[i - 1])) { i--; if (t[i] === '\n') n++; } return {at: i, nl: n}; }
+function wsFwd(t, i) { let n = 0; while (i < t.length && ISWS.test(t[i])) { if (t[i] === '\n') n++; i++; } return {at: i, nl: n}; }
+// Plan the edit for a caret/selection [s, e): returns {a, b, ins} (replace text[a:b] by ins) or null when nothing should change.
+function splitPlan(t, s, e) {
+  const sel = e > s;
+  while (s > 0 && (t[s - 1] === ' ' || t[s - 1] === '\t')) s--;                 // spaces/tabs before the caret on that line
+  while (e < t.length && (t[e] === ' ' || t[e] === '\t')) e++;                  // ... and after it
+  const L = wsBack(t, s), R = wsFwd(t, e);
+  const lBlock = L.at === 0 || L.nl >= 2, rBlock = R.nl >= 2;                  // paragraph start (or text start) / paragraph end: a break is already there
+  const a = lBlock ? s : L.at, b = rBlock ? e : (R.at === t.length ? e : R.at);   // one single line break next to the caret is swallowed so the result is exactly one blank line
+  if (lBlock || rBlock) return sel && b > a ? {a, b, ins: ''} : null;
+  return {a, b, ins: '\n\n'};
+}
+function onTaKey(e) {
+  if (e.key !== 'Enter' || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.isComposing || e.keyCode === 229) return;                              // IME: the composition owns Enter
+  e.preventDefault();
+  if (M.mode === 'open') { M.splitMsg = 'This video already has voice clips: the number of paragraphs cannot change.'; showNotice(); return; }
+  splitHere();
+}
+function splitHere() {
+  const t = ta.value, pl = splitPlan(t, ta.selectionStart, ta.selectionEnd); if (!pl) return;
+  if (bytes(t) - (pl.b - pl.a) + 2 > MAXB) { toast('error', 'That would make the script over 1 MB'); return; }
+  ta.setSelectionRange(pl.a, pl.b); let ok = false;
+  try { ok = pl.ins === '' ? document.execCommand('delete') : document.execCommand('insertText', false, pl.ins); } catch (x) { ok = false; }      // native undo: one Ctrl+Z undoes the split
+  if (!ok || ta.value !== t.slice(0, pl.a) + pl.ins + t.slice(pl.b)) { ta.value = t.slice(0, pl.a) + pl.ins + t.slice(pl.b); ta.setSelectionRange(pl.a + pl.ins.length, pl.a + pl.ins.length); clearErr(); onEdit(); }          // execCommand fires the input event itself (clearErr + onEdit): only the direct-set fallback calls them
+  markCur();
+}
 // ------------------------------------------------------------------ keys, frame hooks
 function active() { const v = Studio.view ? Studio.view() : {}; return v.page === 'video' && v.step === 'script' && !!ta && document.body.contains(ta); }
 on(document, 'keydown', e => {          // Escape closes the inline question / error first (capture phase: the frame handles Esc too)

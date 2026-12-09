@@ -281,9 +281,9 @@ function go(page, step, o) {
 const goVideo = step => go('video', step);
 function layerFor() {
   if (view.page === 'video' && (view.step === 'home' || view.preview) && Studio.pageHtml) return Studio.pageHtml(view, P);
-  if (view.page === 'video' && (view.step === 'review' || (view.step === 'look' && (view.preview || !Studio.lookStep)))) {
-    const k = view.step, n = STEPKEYS.indexOf(k) + 1, nx = STEPKEYS[n];
-    return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>${Studio.T.later}. It never blocks the next step.</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
+  if (view.page === 'video' && (view.step === 'review' || view.step === 'render' || (view.step === 'look' && (view.preview || !Studio.lookStep)))) {
+    const k = view.step, n = STEPKEYS.indexOf(k) + 1, sk = stepOf(k), nb = s => (stepOf(s) || {}).state === 'notbuilt', nx = STEPKEYS.slice(n).find(s => !nb(s)) || STEPKEYS[n];          // Next skips not-built steps
+    return `<div class="ph"><div class="vs-cap">Step ${n} of 8</div><h1>${LAB[k]}</h1><p>${k === 'render' && sk && sk.footer ? esc(sk.footer.text) : Studio.T.later + '. It never blocks the next step.'}</p><button class="vs-btn vs-btn--secondary" type="button" data-vs-offline-ok data-go-step="${nx}" ${unlocked(nx) ? '' : 'disabled aria-describedby="ph-why"'}>Continue to ${LAB[nx]}</button>${unlocked(nx) ? '' : `<p id="ph-why" class="sh-info__n">${esc((stepOf(nx) || {}).reason || '')}</p>`}</div>`;
   }
   if (view.page === 'video' && view.step === 'script' && Studio.scriptStep) return Studio.scriptStep.html();                     // session 4: the Script step is its own page file (script_step.js)
   if (view.sub === 'prompts' && Studio.promptsPage) return Studio.promptsPage.html();                                                              // session 9: Scenes - Prompt builder (prompts_page.js)
@@ -391,7 +391,7 @@ function drawRow2() {
     prevStates[s.key] = s.state;
     b.dataset.state = s.state; b.setAttribute('aria-selected', sel); b.setAttribute('aria-label', label); b.tabIndex = sel ? 0 : -1;
     b.removeAttribute('aria-disabled');          // a locked tab is not disabled: it opens the read-only Preview (its label says so)
-    if (lock) { b.setAttribute('data-vs-tip', (s.reason || 'Locked') + '. Opens a preview.'); } else { if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', Studio.T.later + '. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
+    if (lock) { b.setAttribute('data-vs-tip', (s.reason || 'Locked') + '. Opens a preview.'); } else { if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', s.key === 'render' ? s.footer.text : Studio.T.later + '. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
   });
   $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b><span class="lg"> of ${d.total} done</span><span class="sm">/${d.total}</span>`; $d('stat').setAttribute('aria-label', `${d.done_n} of ${d.total} steps done`); if (d.steps.some(x => x.state === 'notbuilt')) $d('stat').setAttribute('data-vs-tip', 'Review and Package are not built yet, so this counter tops out at 6 for now.'); else $d('stat').removeAttribute('data-vs-tip');
   moveInd('st-ind', 'steps', $d('s-' + view.step));
@@ -411,7 +411,7 @@ function drawFoot() {
   $d('ft-1').innerHTML = `<b class="tone-${f.tone}">${esc(f.lead)}</b> ${esc(f.text)}`;
   const miss = f.missing.map(m => `<button type="button" data-go-step="${m.step}">${esc(m.text)}</button>`).join('; ');
   const opt = (f.optional || []).map(o => esc(o.text)).join('; ');                           // optional notes (v3-05: 'n not heard yet'): never in Missing, never blocking
-  const nx2 = s.next.enabled ? `Continue to ${esc(s.next.label)}` : esc(s.next.reason || '');
+  const nx2 = s.next.enabled ? `Continue to ${esc(s.next.label)}${s.next.skips && s.next.skips.length ? '. ' + esc(s.next.skips.join(' and ')) + (s.next.skips.length > 1 ? ' are' : ' is') + ' not available yet' : ''}` : esc(s.next.reason || '');
   // clean sentences per state: "Missing a; b." / "Note ..." , then "Optional ... ." , then "Next ... ." (no stray punctuation, nothing doubled)
   $d('ft-2').innerHTML = [miss ? `<b>Missing</b> ${miss}.` : f.note ? `<b>Note</b> ${esc(f.note)}` : '', opt ? `<b>Optional</b> ${opt}.` : '', !miss && !f.note && nx2 ? `<b>Next</b> ${nx2}${/[.!?]$/.test(nx2) ? '' : '.'}` : ''].filter(Boolean).join(' ');
   if (view.step === 'look' && !s.next.enabled && !view.sub) $d('ft-2').innerHTML = '';          // v3-24 L4: on Look ONE reason line (the one beside Next); the Missing line said the same thing again

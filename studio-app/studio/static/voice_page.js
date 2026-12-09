@@ -272,7 +272,7 @@ function drawGenLive() {
     const el = elapsedOf(sel) + dt, gen = p.gen || 0; set('vp-gv', `Making paragraph ${sel + 1} with ${vname(S.video.voice)}`); set('vp-gt', `${fmt1(el)} · ${Math.round(gen * 100)}%`);
     set('vp-gl', gen >= 0.05 && el > 1 ? `about ${fmtLeft(el * (1 - gen) / gen)} left` : 'time left: not known yet'); fill(gen);
     const done = Math.max(0, S.counts.audio - (runStart == null ? S.counts.audio : runStart)), total = done + (e.current != null ? 1 : 0) + S.queue.waiting.length;
-    set('vp-gs', (total > 1 ? `Clip ${done + 1} of ${total} in this run` : '') + (total > 1 ? (e.eta_s != null ? `, all done about ${new Date(Date.now() + e.eta_s * 1000).toTimeString().slice(0, 5)}` : '. The total time is known after the first clip is finished.') : (d_old() ? 'The old take plays until the new one is ready.' : '')));
+    set('vp-gs', (total > 1 ? `Clip ${done + 1} of ${total} in this run` : '') + (total > 1 ? (e.eta_s != null ? `, all done about ${new Date(Date.now() + e.eta_s * 1000).toTimeString().slice(0, 5)}` : '. The total time is known after the first clip is finished.') : ''));
   } else {
     const pos = S.queue.waiting.indexOf(sel) + 1 + (e.current != null ? 1 : 0); set('vp-gv', `Waiting in the queue: ${plural(Math.max(0, pos - 1), 'clip')} first`); set('vp-gt', ''); set('vp-gl', ''); fill(0); set('vp-gs', 'This clip is made after the ones before it.');
   }
@@ -506,7 +506,7 @@ function drawLT() {
 // ------------------------------------------------------------------ the new voice drawer
 const DR = {open: false};
 function openDrawer(o) {
-  o = o && o.type ? {} : (o || {}); if (!online()) return; const dh = document.body; if (DR.open) return; DR.open = true; DR.o = o; DR.prev = o.prev || document.activeElement; DR.text = DR.text || 'The water came down out of the hills in a thin line, and the city learned to wait for it. Engineers measured every slope by eye and by hand. They set the channel a little lower at each mile, and the water never needed a pump. Read this at your normal speed, and say it as if you were telling it to a friend.';
+  o = o && o.type ? {} : (o || {}); if (!online()) return; const dh = document.body; if (DR.open) return; DR.open = true; DR.o = o; DR.prev = o.prev || document.activeElement; DR.text = DR.text || 'The water came down out of the hills in a thin line, and the city learned to wait for it. Engineers measured every slope by eye. Read this at your normal speed, as if you were telling it to a friend.';
   const d = document.createElement('div'); d.className = 'vp-drawer'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'vp-dr-t'); DR.el = d;
   d.innerHTML = `<div class="vp-scrim" aria-hidden="true"></div><section class="vp-dr"><header class="vp-dr__h"><div><div class="vs-cap">Voices · new</div><h2 id="vp-dr-t">New voice</h2></div><button class="vs-ibtn vs-ibtn--outline" type="button" data-x data-vs-offline-ok aria-label="Close">${VS.icon('close', 16)}</button></header>
   <ol class="vp-steps" aria-label="Steps"><li data-s="1" aria-current="step">1 Record or import</li><li data-s="2">2 Check</li><li data-s="3">3 Words</li><li data-s="4">4 Name and rights</li></ol>
