@@ -236,7 +236,7 @@ function paintStage() {
   const st = $('#gf-stage'), v = $('#gf-vid'), ph = $('#gf-ph'), tg = $('#gf-tag'); if (!st) return; const i = I(), s = C().settings;
   st.style.setProperty('--asp', i ? (i.out_w / i.out_h) : 1.7778);
   const run = G.aux && G.aux.state === 'running' && !G.combo;
-  tg.textContent = i ? `preview · ${i.out_w} px · ${s.fps} fps · ${s.loop ? 'loops' : 'plays once'}` : ''; tg.hidden = !i;
+  { const e = estInfo(); tg.textContent = i ? `preview · ${i.out_w} px · ${s.fps} fps · ${s.loop ? 'loops' : 'plays once'} · ${sec(Math.min(2, C().trim.length))} s shown${e ? ' · full GIF ' + (e.from === 'model' ? '~' : '') + mbs(e.bytes) : ''}` : ''; } tg.hidden = !i;
   const fresh = G.pv && G.pv.sig === sig();
   if (fresh && v.dataset.src !== G.pv.mp4) { v.dataset.src = G.pv.mp4; v.src = fileURL(G.pv.mp4); v.onloadeddata = () => { if (!G) return; v.hidden = false; ph.hidden = true; if (!reduced()) v.play().catch(() => {}); paintTr(); }; v.ontimeupdate = () => { const t = $('#gf-time'); if (t && G.pv && I()) t.textContent = clock(Math.min(I().length, G.pv.start + v.currentTime)) + ' / ' + sec(I().length); const pl = $('#gf-pl'); if (pl && I() && G.pv) pl.style.left = ((C().trim.start + G.pv.start + v.currentTime) / trackLen() * 100) + '%'; }; v.onplay = v.onpause = paintTr; }
   if (G.pv && !fresh) { v.classList.add('is-old'); } else v.classList.remove('is-old');
