@@ -34,4 +34,9 @@ P["auto_archive"] = "off"; check(not any(k.startswith("video:") for k in due()),
 P["auto_archive"] = "auto"; P["video_idle_minutes"] = 1; check(due()["video:H/b"]["policy"] == "auto", "auto policy reported as auto")
 check("video:H/b" not in due(videos=[dict(V[1], local=False)]), "archived videos are not loaded")
 check(not any(k.startswith("model:") for k in due(models=[dict(m, loaded=False) for m in M])), "unloaded models never due")
+# never_auto (USER 2026-12-09): the real voice model is never offered for auto-unload; other kinds still are
+im2 = IdleMonitor(clock=lambda: now[0], never_auto=("voice",)); [im2.touch("model:" + k) for k in ("voice", "aligner")]; now[0] += 3 * 3600
+P2 = {"auto_archive": "off", "models": {"voice": {"idle_minutes": 10, "policy": "ask"}, "aligner": {"idle_minutes": 10, "policy": "ask"}}}
+d2 = {x["key"] for x in im2.due(P2, [], [{"kind": "voice", "loaded": True}, {"kind": "aligner", "loaded": True}])}
+check("model:voice" not in d2 and "model:aligner" in d2, f"never_auto keeps the voice model out of the idle list: {d2}")
 print(f"test_idle: {N} checks passed")

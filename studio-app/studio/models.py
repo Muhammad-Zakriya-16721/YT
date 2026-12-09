@@ -42,6 +42,7 @@ def _release():
 class Models:
     def __init__(self, loaders=None, gpu_mb=_gpu_mb, release=_release, clock=time.time):
         self._objs = {k: None for k in KINDS}
+        self.real = loaders is None            # the real GPU loaders (not a test fake)
         self.loaders = loaders or {"voice": self._load_voice, "checker": self._load_checker, "aligner": self._load_aligner}
         self.gpu_mb, self.release, self.clock = gpu_mb, release, clock
         self.lock = threading.RLock()

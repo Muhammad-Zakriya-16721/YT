@@ -227,6 +227,7 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     S.hub, S.models = hub, models
     if models is not None:
         models.on_use = lambda k: S.idle.touch("model:" + k)
+        S.idle.never_auto = idle.NEVER_AUTO if getattr(models, "real", False) else ()
         for k in idle.PINNED:                                                                    # the pinned model must be loaded from the start (a reload takes 24 s); in the background so the page can open
             if not models.loaded(k):
                 threading.Thread(target=models.get, args=(k,), daemon=True).start()
