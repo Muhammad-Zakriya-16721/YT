@@ -39,7 +39,7 @@ function html() {
     <div class="vs-pop vs-pop--panel menu3" id="sy-newpop" role="menu" aria-label="New style" data-align="end" hidden><div class="mh">New</div>${KINDS.map(([k, t]) => `<button class="mi" role="menuitem" type="button" data-new="${k}">${xi('plus', 16)}<span><b>New ${ONE[k]}</b><small>${{subtitles: 'Starts from the default caption look', looks: 'Medium, palette and the hidden prompt text', cards: 'A title card you can change', diagrams: 'Two nodes and a link'}[k]}</small></span></button>`).join('')}</div>
     <div class="vs-pop vs-pop--panel menu3" id="sy-iopop" role="menu" aria-label="Import and export" data-align="end" hidden><div class="mh">Styles file ${VS.infoBtn('A styles file is JSON. Export all saves every style in one file; Import reads it back and asks before it replaces anything.', 'styles-import')}</div>
       <button class="mi" role="menuitem" type="button" id="sy-imp">${ic('up', 16)}<span><b>Import styles…</b><small>From a styles file or one style file</small></span></button><button class="mi" role="menuitem" type="button" id="sy-exp">${ic('down', 16)}<span><b>Export all styles</b><small>Every kind, one JSON file</small></span></button></div>
-    <div class="vs-pop vs-pop--panel menu3" id="sy-rowpop" role="menu" aria-label="Style actions" data-align="end" hidden></div></div>`;
+    <div class="vs-pop vs-pop--panel menu3" id="sy-rowpop" role="menu" aria-label="Style actions" data-align="end" data-max-h="560" hidden></div></div>`;
 }
 function wire(layer) {
   document.querySelectorAll('#sy-newpop,#sy-rowpop,#sy-iopop').forEach(x => { if (!layer.contains(x)) x.remove(); });
@@ -76,8 +76,8 @@ function visible() {
 }
 function paintFilters() {
   const f = $('#sy-f'); if (!f) return; const c = (Y.data && Y.data.counts) || {}, tot = KINDS.reduce((n, [k]) => n + (c[k] || 0), 0), dn = (Y.data && Y.data.deleted_n) || 0;
-  f.innerHTML = `<div class="g"><button class="kc" type="button" data-kind="" aria-pressed="${Y.view === 'styles' && !Y.kind}">All <b>${Y.data ? tot : '–'}</b></button>` + KINDS.map(([k, t]) => `<button class="kc" type="button" data-kind="${k}" aria-pressed="${Y.view === 'styles' && Y.kind === k}">${t} <b>${c[k] == null ? '–' : c[k]}</b></button>`).join('')
-    + `</div><div class="g">` + (Y.view === 'styles' ? sel('sy-used', 'Used in', [['', 'Used in: any'], ['yes', 'Used in a video'], ['no', 'Not used yet']], Y.used) + sel('sy-sort', 'Sort', [['recent', 'Newest first'], ['used', 'Most used'], ['name', 'Name']], Y.sort) : '')
+  f.innerHTML = `<div class="sg"><button class="kc" type="button" data-kind="" aria-pressed="${Y.view === 'styles' && !Y.kind}">All <b>${Y.data ? tot : '–'}</b></button>` + KINDS.map(([k, t]) => `<button class="kc" type="button" data-kind="${k}" aria-pressed="${Y.view === 'styles' && Y.kind === k}">${t} <b>${c[k] == null ? '–' : c[k]}</b></button>`).join('')
+    + `</div><div class="sg">` + (Y.view === 'styles' ? sel('sy-used', 'Used in', [['', 'Used in: any'], ['yes', 'Used in a video'], ['no', 'Not used yet']], Y.used) + sel('sy-sort', 'Sort', [['recent', 'Newest first'], ['used', 'Most used'], ['name', 'Name']], Y.sort) : '')
     + `<button class="kc" type="button" data-view="deleted" aria-pressed="${Y.view === 'deleted'}" data-vs-tip="Deleted styles stay here for 30 days. The Drive copy is never removed.">${ic('undo', 13)} Recently deleted <b>${dn}</b></button></div>`;
   $$('.kc[data-kind]').forEach(b => b.onclick = () => { Y.view = 'styles'; Y.kind = b.dataset.kind; Y.shown = PAGE_N; paintFilters(); paintList(); keepSel(); paintDetail(); });
   $$('.kc[data-view]').forEach(b => b.onclick = () => { Y.view = Y.view === 'deleted' ? 'styles' : 'deleted'; Y.shown = PAGE_N; paintFilters(); if (Y.view === 'deleted') loadDeleted(); else { paintList(); paintDetail(); } });

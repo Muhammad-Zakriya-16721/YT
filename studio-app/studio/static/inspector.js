@@ -134,6 +134,7 @@ async function openInspector(section, ctx, opts) {
   ID.undo = []; ID.redo = []; ID.text = ''; ID.jerr = null; ID.state = 'loading'; ID.ai = ID.ai || {}; ID.answer = null; ID.hq = '';
   $i('#insp-owner').textContent = `${(ID.sc['x-owner'] || '').toUpperCase()}`; $i('#insp-title').textContent = ID.sc.title; ID.el.setAttribute('aria-label', ID.sc.title);
   $i('#isc').hidden = !(ID.sc['x-scopes'] || []).includes('default'); $i('#isc').nextElementSibling.hidden = $i('#isc').hidden; [$i('#isc'), $i('#isc').nextElementSibling].forEach(x => x.style.removeProperty('display'));
+  if (ID.sc['x-owner'] === 'Styles') [$i('#isc'), $i('#isc').nextElementSibling].forEach(x => x.style.setProperty('display', 'none', 'important'));          // a saved style has one scope: the style itself
   const first = $i('#isc [data-value=video]'); first && first.click();
   if (ID.ctx.defaults) { const dflt = $i('#isc [data-value=default]'); dflt && dflt.click(); [$i('#isc'), $i('#isc').nextElementSibling].forEach(x => x.style.setProperty('display', 'none', 'important')); $i('#insp-title').textContent = 'Voice defaults'; }          // Voices page: the channel default only (no video needed)
   ID.el.hidden = false; ID.scrim.hidden = false; document.body.classList.add('insp-open');

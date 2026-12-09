@@ -139,8 +139,14 @@ def op_open(S, a):
     if doc is None:
         doc = DD.recolour(DD.starting_point("flow"), pal)[0]
     designs, bad = DS.list_designs(S)
+    design_edit = None
+    if a.get("design"):                                                  # v3-14: the Styles page edits a saved design here: the PURE design document, no draft, the beat is never touched
+        hit = next((s for s in designs if s["id"] == a.get("design")), None)
+        if hit is None:
+            raise Bad("That design is not there any more. Reload the Styles page.")
+        doc, src, legacy, design_edit = hit["doc"], "design", False, {"id": hit["id"], "name": hit["name"]}
     W, H = _frame(S)
-    return {"ok": True, "beat": {"n": beat, "text": b.text, "est_s": b.est_s}, "doc": doc, "source": src, "legacy": legacy, "draft": _read_draft(S, beat), "frame": {"w": W, "h": H, "aspect": "9:16" if H > W else "16:9"},
+    return {"ok": True, "beat": {"n": beat, "text": b.text, "est_s": b.est_s}, "doc": doc, "source": src, "legacy": legacy, "design_edit": design_edit, "draft": None if design_edit else _read_draft(S, beat), "frame": {"w": W, "h": H, "aspect": "9:16" if H > W else "16:9"},
             "palette": {"colours": pal, "look": look_name, "names": SC.PALETTE}, "designs": [{"id": s["id"], "name": s["name"], "doc": s["doc"]} for s in designs], "bad_designs": bad,
             "starts": _starts(S, pal), "pending": DS.pending(S), "limits": {"nodes": DD.MAX_NODES, "links": DD.MAX_LINKS, "elements": SC.MAX_ELEMENTS, "steps": SC.MAX_STEPS}, "kinds": list(DD.KINDS),
             "sizes": DD.SIZE, "canvas": [SC.CW, SC.CH], "now": time.time(), "check": _check(S, doc, False)}

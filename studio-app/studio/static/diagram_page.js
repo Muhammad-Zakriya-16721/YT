@@ -349,11 +349,12 @@ function stopPlay() { if (!E) return; cancelAnimationFrame(playT); clearTimeout(
 
 // ------------------------------------------------------------------ draft, done, back, close
 async function saveDraft() {
-  if (!E || draftBusy || !dirty()) return; draftBusy = true; chip('saving'); Studio.save && Studio.save('saving'); const r = await call({op: 'draft', beat: E.beat, doc: E.doc}); draftBusy = false; if (!E) return;
+  if (!E || draftBusy || E.styleEdit || !dirty()) return; draftBusy = true; chip('saving'); Studio.save && Studio.save('saving'); const r = await call({op: 'draft', beat: E.beat, doc: E.doc}); draftBusy = false; if (!E) return;
   if (r.ok === false) { chip('error', (r.error || '').replace(/^Not saved:\s*/i, '').split('. ')[0].slice(0, 80)); Studio.save && Studio.save('error', saveDraft, 'draft', 'Not saved'); } else { chip('saved'); E.pending = r.pending || 0; Studio.save && Studio.save('saved'); }
 }
 async function flushDraft() { clearTimeout(draftT); if (dirty()) await saveDraft(); }
 async function done(mode, ack) {
+  if (E.styleEdit) return doneStyle();
   if (!online()) return; stopPlay(); const b = $('#cd-done'); b.setAttribute('aria-busy', 'true'); clearTimeout(draftT); const r = await call({op: 'done', beat: E.beat, doc: E.doc, mode, ack}); b.removeAttribute('aria-busy'); if (!E) return;
   if (r.need_ack) { const c = await openDlg({title: 'Check before using this diagram', body: 'These may look wrong in the video. You can still use it.', extra: `<ul class="cd-errl">${r.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`, buttons: [['fix', 'Keep editing', 'primary'], ['go', 'Use it anyway', 'secondary']], first: 'fix'}); if (c === 'go') return done(mode, true); return; }
   if (r.need_choice) { const c = await openDlg({title: `Beat ${E.beat} already has media`, body: 'The diagram would replace it. The old file is kept until the Undo message goes away.', buttons: [['replace', 'Replace with the diagram', 'primary'], ['cancel', 'Cancel', 'ghost']], first: 'cancel'}); if (c === 'replace') return done('replace', ack); return; }
@@ -361,8 +362,16 @@ async function done(mode, ack) {
   chip('used'); const cb = E.onDone, beat = E.beat; E.baseline = snapshot(); close(true); if (cb) cb(r, beat); document.dispatchEvent(new CustomEvent('studio:diagram-done', {detail: {beat, reply: r}}));
 }
 async function back() {
-  if (dirty()) { const c = await openDlg({title: 'Leave without using this diagram?', body: 'You changed this diagram and did not press Done. If you leave, those changes are discarded.', buttons: [['stay', 'Keep editing', 'primary'], ['leave', 'Discard and leave', 'secondary']], first: 'stay'}); if (c !== 'leave') return; await call({op: 'draft_clear', beat: E.beat}); }
+  if (dirty()) { const c = await openDlg({title: 'Leave without using this diagram?', body: 'You changed this diagram and did not press Done. If you leave, those changes are discarded.', buttons: [['stay', 'Keep editing', 'primary'], ['leave', 'Discard and leave', 'secondary']], first: 'stay'}); if (c !== 'leave') return; if (!E.styleEdit) await call({op: 'draft_clear', beat: E.beat}); }
   close(false);
+}
+// v3-14: opened from the Styles page for ONE saved design: the editor shows the pure design, no draft is written, the beat is never touched, Done becomes Update design
+function styleMode() { const t = $('#cd-beatn').parentElement; t.textContent = '· design “' + E.styleEdit.name + '”'; $('#cd-done span').textContent = 'Update design'; $('#cd-back span').textContent = 'Back to Styles'; }
+async function doneStyle() {
+  if (!online()) return; const b = $('#cd-done'), st = E.styleEdit; if (E.chk && E.chk.errors && E.chk.errors.length) { toast('error', 'Fix the diagram first', E.chk.errors[0].msg, {key: 'dg-sdone'}); return; }
+  b.setAttribute('aria-busy', 'true'); const r = await call({op: 'design_save', doc: E.doc, name: st.name, mode: 'update', id: st.id}); b.removeAttribute('aria-busy'); if (!E) return;
+  if (r.ok === false) { toast('error', 'Design not saved', r.error); return; }
+  E.baseline = snapshot(); close(true); document.dispatchEvent(new CustomEvent('studio:style-changed', {detail: {kind: 'diagrams', id: st.id}})); toast('ok', 'Design “' + st.name + '” updated', 'Videos keep their own copy.', {key: 'dg-sty'});
 }
 function close(used) { if (!E) return; stopPlay(); closeDlg('cancel'); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('cd-on'); const el = rootEl, ret = E.ret; clearTimeout(draftT); clearTimeout(chkT); E = null; rootEl = null; el.classList.remove('is-open'); const gone = () => el.remove(); if (reduced()) gone(); else setTimeout(gone, 200); if (ret && ret.isConnected) ret.focus(); }
 function onOffline() { if (!E || !rootEl) return; const off = !online(); const d = $('#cd-done'); if (d) { const bad = !(E.chk && E.chk.valid); d.disabled = off || bad; if (off) d.setAttribute('data-vs-tip', 'Needs the server'); else if (bad) d.setAttribute('data-vs-tip', 'Fix the red items first'); else d.removeAttribute('data-vs-tip'); } }
@@ -397,12 +406,12 @@ async function open(o) {
   rootEl = document.createElement('div'); rootEl.className = 'cd dg'; rootEl.setAttribute('role', 'dialog'); rootEl.setAttribute('aria-modal', 'true'); rootEl.setAttribute('aria-label', 'Diagram editor'); rootEl.setAttribute('aria-busy', 'true');
   rootEl.innerHTML = `<div class="cd-load" role="status"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Opening the diagram editor…</span></div>`; document.body.appendChild(rootEl); document.body.classList.add('cd-on'); requestAnimationFrame(() => rootEl && rootEl.classList.add('is-open'));
   E = {loading: true, ret, onDone: o.onDone}; document.addEventListener('keydown', onKey, true);
-  const r = await call({op: 'open', beat: o.beat}); if (!rootEl) return;
+  const r = await call({op: 'open', beat: o.beat, design: o.design}); if (!rootEl) return;
   if (r.ok === false) { rootEl.innerHTML = `<div class="cd-load" role="alert"><p>${esc(r.error || 'Could not open the diagram editor.')}</p><button class="vs-btn vs-btn--secondary" type="button" id="cd-x">Back to Scenes</button></div>`; $('#cd-x').onclick = () => close(false); return; }
   const doc0 = r.draft && r.draft.doc ? r.draft.doc : r.doc;
   E = {beat: r.beat.n, beatText: r.beat.text, beat_s: r.beat.est_s, doc: doc0, baseline: JSON.stringify(r.doc), frame: r.frame, palette: r.palette, designs: r.designs, bad: r.bad_designs || [], starts: r.starts, sizes: r.sizes, limits: r.limits, pending: r.pending, chk: r.check, ret, onDone: E.onDone,
-       sel: null, tab: 'item', snap: true, grid: false, tool: null, linkFrom: null, playing: false, frames: null, design: '', log: [], drag: null, chip: null};
-  E.hist = window.EditorKit.history(100, JSON.stringify(doc0)); rootEl.setAttribute('aria-busy', 'false'); rootEl.innerHTML = shell(); VS.init(rootEl); $('#cd-beatn').textContent = E.beat; $('#dg-bn').textContent = E.beat; $('#dg-bs').textContent = Math.round(E.beat_s); $('#dg-bt').textContent = E.beatText;
+       sel: null, tab: 'item', snap: true, grid: false, tool: null, linkFrom: null, playing: false, frames: null, design: r.design_edit ? r.design_edit.id : '', log: [], drag: null, chip: null, styleEdit: r.design_edit || null};
+  E.hist = window.EditorKit.history(100, JSON.stringify(doc0)); rootEl.setAttribute('aria-busy', 'false'); rootEl.innerHTML = shell(); VS.init(rootEl); $('#cd-beatn').textContent = E.beat; if (E.styleEdit) styleMode(); $('#dg-bn').textContent = E.beat; $('#dg-bs').textContent = Math.round(E.beat_s); $('#dg-bt').textContent = E.beatText;
   wireShell(); drawKit(); drawDesigns(); drawAll(); drawTabs(); schedCheck(10);
   if (r.legacy) toast('info', 'This diagram was made with the old editor', 'It cannot be edited as nodes and links. Saving here starts a new nodes/links diagram and replaces it.', {key: 'dg-legacy'});
   if (r.draft && JSON.stringify(r.draft.doc) !== JSON.stringify(r.doc)) { chip('edited'); toast('info', 'Opened your draft', 'Saved ' + hhmm(r.draft.ts) + '. Back discards it.', {key: 'dg-draft'}); } else chip('clean');

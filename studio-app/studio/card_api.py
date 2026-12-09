@@ -82,6 +82,12 @@ def op_open(S, a):
         doc = cards.starting_point("title", pal)
     W, H = _frame(S)
     styles, bad = CS.list_styles(S)
+    style_edit = None
+    if a.get("style"):                                                   # v3-14: the Styles page edits a saved style here: the PURE style document, no draft, the beat is never touched
+        hit = next((s for s in styles if s["id"] == a.get("style")), None)
+        if hit is None:
+            raise Bad("That style is not there any more. Reload the Styles page.")
+        doc, src, style_edit = hit["doc"], "style", {"id": hit["id"], "name": hit["name"]}
     used = CS.used_counts(S)
     present = {m["id"] for m in _media(S)}
     lib = []
@@ -97,7 +103,7 @@ def op_open(S, a):
                 strip.append({"beat": c["beat"], "title": c["card"]["title"], "path": MC.drawn_frame(S, c)})
             except Exception:
                 strip.append({"beat": c["beat"], "title": c["card"]["title"], "path": ""})
-    return {"ok": True, "beat": {"n": beat, "text": b.text}, "doc": doc, "source": src, "draft": _read_draft(S, beat), "frame": {"w": W, "h": H, "aspect": "9:16" if H > W else "16:9"},
+    return {"ok": True, "beat": {"n": beat, "text": b.text}, "doc": doc, "source": src, "style_edit": style_edit, "draft": None if style_edit else _read_draft(S, beat), "frame": {"w": W, "h": H, "aspect": "9:16" if H > W else "16:9"},
             "fonts": [{"face": f, "label": cards.FACE_LABELS[f], "path": os.path.join(render.FONTS_DIR, fn)} for f, fn in cards.FACES.items()], "icons": cards.ICONS,
             "palette": {"colours": pal, "look": look_name}, "styles": [{"id": s["id"], "name": s["name"], "doc": s["doc"], "used": used.get(s["id"], 0)} for s in styles], "bad_styles": bad,
             "cards": strip, "media": _media(S), "library": lib, "warnings": cards.warnings(doc, present), "pending": CS.pending(S), "safe": cards.SAFE_ZONES,

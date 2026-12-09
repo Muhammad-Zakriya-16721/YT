@@ -135,7 +135,7 @@ function afterChange(o) {
 }
 async function runCheck() { if (!E) return; const r = await call({op: 'check', doc: E.doc}); if (!E || !r.ok) return; E.warn = r.warnings || []; drawWarn(); }
 async function saveDraft() {
-  if (!E || draftBusy) return; if (!dirty()) { return; } draftBusy = true; chip('saving'); Studio.save && Studio.save('saving');
+  if (!E || draftBusy || E.styleEdit) return; if (!dirty()) { return; } draftBusy = true; chip('saving'); Studio.save && Studio.save('saving');
   const r = await call({op: 'draft', beat: E.beat, doc: E.doc}); draftBusy = false; if (!E) return;
   if (r.ok === false) { chip('error', (r.error || '').replace(/^Not saved:\s*/i, '').split('. ')[0].slice(0, 80)); Studio.save && Studio.save('error', saveDraft, 'draft', 'Not saved'); } else { chip('saved'); E.pending = r.pending || 0; Studio.save && Studio.save('saved'); }
 }
@@ -397,16 +397,24 @@ async function applyAll() {
 async function dupNext() { if (!online()) return; await flushDraft(); const r = await call({op: 'dup_next', beat: E.beat, doc: E.doc}); if (r.ok === false) { toast('info', 'Not copied', r.error); return; } toast('ok', 'Copied to beat ' + r.beat, 'Edit it from the strip below.'); await refreshStrip(); }
 async function refreshStrip() { const r = await call({op: 'open', beat: E.beat}); if (r.ok && E) { E.cards = r.cards; E.styles = r.styles; drawStrip(); drawStyles(); } }
 async function flushDraft() { clearTimeout(draftT); if (dirty()) await saveDraft(); }
-async function switchBeat(n) { if (!online()) return; await flushDraft(); const keep = E; await open({beat: n, onDone: keep.onDone, _swap: true}); }
+async function switchBeat(n) { if (!online() || E.styleEdit) return; await flushDraft(); const keep = E; await open({beat: n, onDone: keep.onDone, _swap: true}); }
 async function done(mode) {
+  if (E.styleEdit) return doneStyle();
   if (!online()) return; const b = $('#cd-done'); b.setAttribute('aria-busy', 'true'); clearTimeout(draftT); const r = await call({op: 'done', beat: E.beat, doc: E.doc, mode}); b.removeAttribute('aria-busy'); if (!E) return;
   if (r.need_choice) { const c = await openDlg({title: `Beat ${E.beat} already has media`, body: 'The card would replace it. The old file is kept until the Undo message goes away.', buttons: [['replace', 'Replace with the card', 'primary'], ['cancel', 'Cancel', 'ghost']], first: 'cancel'}); if (c === 'replace') return done('replace'); return; }
   if (r.ok === false) { toast('error', 'Card not used', r.error); return; }
   chip('used'); const cb = E.onDone, beat = E.beat; E.baseline = E.json(); close(true); if (cb) cb(r, beat); document.dispatchEvent(new CustomEvent('studio:card-done', {detail: {beat, reply: r}}));
 }
 async function back() {
-  if (dirty()) { const c = await openDlg({title: 'Leave without using this card?', body: 'You changed this card and did not press Done. If you leave, those changes are discarded.', buttons: [['stay', 'Keep editing', 'primary'], ['leave', 'Discard and leave', 'secondary']], first: 'stay'}); if (c !== 'leave') return; await call({op: 'draft_clear', beat: E.beat}); }
+  if (dirty()) { const c = await openDlg({title: 'Leave without using this card?', body: 'You changed this card and did not press Done. If you leave, those changes are discarded.', buttons: [['stay', 'Keep editing', 'primary'], ['leave', 'Discard and leave', 'secondary']], first: 'stay'}); if (c !== 'leave') return; if (!E.styleEdit) await call({op: 'draft_clear', beat: E.beat}); }
   close(false);
+}
+// v3-14: opened from the Styles page for ONE saved style: the editor shows the pure style, no draft is written, the beat is never touched, Done becomes Update style
+function styleMode() { const t = $('#cd-beatn').parentElement; t.textContent = '· style “' + E.styleEdit.name + '”'; $('#cd-done span').textContent = 'Update style'; $('#cd-back span').textContent = 'Back to Styles'; }
+async function doneStyle() {
+  if (!online()) return; const b = $('#cd-done'), st = E.styleEdit; b.setAttribute('aria-busy', 'true'); const r = await call({op: 'style_save', doc: E.doc, name: st.name, mode: 'update', id: st.id}); b.removeAttribute('aria-busy'); if (!E) return;
+  if (r.ok === false) { toast('error', 'Style not saved', r.error); return; }
+  E.baseline = E.json(); close(true); document.dispatchEvent(new CustomEvent('studio:style-changed', {detail: {kind: 'cards', id: st.id}})); toast('ok', 'Style “' + st.name + '” updated', 'Videos keep their own copy.', {key: 'cd-sty'});
 }
 function close(used) { if (!E) return; closeDlg('cancel'); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('cd-on'); const el = rootEl, ret = E.ret; clearTimeout(draftT); clearTimeout(chkT); E = null; rootEl = null; el.classList.remove('is-open'); const gone = () => el.remove(); if (reduced()) gone(); else setTimeout(gone, 200); if (ret && ret.isConnected) ret.focus(); }
 
@@ -442,14 +450,14 @@ async function open(o) {
     rootEl.innerHTML = `<div class="cd-load" role="status"><span class="vs-working__eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Opening the card editor…</span></div>`; document.body.appendChild(rootEl); document.body.classList.add('cd-on'); requestAnimationFrame(() => rootEl && rootEl.classList.add('is-open'));
     E = {loading: true, ret, onDone: o.onDone}; document.addEventListener('keydown', onKey, true);
   }
-  const r = await call({op: 'open', beat: o.beat}); if (!rootEl) return;
+  const r = await call({op: 'open', beat: o.beat, style: o.style}); if (!rootEl) return;
   if (r.ok === false) { rootEl.innerHTML = `<div class="cd-load" role="alert"><p>${esc(r.error || 'Could not open the card editor.')}</p><button class="vs-btn vs-btn--secondary" type="button" id="cd-x">Back to Scenes</button></div>`; $('#cd-x').onclick = () => { E = E || {}; close(false); }; E = E || {}; return; }
   const ok = await loadFonts(r.fonts); if (!ok) { rootEl.innerHTML = `<div class="cd-load" role="alert"><p>The fonts could not be loaded, so the card cannot be drawn exactly. Try again.</p><button class="vs-btn vs-btn--secondary" type="button" id="cd-x">Back to Scenes</button></div>`; $('#cd-x').onclick = () => { E = E || {}; close(false); }; E = E || {}; return; }
   const doc0 = r.draft && r.draft.doc && !o._swap ? r.draft.doc : r.doc, keepRet = E ? E.ret : ret, onDone = E ? E.onDone : o.onDone;
   E = {beat: r.beat.n, beatText: r.beat.text, doc: doc0, frame: r.frame, fonts: r.fonts, icons: r.icons, palette: r.palette, styles: r.styles, cards: r.cards, media: r.media, library: r.library, warn: r.warnings, pending: r.pending, safe: r.safe, starts: r.starts, imgs: {}, recent: [], sel: doc0.layers[Math.min(1, doc0.layers.length - 1)].id,
-       undo: [], redo: [], hist: [], tab: 'layer', grid: false, zones: false, zoom: 100, ret: keepRet, onDone, baseline: '', cur: '', json: null};
+       undo: [], redo: [], hist: [], tab: 'layer', grid: false, zones: false, zoom: 100, ret: keepRet, onDone, baseline: '', cur: '', json: null, styleEdit: r.style_edit || null};
   E.json = snapshot; E.baseline = JSON.stringify(r.doc); E.cur = snapshot();
-  rootEl.setAttribute('aria-busy', 'false'); rootEl.innerHTML = shell(); VS.init(rootEl); $('#cd-beatn').textContent = E.beat;
+  rootEl.setAttribute('aria-busy', 'false'); rootEl.innerHTML = shell(); VS.init(rootEl); $('#cd-beatn').textContent = E.beat; if (E.styleEdit) styleMode();
   const asp = E.frame.w / E.frame.h; $('#cd-stage').style.aspectRatio = `${E.frame.w} / ${E.frame.h}`; $('#cd-stagew').style.setProperty('--asp', asp);
   wireShell(); drawLayers(); drawPanel(); drawBar(); drawStyles(); drawPal(); drawStarts(); drawStrip(); drawTabs(); drawWarn(); drawZones(); ensureImgs(); applyZoom(); setTimeout(drawCanvas, 0);
   if (r.draft && !o._swap && JSON.stringify(r.draft.doc) !== JSON.stringify(r.doc)) { chip('edited'); toast('info', 'Opened your draft', 'Saved ' + hhmm(r.draft.ts) + '. Back discards it.', {key: 'cd-draft'}); } else chip('clean');
