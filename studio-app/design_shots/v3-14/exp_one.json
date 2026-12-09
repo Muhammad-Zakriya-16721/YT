@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "format": "voice-studio-styles",
+ "exported": "2026-12-09T22:42:13",
+ "items": [
+  {
+   "kind": "cards",
+   "id": "title-card",
+   "name": "Title card",
+   "data": {
+    "v": 1,
+    "name": "Title card",
+    "style": "title-card",
+    "layers": [
+     {
+      "type": "background",
+      "id": "bg",
+      "name": "Background",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "fill": "#3a3228",
+      "border_color": null,
+      "border_w": 0,
+      "inset": 4
+     },
+     {
+      "type": "text",
+      "id": "title",
+      "name": "Title",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "The Inverted Siphon",
+      "face": "serifbold",
+      "size": 88,
+      "color": "#d9c8a8",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 45,
+      "w": 84,
+      "h": 22
+     },
+     {
+      "type": "shape",
+      "id": "rule",
+      "name": "Rule",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "shape": "rule",
+      "fill": "#b5895b",
+      "stroke": null,
+      "stroke_w": 2,
+      "radius": 0,
+      "x": 50,
+      "y": 58,
+      "w": 14,
+      "h": 0.5
+     },
+     {
+      "type": "text",
+      "id": "sub",
+      "name": "Subtitle",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "Pressure pushes water back up",
+      "face": "regular",
+      "size": 36,
+      "color": "#b5895b",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 65,
+      "w": 70,
+      "h": 9
+     }
+    ],
+    "animation": {
+     "in": "fade",
+     "ms": 400,
+     "hold": 4
+    }
+   }
+  }
+ ]
+}

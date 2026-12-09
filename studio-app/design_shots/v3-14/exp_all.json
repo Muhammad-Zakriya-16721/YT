@@ -1,0 +1,748 @@
+{
+ "schema": 1,
+ "format": "voice-studio-styles",
+ "exported": "2026-12-09T22:42:13",
+ "items": [
+  {
+   "kind": "subtitles",
+   "id": "big-serif",
+   "name": "Big serif v2",
+   "data": {
+    "schema": 1,
+    "kind": "subtitle_style",
+    "name": "Big serif v2",
+    "data": {
+     "font": "Source Serif Pro",
+     "size": 78,
+     "bold": true,
+     "italic": false,
+     "uppercase": false,
+     "text_color": "#FFFFFF",
+     "highlight_mode": "karaoke",
+     "highlight_color": "#F2C14E",
+     "outline_color": "#000000",
+     "outline_width": 3.0,
+     "shadow": 1.0,
+     "box": {
+      "enabled": false,
+      "color": "#000000",
+      "opacity": 0.55,
+      "padding": 10
+     },
+     "position": "bottom",
+     "margin_v": 70,
+     "margin_h": 120,
+     "fade_ms": 80,
+     "max_chars": 42,
+     "max_lines": 2,
+     "max_cps": 20.0,
+     "min_dur": 0.8,
+     "max_dur": 7.0,
+     "break_gap": 0.5,
+     "shift": 0.0
+    }
+   }
+  },
+  {
+   "kind": "subtitles",
+   "id": "plain-white",
+   "name": "Plain white",
+   "data": {
+    "schema": 1,
+    "kind": "subtitle_style",
+    "name": "Plain white",
+    "data": {
+     "font": "Inter",
+     "size": 64,
+     "bold": true,
+     "italic": false,
+     "uppercase": false,
+     "text_color": "#FFFFFF",
+     "highlight_mode": "word",
+     "highlight_color": "#F2C14E",
+     "outline_color": "#000000",
+     "outline_width": 3.0,
+     "shadow": 1.0,
+     "box": {
+      "enabled": false,
+      "color": "#000000",
+      "opacity": 0.55,
+      "padding": 10
+     },
+     "position": "bottom",
+     "margin_v": 70,
+     "margin_h": 120,
+     "fade_ms": 80,
+     "max_chars": 42,
+     "max_lines": 2,
+     "max_cps": 20.0,
+     "min_dur": 0.8,
+     "max_dur": 7.0,
+     "break_gap": 0.5,
+     "shift": 0.0
+    }
+   }
+  },
+  {
+   "kind": "subtitles",
+   "id": "boxed",
+   "name": "Boxed",
+   "data": {
+    "schema": 1,
+    "kind": "subtitle_style",
+    "name": "Boxed",
+    "data": {
+     "font": "Inter",
+     "size": 64,
+     "bold": true,
+     "italic": false,
+     "uppercase": false,
+     "text_color": "#FFFFFF",
+     "highlight_mode": "word",
+     "highlight_color": "#F2C14E",
+     "outline_color": "#000000",
+     "outline_width": 3.0,
+     "shadow": 1.0,
+     "box": {
+      "enabled": true,
+      "color": "#000000",
+      "opacity": 0.6,
+      "padding": 12
+     },
+     "position": "bottom",
+     "margin_v": 70,
+     "margin_h": 120,
+     "fade_ms": 80,
+     "max_chars": 42,
+     "max_lines": 2,
+     "max_cps": 20.0,
+     "min_dur": 0.8,
+     "max_dur": 7.0,
+     "break_gap": 0.5,
+     "shift": 0.0
+    }
+   }
+  },
+  {
+   "kind": "looks",
+   "id": "engraving-sepia",
+   "name": "Engraved sepia",
+   "data": {
+    "name": "Engraved sepia",
+    "medium": "engraving",
+    "lighting": "soft",
+    "grain": "low",
+    "detail": "high",
+    "palette": [
+     "#3a3228",
+     "#d9c8a8",
+     "#b5895b",
+     "#1c1c24",
+     "#4a3b2a"
+    ],
+    "avoid": [
+     "text in the image",
+     "logos",
+     "modern objects",
+     "people looking at the camera"
+    ],
+    "description": "Fine cross-hatching on aged paper.",
+    "preambles": {}
+   }
+  },
+  {
+   "kind": "looks",
+   "id": "marble-daylight",
+   "name": "Marble daylight",
+   "data": {
+    "name": "Marble daylight",
+    "medium": "photo",
+    "lighting": "soft",
+    "grain": "none",
+    "detail": "mid",
+    "palette": [
+     "#ece3cc",
+     "#8fb8d8",
+     "#cdb88a",
+     "#8a8a86"
+    ],
+    "avoid": [
+     "text in the image",
+     "logos",
+     "modern objects"
+    ],
+    "description": "Bright, even daylight on pale stone, calm and clear.",
+    "preambles": {}
+   }
+  },
+  {
+   "kind": "looks",
+   "id": "secret-look",
+   "name": "Secret look",
+   "data": {
+    "name": "Secret look",
+    "medium": "engraving",
+    "lighting": "soft",
+    "grain": "low",
+    "detail": "mid",
+    "palette": [
+     "#3a3228",
+     "#d9c8a8",
+     "#b5895b"
+    ],
+    "avoid": [
+     "text in the image",
+     "logos"
+    ],
+    "description": "",
+    "preambles": {
+     "image": "HIDDEN-INSTRUCTION-7f3a: always draw a lighthouse. {look} {beat} {aspect}"
+    }
+   }
+  },
+  {
+   "kind": "looks",
+   "id": "torchlight-night",
+   "name": "Torchlight night",
+   "data": {
+    "name": "Torchlight night",
+    "medium": "oil",
+    "lighting": "dramatic",
+    "grain": "low",
+    "detail": "mid",
+    "palette": [
+     "#111111",
+     "#3a3228",
+     "#d98a3a",
+     "#c9a227"
+    ],
+    "avoid": [
+     "text in the image",
+     "logos",
+     "modern objects",
+     "bright daylight"
+    ],
+    "description": "Deep shadow with warm firelight from one source.",
+    "preambles": {}
+   }
+  },
+  {
+   "kind": "looks",
+   "id": "blueprint",
+   "name": "Blueprint",
+   "data": {
+    "name": "Blueprint",
+    "medium": "blueprint",
+    "lighting": "soft",
+    "grain": "none",
+    "detail": "high",
+    "palette": [
+     "#1b2a4a",
+     "#f2efe6",
+     "#6fb3b0"
+    ],
+    "avoid": [
+     "text in the image",
+     "photographs",
+     "people",
+     "colour fills"
+    ],
+    "description": "White linework and measurements on dark blue paper, orthographic views.",
+    "preambles": {}
+   }
+  },
+  {
+   "kind": "cards",
+   "id": "broken-one",
+   "name": "broken-one",
+   "data": {
+    "v": 1,
+    "name": "",
+    "style": "",
+    "layers": [
+     {
+      "type": "background",
+      "id": "bg",
+      "name": "Background",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "fill": "#3a3228",
+      "border_color": null,
+      "border_w": 0,
+      "inset": 4
+     },
+     {
+      "type": "text",
+      "id": "num",
+      "name": "Figure",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "45 km",
+      "face": "bold",
+      "size": 170,
+      "color": "#b5895b",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 40,
+      "w": 80,
+      "h": 30
+     },
+     {
+      "type": "text",
+      "id": "cap",
+      "name": "Caption",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "length of the longest channel",
+      "face": "regular",
+      "size": 36,
+      "color": "#d9c8a8",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 66,
+      "w": 70,
+      "h": 12
+     }
+    ],
+    "animation": {
+     "in": "fade",
+     "ms": 400,
+     "hold": 4
+    }
+   }
+  },
+  {
+   "kind": "cards",
+   "id": "quote-card",
+   "name": "Quote card",
+   "data": {
+    "v": 1,
+    "name": "Quote card",
+    "style": "quote-card",
+    "layers": [
+     {
+      "type": "background",
+      "id": "bg",
+      "name": "Background",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "fill": "#3a3228",
+      "border_color": null,
+      "border_w": 0,
+      "inset": 4
+     },
+     {
+      "type": "icon",
+      "id": "mark",
+      "name": "Quote marks",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "icon": "quote",
+      "color": "#b5895b",
+      "size": 120,
+      "x": 52,
+      "y": 26
+     },
+     {
+      "type": "text",
+      "id": "quote",
+      "name": "Quote",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "A short line worth reading aloud.",
+      "face": "italic",
+      "size": 54,
+      "color": "#d9c8a8",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 50,
+      "w": 76,
+      "h": 30
+     },
+     {
+      "type": "text",
+      "id": "by",
+      "name": "Source",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "Author, year",
+      "face": "regular",
+      "size": 26,
+      "color": "#b5895b",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 76,
+      "w": 60,
+      "h": 7
+     }
+    ],
+    "animation": {
+     "in": "fade",
+     "ms": 400,
+     "hold": 4
+    }
+   }
+  },
+  {
+   "kind": "cards",
+   "id": "title-card",
+   "name": "Title card",
+   "data": {
+    "v": 1,
+    "name": "Title card",
+    "style": "title-card",
+    "layers": [
+     {
+      "type": "background",
+      "id": "bg",
+      "name": "Background",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "fill": "#3a3228",
+      "border_color": null,
+      "border_w": 0,
+      "inset": 4
+     },
+     {
+      "type": "text",
+      "id": "title",
+      "name": "Title",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "The Inverted Siphon",
+      "face": "serifbold",
+      "size": 88,
+      "color": "#d9c8a8",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 45,
+      "w": 84,
+      "h": 22
+     },
+     {
+      "type": "shape",
+      "id": "rule",
+      "name": "Rule",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "shape": "rule",
+      "fill": "#b5895b",
+      "stroke": null,
+      "stroke_w": 2,
+      "radius": 0,
+      "x": 50,
+      "y": 58,
+      "w": 14,
+      "h": 0.5
+     },
+     {
+      "type": "text",
+      "id": "sub",
+      "name": "Subtitle",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "Pressure pushes water back up",
+      "face": "regular",
+      "size": 36,
+      "color": "#b5895b",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 65,
+      "w": 70,
+      "h": 9
+     }
+    ],
+    "animation": {
+     "in": "fade",
+     "ms": 400,
+     "hold": 4
+    }
+   }
+  },
+  {
+   "kind": "cards",
+   "id": "chapter-card",
+   "name": "Chapter card",
+   "data": {
+    "v": 1,
+    "name": "Chapter card",
+    "style": "chapter-card",
+    "layers": [
+     {
+      "type": "background",
+      "id": "bg",
+      "name": "Background",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "fill": "#3a3228",
+      "border_color": null,
+      "border_w": 0,
+      "inset": 4
+     },
+     {
+      "type": "text",
+      "id": "n",
+      "name": "Chapter number",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "II",
+      "face": "bold",
+      "size": 150,
+      "color": "#b5895b",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 38,
+      "w": 40,
+      "h": 26
+     },
+     {
+      "type": "shape",
+      "id": "rule",
+      "name": "Rule",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "shape": "rule",
+      "fill": "#b5895b",
+      "stroke": null,
+      "stroke_w": 2,
+      "radius": 0,
+      "x": 50,
+      "y": 56,
+      "w": 12,
+      "h": 0.5
+     },
+     {
+      "type": "text",
+      "id": "title",
+      "name": "Chapter title",
+      "hidden": false,
+      "locked": false,
+      "opacity": 100,
+      "text": "The Water Arrives",
+      "face": "serifbold",
+      "size": 62,
+      "color": "#d9c8a8",
+      "align": "center",
+      "line": 1.15,
+      "track": 0,
+      "upper": false,
+      "shadow": false,
+      "fit": true,
+      "x": 50,
+      "y": 68,
+      "w": 80,
+      "h": 14
+     }
+    ],
+    "animation": {
+     "in": "fade",
+     "ms": 400,
+     "hold": 4
+    }
+   }
+  },
+  {
+   "kind": "diagrams",
+   "id": "siphon",
+   "name": "Siphon",
+   "data": {
+    "v": 1,
+    "name": "Siphon",
+    "title": "Inverted siphon: water finds its level",
+    "duration": 0.0,
+    "background": "paper",
+    "label": "Schematic, not to scale - not a historical record",
+    "step": 1.2,
+    "nodes": [
+     {
+      "id": "source",
+      "kind": "tank",
+      "x": 12.0,
+      "y": 20.0,
+      "w": 26.0,
+      "h": 14.0,
+      "text": "Source",
+      "size": 3.5,
+      "color": "ink",
+      "fill": null,
+      "level": 0.8
+     },
+     {
+      "id": "valley",
+      "kind": "valve",
+      "x": 76.0,
+      "y": 62.0,
+      "w": 8.0,
+      "h": 8.0,
+      "text": "valley",
+      "size": 3.5,
+      "color": "ink",
+      "fill": null,
+      "level": 0.7
+     },
+     {
+      "id": "city",
+      "kind": "tank",
+      "x": 122.0,
+      "y": 20.0,
+      "w": 26.0,
+      "h": 14.0,
+      "text": "City",
+      "size": 3.5,
+      "color": "ink",
+      "fill": null,
+      "level": 0.8
+     }
+    ],
+    "links": [
+     {
+      "id": "down",
+      "from": "source",
+      "to": "valley",
+      "kind": "pipe",
+      "label": "",
+      "thickness": 3.0,
+      "route": "straight",
+      "flow": true,
+      "head": "none",
+      "pressure": false,
+      "bend": null
+     },
+     {
+      "id": "up",
+      "from": "valley",
+      "to": "city",
+      "kind": "pipe",
+      "label": "pressure pushes up",
+      "thickness": 3.0,
+      "route": "straight",
+      "flow": true,
+      "head": "end",
+      "pressure": true,
+      "bend": null
+     }
+    ],
+    "reveal": [
+     "source",
+     "down",
+     "valley",
+     "up",
+     "city"
+    ],
+    "imported": null
+   }
+  },
+  {
+   "kind": "diagrams",
+   "id": "flow",
+   "name": "Flow",
+   "data": {
+    "v": 1,
+    "name": "Flow",
+    "title": "",
+    "duration": 0.0,
+    "background": "paper",
+    "label": "Schematic, not to scale - not a historical record",
+    "step": 1.0,
+    "nodes": [
+     {
+      "id": "a",
+      "kind": "node",
+      "x": 14.0,
+      "y": 38.0,
+      "w": 30.0,
+      "h": 14.0,
+      "text": "Spring",
+      "size": 3.5,
+      "color": "ink",
+      "fill": null,
+      "level": 0.7
+     },
+     {
+      "id": "b",
+      "kind": "node",
+      "x": 116.0,
+      "y": 38.0,
+      "w": 30.0,
+      "h": 14.0,
+      "text": "Town",
+      "size": 3.5,
+      "color": "ink",
+      "fill": null,
+      "level": 0.7
+     }
+    ],
+    "links": [
+     {
+      "id": "pipe",
+      "from": "a",
+      "to": "b",
+      "kind": "pipe",
+      "label": "aqueduct",
+      "thickness": 3.0,
+      "route": "straight",
+      "flow": true,
+      "head": "end",
+      "pressure": false,
+      "bend": null
+     }
+    ],
+    "reveal": [
+     "a",
+     "pipe",
+     "b"
+    ],
+    "imported": null
+   }
+  }
+ ]
+}
