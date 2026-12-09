@@ -44,8 +44,8 @@ function html() {
 function wire(layer) {
   document.querySelectorAll('#sy-newpop,#sy-rowpop,#sy-iopop').forEach(x => { if (!layer.contains(x)) x.remove(); });
   Y.root = layer; Y.shown = PAGE_N;
-  $('#sy-q').value = Y.q; $('#sy-q').oninput = e => { Y.q = e.target.value; Y.shown = PAGE_N; paintList(); };
-  $('#sy-q').onkeydown = e => { if (e.key === 'Escape' && Y.q) { e.stopPropagation(); Y.q = ''; e.target.value = ''; Y.shown = PAGE_N; paintList(); } };
+  $('#sy-q').value = Y.q; $('#sy-q').oninput = e => { Y.q = e.target.value; Y.shown = PAGE_N; const prev = Y.sel; keepSel(); paintList(); if (Y.sel !== prev) paintDetail(); };
+  $('#sy-q').onkeydown = e => { if (e.key === 'Escape' && Y.q) { e.stopPropagation(); Y.q = ''; e.target.value = ''; Y.shown = PAGE_N; const prev = Y.sel; keepSel(); paintList(); if (Y.sel !== prev) paintDetail(); } };
   $('#sy-imp').onclick = () => { closePops(); importDialog(); }; $('#sy-exp').onclick = () => { closePops(); exportFile(null); };
   $$('#sy-newpop [data-new]').forEach(b => b.onclick = () => { closePops(); newStyle(b.dataset.new); });
   layer.onkeydown = onKey; layer.addEventListener('click', e => { const m = e.target.closest('#sy-rowpop [data-act]'); if (m && !m.disabled) { closePops(); doAct(m.dataset.act, m.dataset.k, m.dataset.id); } });
@@ -79,9 +79,9 @@ function paintFilters() {
   f.innerHTML = `<div class="sg"><button class="kc" type="button" data-kind="" aria-pressed="${Y.view === 'styles' && !Y.kind}">All <b>${Y.data ? tot : '–'}</b></button>` + KINDS.map(([k, t]) => `<button class="kc" type="button" data-kind="${k}" aria-pressed="${Y.view === 'styles' && Y.kind === k}">${t} <b>${c[k] == null ? '–' : c[k]}</b></button>`).join('')
     + `</div><div class="sg">` + (Y.view === 'styles' ? sel('sy-used', 'Used in', [['', 'Used in: any'], ['yes', 'Used in a video'], ['no', 'Not used yet']], Y.used) + sel('sy-sort', 'Sort', [['recent', 'Newest first'], ['used', 'Most used'], ['name', 'Name']], Y.sort) : '')
     + `<button class="kc" type="button" data-view="deleted" aria-pressed="${Y.view === 'deleted'}" data-vs-tip="Deleted styles stay here for 30 days. The Drive copy is never removed.">${ic('undo', 13)} Recently deleted <b>${dn}</b></button></div>`;
-  $$('.kc[data-kind]').forEach(b => b.onclick = () => { Y.view = 'styles'; Y.kind = b.dataset.kind; Y.shown = PAGE_N; paintFilters(); paintList(); keepSel(); paintDetail(); });
+  $$('.kc[data-kind]').forEach(b => b.onclick = () => { Y.view = 'styles'; Y.kind = b.dataset.kind; Y.shown = PAGE_N; paintFilters(); keepSel(); paintList(); paintDetail(); });
   $$('.kc[data-view]').forEach(b => b.onclick = () => { Y.view = Y.view === 'deleted' ? 'styles' : 'deleted'; Y.shown = PAGE_N; paintFilters(); if (Y.view === 'deleted') loadDeleted(); else { paintList(); paintDetail(); } });
-  [['sy-used', 'used'], ['sy-sort', 'sort']].forEach(([id, k]) => { const e = $('#' + id); if (e) e.addEventListener('vs:change', ev => { Y[k] = ev.detail.value; Y.shown = PAGE_N; paintList(); keepSel(); paintDetail(); }); });
+  [['sy-used', 'used'], ['sy-sort', 'sort']].forEach(([id, k]) => { const e = $('#' + id); if (e) e.addEventListener('vs:change', ev => { Y[k] = ev.detail.value; Y.shown = PAGE_N; keepSel(); paintList(); paintDetail(); }); });
 }
 function keepSel() { const v = visible(); if (!v.length) { Y.sel = null; } else if (!Y.sel || !v.find(r => key(r) === Y.sel)) Y.sel = key(v[0]); if (Studio.updateAdv) Studio.updateAdv(); }
 // ---------------------------------------------------------------- thumbnails: real previews by each kind's own renderer, two at a time
@@ -126,13 +126,13 @@ function paintList() {
   if (Y.view === 'deleted') { paintDeleted(); return; }
   if (Y.state === 'loading') { VS.skeleton(col, 6); ft.textContent = ''; return; }
   if (Y.state === 'error') { col.innerHTML = `<div class="err" role="alert">${xi('warn', 16)}<span>${esc(Y.err)}</span></div><div class="btns"><button class="vs-btn vs-btn--secondary" id="sy-retry" type="button">Try again</button></div>`; ft.textContent = ''; $('#sy-retry').onclick = () => { Y.state = 'loading'; Y.data = null; paintList(); load(); }; return; }
-  const v = visible(), shown = v.slice(0, Y.shown), bad = ((Y.data && Y.data.bad) || []).filter(b => !Y.kind || b.kind === Y.kind), off = !online();
+  const v = visible(), shown = v.slice(0, Y.shown), q = Y.q.trim().toLowerCase(), bad = ((Y.data && Y.data.bad) || []).filter(b => (!Y.kind || b.kind === Y.kind) && !Y.used && (!q || b.file.toLowerCase().includes(q))), off = !online();
   const filtered = Y.q || Y.used, c = (Y.data && Y.data.counts) || {}, none = Y.kind ? !c[Y.kind] : !KINDS.some(([k]) => c[k]);
   let h = off ? `<div class="off" role="status">${xi('wifi', 14)}<span>The app is not reachable. This is the list from a moment ago; changes are paused until it is back.</span></div>` : '';
   if (bad.length) h += `<div class="grp">Needs attention · ${bad.length}</div><ul class="syl" role="list" aria-label="Files that cannot be read">${bad.map(badRow).join('')}</ul>`;
   if (!v.length && !bad.length) {
     h += none ? emptyKind() : `<div class="empty"><h2>Nothing matches</h2><p>Change the search or the filters.</p><button class="vs-btn vs-btn--secondary" id="sy-clr" type="button">Clear search and filters</button></div>`;
-    col.innerHTML = h; ft.textContent = ''; const x = $('#sy-clr'); if (x) x.onclick = () => { Y.q = ''; Y.used = ''; Y.kind = ''; $('#sy-q').value = ''; paintFilters(); paintList(); keepSel(); paintDetail(); }; wireEmpty(); return;
+    col.innerHTML = h; ft.textContent = ''; const x = $('#sy-clr'); if (x) x.onclick = () => { Y.q = ''; Y.used = ''; Y.kind = ''; $('#sy-q').value = ''; paintFilters(); keepSel(); paintList(); paintDetail(); }; wireEmpty(); return;
   }
   if (v.length) h += (bad.length ? `<div class="grp">Styles · ${v.length}</div>` : '') + `<ul class="syl" role="list" aria-label="${Y.kind ? kindName(Y.kind) : 'All styles'}">${shown.map(row).join('')}</ul>`;
   col.innerHTML = h; wireRows();
@@ -163,7 +163,8 @@ function pick(k, noFocus) {
 }
 // ---------------------------------------------------------------- the row menu
 function menuItem(act, k, id, icon, label, sub, dis) {
-  return `<button class="mi" role="menuitem" type="button" data-act="${act}" data-k="${k}" data-id="${esc(id)}" ${dis ? `disabled aria-disabled="true" data-vs-tip="${esc(dis)}"` : ''}>${ic(icon, 16)}<span><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+  const tip = dis || sub;          // one line per item keeps the menu short (R1: no scrolling inside it); the explanation is the tooltip
+  return `<button class="mi" role="menuitem" type="button" data-act="${act}" data-k="${k}" data-id="${esc(id)}" ${dis ? 'disabled aria-disabled="true"' : ''} ${tip ? `data-vs-tip="${esc(tip)}"` : ''}>${ic(icon, 16)}<span><b>${esc(label)}</b></span></button>`;
 }
 function fillMenu(k, id) {
   const r = find(k + ':' + id), p = document.getElementById('sy-rowpop'); if (!r || !p) return; const off = online() ? '' : OFFWHY, two = k === 'subtitles' || k === 'looks';
@@ -238,7 +239,7 @@ function renameDialog(r) {
     <div class="fld"><div class="vs-field"><input class="vs-field__ctl" id="rn-n" placeholder=" " maxlength="60" value="${esc(r.name)}" autocomplete="off"><label class="vs-field__label">Name</label><i class="vs-field__line"></i></div></div><div class="msg" id="rn-e" role="alert" hidden></div>
     <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" id="rn-go" type="button">Rename</button></div>`, 'Rename');
   openM(m, op); const inp = m.querySelector('#rn-n'), go = m.querySelector('#rn-go'), err = m.querySelector('#rn-e'); setTimeout(() => { inp.focus(); inp.select(); }, 60); m.querySelector('[data-x]').onclick = () => closeM(m);
-  const run = async () => { const n = inp.value.trim(); if (!n) { err.hidden = false; err.textContent = 'Give the style a name.'; return; } if (n === r.name) { closeM(m); return; } VS.busy(go, true); saving();
+  const run = async () => { if (go.getAttribute('aria-busy')) return; const n = inp.value.trim(); if (!n) { err.hidden = false; err.textContent = 'Give the style a name.'; return; } if (n === r.name) { closeM(m); return; } VS.busy(go, true); saving();
     const x = await call({op: 'sty_rename', kind: r.kind, id: r.id, name: n}); VS.busy(go, false); if (!x.ok) { err.hidden = false; err.textContent = x.error; failed(x.error); inp.focus(); return; } saved(); closeM(m); await load(true); toast('ok', 'Renamed', x.style.name); };
   go.onclick = run; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); run(); } };
 }
@@ -247,7 +248,7 @@ function deleteDialog(r) {
   const m = modal(`<h3>Delete ${esc(r.name)}?</h3><p>${broken ? 'This file cannot be read. It is moved to Recently deleted as plain text, so you can still get it back.' : used ? `It is used in ${plural(used, 'video')}. Those videos keep their own copy and do not change.` : 'No video on this machine uses it.'} You can undo this for 30 days in Recently deleted. A copy of the file is kept, and the copy on Drive is never removed.</p>
     <div class="msg" id="dl-e" role="alert" hidden></div><div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x data-autofocus>Keep it</button><button class="vs-btn vs-btn--secondary" id="dl-go" type="button">${used ? 'Delete anyway' : 'Delete'}</button></div>`, 'Delete style');
   openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
-  m.querySelector('#dl-go').onclick = async () => { const b = m.querySelector('#dl-go'); VS.busy(b, true); saving(); const x = await call({op: 'sty_delete', kind: r.kind, id: r.id}); VS.busy(b, false);
+  m.querySelector('#dl-go').onclick = async () => { const b = m.querySelector('#dl-go'); if (b.getAttribute('aria-busy')) return; VS.busy(b, true); saving(); const x = await call({op: 'sty_delete', kind: r.kind, id: r.id}); VS.busy(b, false);
     if (!x.ok) { const e = m.querySelector('#dl-e'); e.hidden = false; e.textContent = x.error; failed(x.error); return; } saved(); closeM(m); if (Y.sel === r.kind + ':' + r.id) Y.sel = null; await load(); keepSel(); paintList(); paintDetail();
     toast2('Deleted “' + x.name + '”', 'Undo stays for 30 days.', () => restore(r.kind, r.id, x.name)); };
 }
@@ -270,7 +271,7 @@ async function applyDialog(r) {
   const cur = v => r.kind === 'looks' ? v.look : v.subtitle;
   l.innerHTML = x.videos.map(v => `<label class="vs-check"><input type="checkbox" value="${esc(v.vid)}"><span class="vs-check__box" aria-hidden="true"></span><span><b>${esc(v.title)}${v.open ? ' · open now' : ''}</b><small>${cur(v) ? 'Now: ' + esc(cur(v)) : r.kind === 'looks' ? 'No look chosen yet' : 'Default caption style'}</small></span></label>`).join('');
   const go = m.querySelector('#ap-go'), why = m.querySelector('#ap-why'), sync = () => { const n = l.querySelectorAll('input:checked').length; go.disabled = !n; go.textContent = 'Use in ' + plural(n, 'video'); why.hidden = !!n; }; l.onchange = sync;
-  go.onclick = async () => { const vids = [...l.querySelectorAll('input:checked')].map(i => i.value); VS.busy(go, true); saving(); const y = await call({op: 'sty_apply', kind: r.kind, id: r.id, vids}); VS.busy(go, false);
+  go.onclick = async () => { if (go.getAttribute('aria-busy')) return; const vids = [...l.querySelectorAll('input:checked')].map(i => i.value); VS.busy(go, true); saving(); const y = await call({op: 'sty_apply', kind: r.kind, id: r.id, vids}); VS.busy(go, false);
     if (!y.ok) { const e = m.querySelector('#ap-e'); e.hidden = false; e.textContent = y.error; failed(y.error); return; } saved();
     if (y.failed.length) { const e = m.querySelector('#ap-e'); e.hidden = false; e.textContent = y.failed.map(f => f.vid + ': ' + f.error).join(' · ') + (y.done.length ? ` (${plural(y.done.length, 'video')} done)` : ''); await load(true); return; }
     closeM(m); await load(true); toast('ok', `Now used in ${plural(y.done.length, 'video')}`, r.name); if (Studio.refresh) Studio.refresh(); };
@@ -281,7 +282,7 @@ async function repairDialog(kind, id) {
   const m = modal(`<h3>Repair ${esc(id)}.json</h3><p>Fix the JSON so it is a ${esc(ONE[kind])}, then save. The broken text is kept next to the file, so nothing is lost.</p><textarea id="rp-t" spellcheck="false" aria-label="File text"></textarea><div class="msg" id="rp-e" role="alert" hidden></div>
     <div class="vs-dialog__foot"><button class="vs-btn vs-btn--ghost" type="button" data-x>Cancel</button><button class="vs-btn vs-btn--primary" id="rp-go" type="button">Check and save</button></div>`, 'Repair file');
   m.querySelector('#rp-t').value = x.text; openM(m, op); m.querySelector('[data-x]').onclick = () => closeM(m);
-  m.querySelector('#rp-go').onclick = async () => { const b = m.querySelector('#rp-go'), t = m.querySelector('#rp-t').value; VS.busy(b, true); saving(); const y = await call({op: 'sty_repair', kind, id, text: t}); VS.busy(b, false);
+  m.querySelector('#rp-go').onclick = async () => { const b = m.querySelector('#rp-go'), t = m.querySelector('#rp-t').value; if (b.getAttribute('aria-busy')) return; VS.busy(b, true); saving(); const y = await call({op: 'sty_repair', kind, id, text: t}); VS.busy(b, false);
     if (!y.ok) { const e = m.querySelector('#rp-e'); e.hidden = false; e.textContent = y.error; failed(y.error); return; } saved(); closeM(m); Y.sel = kind + ':' + id; await load(true); toast('ok', 'Repaired', y.style.name); };
 }
 // Export
@@ -315,7 +316,7 @@ function importDialog(file0) {
     items.forEach(it => { const e = m.querySelector('#im-d' + it.i); if (e) e.addEventListener('vs:change', sync); }); sync();
   }
   const dec = i => { const e = m.querySelector('#im-d' + i); const v = e && e.querySelector('[data-selected]'); return v ? v.dataset.value : 'skip'; };
-  m.querySelector('#im-go').onclick = async () => { const go = m.querySelector('#im-go'), d = {}; items.forEach(it => { if (it.status !== 'invalid') d[it.i] = dec(it.i); }); VS.busy(go, true); saving(); const x = await call({op: 'sty_import_apply', text, decisions: d}); VS.busy(go, false);
+  m.querySelector('#im-go').onclick = async () => { const go = m.querySelector('#im-go'), d = {}; if (go.getAttribute('aria-busy')) return; items.forEach(it => { if (it.status !== 'invalid') d[it.i] = dec(it.i); }); VS.busy(go, true); saving(); const x = await call({op: 'sty_import_apply', text, decisions: d}); VS.busy(go, false);
     if (!x.ok) { err(x.error); failed(x.error); return; } saved(); if (x.failed.length) { err(x.failed.map(f => `Item ${f.i + 1}: ${f.error}`).join(' · ')); } else closeM(m); await load(true);
     toast(x.failed.length ? 'warn' : 'ok', 'Imported', [x.added && plural(x.added, 'added'), x.updated && plural(x.updated, 'updated'), x.skipped && x.skipped + ' skipped', x.failed.length && x.failed.length + ' failed'].filter(Boolean).join(' · ')); };
   if (file0) start(file0);

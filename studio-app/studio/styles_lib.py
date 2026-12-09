@@ -71,8 +71,9 @@ def _read_text(path):
 
 
 # ------------------------------------------------------------------ the four kinds: read one file
-def _parse(kind, text):
-    """text -> (name, doc, summary-ready dict) or raises ValueError. The kind's own validator decides; a file of another kind is an error, not a 'New look'."""
+def _parse(kind, text, strict=False):
+    """text -> (name, doc) or raises ValueError. The kind's own validator decides; a file of another kind is an error, not a 'New look'. strict=True (imports) also refuses unknown fields and wrong types
+    that the lenient reader of existing files would quietly repair."""
     raw = json.loads(text)
     if not isinstance(raw, dict):
         raise ValueError("not a JSON object")
@@ -83,22 +84,22 @@ def _parse(kind, text):
     if kind == "looks":
         if "medium" not in raw and "palette" not in raw and "preambles" not in raw:
             raise ValueError("not a look (no medium or palette)")
-        clean, errs = L.validate(raw, strict=False)
+        clean, errs = L.validate(raw, strict=strict)
         if clean is None:
             raise ValueError(errs[0]["msg"])
         return clean["name"], clean
     if kind == "cards":
         if "layers" not in raw:
             raise ValueError("not a card (no layers)")
-        doc, errs, _n = cards.validate(raw, strict=False)
+        doc, errs, _n = cards.validate(raw, strict=strict)
         if doc is None:
-            raise ValueError("not a card")
+            raise ValueError("not a card" + (": " + errs[0]["path"] + " " + errs[0]["msg"] if strict and errs else ""))
         return doc["name"], doc
     if "nodes" not in raw and "elements" not in raw:
         raise ValueError("not a diagram (no nodes)")
-    doc, errs = DD.validate(raw, strict=False)
+    doc, errs = DD.validate(raw, strict=strict)
     if doc is None:
-        raise ValueError("not a diagram")
+        raise ValueError("not a diagram" + (": " + errs[0]["path"] + " " + errs[0]["msg"] if strict and errs else ""))
     return doc["name"], doc
 
 
@@ -583,7 +584,7 @@ def _sniff(raw):
     ok = []
     for k in KINDS:
         try:
-            _parse(k, json.dumps(raw))
+            _parse(k, json.dumps(raw), True)
             ok.append(k)
         except (ValueError, spec.SpecError):
             pass
@@ -629,7 +630,7 @@ def import_check(S, text):
             out.append({"i": i, "kind": None, "name": label, "status": "invalid", "error": err})
             continue
         try:
-            name, doc = _parse(kind, json.dumps(raw))
+            name, doc = _parse(kind, json.dumps(raw), True)
         except (ValueError, spec.SpecError) as e:
             out.append({"i": i, "kind": kind, "name": label, "status": "invalid", "error": str(e)[:140] or "not valid"})
             continue
@@ -651,7 +652,7 @@ def import_apply(S, text, decisions):
             skipped += 1
             continue
         try:
-            name, doc = _parse(kind, json.dumps(raw))
+            name, doc = _parse(kind, json.dumps(raw), True)
             name = _norm(name or label) or "Imported"
             hit = _name_hit(S, kind, name)
             if dec == "update" and hit:
