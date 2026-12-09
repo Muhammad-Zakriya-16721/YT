@@ -62,8 +62,7 @@ body.gf-on{overflow:hidden}
 @media (max-width:1180px){.gf .cd-body{grid-template-columns:minmax(210px,240px) minmax(0,1fr) minmax(280px,330px)}.gf-esc{display:none}.gf-stage{width:min(100%,calc((100vh - 500px) * var(--asp,1.7778)))}}
 @media (prefers-reduced-motion:reduce){.gf-bar i,.gf-prog i{transition:none}}
 :root[data-vs-motion=reduce] .gf-bar i,:root[data-vs-motion=reduce] .gf-prog i{transition:none}
-body.gf-on .vs-toasts{left:auto!important;right:400px;z-index:9300}
-@media (max-width:1180px){body.gf-on .vs-toasts{right:350px}}
+body.gf-on .vs-toasts{z-index:9300}
 body.gf-on .insp-scrim{z-index:9290}body.gf-on .insp{z-index:9300}
 
 .gf-dp{display:grid;grid-template-columns:minmax(0,1fr);gap:0}.gf .vs-select{min-width:0;max-width:100%}.gf .vs-select__val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}

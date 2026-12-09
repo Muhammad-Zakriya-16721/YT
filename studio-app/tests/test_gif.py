@@ -264,6 +264,20 @@ beat_rec = next(b for b in S.sections["visual_plan"].beats if b.beat == I[3]); o
 ent = S.media().get(beat_rec.media_id); ok(ent["kind"] == "video" and ent["probe"]["display_w"] % 2 == 0 and ent["probe"]["pix_fmt"] == "yuv420p" and ent["credit"]["licence"] == "CC BY", ent)
 r = act({"op": "use", "id": gi["id"], "beat": I[3]}); ok(r.get("need_choice") is True)                       # a beat that has media asks first
 ok(act({"op": "use", "id": up_item["id"], "beat": I[0]})["ok"] is False and act({"op": "use", "id": "nope", "beat": I[0]})["ok"] is False and act({"op": "use", "id": gi["id"], "beat": 99})["ok"] is False)
+# ---- Drive: every file this page writes is queued (A6), and the Files panel lists exports but not the cache
+from studio import storage as _st
+queued = []
+class _Sync:
+    def enqueue(self, rel): queued.append(rel)
+S.engine.sync = _Sync()
+act({"op": "set", "settings": {"width": 320}}); ok("gif_settings.json" in queued, queued)
+act({"op": "pick", "source": {"type": "beat", "beat": I[0]}}); act({"op": "set", "settings": {"width": 320, "fps": 8}, "trim": {"start": 0, "length": 1}}); act({"op": "clear_job"}); act({"op": "make"})
+t0 = time.time()
+while time.time() - t0 < 60 and act({"op": "poll"})["job"]["state"] == "running": time.sleep(0.1)
+jq = act({"op": "poll"})["job"]; ok(jq["state"] == "done", jq); itq = jq["result"]["item"]
+ok(itq["gif"] in queued and itq["mp4"] in queued and "gif_history.json" in queued, queued)
+fl = _st.list_files(S.dir); ok(itq["gif"] in fl and itq["mp4"] in fl and not any("/.cache/" in f or f.startswith("exports/.cache") for f in fl), [f for f in fl if "exports" in f][:6])
+S.engine.sync = None
 # ---- file / delete / presets / json / ai / reset
 f = act({"op": "file", "id": gi["id"], "kind": "mp4"}); ok(f["ok"] and f["path"].endswith(".mp4") and f["bytes"] > 0)
 ok(act({"op": "file", "id": "../../etc/passwd"})["ok"] is False)

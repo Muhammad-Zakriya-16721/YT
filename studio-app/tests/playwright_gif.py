@@ -115,7 +115,10 @@ with sync_playwright() as p:
         check("entry: a card beat opens the card animation source", G_(pg, "G.S.cfg.source.type === 'anim' && G.S.info.kind === 'card'"), G_(pg, "JSON.stringify(G.S.cfg.source) + (G.S.error || '')"))
         check("entry: its trim is the card animation (about 1.4 s)", G_(pg, "G.cfg.trim.length >= 1 && G.cfg.trim.length <= 2"), G_(pg, "G.cfg.trim.length"))
         settle(pg); shot(pg, "01_card", 1440, 900)
-        pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4)
+        pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.5)
+        pg.keyboard.press("Control+k"); time.sleep(0.5); pg.keyboard.type("make a gif"); time.sleep(0.5)
+        check("Ctrl K: the palette lists 'Make a GIF' (GIF studio)", "Make a GIF" in pg.locator("#st-pal-list").inner_text(), pg.locator("#st-pal-list").inner_text()[:120])
+        pg.keyboard.press("Enter"); check("Ctrl K: Enter opens the studio", waitf(pg, "Studio.gifStudio.isOpen() && Studio.gifStudio._state().S", 15000)); pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4)
     # ---------------------------------------------------------------- options, presets, estimate
     if want("options"):
         open_gif(pg, **{"from": "Scenes", "source": {"type": "beat", "beat": 1}}); settle(pg)
@@ -268,6 +271,18 @@ with sync_playwright() as p:
         check("cap: Make GIF is disabled and says why", pg.locator("#gf-make").is_disabled() and "Over the size limit" in (pg.locator("#gf-make").get_attribute("data-vs-tip") or ""))
         check("cap: the warning offers a way out (Best that fits)", pg.locator("#gf-fix").count() == 1 and "Too big" in pg.locator(".gf-warn").inner_text())
         gif_core.MAX_BYTES = old; pg.evaluate("Studio.gifStudio._state().S.limits.cap_mb = 10"); pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4)
+        # a write that fails: the chip says Not saved with the reason, never Saved (A3 / R20); the next change saves again
+        open_gif(pg, **{"from": "Scenes", "source": {"type": "beat", "beat": 1}}); settle(pg)
+        orig_w = gif_api.store.atomic_write_json
+        def full_disk(path, obj):
+            if path.endswith("gif_settings.json"): raise OSError(28, "No space left on device")
+            return orig_w(path, obj)
+        gif_api.store.atomic_write_json = full_disk
+        pg.locator("#gf-f [data-value='8']").click(); ok_ = waitf(pg, "document.querySelector('#gf-chip').dataset.s === 'error'", 10000)
+        check("A3: a failed write shows 'Not saved' with the reason on the chip (never 'Saved')", ok_ and "Not saved" in pg.locator("#gf-chip").inner_text(), pg.locator("#gf-chip").inner_text())
+        gif_api.store.atomic_write_json = orig_w; pg.locator("#gf-f [data-value='12']").click()
+        check("A3: after the problem is gone the next change saves and the chip says saved", waitf(pg, "document.querySelector('#gf-chip').dataset.s === 'saved'", 10000) and server_cfg()["settings"]["fps"] == 12)
+        pg.evaluate("Studio.gifStudio.close()"); time.sleep(0.4)
         # offline: Make and Save are off with the reason, the page does not crash, reconnect restores
         open_gif(pg, **{"from": "Scenes", "source": {"type": "beat", "beat": 1}}); settle(pg)
         ctx.set_offline(True); time.sleep(0.3); pg.evaluate("Studio.conn && Studio.conn.set && Studio.conn.set('stopped')"); time.sleep(0.6)
