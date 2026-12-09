@@ -378,7 +378,7 @@ function applyOffline(off) {
 }
 conn.on(ev => { if (ev === 'online') { refresh(true); } drawRecon(); drawRow1(); drawHint(); if (ev === 'state') { document.dispatchEvent(new CustomEvent('studio:conn', {detail: conn.state})); } });
 // ---- row 2
-const STEP_INFO = {script: 'Paste the text. A blank line starts a new paragraph; each paragraph gets one voice clip. Press Start process to create the video.', voice: 'Make a voice clip for every paragraph, then listen to them. Hearing every clip is optional; the next step opens when none is missing.', look: 'Choose the picture style of the video once: it goes into every picture prompt. Scenes opens when a look is chosen and saved.', scenes: 'Give every beat a picture, clip or card. Your own media comes first; archive search is on hold.', subtitles: 'Choose the caption style and check the words. Opens when every beat has a visual.', review: 'AI checks, then you check. Built in a later session; it never blocks you.', render: 'Make a draft to watch, then the final video.', package: 'Title, description and credits for YouTube. Completed in a later session.'};
+const STEP_INFO = {script: 'Paste the text. A blank line starts a new paragraph; each paragraph gets one voice clip. Press Start process to create the video.', voice: 'Make a voice clip for every paragraph, then listen to them. Hearing every clip is optional; the next step opens when none is missing.', look: 'Choose the picture style of the video once: it goes into every picture prompt. Scenes opens when a look is chosen and saved.', scenes: 'Give every beat a picture, clip or card. Your own media comes first; archive search is on hold.', subtitles: 'Choose the caption style and check the words. Opens when every beat has a visual.', review: 'AI checks, then you check. Built in a later session; it never blocks you.', render: 'Render is not available yet. Everything you made is saved.', package: 'Title, description and credits for YouTube. Completed in a later session.'};
 const prevStates = {};
 function drawRow2() {
   const on = view.page === 'video'; $d('row2').hidden = !on; if (!on || !P) return;
@@ -393,7 +393,7 @@ function drawRow2() {
     b.removeAttribute('aria-disabled');          // a locked tab is not disabled: it opens the read-only Preview (its label says so)
     if (lock) { b.setAttribute('data-vs-tip', (s.reason || 'Locked') + '. Opens a preview.'); } else { if (s.state === 'notbuilt') b.setAttribute('data-vs-tip', s.key === 'render' ? s.footer.text : Studio.T.later + '. It never blocks you.'); else b.removeAttribute('data-vs-tip'); }
   });
-  $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b><span class="lg"> of ${d.total} done</span><span class="sm">/${d.total}</span>`; $d('stat').setAttribute('aria-label', `${d.done_n} of ${d.total} steps done`); if (d.steps.some(x => x.state === 'notbuilt')) $d('stat').setAttribute('data-vs-tip', 'Review and Package are not built yet, so this counter tops out at 6 for now.'); else $d('stat').removeAttribute('data-vs-tip');
+  $d('pl').style.setProperty('--p', d.done_n / d.total); $d('stat').innerHTML = `<b>${d.done_n}</b><span class="lg"> of ${d.total} done</span><span class="sm">/${d.total}</span>`; $d('stat').setAttribute('aria-label', `${d.done_n} of ${d.total} steps done`); if (d.steps.some(x => x.state === 'notbuilt')) $d('stat').setAttribute('data-vs-tip', capTip(d)); else $d('stat').removeAttribute('data-vs-tip');
   moveInd('st-ind', 'steps', $d('s-' + view.step));
 }
 // ---- hint bar (belongs to the video being shown; absent on offline pages)
@@ -404,6 +404,9 @@ function drawHint() {
 }
 $d('hint-x').onclick = () => { store.set(hintKey(), '1'); drawHint(); fitTop(); };
 // ---- footer: Done / Missing / Next from the SAME derived state as row 2
+// v3-25: the counter note is read from the steps themselves (names + the real maximum), never typed in
+function capTip(d) { const nb = d.steps.filter(x => x.state === 'notbuilt').map(x => x.label), mx = d.steps.filter(x => x.state !== 'notbuilt' && x.key !== 'package').length; return `${nb.join(' and ')} ${nb.length > 1 ? 'are' : 'is'} not built yet and Package is not counted, so this counter tops out at ${mx} for now.`; }
+Studio.capTip = capTip;
 function drawFoot() {
   const on = view.page === 'video' && view.step !== 'home' && P && P.steps; foot.hidden = !on; fitTop(); if (!on) return;
   const s = stepOf(view.step); if (!s) return; const f = s.footer; let nx = f.next || s.next;
