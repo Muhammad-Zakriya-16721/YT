@@ -1,0 +1,6 @@
+# Colab from Claude Code via google-colab-cli (VERIFIED 2026-12-09 by MAIN session)
+- Install: `python3 -m venv /tmp/cc/v && /tmp/cc/v/bin/pip install google-colab-cli keyrings.alt` (v0.8.1, Apache-2.0, github.com/googlecolab/google-colab-cli, needs Python >=3.12).
+- Login: headless, one auth code. Scopes granted: cloud-platform, colaboratory, drive.file, userinfo (email/profile), openid. FIFO trick: keep a writer open (`sleep 3000 > in &`), else EOF aborts the prompt. Token ~1h ("Expires in 59m"); log in again per container. Revoke: myaccount.google.com/permissions. User used a separate old Gmail (not the channel account): Drive `VoxCPM_Studio` is NOT on that account.
+- TESTED OK: `colab run t_cpu.py` (CPU VM: py 3.13, 2 CPU, 12 GB RAM, no GPU, ~6 s, exit code 3 returned) and `colab run --gpu T4 t_gpu.py` (Tesla T4 15 GB, torch 2.14.1+cu130 cuda True, ~25 s). `colab stop --all` + `colab sessions` = "No active sessions".
+- NOT yet tested: `colab exec -f colab_full_test.ipynb` (notebook run), upload of studio-app, Drive mount (needs a human TTY: `colab drivemount`), long model loads (`--timeout` default 30 s without output: use 0/high).
+- Next: CPU run of Python suites + Gradio/Playwright on VM; then GPU voice path; then full notebook.
