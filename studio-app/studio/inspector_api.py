@@ -9,12 +9,15 @@ from . import preambles as pre_mod, schematools as st, spec, store
 
 VOICE_KEYS = ("steps", "cfg", "max_chunk_chars", "lock_seed", "pause", "chunk_gap", "sub_shift", "sub_end_shift")
 MAX_HISTORY = 20
-GLOBAL_SECTIONS = ("app_prefs", "library", "script")                                 # app-wide, no open video needed (Settings and Library pages); read/apply live in settings_api
+GLOBAL_SECTIONS = ("app_prefs", "library", "script", "style_subtitle", "style_look", "style_card", "style_diagram")      # app-wide, no open video needed (Settings, Library, Styles pages); read/apply live in settings_api / styles_lib
 PRESET_SECTIONS = ("voice", "subtitle_style", "render")                  # spec: presets exist where the schema says x-presets; this is the check used server-side too
 
 
 def _key(section, ctx):
     b = (ctx or {}).get("beat")
+    sid = (ctx or {}).get("id")
+    if isinstance(sid, str) and section.startswith("style_"):               # one history per saved style (v3-14); the id is a file name, keep it to plain characters
+        return f"{section}__" + "".join(c if (c.isalnum() or c in "-_") else "_" for c in sid)[:80]
     return f"{section}-{int(b)}" if b else section
 
 
@@ -42,6 +45,8 @@ def _schema(section):
 # ---------------------------------------------------------------- values
 def read_value(S, section, ctx):
     """(value, extra) of a section for the open video, with schema defaults filled in."""
+    if section.startswith("style_"):                           # v3-14: a saved style of the Styles page (no video needed)
+        return _read_style(S, section, ctx)
     if section in GLOBAL_SECTIONS:
         from . import settings_api
         return st.merge_defaults(_schema(section), settings_api.read(S, section)), {}
@@ -101,6 +106,34 @@ def read_value(S, section, ctx):
         return st.merge_defaults(sch, v), {"saved_name": ch.get("name"), "saved_id": ch.get("id"), "diff": [d["field"] for d in L.working_diff(S)], "from": {k: res[k]["from"] for k in L.TOOLS}}
     m = S.get(section)
     return st.merge_defaults(sch, m.model_dump()), {}
+
+
+STYLE_KIND = {"style_subtitle": "subtitles", "style_look": "looks", "style_card": "cards", "style_diagram": "diagrams"}
+
+
+def _read_style(S, section, ctx):
+    from . import looks as L, styles_lib as SL
+    kind, sid = STYLE_KIND[section], (ctx or {}).get("id")
+    if not sid:
+        raise ValueError("Choose a style in the Styles page first.")
+    it = SL.get_item(S, kind, sid)
+    v = dict(it["doc"])
+    if kind == "looks":
+        res = L.resolve(it["doc"], S.shared)
+        v["preambles"] = {k: res[k]["text"] for k in L.TOOLS}
+    return st.merge_defaults(_schema(section), v), {"style": {"id": sid, "name": it["name"], "kind": kind}}
+
+
+def _apply_style(S, section, ctx, value):
+    from . import looks as L, styles_lib as SL
+    kind, sid = STYLE_KIND[section], (ctx or {}).get("id")
+    if not sid:
+        raise ValueError("Choose a style in the Styles page first.")
+    v = dict(value)
+    if kind == "looks":
+        dflt = L.default_templates(S.shared)
+        v["preambles"] = {k: t for k, t in (v.get("preambles") or {}).items() if isinstance(t, str) and t.strip() and t.strip() != dflt.get(k, "").strip()}      # a text equal to the app default is no override
+    SL.apply_doc(S, kind, sid, v)
 
 
 def channel_default(S, section):
@@ -226,6 +259,10 @@ def apply(S, root, a):
             spec.validate(section, data)                              # the real model must accept it too
         store.save_default(S.shared, section, data)
         return {"ok": True, "scope": "default", **get(S, {"section": section, "ctx": ctx})}
+    if section.startswith("style_"):
+        _apply_style(S, section, ctx, value)
+        _push_history(S, section, ctx, value, label)
+        return {"ok": True, "scope": "video", **get(S, {"section": section, "ctx": ctx})}
     if section in GLOBAL_SECTIONS:
         from . import settings_api
         settings_api.apply(S, section, value)

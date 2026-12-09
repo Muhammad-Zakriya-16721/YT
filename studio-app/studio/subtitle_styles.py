@@ -5,12 +5,12 @@ Older styles: `<shared>/presets/subtitle_style/*.json` (the Inspector's presets 
 overwritten), and the old folder is read on every listing, so a preset saved in the Inspector later shows up too.
 
 Which style a video chose: `<video>/subtitle_choice.json` ({id, name, at, base}); `base` is the style data at the moment of choosing, so 'edited since' is a comparison, not a guess.
-A name never overwrites silently: save(mode="new") refuses an existing name (NameTaken); mode="update" rewrites style `sid`. Deleting is not built here (session 14 owns the delete marker)."""
+A name never overwrites silently: save(mode="new") refuses an existing name (NameTaken); mode="update" rewrites style `sid`. Delete / rename / duplicate: studio/styles_lib.py (session 14) with the synced record in style_trash.py."""
 import json
 import os
 import time
 
-from . import looks as L, spec, store
+from . import looks as L, spec, store, style_trash as TR
 
 MAX_STYLES = 200
 CHOICE = "subtitle_choice.json"
@@ -56,6 +56,9 @@ def migrate(S):
             continue
         dst = os.path.join(dir_of(S), fn)
         if os.path.exists(dst):
+            continue
+        rec = TR.read_record(os.path.join(S.root, "styles"), "subtitles", fn[:-5])
+        if rec and rec.get("state") == "deleted":                      # v3-14: deleted in the Styles page: the old preset must not bring it back
             continue
         try:
             name, data = _read(os.path.join(old, fn))

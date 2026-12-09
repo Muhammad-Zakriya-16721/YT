@@ -14,7 +14,7 @@ import threading
 import time
 import uuid
 
-from . import store
+from . import store, style_trash
 
 MANIFEST = "manifest.json"
 RESTORING = ".restoring"
@@ -1148,12 +1148,22 @@ class SyncHub:
         if not drive_ok(self.root, self.drive_root)[0] or not os.path.isdir(src):
             return got
         os.makedirs(dst, exist_ok=True)
+        base, dbase = os.path.join(os.path.abspath(self.root), "styles"), os.path.join(self.drive_root, "styles")
+        try:
+            style_trash.pull_records(dbase, base, sub)                     # v3-14: the "deleted" records first, so a deleted style does not come back
+            blocked = style_trash.deleted_shas(base, sub)
+        except OSError:
+            blocked = set()
         for fn in sorted(os.listdir(src)):
             if fn.endswith(".json") and not fn.startswith(".") and not os.path.exists(os.path.join(dst, fn)):
                 try:
+                    if blocked:
+                        with open(os.path.join(src, fn), encoding="utf-8") as f:
+                            if style_trash.sha(f.read()) in blocked:
+                                continue
                     shutil.copy2(os.path.join(src, fn), os.path.join(dst, fn))
                     got.append(fn)
-                except OSError:
+                except (OSError, UnicodeDecodeError):
                     pass
         return got
 

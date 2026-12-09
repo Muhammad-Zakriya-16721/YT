@@ -125,7 +125,7 @@ function buildShell() {
 }
 const baseMode = () => innerWidth >= 1700 ? 'dock' : 'drawer';
 // ---------------------------------------------------------------- open / close
-const keyOf = (section, ctx) => section + (ctx && ctx.beat ? '-' + ctx.beat : '');
+const keyOf = (section, ctx) => section + (ctx && ctx.beat ? '-' + ctx.beat : '') + (ctx && ctx.id && /^style_/.test(section) ? '__' + ctx.id : '');
 async function openInspector(section, ctx, opts) {
   opts = opts || {}; if (!SCHEMAS[section]) return;
   if (!ID.el || !document.body.contains(ID.el)) buildShell();
@@ -500,7 +500,7 @@ async function apply(quiet) {
     if (!r.ok) { Studio.save && Studio.save('error', () => apply()); toast('bad', 'Not applied', r.error); return false; }
     ID.cache = ID.cache || {}; ID.cache[keyOf(ID.section, ID.ctx)] = r; ID.data = r; ID.draft = jclone(r.scope === 'default' ? ID.draft : r.value); ID.undo = []; ID.redo = []; ID.jerr = null; ID.jraw = null; syncText(); Studio.save && Studio.save('ok');
     paintHeader(); ID.fieldCache = null; paintPanel(ID.tab); if (ID.mode === 'full') paintForm(); paintStrip(); paintFooter();
-    toast('ok', `${ID.sc.title} applied`, ID.scope === 'default' ? 'New videos start from these values.' : (ID.sc['x-owner'] === 'Settings' || ID.sc['x-owner'] === 'Library') ? 'Saved for the whole studio.' : 'Saved in this video.'); document.dispatchEvent(new CustomEvent('studio:applied', {detail: {section: ID.section, value: r.value}}));
+    toast('ok', `${ID.sc.title} applied`, ID.scope === 'default' ? 'New videos start from these values.' : (ID.sc['x-owner'] === 'Settings' || ID.sc['x-owner'] === 'Library' || ID.sc['x-owner'] === 'Styles') ? 'Saved for the whole studio.' : 'Saved in this video.'); document.dispatchEvent(new CustomEvent('studio:applied', {detail: {section: ID.section, value: r.value}})); if (/^style_/.test(ID.section)) document.dispatchEvent(new CustomEvent('studio:style-changed', {detail: {section: ID.section, id: ID.ctx.id}}));
     if (ID.scope === 'video') { try { refresh && refresh(true); const rb = document.getElementById('btn-reload'); rb && rb.click(); } catch (e) { /* page refresh is best effort */ } }
     setTimeout(() => { if (ID.open && (document.activeElement === document.body || !document.activeElement)) ID.el.focus(); }, 80);          // Apply disables its button: keep focus inside so Esc still closes the panel
     return true;
@@ -547,16 +547,17 @@ const ID_title = n => sectionTitle(n) + ' settings';
 VS.onDoc = openDoc;
 const SECTION_OF_STEP = {script: 'script', voice: 'voice', look: 'look', scenes: 'beat', subtitles: 'subtitle_style', render: 'render'};          // UX-04: look added (a Look inspector exists)
 const NO_SECTION_WHY = {review: 'The Review step has no advanced settings yet', package: 'Coming later'};
-function sectionAvail(section) { if (section === 'script' || section === 'app_prefs' || section === 'library') return conn.state !== 'connected' ? {ok: false, why: 'The server is not reachable'} : {ok: true}; const open = !!(window.Studio.state && Studio.state() && Studio.state().open); if (!open) return {ok: false, why: NEEDS_VIDEO_WHY}; if (conn.state !== 'connected') return {ok: false, why: 'The server is not reachable'}; return {ok: true}; }
+function sectionAvail(section) { if (section === 'script' || section === 'app_prefs' || section === 'library' || /^style_/.test(section)) return conn.state !== 'connected' ? {ok: false, why: 'The server is not reachable'} : {ok: true}; const open = !!(window.Studio.state && Studio.state() && Studio.state().open); if (!open) return {ok: false, why: NEEDS_VIDEO_WHY}; if (conn.state !== 'connected') return {ok: false, why: 'The server is not reachable'}; return {ok: true}; }
 function updateAdv() {
-  const b = $d('adv'); if (!b) return; const st = view.page === 'video' ? view.step : null, sec = SECTION_OF_STEP[st], why = view.page !== 'video' ? 'Open a video step to see its advanced settings' : sec ? (sectionAvail(sec).ok ? '' : sectionAvail(sec).why) : NO_SECTION_WHY[st] || '';
+  const b = $d('adv'); if (!b) return; const pg = view.page !== 'video' && Studio.pages && Studio.pages[view.page] && Studio.pages[view.page].section ? Studio.pages[view.page].section() : null;          // a page with its own section (Styles: the selected style)
+  const st = view.page === 'video' ? view.step : null, sec = pg ? pg.section : SECTION_OF_STEP[st], why = pg ? (sectionAvail(sec).ok ? '' : sectionAvail(sec).why) : view.page === 'styles' ? 'Choose a style first' : view.page !== 'video' ? 'Open a video step to see its advanced settings' : sec ? (sectionAvail(sec).ok ? '' : sectionAvail(sec).why) : NO_SECTION_WHY[st] || '';
   b.disabled = !!why; b.setAttribute('data-vs-tip', why || `Advanced settings: ${sectionTitle(sec)} (Alt .)`); const w = $d('adv-why'); if (w) w.textContent = why; b.dataset.section = sec || '';
 }
 Studio.openInspector = (section, ctx, opts) => openInspector(section, ctx, opts); Studio.updateAdv = updateAdv; Studio.inspector = ID;
 Studio.sectionDocs = docsAsText; Studio.schemas = SCHEMAS;
-function openFromAdv() { const b = $d('adv'); if (!b || b.disabled || !b.dataset.section) return; openInspector(b.dataset.section, b.dataset.section === 'beat' && window.Studio.scenesStep && Studio.scenesStep._cur && Studio.scenesStep._cur() ? {beat: Studio.scenesStep._cur()} : {}, {opener: b}); }
+function openFromAdv() { const b = $d('adv'); if (!b || b.disabled || !b.dataset.section) return; openInspector(b.dataset.section, /^style_/.test(b.dataset.section) ? (Studio.pages.styles.section() || {}).ctx || {} : b.dataset.section === 'beat' && window.Studio.scenesStep && Studio.scenesStep._cur && Studio.scenesStep._cur() ? {beat: Studio.scenesStep._cur()} : {}, {opener: b}); }
 if ($d('adv')) { $d('adv').onclick = openFromAdv; }
 on(document, 'keydown', e => { if (e.altKey && e.key === '.' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); if (ID.open) { const t = $i('.itab[aria-selected=true]'); t && t.focus(); } else openFromAdv(); } });
-Studio.addCommands('inspector', () => Object.keys(SCHEMAS).map(n => { const a = sectionAvail(n); return {g: 'Open', label: `Open ${sectionTitle(n)} settings`, hint: 'Inspector', ok: a.ok, why: a.why, run: () => openInspector(n, {}, {opener: document.activeElement})}; }));
+Studio.addCommands('inspector', () => Object.keys(SCHEMAS).filter(n => !/^style_/.test(n)).map(n => { const a = sectionAvail(n); return {g: 'Open', label: `Open ${sectionTitle(n)} settings`, hint: 'Inspector', ok: a.ok, why: a.why, run: () => openInspector(n, {}, {opener: document.activeElement})}; }));
 conn.on(() => { updateAdv(); if (ID.open) { paintFooter(); if (ID.tab === 'hist') paintHist(); if (ID.tab === 'ai') schedPrev(); } });
 updateAdv();

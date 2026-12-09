@@ -104,7 +104,7 @@ const STEPKEYS = ['script', 'voice', 'look', 'scenes', 'subtitles', 'review', 'r
 const LAB = {script: 'Script', voice: 'Voice', look: 'Look', scenes: 'Scenes', subtitles: 'Subtitles', review: 'Review', render: 'Render', package: 'Package'};
 const TAB_OF = {script: 'Script', voice: 'Script', scenes: 'Visuals', render: 'Preview', package: 'Package'};       // step -> the (hidden) Gradio tab that holds its page
 const PAGES = [['home', 'Home', 'home'], ['voices', 'Voices', 'mic'], ['styles', 'Styles', 'palette'], ['library', 'Library', 'grid'], ['settings', 'Settings', 'sliders']];
-const PAGE_NOTE = {styles: 'Caption, card and look styles will be managed here.', library: 'Your media library will be here.', settings: 'App settings, backup and export will be here.'};
+const PAGE_NOTE = {library: 'Your media library will be here.', settings: 'App settings, backup and export will be here.'};
 document.querySelectorAll('#vs-shell,#vs-foot').forEach(e => e.remove());
 const shell = document.createElement('div'); shell.id = 'vs-shell'; shell.className = 'vsh';
 shell.innerHTML = `<header class="b1" id="topbar" role="banner"><div class="in">

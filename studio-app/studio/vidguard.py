@@ -4,6 +4,7 @@ stamped with `vid` so a page learns which video it is showing. A call without `_
 import os
 
 READ_OPS = frozenset(("state", "get_state", "poll", "insp_get", "model_status", "set_connection", "diag_dump"))
+GLOBAL_PREFIX = ("sty_",)                                           # v3-14: the Styles page works on shared styles, not on the open video (Use in videos names its videos itself)
 STALE = "This tab shows another video. Reload."
 
 
@@ -18,7 +19,7 @@ def run(S, a, fn):
     sent = a.pop("_vid", None)
     now = vid(S)
     if sent is not None and sent != now:
-        if a.get("op") not in READ_OPS:
+        if a.get("op") not in READ_OPS and not str(a.get("op") or "").startswith(GLOBAL_PREFIX):
             return {"ok": False, "stale": True, "error": STALE}
         a.pop("sig", None)                                          # a read from a page that shows another video must send the full state, never "same"
     r = fn(a)

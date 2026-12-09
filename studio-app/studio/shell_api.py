@@ -120,6 +120,9 @@ def act(S, root, a):
             return inspector_api.act(S, root, a)
         if isinstance(op, str) and op.startswith("sto_"):
             return storage_api.act(S, root, a)
+        if isinstance(op, str) and op.startswith("sty_"):
+            from . import styles_api
+            return styles_api.act(S, root, a)
         if isinstance(op, str) and op.startswith(("lib_", "set_", "backup_")):
             from . import library_api
             return library_api.act(S, root, a)

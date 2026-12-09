@@ -15,6 +15,7 @@ KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"
 # FRAME_CSS goes in <head>, not in css=: Gradio prefixes every selector inside @media with '.gradio-container .contain', which never matches the body-level frame (found in the browser test).
 FRAME_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "frame.css"), encoding="utf-8").read()
 LIBSET_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "library_settings.css"), encoding="utf-8").read()
+STYLES_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "styles_page.css"), encoding="utf-8").read()
 STORAGE_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "storage.css"), encoding="utf-8").read()
 INSPECTOR_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "inspector.css"), encoding="utf-8").read()
 SPLASH_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "splash.css"), encoding="utf-8").read()
@@ -259,5 +260,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     from starlette.middleware import Middleware                                  # audio files: short private cache + Accept-Ranges on 206 (headers only)
     kw["app_kwargs"]["middleware"] = list(kw["app_kwargs"].get("middleware") or []) + [Middleware(audio_serving.CacheHeaders)]
 
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + SPLASH_CSS + "</style><script>" + SPLASH_JS + "</script><style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + subtitle_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + gif_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + SPLASH_CSS + "</style><script>" + SPLASH_JS + "</script><style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STYLES_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + subtitle_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + gif_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

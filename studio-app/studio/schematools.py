@@ -12,8 +12,15 @@ DIR = os.path.join(HERE, "schemas")
 MAX_TEXT = 2_000_000
 
 
+# v3-14 (Styles page): the four saved-style sections reuse the schema of the thing they hold (one source of truth, no drifting copies). Only the identity, scopes and wording change.
+ALIASES = {"style_subtitle": ("subtitle_style", "Subtitle style", "A saved caption style: font, size, colours, highlight, position and pacing. Videos keep their own copy of the style they use."),
+           "style_look": ("look", "Look style", "A saved look: medium, palette and the hidden prompt text copied with every prompt. Videos keep their own copy of the look they use."),
+           "style_card": ("card", "Card style", "A saved card style: background, layers and animation. A style never keeps a picture. Videos keep their own copy of the cards they made."),
+           "style_diagram": ("diagram", "Diagram design", "A saved diagram design: nodes, links and the reveal order. Videos keep their own copy of the diagrams they made.")}
+
+
 def names():
-    return sorted(f[:-5] for f in os.listdir(DIR) if f.endswith(".json"))
+    return sorted([f[:-5] for f in os.listdir(DIR) if f.endswith(".json")] + list(ALIASES))
 
 
 _cache = {}
@@ -23,6 +30,14 @@ def load(name):
     if not re.fullmatch(r"[a-z_]+", name or ""):
         raise ValueError(f"unknown section '{name}'")
     if name not in _cache:
+        if name in ALIASES:
+            import copy
+            base, title, intro = ALIASES[name]
+            sc = copy.deepcopy(load(base))
+            sc.update({"$id": name, "title": title, "x-owner": "Styles", "x-presets": False, "x-scopes": ["video"], "x-doc": "styles-page", "x-intro": intro,
+                       "x-task": sc.get("x-task", "").replace('for the video "{video}"', "for the style library").replace("of this video", "of the style")})
+            _cache[name] = sc
+            return sc
         p = os.path.join(DIR, name + ".json")
         if not os.path.exists(p):
             raise ValueError(f"unknown section '{name}'. Known: {', '.join(names())}")
