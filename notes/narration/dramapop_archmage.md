@@ -26,8 +26,8 @@ Reader: narr-reader-3. Evidence = transcript text + timestamps only. Counting sc
 - Narrator breaking off to comment: **0** (no narrator).
 
 ## (4) Pauses (timestamp gaps)
-- 699 gaps between lines: 131 are ≥10 s, 11 are ≥20 s. Largest: 5:12→5:45 (33 s) after "Duke, why did you hit me?… I was just doing my job" ; 3:57→4:22 (25 s) after "What?" in the countdown scene; 4:51→5:04 (13 s) after "One." Another large gap just before the reveal 40:11→40:51.
-- Reading: the long silences sit **right before a reversal** (countdown, arrival of the Duke). What fills them (action, music, no voice) is UNSURE from text; only the position (before the payoff) is evidenced.
+- 699 gaps between lines: 131 are ≥10 s, 11 are ≥20 s. The 11 gaps ≥20 s (start→next): 3:57→4:22 (25 s), 5:12→5:45 (33 s), 6:20→6:46 (26 s), 12:22→12:44 (22), 23:51→24:12 (21), 24:12→24:33 (21), 25:32→26:00 (28), 27:59→28:19 (20), 28:33→28:55 (22), 35:35→35:56 (21), 39:49→40:11 (22).
+- Pattern: most of them sit right before a violent act or an arrival/reversal (4:22 countdown, 26:00 [music] then the strike, 35:56 "Your grace… All hail the Duke", 24:12/24:33 "stand down"), i.e. **silence immediately before the payoff**. What fills them (fight, music, no voice) is UNSURE from text; only the position is evidenced. Exceptions: 12:22→12:44 sits inside the divorce argument ("Once I sign… Don't regret this" then silence).
 
 ## (5) CANDIDATE RULES
 | rule | evidence (timestamp + short quote) | transfer to calm English myth retelling |
