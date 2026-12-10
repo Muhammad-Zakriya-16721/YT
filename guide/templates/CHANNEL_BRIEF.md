@@ -1,0 +1,12 @@
+# CHANNEL_BRIEF (fill once with the person; ask, never assume)
+- Channel niche (history / engineering / mix): 
+- Audience and language level: 
+- Tone (e.g. calm documentary, no hype): 
+- Narration: voice name in the app: 
+- Typical length: long 8-12 min / Short 60 s / both: 
+- Picture policy: real archive only / AI allowed with labels / cards+diagrams: 
+- Default look (name in Look step): 
+- Subtitle style (name): 
+- Things never to do (topics, words, pictures): 
+- Last 3 videos: title | hook type (fact/question/scene/conflict) | chapters | closing move: 
+- Decisions logged as AI-decided (overrule any): 
