@@ -290,7 +290,7 @@ with sync_playwright() as pw:
         S.attach_media(2, MF.png(tempfile.mkdtemp(), "w2.png", "1920x1080"), orig_name="w2.png", **OWN); RC._VIEW.clear(); waitf(pg, "Studio.reviewStep._state().counts.blocked_beats === 0", 12000)
         for n in (2, 5, 6):
             pg.locator(f'.rv-row[data-id="{n}"]').click(); idle(pg); press(pg, "a")
-        check("acceptance 4: with every beat approved and the video watched, Next unlocks and goes to Package", waitf(pg, "!document.getElementById('ft-next').disabled", 8000) and "Package" in tx(pg, "#ft-next"), tx(pg, "#ft-next"))
+        check("acceptance 4: with every beat approved and the video watched, Next unlocks and goes to Render", waitf(pg, "!document.getElementById('ft-next').disabled", 8000) and "Render" in tx(pg, "#ft-next"), tx(pg, "#ft-next"))
         check("flow: row 2 shows Review done (8/8) and the counter 6 of 8", "8/8" in tx(pg, "#s-review") and "6" in tx(pg, "#stat"), tx(pg, "#s-review") + tx(pg, "#stat"))
         shot(pg, "11_done", 1440)
         # reopen the player: Esc, 'I watched it another way'
