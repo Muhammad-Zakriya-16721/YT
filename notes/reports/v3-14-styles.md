@@ -11,10 +11,10 @@ Global Styles page (`static/styles_page.js/.css`, `styles_lib.py`, `styles_api.p
 - Mutation checks: see section 4.
 
 ## 3. Existing suites
-RESULTS_PLACEHOLDER
+MAIN-verified on the merged tree (2026-12-10): run_all 103/103 (one earlier run had 1 unnamed failure that did not reproduce, 2 reruns clean), playwright_styles 188, gif 155, shell4 79, card 102, diagram 96, home 179 (1 flake first run: 'side column reaches the bottom @1100' + screenshot timeout; clean rerun 179/179), inspector 163, scenes 141, storage 113, library_settings 171, shell3 ok, script_step 231. shell3 first FAILED: the R6 margin check measures a fixed selector list that did not include the Styles page (inf margins); MAIN added `#vs-layer .sys > *` to that list in tests/playwright_shell3.py (check not weakened), then shell3 passes.
 
 ## 4. Mutation checks
-MUTATIONS_PLACEHOLDER
+MAIN: storage.py pull_shared tombstone skip replaced by an empty set -> test_styles_lib FAIL 155 'fresh runtime: the deleted style does NOT come back' (caught). NOTE: `style_trash.blocked()` is dead code (never called; the real path is `deleted_shas` in storage.py); a mutation of it passes silently. Remove or use it (suggestion).
 
 ## 5. Decisions (MAIN-decided, USER-approved unless marked)
 Thumbnails real previews (+lazy, name tile); rename = display name, Undo; share = Use in videos (+edits confirm, Undo); delete = tombstone/30 days/no Drive removal (+delete at once when unused); Edit = editors in style mode for cards/diagrams when a video is open, Inspector otherwise. Mine, overrulable: tombstone folder is `styles/_deleted/` (not `.deleted`: the sync queue ignores dot paths); looks (live on Drive) are moved into the record on Drive + local backup (Q2 in notes/questions/styles.md); export keeps a look's hidden preamble (Q3); backup zip includes styles (Q4); cap 200 per kind; items older than 30 days stop being listed (never removed).

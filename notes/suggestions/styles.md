@@ -59,3 +59,4 @@ Format: what | why | cost S/M/L | risk | where | status. Cost and risk are my es
 - `subtitle_styles.migrate` would have re-created a deleted style from the old preset folder: guarded now (deleted records are checked).
 - `look_api` MAX_LOOKS and the page's cap are both 200 (same number, two constants).
 - The editors' own "Save as style" lists are read from the folders, so a deleted style disappears from them at once and a restored one returns.
+- style_trash.blocked(): dead code (never called; real tombstone check is storage.py deleted_shas). Remove or use it. (MAIN, 2026-12-10)
