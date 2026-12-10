@@ -92,7 +92,7 @@ with sync_playwright() as pw:
     r7 = pg.evaluate("(t) => [...document.querySelector('.hp-row[data-title=\"' + t + '\"]').querySelectorAll('.hp-seg')].map(e => e.dataset.state).join()", "Locked but done flags")
     check("v3-16: a rendered file keeps Render done and Package open while Scenes is open; Subtitles and Review (locked) are never drawn as done", r7 == "done,done,todo,todo,locked,locked,done,todo", r7)
     pg.click(ROW("Stale beat video") + " .hp-open"); time.sleep(1.8)
-    check("row click on the stale-beat video lands on Scenes (the blocked step), counter 2 of 8 as on Home", view(pg)["step"] == "scenes" and stat(pg) == 2, f"{view(pg)} {stat(pg)}")
+    check("row click on the stale-beat video lands on Scenes (the blocked step), counter 3 of 8 (v3-16: the rendered file counts) as on Home", view(pg)["step"] == "scenes" and stat(pg) == 3, f"{view(pg)} {stat(pg)}")
     go(pg, "home"); pg.wait_for_selector(".hp-row"); pg.click(ROW("The Pantheon dome") + " .hp-open"); time.sleep(1.8)
     check("v3-25: a video whose built steps are all done opens on Package (the fallback), never on Render (not built)", view(pg)["step"] == "package" and view(pg)["step"] != "render", str(view(pg)))
     go(pg, "video", "subtitles"); time.sleep(1.0)
