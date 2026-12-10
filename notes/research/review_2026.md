@@ -1,0 +1,2 @@
+# Review research notes (v3-15)
+NOT DONE online in this session (time limit set by MAIN). UNVERIFIED on real Colab / browsers: Clipboard API in the Colab iframe, <audio> seeking of episode.wav through the share tunnel, Chromium autoplay policy for the player. Only headless Chromium (Playwright) with the fake engine was run. No OSS research file was written (notes/research/review_oss_2026.md does not exist): the optional vision model is parked in notes/questions/review.md.
