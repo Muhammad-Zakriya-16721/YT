@@ -51,7 +51,7 @@ assert st["review"]["unlocked"] and st["render"]["unlocked"]
 assert d["current"] == "package" and st["package"]["next"]["enabled"] is False          # Continue falls back to Package (MAIN-decided Q2; session 17 revisits)
 assert st["render"]["footer"]["text"] == "Render is not available yet. Everything you made is saved." == T.RENDER_OFF
 assert d["hints"]["render"] == T.RENDER_OFF
-assert "built" in st["package"]["footer"]["text"]
+assert "reminders ticked" in st["package"]["footer"]["text"]
 # Next skips every not-built step (v3-25, MAIN Q1); Continue never lands on one
 st = S8({**f, "beats": 14, "beats_ready": 14, "style_applied": True, **RV})
 nx = st["review"]["next"]; assert nx["key"] == "package" and nx["skips"] == ["Render"] and nx["note"] == "Next: Package. Render is not available yet.", nx
