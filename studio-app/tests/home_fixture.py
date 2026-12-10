@@ -40,6 +40,7 @@ def build(port, extra=0):
     S.new_video("History", 2, "The Pantheon dome", DEMO[:3], None); voice_all(S, root)
     for b in S.beats(): S.set_beat_card(b.id, "Card " + str(b.id), "text")
     S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close()
+    json.dump({"checks": [True] * 5, "done": True}, open(os.path.join(S.dir, "package_state.json"), "w"))          # v3-17: Package counts, so a finished video has it done
     S.new_video("History", 3, "Byzantine fire: what we know", DEMO[:3], None); voice_all(S, root)
     json.dump({"stale": {"0": 1}}, open(os.path.join(S.dir, "script_ui.json"), "w"))
     S.new_video("Shorts", 4, "Short: Concrete that heals", DEMO[:2], None)

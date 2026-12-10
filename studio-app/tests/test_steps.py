@@ -8,7 +8,7 @@ from studio import spec
 
 # R15: the step list is locked
 assert T.STEPS == ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package"), T.STEPS
-assert T.NOT_BUILT == set() and T.NEVER_DONE == {"package"}          # v3-07: Look is built; v3-15: Review is built
+assert T.NOT_BUILT == set() and T.NEVER_DONE == set()          # v3-07: Look is built; v3-15: Review is built
 S8 = lambda f: {s["key"]: s for s in T.derive(f)["steps"]}
 # empty studio / new video: everything locked after Script, Script is 'todo' and its footer says Ready (never a green Done)
 d = T.derive({})
@@ -51,7 +51,7 @@ assert st["review"]["unlocked"] and st["render"]["unlocked"]
 assert d["current"] == "package" and st["package"]["next"]["enabled"] is False          # Continue lands on Package (MAIN-decided Q2; session 17 revisits)
 assert st["render"]["footer"]["text"].startswith("A rendered video exists")
 assert d["hints"]["render"].startswith("A rendered video exists")
-assert "built" in st["package"]["footer"]["text"]
+assert "reminders ticked" in st["package"]["footer"]["text"]
 # Next never skips Render any more; no step is 'notbuilt'
 st = S8({**f, "beats": 14, "beats_ready": 14, "style_applied": True, **RV})
 nx = st["review"]["next"]; assert nx["key"] == "render" and nx["enabled"] and "skips" not in nx and "note" not in nx, nx

@@ -129,7 +129,7 @@ function hintsOf(d) {
 function videoHtml() {
   const p = P(), d = stepsOf(); if (!p || !d || !p.open) return `<div class="hp one${animate ? ' hp-enter' : ''}"><main class="hpm"><div class="empty-s"><p>No video is open.</p></div></main></div>`;
   const U_ = U(), cs = d.steps.find(s => s.key === d.current), lab = d.steps.map(s => s.label);
-  const fin = d.steps.every(s => s.done || s.state === 'notbuilt' || s.key === 'package' || s.optional) && cs.key === 'package';
+  const fin = d.steps.every(s => s.done || s.state === 'notbuilt' || s.optional) && cs.key === 'package';
   const head = fin ? 'All built steps are done' : cs.footer.missing.length ? cs.footer.missing[0].text.charAt(0).toUpperCase() + cs.footer.missing[0].text.slice(1) : cs.footer.text;
   const sub = cs.footer.text + (cs.footer.missing.length > 1 ? `. ${cs.footer.missing.length - 1} more thing${cs.footer.missing.length > 2 ? 's' : ''} to do in ${cs.label}` : '') + '.';
   const aspect = V && V.open ? V.aspect : '';

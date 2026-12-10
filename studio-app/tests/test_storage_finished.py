@@ -37,11 +37,11 @@ def _old_video(*a, **k):                                    # fixtures here are 
 S.new_video = _old_video
 S.new_video("H", 1, "Finished one", TXT, None); voice()
 for b in S.beats(): S.set_beat_card(b.id, "c", "text")
-S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close()
+S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close(); json.dump({"checks": [True] * 5, "done": True}, open(os.path.join(S.dir, "package_state.json"), "w"))          # v3-17: finished includes Package
 S.new_video("H", 2, "Not finished", TXT, None); voice()
 S.new_video("H", 3, "Open one", TXT, None); voice()
 for b in S.beats(): S.set_beat_card(b.id, "c", "text")
-S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close()      # finished, but OPEN: must not be archived
+S.set_section("subtitle_style", spec.SubtitleStyle()); open(os.path.join(S.dir, "draft.mp4"), "w").close(); json.dump({"checks": [True] * 5, "done": True}, open(os.path.join(S.dir, "package_state.json"), "w"))      # finished, but OPEN: must not be archived
 hub.flush(20)
 before = {p["id"]: p for p in H.state(S, root)["projects"]}
 f1, f2, f3 = "H/EP01_Finished_one", "H/EP02_Not_finished", "H/EP03_Open_one"

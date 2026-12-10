@@ -3,7 +3,7 @@
 stamped with `vid` so a page learns which video it is showing. A call without `_vid` (older page, script) is not checked."""
 import os
 
-READ_OPS = frozenset(("state", "get_state", "poll", "insp_get", "model_status", "set_connection", "diag_dump", "beat", "player", "packet", "export_md"))          # v3-15 Review adds its four read-only ops
+READ_OPS = frozenset(("state", "get_state", "poll", "insp_get", "model_status", "set_connection", "diag_dump", "beat", "player", "packet", "export_md", "pk_state", "pk_instructions"))          # v3-15 Review adds its four read-only ops
 GLOBAL_PREFIX = ("sty_",)                                           # v3-14: the Styles page works on shared styles, not on the open video (Use in videos names its videos itself)
 STALE = "This tab shows another video. Reload."
 
