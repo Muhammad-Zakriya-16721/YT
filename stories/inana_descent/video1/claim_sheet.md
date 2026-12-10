@@ -55,11 +55,11 @@ P47.1-2 documented | T 169: the Anuna judge; P47.3 documented | T 166-168
 P48.1 frame; P48.2-3 documented | T 173-175 (three days and three nights; Ninshubur carries out instructions); "number it never gave Inana" documented (absence in 26-72)
 
 ## Pronunciation (respellings for the voice; test in step 2; no IPA)
-Inana = ih-NAH-nah (the story's spelling; some sources write Inanna) | Ninshubur = nin-SHOO-boor | Ereshkigala = eh-RESH-kee-GAH-lah | Ganzer = GAHN-zehr | Neti = NEH-tee | Anuna = ah-NOO-nah | Enlil = EN-lil | Nanna = NAH-nah | Enki = EN-kee | Gugalana = goo-gah-LAH-nah | E-kur = EH-koor | E-ana = EH-ah-nah | Uruk = OO-rook | Agade = ah-GAH-deh | me = may (the word "me" would be read as English "me": needs a respelling in the script text, e.g. "may")
+Inana = ih-NAH-nah (the story's spelling; some sources write Inanna) | Ninshubur = nin-SHOO-boor | Ereshkigala = eh-RESH-kee-GAH-lah | Ganzer = GAHN-zehr | Neti = NEH-tee | Anuna = ah-NOO-nah | Enlil = EN-lil | Nanna = NAH-nah | Enki = EN-kee | Gugalana = goo-gah-LAH-nah | E-kur = EH-koor | E-ana = EH-ah-nah | Uruk = OO-rook | Agade = ah-GAH-deh
 UNVERIFIED: all respellings are the AI's proposal, not a source; test by ear.
 
 ## Open [CHECK] list
-1. Script says "called the me": TTS will read "me" as English. Fix with spelling "may" or quotes. (Decide in step 2.)
+1. RESOLVED: the word "me" removed from the spoken text (TTS would read it as English).
 2. P5 tablet date: C page only; other witnesses (Ur, Sippar) only via search snippets.
 3. P7.3: "usually as powers or decrees" is from Wikipedia only; consider removing "usually".
 4. Licence of ETCSL: not needed now (own wording), but sources list cites it as source.
