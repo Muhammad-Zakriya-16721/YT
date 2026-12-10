@@ -2,7 +2,7 @@
 Working name: Inana's Descent part 1 (Chapter 1.1 only) | Last updated: 2026-12-10, before step 1 (Script)
 
 ## Step status
-Script: JSON ready, not yet pasted in app | Voice: todo | Look: todo | Scenes: todo | Subtitles: todo | Review: todo | Render: todo | Package: todo
+Script: DONE (user confirmed Voice tab opened, 2026-12-10) | Voice: in progress | Look: todo | Scenes: todo | Subtitles: todo | Review: todo | Render: todo | Package: todo
 
 ## Decisions
 - USER: story = `stories/inana_descent/main_story_1.txt`, faithful retelling of ETCSL 1.4.1; published as 3 videos; this test uses ONLY Chapter 1.1 (12-14 min target).
