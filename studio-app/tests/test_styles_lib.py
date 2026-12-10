@@ -152,6 +152,14 @@ try:
 finally:
     TR.store.atomic_write_json = real
 ok(open(os.path.join(SL.folder_of(S, "cards"), cid + ".json")).read() == ctext and TR.read_record(SL.base_of(S, "cards"), "cards", cid) is None, "nothing changed when the record cannot be written")
+# the record must be read back before the file moves (a record that cannot be read means nothing is removed)
+cid2 = ids(S, "cards")[0]; ctext2 = open(os.path.join(SL.folder_of(S, "cards"), cid2 + ".json")).read(); real_rr = TR.read_record
+TR.read_record = lambda *a, **k: None
+try:
+    raises(lambda: SL.delete(S, "cards", cid2), "read back")
+finally:
+    TR.read_record = real_rr
+ok(open(os.path.join(SL.folder_of(S, "cards"), cid2 + ".json")).read() == ctext2, "unreadable record: the style stays")
 # ---------------------------------------------------------------- defaults
 ok(SL.set_default(S, "subtitles", sid_sub)["default"] is True and SL.listing(S)["defaults"]["subtitles"] == sid_sub and store.load_default(S.shared, "subtitle_style")["size"] == 70, "channel default subtitle style")
 ok(SL.set_default(S, "looks", "used-look")["default"] and store.load_default(S.shared, "last_look") == {"id": "used-look"} and SL.listing(S)["defaults"]["looks"] == "used-look", "starting look = what the Script form preselects")
