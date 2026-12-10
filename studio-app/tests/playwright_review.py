@@ -372,6 +372,11 @@ with sync_playwright() as pw:
     # ================================================================ hostile: damaged files, disk full, double click, reduced motion
     if want("hostile"):
         standard(); goto_rev(pg)
+        pg.locator('.rv-row[data-id="2"]').click(); idle(pg)
+        pg.locator("[data-ovr]").click(); pg.wait_for_selector(".rv-modal"); pg.locator('.rv-modal [data-i="1"]').click(); time.sleep(0.4)
+        check("override: Continue anyway needs a typed reason", "short reason" in tx(pg, "#rv-oerr") and not rs()["overrides"] if "overrides" in rs() else True, tx(pg, "#rv-oerr"))
+        pg.locator("#rv-ota").fill("Credit added in the video description"); pg.locator('.rv-modal [data-i="1"]').click(); idle(pg); time.sleep(0.6)
+        check("override: with a reason the blocker becomes a note and the beat can be approved (never trapped)", st_of(pg, 2) == "notes" and not pg.locator("#rv-ap").is_disabled() and "Overridden" in tx(pg, "#rv-finds"), st_of(pg, 2))
         pg.locator('.rv-row[data-id="1"]').click(); idle(pg)
         pg.locator("#rv-ap").dblclick(); idle(pg); time.sleep(0.4)
         check("hostile: a double click on Approve leaves one approval and moves on once", len([a for a in rs()["approvals"] if a["beat"] == 1]) == 1 and cur(pg) in (2, 3), str(cur(pg)))

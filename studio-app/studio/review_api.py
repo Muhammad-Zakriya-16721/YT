@@ -298,6 +298,20 @@ def undo_approvals(S, root, a):
     return _after(S)
 
 
+def override(S, root, a):
+    """Continue anyway: a typed reason makes the blockers of THIS version of the beat notes. A change to the beat drops it (the key changes)."""
+    _need(S)
+    v, b = _current(S, a)
+    if not b["blockers"] and not any(x["title"].startswith("Overridden") for x in b["notes"]):
+        return {"ok": False, "error": "This beat has no blocker."}
+    reason = clean(a.get("reason"), 300)
+    if len(reason) < 5:
+        return {"ok": False, "error": "Write a short reason (at least 5 characters): it is kept with the review.", "field": "reason"}
+    t = RC.now()
+    RC.txn(S, lambda d: d.__setitem__("overrides", [o for o in d.get("overrides", []) if o["key"] != b["key"]] + [{"beat": b["id"], "key": b["key"], "reason": reason, "at": t}]))
+    return _after(S)
+
+
 def rerun(S, root, a):
     _need(S)
     RC._VIEW.pop(S.dir, None)
@@ -392,6 +406,9 @@ def export_md(S, root, a):
         if b["flag"]:
             items.insert(0, "FLAG " + dict(REASONS).get(b["flag"]["reason"], "") + (": " + b["flag"]["note"] if b["flag"].get("note") else ""))
         lines.append(f"| {b['id']} | {'blocked' if b['blockers'] and b['state'] != 'flagged' else b['state']} | {clean(b['text'], 120).replace('|', '/')} | {'; '.join(items).replace('|', '/') or '-'} |")
+    ovs = [o for o in st.get("overrides", []) if any(b["key"] == o["key"] for b in v["beats"])]
+    if ovs:
+        lines += ["", "## Overridden blockers", ""] + [f"- Beat {o['beat']}: {o['reason']}" for o in ovs]
     done = [f for f in st["flags"] if f["state"] == "resolved"]
     if done:
         lines += ["", "## Closed flags", ""] + [f"- Beat {f['beat']}: {dict(REASONS).get(f['reason'], '')}" + (f" - {f['note']}" if f.get("note") else "") + f" (closed by {f.get('resolved_by') or 'you'})" for f in done]
@@ -399,7 +416,7 @@ def export_md(S, root, a):
     return {"ok": True, "name": f"review-{slug}.md", "text": "\n".join(lines) + "\n"}
 
 
-OPS = {"state": state, "beat": beat, "player": player, "approve": approve, "unapprove": unapprove, "flag": flag, "resolve": resolve, "approve_clean": approve_clean, "undo_approvals": undo_approvals, "rerun": rerun,
+OPS = {"state": state, "beat": beat, "player": player, "approve": approve, "unapprove": unapprove, "flag": flag, "resolve": resolve, "approve_clean": approve_clean, "undo_approvals": undo_approvals, "rerun": rerun, "override": override,
        "packet": packet, "paste": paste, "clear_chat": clear_chat, "watch_done": watch_done, "watch_reset": watch_reset, "skip": skip, "banner_done": banner_done, "last": last, "fix_go": fix_go, "export_md": export_md}
 
 

@@ -180,11 +180,11 @@ function drawFinds(loading) {
     <div class="rv-find__a">${d.flag_changed ? '<span class="rv-note">The beat changed after you flagged it. Look at it again, then close the flag.</span>' : ''}<button class="vs-btn vs-btn--secondary vs-btn--sm" id="rv-closeflag" type="button" data-need-server>Close the flag (fixed)</button>${fixBtn(d.flag.reason === 'timing' ? 'voice' : d.flag.reason === 'subtitle' ? 'subtitles' : d.flag.reason === 'other' ? '' : 'scenes')}</div></div>`);
   fs.forEach((f, i) => out.push(`<div class="rv-find" data-k="${f.sev}"><div class="rv-find__h"><span class="rv-find__g">${ic(f.sev === 'blocker' ? 'blocked' : 'info', 16)}</span><b>${f.sev === 'blocker' ? 'Blocker' : f.src === 'chat' ? 'Chat AI note' : 'Note'}</b><span class="rv-find__tag">${esc(f.code === 'picture' ? 'picture vs narration' : (f.label || f.code))}</span></div>
     <p>${esc(f.title)}</p>${f.detail ? `<p class="rv-find__d">${esc(f.detail)}</p>` : ''}
-    <div class="rv-find__a"><button class="rv-link" type="button" data-why="${i}" aria-expanded="false">Why?</button>${fixBtn(f.fix)}</div><p class="rv-find__w" id="rv-w${i}" hidden>${esc(f.why)}</p></div>`));
+    <div class="rv-find__a"><button class="rv-link" type="button" data-why="${i}" aria-expanded="false">Why?</button>${fixBtn(f.fix)}${f.sev === 'blocker' ? '<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-ovr data-need-server>Continue anyway…</button>' : ''}</div><p class="rv-find__w" id="rv-w${i}" hidden>${esc(f.why)}</p></div>`));
   if (!out.length) out.push(`<div class="rv-find" data-k="ok"><div class="rv-find__h"><span class="rv-find__g">${ic('reviewed', 16)}</span><b>Checks found nothing on this beat</b></div><p class="rv-find__d">${S.counts.n ? 'Look at the picture and listen to the beat, then approve it.' : ''}</p></div>`);
   el.innerHTML = out.join('');
   $$('[data-why]', el).forEach(b2 => b2.onclick = () => { const w = $('#rv-w' + b2.dataset.why), open = w.hidden; w.hidden = !open; b2.setAttribute('aria-expanded', String(open)); });
-  $$('[data-fix]', el).forEach(b2 => b2.onclick = () => goFix(b2.dataset.fix)); const cf = $('#rv-closeflag'); if (cf) cf.onclick = () => closeFlagServer(d.flag.id); applyOnline();
+  $$('[data-fix]', el).forEach(b2 => b2.onclick = () => goFix(b2.dataset.fix)); $$('[data-ovr]', el).forEach(b2 => b2.onclick = () => openOverride()); const cf = $('#rv-closeflag'); if (cf) cf.onclick = () => closeFlagServer(d.flag.id); applyOnline();
 }
 const fixBtn = w => FIXES[w] ? `<button class="vs-btn vs-btn--ghost vs-btn--sm" type="button" data-fix="${w}" data-vs-offline-ok>Open ${FIXES[w]} at this beat</button>` : '';
 
@@ -311,6 +311,11 @@ async function doPaste(text, replace) {
   if (r.ok === false) { const e = document.getElementById('rv-perr'); if (e) e.innerHTML = (r.errors || [r.error]).map(esc).join('<br>'); return; }
   closeModal(); await refreshState(true); toast('ok', r.n ? `${plural(r.n, 'note')} added` : 'Nothing wrong, said the AI', '');
 }
+function openOverride() {
+  const b = beatOf(cur); if (!b) return; openModalHtml('Continue anyway?', `<p>Beat ${b.id} has a blocker. If you continue, the blocker stays listed as a note with your reason, and you can approve the beat. If the beat changes, this is dropped.</p><label class="rv-lab" for="rv-ota">Reason (kept with the review)</label><textarea class="rv-note-in" id="rv-ota" rows="3" maxlength="300"></textarea><p class="rv-err" id="rv-oerr" role="alert"></p>`,
+    [['Cancel', 'secondary', closeModal], ['Continue anyway', 'secondary', () => doOverride(b)]]); document.getElementById('rv-ota').focus();
+}
+async function doOverride(b) { const r = await save({op: 'override', beat: b.id, key: b.key, reason: document.getElementById('rv-ota').value}); if (!alive()) return; if (r.ok === false) { const e = document.getElementById('rv-oerr'); if (e) e.textContent = r.error || ''; return; } closeModal(); await refreshState(true); frameRefresh(); }
 async function clearChat() { const r = await save({op: 'clear_chat'}); if (r.ok === false) { toast('error', 'Not removed', r.error || ''); return; } await refreshState(true); }
 async function exportMd() { const r = await call({op: 'export_md'}); if (r.ok === false) { toast('error', 'Not exported', r.error || ''); return; } EK.download(new Blob([r.text], {type: 'text/markdown;charset=utf-8'}), r.name); toast('ok', 'Review downloaded', r.name, 'rv-exp'); }
 
@@ -438,7 +443,7 @@ async function poll() { if (!alive() || polling || document.hidden || !S || !S.o
 on(window, 'keydown', keys, true);
 on(window, 'beforeunload', e => { if (alive() && flagOpen && $('#rv-note') && $('#rv-note').value.trim()) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('review', poll, 4000, 4000); Studio.conn.on(() => { if (alive() && S && S.open) { applyOnline(); drawFoot(); } }); }
-approve = wrapOp(approve); saveFlag = wrapOp(saveFlag); unapprove = wrapOp(unapprove); closeFlagServer = wrapOp(closeFlagServer); setSkip = wrapOp(setSkip); markWatched = wrapOp(markWatched); doPaste = wrapOp(doPaste); rerun = wrapOp(rerun); clearChat = wrapOp(clearChat); approveCleanRun = wrapOp(approveCleanRun); undoAll = wrapOp(undoAll);
+doOverride = wrapOp(doOverride); approve = wrapOp(approve); saveFlag = wrapOp(saveFlag); unapprove = wrapOp(unapprove); closeFlagServer = wrapOp(closeFlagServer); setSkip = wrapOp(setSkip); markWatched = wrapOp(markWatched); doPaste = wrapOp(doPaste); rerun = wrapOp(rerun); clearChat = wrapOp(clearChat); approveCleanRun = wrapOp(approveCleanRun); undoAll = wrapOp(undoAll);
 if (Studio.addCommands) Studio.addCommands('review', () => {                          // Ctrl K: Review actions (only while the Review page is the one on screen)
   if (!alive() || !S || !S.open || (Studio.view && Studio.view().step !== 'review')) return []; const off = !online(), b = beatOf(cur), why = off ? NEEDS : '';
   return [{g: 'Do', label: 'Review: approve this beat', kbd: 'A', hint: 'Review', ok: !!b && !off && b.state !== 'approved' && !b.n_blockers, why: why || (b && b.n_blockers ? 'This beat has a blocker' : 'Already approved'), run: () => approve()},

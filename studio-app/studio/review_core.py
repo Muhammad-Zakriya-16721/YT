@@ -74,7 +74,7 @@ def rendered(d):
 
 
 def blank(S):
-    return {"v": VERSION, "era": not rendered(S.dir), "skipped": False, "approvals": [], "flags": [], "watch": None, "last": 0, "banner_done": False, "config": {}, "summary": None, "chat": None}
+    return {"v": VERSION, "era": not rendered(S.dir), "skipped": False, "approvals": [], "flags": [], "watch": None, "last": 0, "banner_done": False, "config": {}, "summary": None, "chat": None, "overrides": []}
 
 
 def read_state(S):
@@ -496,6 +496,10 @@ def judge(S, st, cfg, rows, rep):
         fs = list(rep["findings"].get(str(r["id"]), [])) + chat.get(r["id"], [])
         blockers = [x for x in fs if x["sev"] == "blocker"]
         notes = [x for x in fs if x["sev"] != "blocker"]
+        ov = next((o for o in st.get("overrides", []) if o.get("key") == r["key"]), None)
+        if ov and blockers:                                                   # "Continue anyway": the user typed a reason; the blockers stay listed as notes (a user is never trapped)
+            notes = [{**x, "sev": "note", "title": "Overridden: " + x["title"], "detail": "Your reason: " + ov["reason"]} for x in blockers] + notes
+            blockers = []
         flag = openf.get(r["key"])
         approved = r["key"] in appr
         changed = (not approved) and any(True for a in appr_by_beat.get(r["id"], []))

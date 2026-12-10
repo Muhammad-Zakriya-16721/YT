@@ -170,6 +170,18 @@ finally:
 v = view(S, force=True); ok(not v["rep"]["failed"], "Re-run fixes it")
 ok(api(S, root, op="rerun")["ok"])
 
+# ---- Continue anyway: a typed reason, kept, dropped when the beat changes
+S, root = fresh(origins=[{"origin": "own", "ai_class": "none"}, {"origin": "other", "ai_class": "none", "licence_note": "Wikimedia, CC BY-SA 4.0"}]); v = view(S)
+k2 = beat(v, 2)["key"]; ok(beat(v, 2)["blockers"])
+r = api(S, root, op="override", beat=2, key=k2, reason="no"); ok(r["ok"] is False and r["field"] == "reason", r)
+r = api(S, root, op="override", beat=1, key=beat(v, 1)["key"], reason="not needed here"); ok(r["ok"] is False and "no blocker" in r["error"], r)
+r = api(S, root, op="override", beat=2, key=k2, reason="Own scan of a 1900 print, licence is fine"); ok(r["ok"], r)
+v = view(S); ok(not beat(v, 2)["blockers"] and beat(v, 2)["notes"][0]["title"].startswith("Overridden") and "1900 print" in beat(v, 2)["notes"][0]["detail"] and v["cnt"]["blocked_beats"] == 3)
+r = api(S, root, op="approve", beat=2, key=k2); ok(r["ok"], "an overridden beat can be approved")
+ok("Overridden blockers" in api(S, root, op="export_md")["text"] and "1900 print" in api(S, root, op="export_md")["text"], "listed in the summary")
+S.attach_media(2, MF.png(tempfile.mkdtemp(), "o.png", "1920x1080"), orig_name="o.png", origin="other", ai_class="none", licence_note="CC BY-SA again")
+ok(beat(view(S), 2)["blockers"], "a changed beat loses the override")
+
 # ================================================================= 6. approve all clean (COMBO)
 S, root = fresh(); v = view(S); n_clean = v["cnt"]["clean"]; ok(0 < n_clean < 8)
 r = api(S, root, op="approve_clean", expect=n_clean + 1); ok(r["ok"] is False and "changed" in r["error"] and r["count"] == n_clean, r)
