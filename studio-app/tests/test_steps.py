@@ -8,7 +8,7 @@ from studio import spec
 
 # R15: the step list is locked
 assert T.STEPS == ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package"), T.STEPS
-assert T.NOT_BUILT == {"render"} and T.NEVER_DONE == {"package"}          # v3-07: Look is built; v3-15: Review is built
+assert T.NOT_BUILT == {"render"} and T.NEVER_DONE == set()          # v3-07: Look is built; v3-15: Review is built; v3-17: Package is countable
 S8 = lambda f: {s["key"]: s for s in T.derive(f)["steps"]}
 # empty studio / new video: everything locked after Script, Script is 'todo' and its footer says Ready (never a green Done)
 d = T.derive({})

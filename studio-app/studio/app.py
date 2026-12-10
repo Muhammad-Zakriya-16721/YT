@@ -8,7 +8,7 @@ import threading
 import gradio as gr
 
 from . import assets, idle, media_ui, spec, store, visuals_ui, voices
-from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui, voices_ui, scenes_ui, card_ui, diagram_ui, prompts_ui, subtitle_ui, gif_ui, review_ui
+from . import audio_serving, gate, theme as theme_mod, home_ui, script_step_ui, script_ui, shell_ui, voice_ui, look_ui, voices_ui, scenes_ui, card_ui, diagram_ui, prompts_ui, subtitle_ui, gif_ui, review_ui, package_ui
 from .session import Session, split_paragraphs, whole_number
 
 KIT_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "vs", "ui.css"), encoding="utf-8").read()
@@ -69,6 +69,7 @@ def build(root, S: Session, models=None):
         prompts_ui.layout(S, root)                                  # Scenes - Prompt builder (sub page of 'scenes')
         subtitle_ui.layout(S, root)                                 # the Subtitles step page (step 'subtitles', v3-13)
         review_ui.layout(S, root)                                   # the Review step page (step 'review', v3-15)
+        package_ui.layout(S, root)                                  # the Package step page (step 'package', v3-17)
         gif_ui.layout(S, root)                                      # the full-screen GIF studio (opened from Scenes, the editors, the Library; v3-12)
         reload_btn = gr.Button("reload", elem_id="btn-reload", elem_classes=["hide"])
         # Hidden triggers the shell's connection manager clicks when a job state changes. They replace the old always-on gr.Timer(1.0), which fired a Gradio event every
@@ -261,5 +262,5 @@ def launch(root, make_engine, models=None, shared=None, login=None, drive_root=N
     from starlette.middleware import Middleware                                  # audio files: short private cache + Accept-Ranges on 206 (headers only)
     kw["app_kwargs"]["middleware"] = list(kw["app_kwargs"].get("middleware") or []) + [Middleware(audio_serving.CacheHeaders)]
 
-    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + SPLASH_CSS + "</style><script>" + SPLASH_JS + "</script><style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STYLES_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + subtitle_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + gif_ui.CSS + review_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
+    demo.launch(theme=theme_mod.theme(), css=CSS, head="<style>" + SPLASH_CSS + "</style><script>" + SPLASH_JS + "</script><style>" + FRAME_CSS + INSPECTOR_CSS + LIBSET_CSS + STYLES_CSS + STORAGE_CSS + home_ui.CSS + script_step_ui.CSS + voice_ui.CSS + look_ui.CSS + subtitle_ui.CSS + voices_ui.CSS + scenes_ui.CSS + prompts_ui.CSS + card_ui.CSS + diagram_ui.CSS + gif_ui.CSS + review_ui.CSS + package_ui.CSS + "</style><script>" + KIT_JS + "</script>", allowed_paths=allowed, **kw)
     return S, demo

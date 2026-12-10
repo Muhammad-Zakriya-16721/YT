@@ -6,7 +6,7 @@ facts_open(S) / facts_disk(dir) gather the facts. Rules (spec 00_shell, voice, s
   Render done = a draft or final video file exists on disk (the in-memory render state is not used).
   Look done = a look is chosen and saved on the video (look.json, looks.py). Scenes waits for it, EXCEPT for a video made before Look existed (no look.json: look_gate False): Look shows 'not chosen' and never blocks.
   Review done = every beat approved (decisions are keyed to what the beat contains, review_core.py), no open flag, no blocker, and the whole video watched once. A video made before Review existed (already rendered) or one the
-  user chose to skip is NOT gated (review_gate False): Review shows 'optional' and never blocks. Package is never auto-done in this build."""
+  user chose to skip is NOT gated (review_gate False): Review shows 'optional' and never blocks. Package done = the 5 reminders ticked AND Mark done pressed AND a title is saved AND a final video exists (package_api.py; ticks reset when AI media or credits change)."""
 import json
 import os
 
@@ -17,11 +17,12 @@ LABELS = {"script": "Script", "voice": "Voice", "look": "Look", "scenes": "Scene
 NOT_BUILT = {"render"}                            # session 16 removes "render" (sessions 7 and 15 removed "look" and "review"); Next and Continue follow this set, nothing else to edit
 RENDER_OFF = "Render is not available yet. Everything you made is saved."     # R21 exception owned by session 16 (Render is really not built)
 COMING_LATER = "Coming later"                       # ONE string for an unbuilt feature (UX-03); the JS twin is Studio.T.later in shell.js
-NEVER_DONE = {"package"}                          # session 17 gives Package its 5-item checklist
+NEVER_DONE = set()                                # v3-17: Package is countable (5 reminders ticked + Mark done + a final video); kept as an empty set so home_api.built() still follows it
 RENDER_FILES = ("draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4")
 BLANK = {"exists": False, "paras": 0, "audio_ok": 0, "audio_stale": 0, "audio_failed": 0, "audio_running": False, "heard": 0,
          "beats": 0, "beats_ready": 0, "beats_blocked": 0, "style_applied": False, "rendered": False, "approx": False,
          "look_chosen": False, "look_gate": True, "look_name": "", "look_unsaved": False,
+         "package_done": False, "package_n": 0, "package_title": False, "package_final": False,
          "review_gate": True, "review_n": 0, "review_approved": 0, "review_flags": 0, "review_blockers": 0, "review_watch": False, "review_skipped": False, "review_changed": 0, "review_damaged": False}
 
 
@@ -104,9 +105,22 @@ def derive(f):
     for k in NOT_BUILT:
         done[k] = False
         text[k] = RENDER_OFF if k == "render" else COMING_LATER
+    done["package"] = bool(f["package_done"])
+    pn = f["package_n"]
+    count["package"] = f"{pn}/5"
+    text["package"] = "Package is done" if done["package"] else (f"{pn} of 5 reminders ticked" + ("" if f["package_title"] else ", no title saved yet"))
+    if not done["package"]:
+        if not f["package_title"]:
+            missing["package"].append({"text": "save a title and description", "step": "package"})
+        if pn < 5:
+            missing["package"].append({"text": f"tick the {5 - pn} open reminder{'s' if 5 - pn != 1 else ''}", "step": "package"})
+        if not f["package_final"]:
+            missing["package"].append({"text": "render a final video (a draft gives a draft package)" if f["rendered"] else "render a final video", "step": "package"})
+        elif pn == 5 and f["package_title"]:
+            missing["package"].append({"text": "press Mark done", "step": "package"})
     for k in NEVER_DONE:
         done[k] = False
-        text[k] = "Available after the Package step is built"
+        text[k] = COMING_LATER
     for k in STEPS:                                  # a step taken out of NOT_BUILT before its own rules exist reads as not done, never a KeyError
         done.setdefault(k, False)
         text.setdefault(k, "")
@@ -122,7 +136,7 @@ def derive(f):
             st = "done"
         elif k == "voice" and (f["audio_failed"] or f["audio_stale"]) or k == "scenes" and bl or k == "review" and (rf or rb):
             st = "attn"
-        elif (k == "voice" and (f["audio_ok"] or f["audio_running"])) or (k == "scenes" and r) or (k == "review" and (ra or f["review_watch"])):
+        elif (k == "voice" and (f["audio_ok"] or f["audio_running"])) or (k == "scenes" and r) or (k == "review" and (ra or f["review_watch"])) or (k == "package" and (pn or f["package_title"])):
             st = "progress"
         else:
             st = "todo"
@@ -179,7 +193,7 @@ def hints(steps, f):
          "subtitles": "Choose a caption style and apply it. Next is Render.",
          "review": ("Approve every beat, close the flags and watch the whole video once. Next unlocks then." if f["review_gate"] else "This video does not need Review. Look at it if you want to, or continue.") if f["review_n"] else "Review opens when the video has beats.",
          "render": RENDER_OFF,
-         "package": COMING_LATER + ": title, description and credits."}
+         "package": "Check the title, description and credits, tick the five reminders, then download the zip and press Mark done."}
     return h
 
 
@@ -213,8 +227,8 @@ def facts_disk(d, ui_file="script_ui.json"):
     nb = len(beats_mod.split_beats([q["text"] for q in paras], {})) if paras else 0
     recs = (secs.get("visual_plan") or {}).get("beats") or []
     ready = sum(1 for x in recs if x.get("show") in ("card", "diagram", "media") or (x.get("show") == "picture" and x.get("picks")))
-    from . import looks as looks_mod, review_core
-    return {**BLANK, **looks_mod.video_facts(d), **review_core.facts_disk(d), "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale), "heard": sum(1 for v in heard.values() if v == "ok"),
+    from . import looks as looks_mod, review_core, package_api
+    return {**BLANK, **looks_mod.video_facts(d), **review_core.facts_disk(d), **package_api.video_facts(d), "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale), "heard": sum(1 for v in heard.values() if v == "ok"),
             "beats": nb, "beats_ready": min(ready, nb), "style_applied": "subtitle_style" in secs, "rendered": _rendered(d), "approx": True}
 
 
@@ -242,8 +256,8 @@ def facts_open(S):
     cards, err = MC.cards(S)
     ready = sum(1 for c in cards if c["state"] in (MC.READY, MC.WARN))
     blocked = sum(1 for c in cards if c["state"] == MC.BLOCKED)
-    from . import looks as looks_mod, review_core
-    return {**BLANK, **looks_mod.video_facts(S.dir), **(review_core.facts(S, cards) if cards and ok == len(paras) and ready == len(cards) and not blocked and "subtitle_style" in S.sections else review_core.facts_disk(S.dir)), "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale),
+    from . import looks as looks_mod, review_core, package_api
+    return {**BLANK, **looks_mod.video_facts(S.dir), **package_api.facts_open(S), **(review_core.facts(S, cards) if cards and ok == len(paras) and ready == len(cards) and not blocked and "subtitle_style" in S.sections else review_core.facts_disk(S.dir)), "exists": True, "paras": len(paras), "audio_ok": ok, "audio_stale": len(stale),
             "audio_failed": sum(1 for p in paras if p["audio"] == "failed"), "audio_running": snap["state"] in ("running", "pausing"),
             "heard": sum(1 for v in (ui.get("heard") or {}).values() if v == "ok"), "beats": len(cards), "beats_ready": ready, "beats_blocked": blocked,
             "style_applied": "subtitle_style" in S.sections, "rendered": _rendered(S.dir)}
