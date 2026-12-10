@@ -68,6 +68,9 @@ def read_value(S, section, ctx):
         if rec is None:
             rec = S._placeholder(beats[n])
         return st.merge_defaults(sch, rec), {"beat": n, "stale": stale, "beats": [{"id": i, "text": b.text[:60]} for i, b in sorted(beats.items())], "sha": beats[n].sha}
+    if section == "review":                                     # v3-15: which Review checks run, what blocks, what resets an approval (review_state.json config)
+        from . import review_core as RC
+        return st.merge_defaults(sch, RC.config_of(RC.read_state(S))), {}
     if section == "gif":                                        # v3-12: the GIF studio's encode settings of this video (gif_settings.json)
         from . import gif_api
         cfg = gif_api.read_cfg(S)
@@ -273,6 +276,11 @@ def apply(S, root, a):
         _apply_voice(S, value)
     elif section == "beat":
         _apply_beat(S, value, ctx)
+    elif section == "review":
+        from . import review_core as RC
+        clean_cfg = {k: value[k] for k in RC.CONFIG_DEFAULT if k in value}
+        RC.txn(S, lambda d: d.__setitem__("config", clean_cfg))
+        RC._VIEW.pop(S.dir, None)
     elif section == "gif":
         from . import gif_api
         cfg = gif_api.read_cfg(S)

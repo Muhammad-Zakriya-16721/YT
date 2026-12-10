@@ -546,8 +546,8 @@ function openDoc(id) {
 }
 const ID_title = n => sectionTitle(n) + ' settings';
 VS.onDoc = openDoc;
-const SECTION_OF_STEP = {script: 'script', voice: 'voice', look: 'look', scenes: 'beat', subtitles: 'subtitle_style', render: 'render'};          // UX-04: look added (a Look inspector exists)
-const NO_SECTION_WHY = {review: 'The Review step has no advanced settings yet', package: 'Coming later'};
+const SECTION_OF_STEP = {script: 'script', voice: 'voice', look: 'look', scenes: 'beat', subtitles: 'subtitle_style', review: 'review', render: 'render'};          // UX-04: look added (a Look inspector exists)
+const NO_SECTION_WHY = {package: 'Coming later'};
 function sectionAvail(section) { if (section === 'script' || section === 'app_prefs' || section === 'library' || /^style_/.test(section)) return conn.state !== 'connected' ? {ok: false, why: 'The server is not reachable'} : {ok: true}; const open = !!(window.Studio.state && Studio.state() && Studio.state().open); if (!open) return {ok: false, why: NEEDS_VIDEO_WHY}; if (conn.state !== 'connected') return {ok: false, why: 'The server is not reachable'}; return {ok: true}; }
 function updateAdv() {
   const b = $d('adv'); if (!b) return; const pg = view.page !== 'video' && Studio.pages && Studio.pages[view.page] && Studio.pages[view.page].section ? Studio.pages[view.page].section() : null;          // a page with its own section (Styles: the selected style)

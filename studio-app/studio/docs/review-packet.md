@@ -1,0 +1,3 @@
+title: Picture against text (chat AI)
+section: review
+This check needs a chat AI, because no AI is connected to the app. Copy the review packet (narration and what each beat shows, with the AI instruction first), paste it into a chat, attach the pictures it names, and paste the answer back. The answer must be a JSON list of {"item": beat number, "problem": one sentence}, or [] when nothing is wrong. Anything else is refused as a whole, so a half-understood answer is never applied. The notes you paste are listed beside their beats; a note is dropped when its beat changes. The AI can be wrong: look at the picture yourself.

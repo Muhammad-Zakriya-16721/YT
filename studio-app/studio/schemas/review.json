@@ -1,0 +1,173 @@
+{
+ "$id": "review",
+ "title": "Review settings",
+ "description": "Which checks run first in Review, whether each one blocks you, and what resets an approval. Remembered per video.",
+ "type": "object",
+ "additionalProperties": false,
+ "x-owner": "Review",
+ "x-presets": false,
+ "x-scopes": [
+  "video"
+ ],
+ "x-doc": "review-settings",
+ "x-task": "Write the Review settings for the video \"{video}\". Return only JSON.",
+ "x-intro": "Review runs these checks first and lists what they found beside each beat. A blocker stops Approve, Approve all AI-clean and Next until it is fixed; a note is listed and never blocks. The defaults are the ones you chose: licence, label and missing visual block, everything else is a note.",
+ "properties": {
+  "check_licence": {
+   "default": "blocker",
+   "description": "What a media file's licence does: blocker = an unknown licence, CC BY-SA or an incomplete CC BY credit stops Approve, Approve all and Next. note lists it. off does not check. Licence is your decision.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Licence",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Blocks"
+  },
+  "check_label": {
+   "default": "blocker",
+   "description": "Photoreal AI media needs a label on screen (or the 'no label' tick). blocker, note or off.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "On-screen label",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Blocks"
+  },
+  "check_visual": {
+   "default": "blocker",
+   "description": "A beat without a visual, or whose file is missing. blocker, note or off.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Visual present",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Blocks"
+  },
+  "check_claim": {
+   "default": "note",
+   "description": "Beats marked legend, disputed or reconstruction: reminds you that the narration has to say so aloud.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Claim tag",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Notes"
+  },
+  "check_source": {
+   "default": "note",
+   "description": "A licence that was not verified, or no source recorded.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Source details",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Notes"
+  },
+  "check_lowres": {
+   "default": "note",
+   "description": "A picture under 80 % of the frame width looks soft.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Picture size",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Notes"
+  },
+  "check_timing": {
+   "default": "note",
+   "description": "A clip shorter than its beat, or one still picture held for a long time.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Clip and hold timing",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Notes"
+  },
+  "check_sync": {
+   "default": "note",
+   "description": "What the speech model heard against the script, paragraph by paragraph.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Audio against script",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Notes"
+  },
+  "check_subtitle": {
+   "default": "note",
+   "description": "Caption pacing and what a caption covers on the picture.",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Subtitle fit",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Notes"
+  },
+  "check_picture": {
+   "default": "note",
+   "description": "Notes you paste from a chat AI (the review packet).",
+   "type": "string",
+   "enum": [
+    "blocker",
+    "note",
+    "off"
+   ],
+   "x-label": "Picture against text",
+   "x-help": "blocker stops Approve and Next; note is only listed; off does not run.",
+   "x-group": "Notes"
+  },
+  "long_still_s": {
+   "default": 20,
+   "description": "A still picture shown longer than this many seconds gets a timing note. A judgement value, not a rule.",
+   "type": "integer",
+   "minimum": 3,
+   "maximum": 600,
+   "x-label": "Long still picture (seconds)",
+   "x-help": "3 to 600 seconds.",
+   "x-group": "Limits"
+  },
+  "reset_words": {
+   "default": true,
+   "description": "An approval is dropped when the subtitle words of the beat or the audio clip it comes from change. On by default. The beat's own text and its picture always count.",
+   "type": "boolean",
+   "x-label": "Reset when the words or audio change",
+   "x-help": "On resets the approval of a beat whose subtitle words or audio changed.",
+   "x-group": "Approvals"
+  },
+  "reset_style": {
+   "default": true,
+   "description": "An approval is dropped when the caption style changes (it changes how every beat looks). On by default; switch off if you restyle after reviewing.",
+   "type": "boolean",
+   "x-label": "Reset when the caption style changes",
+   "x-help": "On resets every approval when the style changes.",
+   "x-group": "Approvals"
+  }
+ }
+}
