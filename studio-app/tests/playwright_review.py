@@ -332,7 +332,7 @@ with sync_playwright() as pw:
         check("palette: Ctrl K lists the Review actions (approve, flag, watch, approve all clean, re-run, packet, export, skip)", len(labels) >= 8 and any("watch the whole video" in x for x in labels) and any("skip Review" in x for x in labels), str(labels)[:300])
         pg.keyboard.type("watch"); time.sleep(0.3); pg.keyboard.press("Enter"); time.sleep(0.8)
         check("palette: 'Review: watch the whole video' opens the player", pg.locator(".rv-watch").count() == 1); pg.keyboard.press("Escape"); time.sleep(0.4)
-        pg.locator("#rv-disc").click(); time.sleep(0.3); pg.locator("#rv-settings").click(); time.sleep(1.0)
+        (pg.locator("#rv-disc").click() if pg.locator("#rv-disc").get_attribute("aria-expanded") != "true" else None); time.sleep(0.3); pg.locator("#rv-settings").click(); time.sleep(1.0)
         check("settings: the checks card links to the Review settings (Inspector)", pg.locator("#insp").count() > 0 and "Review settings" in pg.evaluate("document.querySelector('#insp') ? document.querySelector('#insp').innerText : ''")); pg.keyboard.press("Escape"); time.sleep(0.4)
         pg.keyboard.press("Alt+."); time.sleep(0.8)
         check("keys: Alt . opens the Review settings (Inspector section review)", pg.locator("#insp").count() > 0 and "Review settings" in pg.evaluate("document.querySelector('#insp') ? document.querySelector('#insp').innerText : ''"), "")
