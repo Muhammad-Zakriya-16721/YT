@@ -62,6 +62,9 @@ with sync_playwright() as pw:
     pg.click('[data-copy=all]'); time.sleep(0.4)
     check("flow: Copy text has the title and the full description with chapters", pg.evaluate("navigator.clipboard.readText()").startswith("How Rome Moved Water") and "1:05 The end" in pg.evaluate("navigator.clipboard.readText()"))
     for i in range(4): pg.locator(".pk-ckl").nth(i).click(); idle(pg)
+    for _ in range(40):
+        if PA.read_state(VID)["checks"] == [True] * 4 + [False]: break
+        time.sleep(0.15)
     check("flow: four ticks stored, the count says 4 / 5, Done still blocked", PA.read_state(VID)["checks"] == [True] * 4 + [False] and "4 / 5" in pg.inner_text("#pk-ckn") and pg.get_attribute("#pk-done", "aria-disabled") == "true")
     pg.locator(".pk-ckl").nth(4).click(); idle(pg); time.sleep(0.3)
     check("acceptance 2: five ticks but only a draft video: Done stays disabled and names the final video", pg.get_attribute("#pk-done", "aria-disabled") == "true" and "final video" in pg.inner_text("#pk-why"), pg.inner_text("#pk-why"))
