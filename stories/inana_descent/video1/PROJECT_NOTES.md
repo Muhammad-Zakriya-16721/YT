@@ -11,6 +11,7 @@ Script: JSON ready, not yet pasted in app | Voice: todo | Look: todo | Scenes: t
 - USER: app already open in Colab, login works. Keep the video simple.
 - USER: effects only what exists (camera motion, timed annotations, animated cards, diagram reveal). NO background music / sound effects (not supported yet).
 - USER (round 1, 2026-12-10): rewrite script in our own words (licence); research unsupported claims, then rewrite/remove/label; common name spellings (Inana, Ninshubur, Ereshkigala, Ur, Eridu); accept ~9-10 min length for this test; keep all claims in claim_sheet.md.
+- USER (style round, via MAIN request): calm scholarly tone (user delegated, AI-chose); keep tablet-break asides; measured pacing with pauses; audience everyone (AI-decided: general curious adult); NO smoke test, full chapter now; 'bg voices/effects' = background music/ambience (not supported, not promised); USER says they hold rights to narrator_v2 (unverified; test in step 2). Details: notes/suggestions/narration_style.md.
 - Guide pass: format = long video, topic fixed, hook type = scene/fact (to confirm).
 
 ## Produced
