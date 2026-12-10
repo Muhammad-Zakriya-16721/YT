@@ -121,7 +121,7 @@ Only 6 exact quotes are used in this file (marked with double quotation marks); 
 | # | rule | evidence | transfers to calm English retelling of an ancient myth? |
 |---|---|---|---|
 | 1 | Open with a ~60 s trailer of the whole arc: place+time, flawed hero, cost, turn, widening stakes. Brand/title after. | 0:31-1:29 | **yes**. Skip the podcast branding, keep the structure. |
-| 2 | End the trailer on a 2-3 word stake and leave a long silence. | 1:29 the 1:29 payoff line then ~10 s | **yes**; needs an explicit silence marker in our TTS (unsure what length the video editor can hold). |
+| 2 | End the trailer on a 2-3 word stake and leave a long silence. | 1:29 payoff line, then ~10 s of silence | **yes**; needs an explicit silence marker in our TTS (unsure what length the video editor can hold). |
 | 3 | Define a character by an opposite and by what others do when they see him. | 13:14; 10:16-10:28 | **yes**. |
 | 4 | Place = one measurable fact + one distance image; wild place = sensory list ending in silence. | 11:17-11:29; 36:13-36:48 | **yes**. |
 | 5 | Show the people's suffering before naming the cause. | 9:27 then name at 9:59 | **yes**. |
