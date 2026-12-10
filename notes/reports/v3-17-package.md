@@ -14,7 +14,7 @@ Chat-AI paste for text (plus local Fill from script); Done needs a final, a draf
 ## Tests
 - NEW `tests/test_package_api.py`: 26 checks, all pass. NEW `tests/playwright_package.py`: 24 checks, 24/24 on the second run; the first run of the final code had one timing flake (fixed by waiting for the stored ticks); no page errors.
 - `run_all.py`: 100 of 105 passed before test updates; the 5 failures were caused by Package becoming countable (test_home_api, test_home_consistency, test_schemas, test_steps, test_storage_finished): all updated and pass when run singly. Full `run_all.py` NOT re-run after the updates.
-- Browser: home 178/179 then the one stale expectation (Pantheon strip, now `done`) was fixed and NOT re-run; home_features 40/40; inspector 163/163; review 167/167; shell3 295/298 (R6 margin check did not know the Package page: selector added; rerun result: see below).
+- Browser: home 178/179 then the one stale expectation (Pantheon strip, now `done`) was fixed and NOT re-run; home_features 40/40; inspector 163/163; review 167/167; shell3 295/298, then 298/298 after the R6 selector for the Package page was added.
 - Not run: script_step, library_settings*, storage, qol*, scenes*, look, voice, card, etc. (not touched by this change; a Package-countable change could affect any test that asserts "finished" or "n of 8" counts).
 - No mutation checks, no 1100/1920 screenshots (minimal scope). Screenshots: one 1440 per state from playwright_package.py (`--` OUTDIR argument).
 
