@@ -94,11 +94,12 @@ function drawCard() {
       <button class="vs-btn vs-btn--ghost vs-btn--sm" id="rv-rerun" type="button" data-need-server>${ic('retry', 14)}<span>Re-run</span></button></div>
     <button class="rv-disc" id="rv-disc" type="button" aria-expanded="${expanded}" aria-controls="rv-rows"><span class="rv-chev">${ic('chevron', 14)}</span><span>${expanded ? 'Hide the details' : 'What each check found'}</span></button>
     <div class="rv-rows" id="rv-rows" ${expanded ? '' : 'hidden'}>${p.rows.map(r => `<div class="rv-prow" data-k="${r.state}"><span class="rv-prow__g">${ic({ok: 'reviewed', notes: 'info', blockers: 'blocked', failed: 'stale', off: 'unreviewed', manual: 'unreviewed'}[r.state] || 'unreviewed', 14)}</span><span class="rv-prow__t"><b>${esc(r.label)}</b><small>${esc(r.summary)}</small></span></div>`).join('')}
-      <div class="rv-pacts"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="rv-packet" type="button" data-need-server>${ic('copy', 14)}<span>Copy review packet</span></button><button class="vs-btn vs-btn--ghost vs-btn--sm" id="rv-pastebtn" type="button" data-vs-offline-ok>Paste the AI's answer</button></div>
+      <div class="rv-pacts"><button class="vs-btn vs-btn--secondary vs-btn--sm" id="rv-packet" type="button" data-need-server>${ic('copy', 14)}<span>Copy review packet</span></button>${info('Picture against text needs a chat AI. Copy the packet, paste it into a chat, attach the pictures it names, then paste the JSON answer back with the next button. Anything that is not exactly the list the packet asks for is refused.', 'review-packet')}<button class="vs-btn vs-btn--ghost vs-btn--sm" id="rv-pastebtn" type="button" data-vs-offline-ok>Paste the AI's answer</button></div>
       ${S.chat ? `<p class="rv-note">${S.chat.n ? plural(S.chat.n, 'note') + ' pasted at ' + esc(hhmm(S.chat.at)) : 'An answer with no problems was pasted at ' + esc(hhmm(S.chat.at))}${S.chat.stale ? `, ${S.chat.stale} out of date` : ''}. <button class="rv-link" id="rv-chatclear" type="button" data-need-server>Remove</button></p>` : ''}
-      <button class="rv-link" id="rv-export" type="button" data-need-server>Download the review as Markdown</button></div>`;
+      <button class="rv-link" id="rv-export" type="button" data-need-server>Download the review as Markdown</button>
+      <button class="rv-link" id="rv-settings" type="button" data-vs-offline-ok data-vs-tip="Which checks block, and what resets an approval">Review settings…</button></div>`;
   $('#rv-rerun').onclick = rerun; $('#rv-disc').onclick = () => { expanded = !expanded; drawCard(); applyOnline(); };
-  const pk = $('#rv-packet'); if (pk) { pk.onclick = copyPacket; $('#rv-pastebtn').onclick = openPaste; const cc = $('#rv-chatclear'); if (cc) cc.onclick = clearChat; $('#rv-export').onclick = exportMd; }
+  const pk = $('#rv-packet'); if (pk) { pk.onclick = copyPacket; $('#rv-pastebtn').onclick = openPaste; const cc = $('#rv-chatclear'); if (cc) cc.onclick = clearChat; $('#rv-export').onclick = exportMd; $('#rv-settings').onclick = () => Studio.openInspector && Studio.openInspector('review', {}, {opener: $('#rv-settings')}); }
   applyOnline();
 }
 async function rerun() {
@@ -438,4 +439,15 @@ on(window, 'keydown', keys, true);
 on(window, 'beforeunload', e => { if (alive() && flagOpen && $('#rv-note') && $('#rv-note').value.trim()) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('review', poll, 4000, 4000); Studio.conn.on(() => { if (alive() && S && S.open) { applyOnline(); drawFoot(); } }); }
 approve = wrapOp(approve); saveFlag = wrapOp(saveFlag); unapprove = wrapOp(unapprove); closeFlagServer = wrapOp(closeFlagServer); setSkip = wrapOp(setSkip); markWatched = wrapOp(markWatched); doPaste = wrapOp(doPaste); rerun = wrapOp(rerun); clearChat = wrapOp(clearChat); approveCleanRun = wrapOp(approveCleanRun); undoAll = wrapOp(undoAll);
+if (Studio.addCommands) Studio.addCommands('review', () => {                          // Ctrl K: Review actions (only while the Review page is the one on screen)
+  if (!alive() || !S || !S.open || (Studio.view && Studio.view().step !== 'review')) return []; const off = !online(), b = beatOf(cur), why = off ? NEEDS : '';
+  return [{g: 'Do', label: 'Review: approve this beat', kbd: 'A', hint: 'Review', ok: !!b && !off && b.state !== 'approved' && !b.n_blockers, why: why || (b && b.n_blockers ? 'This beat has a blocker' : 'Already approved'), run: () => approve()},
+    {g: 'Do', label: 'Review: flag this beat', kbd: 'F', hint: 'Review', ok: !!b && !off, why: why, run: () => openFlag()},
+    {g: 'Do', label: 'Review: watch the whole video', kbd: 'W', hint: 'Review', ok: true, run: () => openWatch()},
+    {g: 'Do', label: 'Review: approve all clean beats', hint: 'Review', ok: !off && S.counts.clean > 0, why: why || 'No beat is clean right now', run: () => approveClean()},
+    {g: 'Do', label: 'Review: run the checks again', hint: 'Review', ok: !off, why: why, run: () => rerun()},
+    {g: 'Do', label: 'Review: copy the review packet', hint: 'Chat AI', ok: !off, why: why, run: () => copyPacket()},
+    {g: 'Do', label: 'Review: download the review as Markdown', hint: 'File', ok: !off, why: why, run: () => exportMd()},
+    {g: 'Do', label: S.skipped ? 'Review: turn Review back on' : 'Review: skip Review for this video', hint: 'Review', ok: !off, why: why, run: () => S.skipped ? setSkip(false) : skip()}];
+});
 Studio.reviewStep = {html, wire, _state: () => S, _cur: () => cur, _select: select, _det: () => det, _player: () => pd, _watch: () => W, _filter: () => filter};
