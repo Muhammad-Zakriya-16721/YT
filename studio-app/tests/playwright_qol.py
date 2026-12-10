@@ -145,7 +145,7 @@ with sync_playwright() as pw:
     # ================================================================ D listening workflow
     pg.locator("#sp-speed [data-value='1.5']").click(); time.sleep(0.8)
     check("D: playback speed 1.5x applies to the player and is remembered on the server", pg.evaluate("document.querySelector('#sp-speed [aria-checked=true]').dataset.value") == "1.5" and shell_api.prefs_get(S)["listen_speed"] == 1.5)
-    pg.locator("#sp-i0").click(); time.sleep(0.5); pg.mouse.click(700, 760); pg.keyboard.press(" "); time.sleep(0.8)
+    pg.locator("#sp-i0").click(); time.sleep(0.5); pg.evaluate("document.activeElement && document.activeElement.blur()"); pg.keyboard.press(" "); time.sleep(0.8)          # v3-15: was pg.mouse.click(700, 760): every new hidden page component shifts the legacy Script tab, and that point landed in a textarea; blurring says what the test means
     check("D: Space plays when focus is not in a text field", pg.locator("#sp-play").get_attribute("aria-pressed") == "true")
     pg.keyboard.press(" "); time.sleep(0.4); check("D: Space pauses again", pg.locator("#sp-play").get_attribute("aria-pressed") == "false")
     pg.locator("#sp-wave").focus(); t0 = pg.evaluate("1"); pg.keyboard.press("ArrowRight"); time.sleep(0.2)
