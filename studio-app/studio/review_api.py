@@ -119,6 +119,14 @@ def source_chip(c):
     return {"word": {"card": "title card", "diagram": "diagram", "picture": "archive picture"}.get(k, "no visual"), "src": "drawn in the app" if k in ("card", "diagram") else "", "text": {"card": "title card - drawn in the app", "diagram": "diagram - drawn in the app", "picture": "archive picture"}.get(k, "no visual yet")}
 
 
+def _pic(S, c):
+    """{kind, path} of the picture to draw under the caption of one beat (the same answer as the Subtitles step's beat_pic, from the card this view already holds)."""
+    from . import media_api as MA
+    out = MA.card_json(S, c)
+    p = out.get("poster") or out.get("frame")
+    return {"kind": c["kind"], "path": p if p and os.path.exists(p) else None, "card": c.get("card"), "diagram": bool(c.get("diagram"))}
+
+
 def beat(S, root, a):
     _need(S)
     v = RC.view(S)
@@ -128,7 +136,7 @@ def beat(S, root, a):
         raise ReviewError(f"There is no beat {n}.")
     row = next(r for r in v["rows"] if r["id"] == n)
     c = row["card"]
-    pic = SA.beat_pic(S, n)
+    pic = _pic(S, c)
     prev = None
     m = c.get("media")
     if m and m["kind"] != "image" and m.get("preview") and os.path.exists(os.path.join(S.dir, m["preview"])):
@@ -204,7 +212,7 @@ def approve(S, root, a):
     RC._VIEW.pop(S.dir, None)
     v2 = RC.view(S)
     nxt = _next_open(v2, b["id"])
-    return {"ok": True, "next": nxt, "done": v2["cnt"]["approved"] == v2["cnt"]["n"], "approved": v2["cnt"]["approved"], "at": t}
+    return {"ok": True, "next": nxt, "done": v2["cnt"]["approved"] == v2["cnt"]["n"], "approved": v2["cnt"]["approved"], "at": t, "state": state(S, root, None)}          # the page adopts the new state from this answer: one round trip less on the hottest path
 
 
 def unapprove(S, root, a):
@@ -377,7 +385,7 @@ def export_md(S, root, a):
         items = [("BLOCKER: " if x["sev"] == "blocker" else "") + x["title"] for x in b["blockers"] + b["notes"]]
         if b["flag"]:
             items.insert(0, "FLAG " + dict(REASONS).get(b["flag"]["reason"], "") + (": " + b["flag"]["note"] if b["flag"].get("note") else ""))
-        lines.append(f"| {b['id']} | {b['state']} | {clean(b['text'], 120).replace('|', '/')} | {'; '.join(items).replace('|', '/') or '-'} |")
+        lines.append(f"| {b['id']} | {'blocked' if b['blockers'] and b['state'] != 'flagged' else b['state']} | {clean(b['text'], 120).replace('|', '/')} | {'; '.join(items).replace('|', '/') or '-'} |")
     done = [f for f in st["flags"] if f["state"] == "resolved"]
     if done:
         lines += ["", "## Closed flags", ""] + [f"- Beat {f['beat']}: {dict(REASONS).get(f['reason'], '')}" + (f" - {f['note']}" if f.get("note") else "") + f" (closed by {f.get('resolved_by') or 'you'})" for f in done]

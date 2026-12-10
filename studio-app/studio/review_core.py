@@ -521,7 +521,8 @@ def summary_of(cnt, gate):
 
 
 _VIEW = {}
-SIG_FILES = ("project.json", "sections.json", "media.json", "subtitle_words.json", "subtitle_choice.json", STATE, "review.json", os.path.join("visual", "candidates.json"), "episode.wav")
+SIG_FILES = ("project.json", "sections.json", "media.json", "subtitle_words.json", "subtitle_choice.json", STATE, "review.json", os.path.join("visual", "candidates.json"), "episode.wav",
+             "draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4")          # the render files decide the 'older video' rule
 
 
 def quick_sig(S):

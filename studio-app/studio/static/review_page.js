@@ -21,7 +21,7 @@ const FILTERS = [['all', 'All'], ['notes', 'Notes'], ['flags', 'Flags'], ['todo'
 const FIXES = {scenes: 'Scenes', voice: 'Voice', subtitles: 'Subtitles'};
 
 let S = null, R = null, cur = 0, filter = 'all', det = {}, pd = null, pdSig = '', pdBusy = false, au = null, aud = null, playing = false, raf = 0, bgImg = null, bgPath = '', polling = false, lastSaveT = 0, busy = 0, fontsReady = null;
-let flagOpen = false, flagReason = '', modal = null, undoT = 0, W = null, packetBusy = false, expanded = false, loadErr = '';
+let flagOpen = false, flagReason = '', modal = null, undoT = 0, undoHtml = '', undoWire = null, undoBeat = null, W = null, packetBusy = false, expanded = false, loadErr = '';
 const alive = () => !!(R && R.root.isConnected);
 const ic = (n, s) => VS.icon(n, s || 16);
 
@@ -38,6 +38,8 @@ const save = async a => {
   return r;
 };
 const toast = (kind, title, text, key) => Studio.toast && Studio.toast({kind, title, text: text || '', key});
+let opn = 0;                                                                         // decisions are a chain (write, read back, move on): the page is marked busy for all of it, so Studio.idle() and the tests see the real end
+const wrapOp = fn => async (...a) => { opn++; if (R) R.root.setAttribute('aria-busy', 'true'); try { return await fn(...a); } finally { opn--; if (!opn && R) R.root.removeAttribute('aria-busy'); } };
 const frameRefresh = () => { try { Studio.refresh && Studio.refresh(true); } catch (e) { /* the frame polls too */ } };
 
 // ------------------------------------------------------------------ helpers over the state
@@ -103,6 +105,8 @@ async function rerun() {
   const b = $('#rv-rerun'); VS.busy && VS.busy(b, true); const r = await call({op: 'rerun'}); VS.busy && VS.busy(b, false); if (!alive()) return;
   if (r.ok === false) { toast('error', 'Checks did not run', r.error || '', 'rv-rerun'); return; } await refreshState(true); live(r.failed && r.failed.length ? `${plural(r.failed.length, 'check')} could not run.` : 'Checks ran again.');
 }
+function paintUndo() { const u = $('#rv-undo'); if (!u) return; u.hidden = !undoHtml; u.innerHTML = undoHtml; if (undoHtml && undoWire) undoWire(u); }
+function setUndo(html, wire, beat, ms) { undoHtml = html; undoWire = wire; undoBeat = beat == null ? null : beat; clearTimeout(undoT); undoT = setTimeout(() => { undoHtml = ''; undoWire = null; paintUndo(); }, ms || 12000); paintUndo(); }
 const live = t => { const e = $('#rv-live'); if (e) { e.textContent = ''; setTimeout(() => { if (e) e.textContent = t; }, 30); } };
 
 // ------------------------------------------------------------------ the beat list (left)
@@ -112,7 +116,7 @@ function rowHtml(b) {
     <span class="rv-n vs-num">${b.id}</span><span class="rv-g" aria-hidden="true">${ic(GLYPH[st], 16)}</span><span class="rv-t"><b>${esc(titleOf(b))}</b>${b.line ? `<small>${esc(b.line)}</small>` : ''}</span></div>`;
 }
 function drawFilters() {
-  const el = $('#rv-filt'); if (!el || !S) return; if (!fcount(filter) && filter !== 'all') filter = 'all';
+  const el = $('#rv-filt'); if (!el || !S) return;
   el.innerHTML = FILTERS.filter(([k]) => k !== 'changed' || fcount('changed') || filter === 'changed').map(([k, l]) => `<button class="rv-f${filter === k ? ' is-on' : ''}" type="button" role="radio" aria-checked="${filter === k}" data-f="${k}" data-vs-offline-ok>${l} <span class="vs-num">${fcount(k)}</span></button>`).join('');
   $('#rv-cnt').textContent = `${S.counts.approved} of ${S.counts.n} approved`;
 }
@@ -134,7 +138,7 @@ async function loadBeat(id) {
   det = Object.assign({}, det); det[k] = r; const ks = Object.keys(det); if (ks.length > 40) delete det[ks[0]]; return r;
 }
 async function select(id, o) {
-  o = o || {}; if (!beatOf(id)) return; stopPlay(); closeFlag(true); const changed = id !== cur; cur = id; listSig = ''; drawList(); ensureVisible(); drawDecision(); drawFinds(true);
+  o = o || {}; if (!beatOf(id)) return; stopPlay(); closeFlag(true); const changed = id !== cur; if (changed && undoBeat != null && undoBeat !== id) { undoHtml = ''; undoBeat = null; } cur = id; listSig = ''; drawList(); ensureVisible(); drawDecision(); drawFinds(true);
   const d = await loadBeat(id); if (!alive() || cur !== id) return; drawBeat(d); drawFinds(false); drawDecision(); if (changed && !o.quiet) saveLast(id);
   const nx = S.beats[Math.min(S.beats.length - 1, idx(id) + 1)]; if (nx && nx.id !== id) loadBeat(nx.id);
 }
@@ -194,7 +198,7 @@ function drawDecision() {
     <button class="vs-btn vs-btn--secondary rv-fl" id="rv-fl" type="button" data-need-server aria-expanded="${flagOpen}" aria-controls="rv-flagbox" ${off ? `disabled data-vs-tip="${NEEDS}" aria-describedby="rv-why"` : ''}>${ic('flagged', 16)}<span>${flagged ? 'Change the flag…' : 'Flag…'}</span><kbd>F</kbd></button>
     ${appr ? `<p class="rv-hint">Approved${b.approved_at ? ' at ' + esc(hhmm(b.approved_at)) : ''}. <button class="rv-link" id="rv-unap" type="button" data-need-server>Remove the approval</button></p>` : `<p class="rv-hint" id="rv-hint">${blocked ? esc(why) : 'Approve moves to the next beat that is not approved.'}</p>`}
     <p class="rv-keys"><kbd>J</kbd><kbd>K</kbd> previous / next</p><p class="rv-undo" id="rv-undo" hidden></p>`;
-  $('#rv-ap').onclick = () => approve(); $('#rv-fl').onclick = () => toggleFlag(); const u = $('#rv-unap'); if (u) u.onclick = unapprove; applyOnline();
+  paintUndo(); $('#rv-ap').onclick = () => approve(); $('#rv-fl').onclick = () => toggleFlag(); const u = $('#rv-unap'); if (u) u.onclick = unapprove; applyOnline();
 }
 async function approve() {
   const b = beatOf(cur); if (!b || !online() || busy) return; const btn = $('#rv-ap'); if (btn && btn.disabled) { shake(); return; }
@@ -202,8 +206,8 @@ async function approve() {
   const r = await save({op: 'approve', beat: b.id, key: b.key, close_flag: b.state === 'flagged'}); if (!alive()) return;
   if (r.changed) { await refreshState(true); toast('info', 'This beat changed', 'The new version is shown. Look at it again.', 'rv-chg'); return; }
   if (r.ok === false) { drawDecision(); const h = $('#rv-hint'); if (h) h.textContent = r.error || ''; live(r.error || ''); return; }
-  await refreshState(true); if (!alive()) return; frameRefresh(); live(`Beat ${b.id} approved.`);
-  if (r.next == null) { finishToChecklist(); return; } select(r.next);
+  if (r.state && r.state.ok) adopt(r.state, false, true); else await refreshState(true); if (!alive()) return; frameRefresh(); live(`Beat ${b.id} approved.`);
+  if (r.next == null) { select(cur, {quiet: true}); finishToChecklist(); return; } select(r.next);
 }
 function finishToChecklist() { const w = $('#rv-watch') || $('#rv-chk button'); live('Every beat is approved. The checklist is next.'); const h = $('#rv-chk'); if (h) h.scrollIntoView({block: 'nearest'}); if (w) w.focus({preventScroll: true}); flash($('#rv-chk')); }
 function flash(e) { if (e && !VS.reduced()) { e.classList.remove('rv-flash'); void e.offsetWidth; e.classList.add('rv-flash'); } }
@@ -237,7 +241,7 @@ async function saveFlag() {
   if (r.ok === false) { e.textContent = r.error || 'Not flagged.'; return; }
   const fix = r.fix; closeFlag(true); await refreshState(true); frameRefresh(); live(`Beat ${b.id} flagged.`); drawDecision(); if (fix && FIXES[fix]) offerFix(fix, b.id);
 }
-function offerFix(where, id) { const u = $('#rv-undo'); if (!u) return; u.hidden = false; u.innerHTML = `Flagged. <button class="rv-link" id="rv-fixgo" type="button" data-vs-offline-ok>Open ${FIXES[where]} at this beat</button>`; $('#rv-fixgo').onclick = () => goFix(where); clearTimeout(undoT); undoT = setTimeout(() => { if (u) u.hidden = true; }, 12000); }
+function offerFix(where, id) { setUndo(`Flagged. <button class="rv-link" id="rv-fixgo" type="button" data-vs-offline-ok>Open ${FIXES[where]} at this beat</button>`, u => { $('#rv-fixgo', u).onclick = () => goFix(where); }, id, 12000); }
 async function closeFlagServer(id) { const r = await save({op: 'resolve', flag: id}); if (r.ok === false) { toast('error', 'Not closed', r.error || ''); return; } await refreshState(true); frameRefresh(); }
 
 // ------------------------------------------------------------------ the fix at the beat, and back
@@ -284,25 +288,26 @@ function drawFoot() {
   const b = document.getElementById('rv-combo'); if (!b || !S) return; const n = S.counts.clean, why = !online() ? NEEDS : !S.counts.n ? 'This video has no beats yet' : !n ? (S.counts.approved === S.counts.n ? 'Every beat is approved' : 'Every open beat has a note, a blocker or a flag') : '';
   document.getElementById('rv-combol').textContent = n ? `Approve all clean beats (${n})` : 'Approve all clean beats (0)'; b.disabled = !!why; if (why) { b.setAttribute('data-vs-tip', why); b.setAttribute('aria-describedby', 'ft-why-t'); } else { b.removeAttribute('data-vs-tip'); b.removeAttribute('aria-describedby'); }
 }
-async function approveClean() {
-  const n = S.counts.clean; if (!n) return; openConfirm(`Approve ${plural(n, 'clean beat')}?`, `These ${n === 1 ? 'beat has' : 'beats have'} no notes, no blockers and no flag. You still watch the whole video. You can undo this right after.`, `Approve ${n}`, async () => {
-    const r = await save({op: 'approve_clean', expect: n}); if (!alive()) return; if (r.ok === false) { toast('error', 'Not approved', r.error || ''); await refreshState(true); return; }
-    await refreshState(true); frameRefresh(); const u = $('#rv-undo'); const beats = r.beats; if (u) { u.hidden = false; u.innerHTML = `${plural(r.count, 'beat')} approved. <button class="rv-link" id="rv-undoall" type="button" data-need-server>Undo</button>`; $('#rv-undoall').onclick = async () => { const q = await save({op: 'undo_approvals', beats}); if (q.ok === false) { toast('error', 'Not undone', q.error || ''); return; } u.hidden = true; await refreshState(true); frameRefresh(); }; clearTimeout(undoT); undoT = setTimeout(() => { u.hidden = true; }, 15000); }
-    live(`${plural(r.count, 'beat')} approved.`); const nx = S.beats.find(b => b.state !== 'approved'); if (nx) select(nx.id); else finishToChecklist();
-  });
+function approveClean() { const n = S.counts.clean; if (!n) return; openConfirm(`Approve ${plural(n, 'clean beat')}?`, `These ${n === 1 ? 'beat has' : 'beats have'} no notes, no blockers and no flag. You still watch the whole video. You can undo this right after.`, `Approve ${n}`, () => approveCleanRun(n)); }
+async function approveCleanRun(n) {
+  const r = await save({op: 'approve_clean', expect: n}); if (!alive()) return; if (r.ok === false) { toast('error', 'Not approved', r.error || ''); await refreshState(true); return; }
+  await refreshState(true); frameRefresh(); const beats = r.beats;
+  setUndo(`${plural(r.count, 'beat')} approved. <button class="rv-link" id="rv-undoall" type="button" data-need-server>Undo</button>`, u => { $('#rv-undoall', u).onclick = () => undoAll(beats); applyOnline(); }, null, 15000);
+  live(`${plural(r.count, 'beat')} approved.`); const nx = S.beats.find(b => b.state !== 'approved'); if (nx) select(nx.id); else finishToChecklist();
 }
+async function undoAll(beats) { const q = await save({op: 'undo_approvals', beats}); if (q.ok === false) { toast('error', 'Not undone', q.error || ''); return; } undoHtml = ''; paintUndo(); await refreshState(true); frameRefresh(); }
 
 // ------------------------------------------------------------------ packet and paste (the optional chat check)
 async function copyPacket() { if (packetBusy) return; packetBusy = true; const b = $('#rv-packet'); VS.busy && VS.busy(b, true); const r = await call({op: 'packet'}); VS.busy && VS.busy(b, false); packetBusy = false; if (r.ok === false) { toast('error', 'Packet not made', r.error || ''); return; } await EK.clip(r.text, `review packet (${plural(r.n, 'beat')})`, 'rv-packet'); toast('info', 'Now attach the pictures', 'Paste the packet into a chat AI, attach the picture files it names, then use Paste the AI’s answer.', 'rv-packet2'); }
 function openPaste() {
   openModalHtml('Paste the AI’s answer', `<p class="rv-md">The answer must be a JSON list like <code>[{"item": 3, "problem": "The picture shows a wooden frame, not a groove."}]</code>, or <code>[]</code> when nothing is wrong. Anything else is refused as a whole.</p><textarea class="rv-note-in rv-paste" id="rv-pta" rows="8" spellcheck="false" aria-label="The AI's answer"></textarea><p class="rv-err" id="rv-perr" role="alert"></p>`,
-    [['Cancel', 'secondary', () => closeModal()], ['Add the notes', 'secondary', () => doPaste($('#rv-pta').value, !!(S.chat && S.chat.n))]]);
-  $('#rv-pta').focus();
+    [['Cancel', 'secondary', () => closeModal()], ['Add the notes', 'secondary', () => doPaste(document.getElementById('rv-pta').value, false)]]);
+  document.getElementById('rv-pta').focus();
 }
 async function doPaste(text, replace) {
   const r = await save({op: 'paste', text, replace}); if (!alive()) return;
   if (r.need_confirm) { const keep = text; closeModal(); openConfirm('Replace the earlier notes?', r.error, 'Replace', () => doPaste(keep, true)); return; }
-  if (r.ok === false) { const e = $('#rv-perr'); if (e) e.innerHTML = (r.errors || [r.error]).map(esc).join('<br>'); return; }
+  if (r.ok === false) { const e = document.getElementById('rv-perr'); if (e) e.innerHTML = (r.errors || [r.error]).map(esc).join('<br>'); return; }
   closeModal(); await refreshState(true); toast('ok', r.n ? `${plural(r.n, 'note')} added` : 'Nothing wrong, said the AI', '');
 }
 async function clearChat() { const r = await save({op: 'clear_chat'}); if (r.ok === false) { toast('error', 'Not removed', r.error || ''); return; } await refreshState(true); }
@@ -386,13 +391,13 @@ async function markWatched(via) {
 function applyOnline() { const off = !online(); $$('[data-need-server]').forEach(b => { if (off) { if (!b.disabled || b.dataset.offv) { b.disabled = true; b.dataset.offv = '1'; b.setAttribute('data-vs-tip', NEEDS); b.setAttribute('aria-describedby', 'rv-why'); } } else if (b.dataset.offv) { b.disabled = false; delete b.dataset.offv; if (b.getAttribute('data-vs-tip') === NEEDS) b.removeAttribute('data-vs-tip'); } }); if (W) W.el.querySelectorAll('[data-need-server]').forEach(b => { b.disabled = off; if (off) b.setAttribute('data-vs-tip', NEEDS); else if (b.getAttribute('data-vs-tip') === NEEDS) b.removeAttribute('data-vs-tip'); }); const f = document.getElementById('rv-combo'); if (f && off) { f.disabled = true; f.setAttribute('data-vs-tip', NEEDS); } else drawFoot(); }
 function drawChrome() { drawCard(); drawFilters(); drawList(); drawBanners(); drawChecklist(); drawDecision(); drawFoot(); }
 function showBody() { $('#rv-skel').hidden = true; $('#rv-body').hidden = false; R.root.removeAttribute('data-loading'); }
-function adopt(r, first) {
+function adopt(r, first, noSelect) {
   S = r; const old = cur; if (!beatOf(cur)) { const want = (Studio.reviewReturn && beatOf(Studio.reviewReturn) ? Studio.reviewReturn : null) || (S.last && beatOf(S.last) ? S.last : null); cur = want || ((S.beats.find(b => b.state !== 'approved') || S.beats[0] || {}).id || 0); Studio.reviewReturn = null; }
-  listSig = ''; drawChrome(); if (S.psig !== pdSig && !(S.damaged)) loadPlayer(); if (S.beats.length && (first || cur !== old || !det[cur + ':' + (beatOf(cur) || {}).key])) select(cur, {quiet: true}); else { drawFinds(false); }
+  det = {}; listSig = ''; if (filter !== 'all' && !fcount(filter)) filter = 'all';          // a filter that emptied because the state moved on falls back to All (a filter the user just picked may be empty: it says so)
+  drawChrome(); if (S.psig !== pdSig && !(S.damaged)) loadPlayer(); if (noSelect) { /* the caller moves on to another beat */ } else if (S.beats.length) select(cur, {quiet: true}); else { drawFinds(false); }          // the beat's details carry its decision state, so every new state reloads them
 }
 async function refreshState(force) {
-  const r = await call({op: 'state', sig: force ? '' : (S && S.sig) || ''}); if (!alive() || r.ok === false || r.same) return; const was = beatOf(cur), key = was && was.key; adopt(r, false);
-  const nb = beatOf(cur); if (nb && nb.key !== key && det[cur + ':' + nb.key] == null) select(cur, {quiet: true});
+  const r = await call({op: 'state', sig: force ? '' : (S && S.sig) || ''}); if (!alive() || r.ok === false || r.same) return; adopt(r, false);
 }
 async function load() {
   const r = await call({op: 'state'}); if (!alive()) return;
@@ -432,4 +437,5 @@ async function poll() { if (!alive() || polling || document.hidden || !S || !S.o
 on(window, 'keydown', keys, true);
 on(window, 'beforeunload', e => { if (alive() && flagOpen && $('#rv-note') && $('#rv-note').value.trim()) { e.preventDefault(); e.returnValue = ''; } });
 if (Studio.conn) { Studio.conn.every('review', poll, 4000, 4000); Studio.conn.on(() => { if (alive() && S && S.open) { applyOnline(); drawFoot(); } }); }
+approve = wrapOp(approve); saveFlag = wrapOp(saveFlag); unapprove = wrapOp(unapprove); closeFlagServer = wrapOp(closeFlagServer); setSkip = wrapOp(setSkip); markWatched = wrapOp(markWatched); doPaste = wrapOp(doPaste); rerun = wrapOp(rerun); clearChat = wrapOp(clearChat); approveCleanRun = wrapOp(approveCleanRun); undoAll = wrapOp(undoAll);
 Studio.reviewStep = {html, wire, _state: () => S, _cur: () => cur, _select: select, _det: () => det, _player: () => pd, _watch: () => W, _filter: () => filter};
