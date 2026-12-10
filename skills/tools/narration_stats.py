@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """narration_stats.py: numbers for a narration script, printed next to the reference numbers the reader sessions measured.
 
-Usage:  python3 -I skills/tools/narration_stats.py SCRIPT.json|SCRIPT.txt [--gap 0.6] [--cps 13.6] [--json] [--no-ref]
+Usage:  python3 -I skills/tools/narration_stats.py SCRIPT.json|SCRIPT.txt [--gap 0.6] [--cps 13.6] [--total-seconds S] [--json] [--no-ref]
+  --total-seconds = real length of the finished audio (after the voice step): adds a measured words-per-minute line.
   .json = the app's script section ({"section":"script","data":{"paragraphs":[...]}}), or just {"data":..} / {"paragraphs":[...]}.
   .txt  = paragraphs separated by blank lines.
 Standalone: standard library only, does not import the app. It reads the file and prints; it writes nothing.
@@ -159,12 +160,16 @@ def show(r, ref=True):
     if r["unknown_brackets"]:
         print(f"  !! text in [brackets] the app does NOT treat as a pause: it would be spoken aloud: {r['unknown_brackets'][:6]}")
     print("\nVOICE / DEVICES")
+    if r["quoted_pct"] is None:
+        print("  note: no (or unbalanced) quote marks, so 'you' and question counts include the characters' speech; check the hits by hand")
     for k, note in [("quoted_pct", "% of words inside double quotes (None = no quote marks, or unbalanced: speech is not marked in the text)"), ("you_per_1k", "narrator 'you', per 1000 words"), ("we_per_1k", ""),
                     ("questions_narrator", "question marks outside quotes"), ("questions_per_1k", ""), ("and_then", "'and then' (lecture: weak link between beats)"),
                     ("but_or_therefore", "sentence-initial But/Yet/However/Until/So + therefore/except"), ("telling_emotion", "'was sad / felt afraid' labels (word list is OUR PROPOSAL)"),
                     ("lesson_phrases_per_1k", "'notice / remember / think about / look at ...' per 1000"), ("source_talk_per_1k", "'the poem / the tablet / scholars ...' per 1000"),
                     ("digits_per_1k", "digit tokens per 1000 (History of Civ: ~13)")]:
         out(k, note)
+    if "real_wpm_incl_pauses" in r:
+        print(f"\nMEASURED from the real audio length: {r['real_wpm_incl_pauses']} words per minute including pauses (Gilgamesh 136 net, History 140, Cleopatra 116)")
     if L:
         print("\nsentence lengths in order (first 60):", L[:60])
     if ref:
@@ -184,6 +189,8 @@ if __name__ == "__main__":
     opt = lambda f, d: float(a[a.index(f) + 1]) if f in a else d
     paras = load(a[0])
     res = analyse(paras, gap=opt("--gap", 0.6), cps=opt("--cps", 13.6))
+    if "--total-seconds" in a:
+        res["real_wpm_incl_pauses"] = round(res["words"] / (opt("--total-seconds", 0) / 60))
     if "--json" in a:
         res.pop("_L"); res.pop("_para_words")
         print(json.dumps(res, indent=1))
