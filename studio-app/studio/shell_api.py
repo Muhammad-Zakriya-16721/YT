@@ -23,6 +23,7 @@ def state(S, root):
 def _render_snap(S):
     r = dict(S.render_state or {})
     return {"state": r.get("state", "idle"), "progress": round(float(r.get("progress") or 0), 3), "error": r.get("error"), "kind": r.get("kind"), "seconds": r.get("seconds"),
+            "elapsed": round(time.time() - r["t0"], 1) if r.get("state") == "running" and r.get("t0") else None,          # v3-16: the Render page's elapsed time (measured)
             "out": r.get("out") if r.get("state") == "done" else None}
 
 

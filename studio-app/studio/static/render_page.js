@@ -36,7 +36,7 @@ function html() {
     </section>
     <section class="rn-sec" aria-label="Format"><div class="vs-cap">Format</div><div class="rn-fmt" id="rn-fmt" role="radiogroup" aria-label="Format"></div></section>
     <section class="rn-sec" id="rn-chk" aria-label="Before you render"></section>
-    <section class="rn-prog" id="rn-prog" hidden aria-live="off"></section>
+    <section class="rn-prog" id="rn-run" hidden aria-live="off"></section>
     <div class="rn-act" id="rn-act"></div>
     <section class="rn-sec" id="rn-res" aria-label="Rendered videos"></section>
   </div>
@@ -81,7 +81,7 @@ function drawChecks() {
     : `<div class="vs-cap">Before you render</div><ul class="rn-list">${bl.map(c => li(c, 'bad')).join('')}${wn.map(c => li(c, 'warn')).join('')}</ul>${bl.length ? `<p class="rn-note">A ${kind} cannot start until the lines marked as blocking are fixed. Your work is saved.</p>` : ''}`;
 }
 function drawProg() {
-  const el = $('#rn-prog'), r = rn(), st = r.state, show = ['running', 'failed', 'cancelled'].includes(st) || (st === 'done' && justDone);
+  const el = $('#rn-run'), r = rn(), st = r.state, show = ['running', 'failed', 'cancelled'].includes(st) || (st === 'done' && justDone);
   el.hidden = !show; if (!show) { el.innerHTML = ''; el.dataset.k = ''; return; }
   el.dataset.k = st; const pct = Math.round((r.progress || 0) * 100), K = r.kind === 'final' ? 'Final' : 'Draft';
   if (st === 'running') {
@@ -101,7 +101,7 @@ function patchProg() {   // the cheap path while running: only the bar, the % an
   f.style.transform = `scaleX(${r.progress || 0})`; $('#rn-pct').textContent = Math.round((r.progress || 0) * 100) + '%';
   const el_ = r.elapsed, eta = el_ != null && el_ >= 6 && r.progress >= 0.12 ? el_ * (1 - r.progress) / r.progress : null;
   $('#rn-sub').textContent = `${el_ != null ? 'Elapsed ' + fmt(el_) : ''}${eta != null ? ` · about ${fmt(eta)} left (measured on this render so far)` : ' · working out the time left'}`;
-  const bar = $('#rn-prog .rn-bar'); if (bar) bar.setAttribute('aria-valuenow', Math.round((r.progress || 0) * 100)); title(r); return true;
+  const bar = $('#rn-run .rn-bar'); if (bar) bar.setAttribute('aria-valuenow', Math.round((r.progress || 0) * 100)); title(r); return true;
 }
 function drawAct() {
   const el = $('#rn-act'), run = running(), off = !online(), bl = blocksOf(kind), why = off ? NEEDS : bl.length ? 'Fix the blocking lines above first' : '';
