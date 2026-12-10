@@ -61,3 +61,4 @@ Step 1 in app: Paste JSON, Start process. Then Voice (decide 'me' respelling).
 - USER: default speed; test names first, then listen through everything. Clips made: 3, 11, 20, 22, 45(?) and 1, 2 + queue running (U screenshots).
 - Pronunciation: Ninshubur and Neti wrong; others almost correct. First clip 56 s, others 16-34 s.
 - USER problems (bugs, listen-through failure, cancel, delete beat, tone/expression, story too confusing for single narrator): see REPORT_voice_step.md (sent to MAIN).
+- 2026-12-10 USER decision via MAIN: dialogue -> REPORTED SPEECH with the speaker named every time + place title cards in Scenes; no second voice/tone tags for video 1. Script rewritten (same 48 paragraphs, same claims; ~567 s speech). Earlier clips for changed paragraphs are stale. App bugs/wishes: LOG ONLY (user fixes next week; MAIN file notes/suggestions/video1_findings.md).

@@ -19,7 +19,7 @@ P=[
 "Inana gives Ninshubur the words to say there. Ninshubur must ask Enlil not to let his daughter die in the underworld. Inana's plea compares herself to fine materials that must not be spoiled. Metal mixed with dirt. Lapis cut with a mason's stone. Boxwood chopped with a carpenter's wood.",
 "Inana gives this plea three times, once for each god, with almost no change in the words. Our reading is that the repetition makes each step feel fixed in advance.",
 "If Enlil gives no help, Inana tells Ninshubur to try the city of Ur, and the moon god Nanna. If he fails too, Ninshubur must go to Eridu, to the god Enki.",
-"About Enki, Inana says something she says about no one else. She tells Ninshubur that he holds the plant that gives life and the water that gives life, and that only he can raise her.",
+"About Enki, Inana says something she says about no one else. She tells Ninshubur that he holds the plant that gives life and the water that gives life. Only he can raise her.",
 "As they part, Inana says one last thing. She tells Ninshubur to pay attention, and not to forget these orders.",
 "So Inana hands her minister a route, a script and a fallback plan. Inana never gives Ninshubur a deadline. [pause 0.5] The poem has no number of days here. The three days come later, from the narrator. [pause 1.0]",
 # STEP 3
