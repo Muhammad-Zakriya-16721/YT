@@ -68,7 +68,7 @@ assert seen == {1, 2, 4}, seen          # v3-25: Render is not built, so the fin
 assert not any(p["approx"] for p in disk.values())
 st6, st7 = disk["H/EP06_Stale_beat"], disk["H/EP07_Locked_but_done_flags"]
 assert st6["steps"][3]["state"] == "attn" and st6["done_n"] == 2 and not st6["finished"] and st6["step"] == "scenes", (st6["steps"][3], st6["done_n"])       # Scenes needs attention, nothing after it counts
-assert st7["done_n"] == 2 and [s["state"] for s in st7["steps"]][4:] == ["locked", "notbuilt", "notbuilt", "locked"], (st7["done_n"], [s["state"] for s in st7["steps"]])  # ONE count rule: locked steps never count as done
+assert st7["done_n"] == 2 and [s["state"] for s in st7["steps"]][4:] == ["locked", "locked", "notbuilt", "locked"], (st7["done_n"], [s["state"] for s in st7["steps"]])  # ONE count rule: locked steps never count as done
 assert disk["H/EP04_All_scenes"]["finished"] and disk["H/EP04_All_scenes"]["done_n"] == 4 and not disk["H/EP02_Voiced"]["finished"]
 assert disk["H/EP05_Stale_clip"]["attn"] and [s["state"] for s in disk["H/EP05_Stale_clip"]["steps"]][1] == "attn"
 print("test_home_consistency OK", sorted(seen))

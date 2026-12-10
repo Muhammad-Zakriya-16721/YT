@@ -58,7 +58,7 @@ d = T.derive({**T.facts_open(S), **full, "look_chosen": True, "look_name": "Engr
 ok(st["look"]["done"] and st["scenes"]["unlocked"] and st["look"]["next"]["enabled"] and d["done_n"] == 3 and "Engraved sepia" in st["look"]["footer"]["text"])
 old = {**full, "exists": True, "look_gate": False}; d = T.derive({**T.facts_open(S), **old}); st = {s["key"]: s for s in d["steps"]}
 ok(st["look"]["state"] == "todo" and not st["look"]["done"] and st["scenes"]["unlocked"] and st["look"]["footer"]["missing"] == [] and st["look"]["footer"]["optional"], "older video: Scenes open, never auto-assigned")
-ok(T.NOT_BUILT == {"review", "render"} and st["look"]["state"] != "notbuilt")
+ok(T.NOT_BUILT == {"render"} and st["look"]["state"] != "notbuilt")
 os.unlink(os.path.join(S.dir, "look.json")); ok(L.video_facts(S.dir)["look_gate"] is False)           # a video made before Look
 L.init_video(S); ok(L.video_facts(S.dir)["look_gate"] is True)
 

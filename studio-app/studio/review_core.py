@@ -139,11 +139,11 @@ def _audio_fp(S, pi):
         return "gone"
 
 
-def _visual_part(c):
+def _visual_part(c, nolabel=()):
     k = c["kind"]
     if k == "media" and c.get("media"):
         m = c["media"]
-        return ["media", m["id"], m.get("sha8"), m.get("origin"), m.get("ai_class"), m.get("label"), m.get("licence_note"), json.dumps(m.get("credit") or {}, sort_keys=True), c["fit"], c["in_s"], c["mode"], c["claim"]]
+        return ["media", m["id"], m["id"] in nolabel, m.get("sha8"), m.get("origin"), m.get("ai_class"), m.get("label"), m.get("licence_note"), json.dumps(m.get("credit") or {}, sort_keys=True), c["fit"], c["in_s"], c["mode"], c["claim"]]
     if k == "card":
         return ["card", json.dumps(c.get("card"), sort_keys=True, default=str), c["claim"]]
     if k == "diagram":
@@ -158,6 +158,7 @@ def beat_rows(S, cards, spans, cfg):
     bysp = {sp["index"]: sp for sp in spans}
     style = json.dumps(S.get("subtitle_style").model_dump(), sort_keys=True, default=str) if cfg["reset_style"] else "-"
     rows, seen = [], {}
+    nolabel = set(S.review().get("no_label", []))
     for c in cards:
         b = byb.get(c["beat"])
         pi = c["paragraph"] - 1
@@ -173,7 +174,7 @@ def beat_rows(S, cards, spans, cfg):
                 wtxt = " ".join(w[0] for w in ws[b.tok0:b.tok0 + b.n_tok])
             else:
                 t0, t1 = round(sp["start"], 3), round(sp["end"], 3)
-        k = _h(c["text"], json.dumps(_visual_part(c), default=str), (wtxt + "|" + _audio_fp(S, pi)) if cfg["reset_words"] else "-", style)
+        k = _h(c["text"], json.dumps(_visual_part(c, nolabel), default=str), (wtxt + "|" + _audio_fp(S, pi)) if cfg["reset_words"] else "-", style)
         n = seen.get(k, 0) + 1
         seen[k] = n
         rows.append({"id": c["beat"], "paragraph": c["paragraph"], "text": c["text"], "key": k if n == 1 else f"{k}#{n}", "start": t0, "end": t1, "dur": None if t0 is None else round(max(0.0, t1 - t0), 2), "card": c})
@@ -373,7 +374,10 @@ def sig_of(S, rows, cfg):
 
 
 def read_report(S):
-    return store.read_json(_path(S, REPORT), None, kind=dict)
+    try:
+        return store.read_json(_path(S, REPORT), None, kind=dict)
+    except store.DamagedFile:
+        return None                                          # the raw file was moved aside by read_json; the checks simply run again (they are deterministic)
 
 
 def report_for(S, rows, cfg, frame, force=False):
