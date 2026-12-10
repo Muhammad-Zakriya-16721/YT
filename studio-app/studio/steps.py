@@ -14,8 +14,7 @@ from . import store
 
 STEPS = ("script", "voice", "look", "scenes", "subtitles", "review", "render", "package")
 LABELS = {"script": "Script", "voice": "Voice", "look": "Look", "scenes": "Scenes", "subtitles": "Subtitles", "review": "Review", "render": "Render", "package": "Package"}
-NOT_BUILT = {"render"}                            # session 16 removes "render" (sessions 7 and 15 removed "look" and "review"); Next and Continue follow this set, nothing else to edit
-RENDER_OFF = "Render is not available yet. Everything you made is saved."     # R21 exception owned by session 16 (Render is really not built)
+NOT_BUILT = set()                                 # v3-16 removed "render" (sessions 7 and 15 removed "look" and "review"); Next and Continue follow this set, nothing else to edit
 COMING_LATER = "Coming later"                       # ONE string for an unbuilt feature (UX-03); the JS twin is Studio.T.later in shell.js
 NEVER_DONE = {"package"}                          # session 17 gives Package its 5-item checklist
 RENDER_FILES = ("draft.mp4", "final.mp4", "draft_vertical.mp4", "final_vertical.mp4")
@@ -98,12 +97,12 @@ def derive(f):
         if rev_missing:
             optional["review"].append({"text": "look the video over in Review if you want to", "step": "review"})
     done["render"] = bool(f["rendered"])
-    text["render"] = "A rendered video exists" if f["rendered"] else "Nothing rendered yet"
+    text["render"] = "A rendered video exists. Package is open." if f["rendered"] else "Nothing rendered yet"
     if not f["rendered"]:
         missing["render"].append({"text": "render a draft", "step": "render"})
     for k in NOT_BUILT:
         done[k] = False
-        text[k] = RENDER_OFF if k == "render" else COMING_LATER
+        text[k] = COMING_LATER
     for k in NEVER_DONE:
         done[k] = False
         text[k] = "Available after the Package step is built"
@@ -112,7 +111,7 @@ def derive(f):
         text.setdefault(k, "")
     steps, gate, gate_name = [], True, None
     for k in STEPS:
-        unlocked = gate
+        unlocked = gate or (k in ("render", "package") and bool(f["rendered"]))          # v3-16: a user is never locked out of a video that is already rendered (watch it, download it, package it), whatever an earlier step says
         why = "" if unlocked else ("Press Use this look first" if gate_name == "look" and f["look_unsaved"] else f"Unlocks when {LABELS[gate_name]} is done")          # v3-24 L1: the real reason while a pasted look is not saved yet
         if k in NOT_BUILT:
             st = "notbuilt"
@@ -178,7 +177,7 @@ def hints(steps, f):
          "scenes": "Give each beat a picture, clip or card. Use your own pictures, clips and Library files, or make a card or diagram.",
          "subtitles": "Choose a caption style and apply it. Next is Render.",
          "review": ("Approve every beat, close the flags and watch the whole video once. Next unlocks then." if f["review_gate"] else "This video does not need Review. Look at it if you want to, or continue.") if f["review_n"] else "Review opens when the video has beats.",
-         "render": RENDER_OFF,
+         "render": ("Render a draft to check the video, then a final. Package opens when a video exists." if not f["rendered"] else "A rendered video exists. Render a final when the draft looks right, or continue to Package."),
          "package": COMING_LATER + ": title, description and credits."}
     return h
 
