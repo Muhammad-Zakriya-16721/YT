@@ -1,10 +1,10 @@
 /* Render step layout (v3-16). Colours, type, radii and motion come from the VS kit tokens (static/vs/ui.css). Only .col scrolls (R1). Motion: transform and opacity only. */
 .rn{height:100%;color:var(--vs-text);font:13px/1.45 var(--vs-ui);position:relative;min-height:0}
 .rn *{box-sizing:border-box}.rn [hidden]{display:none!important}.rn .col{min-height:0;overflow:auto}
-.rn-in{height:100%;max-width:980px;margin:0 auto;padding:22px 24px 28px;display:grid;align-content:start;gap:18px}
+.rn-in{height:100%;max-width:1320px;margin:0 auto;padding:22px 24px 28px;display:grid;align-content:start;gap:18px}
 .rn-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.rn-h h1{margin:2px 0 0;font:600 22px/1.2 var(--vs-ui);display:flex;align-items:center;gap:8px}
-.rn-body{display:grid;gap:18px}.rn-sec{display:grid;gap:8px}
-.rn-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rn-body{display:grid;grid-template-columns:minmax(300px,440px) minmax(0,1fr);gap:18px 32px;align-items:start}.rn-body>#rn-res{grid-column:2;grid-row:1 / span 6}.rn-sec{display:grid;gap:8px}
+.rn-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .rn-card{display:grid;gap:6px;text-align:left;padding:14px;border:1px solid var(--vs-line2);border-radius:var(--vs-r3);background:var(--vs-raise);color:var(--vs-text);font:inherit;cursor:pointer;transition:border-color var(--vs-d-2) var(--vs-ease),transform var(--vs-d-1) var(--vs-ease)}
 .rn-card:hover:not(:disabled){border-color:var(--vs-faint)}.rn-card:active:not(:disabled){transform:scale(.99)}
 .rn-card[aria-checked=true]{border-color:var(--vs-clay);box-shadow:inset 0 0 0 1px var(--vs-clay)}
@@ -29,10 +29,10 @@
 .rn-act{display:flex;align-items:center;gap:10px;min-height:36px}.rn-act .vs-btn{gap:8px}.rn-act kbd{font:11px var(--vs-mono);opacity:.75}
 .rn-conf{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}.rn-stop{border-color:var(--vs-bad)}
 .rn-empty{display:grid;gap:4px;padding:16px;border:1px dashed var(--vs-line2);border-radius:var(--vs-r3);color:var(--vs-mute)}.rn-empty b{color:var(--vs-text);font-weight:500}
-.rn-res{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);gap:16px;align-items:start}
-.rn-vid{background:#000;border-radius:var(--vs-r3);overflow:hidden;aspect-ratio:16/9;max-height:52vh;display:grid;place-items:center}.rn-vid video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.rn-res{display:grid;gap:14px;align-items:start}
+.rn-vid{background:#000;border-radius:var(--vs-r3);overflow:hidden;aspect-ratio:16/9;max-height:46vh;margin:0 auto;width:100%;display:grid;place-items:center}.rn-vid video{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
 .rn-side{display:grid;gap:10px;align-content:start}.rn-facts{margin:0;display:grid;gap:6px}.rn-facts div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--vs-line);padding-bottom:6px}.rn-facts dt{color:var(--vs-faint)}.rn-facts dd{margin:0}
 .rn-dl{text-decoration:none;gap:8px}
 .rn-closed{display:grid;gap:8px;padding:40px 0}.rn-closed h2{margin:0}.rn-err{border:1px solid var(--vs-bad);border-radius:var(--vs-r3);padding:12px}
-@media (max-width:900px){.rn-res{grid-template-columns:minmax(0,1fr)}.rn-cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:980px){.rn-body{grid-template-columns:minmax(0,1fr)}.rn-body>#rn-res{grid-column:1;grid-row:auto}}
 @media (prefers-reduced-motion:reduce){.rn *,.rn{animation:none!important;transition:none!important}}

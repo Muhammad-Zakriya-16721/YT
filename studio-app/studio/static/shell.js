@@ -407,7 +407,7 @@ function drawHint() {
 $d('hint-x').onclick = () => { store.set(hintKey(), '1'); drawHint(); fitTop(); };
 // ---- footer: Done / Missing / Next from the SAME derived state as row 2
 // v3-25: the counter note is read from the steps themselves (names + the real maximum), never typed in
-function capTip(d) { const nb = d.steps.filter(x => x.state === 'notbuilt').map(x => x.label), mx = d.steps.filter(x => x.state !== 'notbuilt' && x.key !== 'package').length; return `${nb.join(' and ')} ${nb.length > 1 ? 'are' : 'is'} not built yet and Package is not counted, so this counter tops out at ${mx} for now.`; }
+function capTip(d) { const nb = d.steps.filter(x => x.state === 'notbuilt').map(x => x.label), mx = d.steps.filter(x => x.state !== 'notbuilt' && x.key !== 'package').length; return nb.length ? `${nb.join(' and ')} ${nb.length > 1 ? 'are' : 'is'} not built yet and Package is not counted, so this counter tops out at ${mx} for now.` : `Package is not counted until its step is built, so this counter tops out at ${mx} for now.`; }
 Studio.capTip = capTip;
 function drawFoot() {
   const on = view.page === 'video' && view.step !== 'home' && P && P.steps; foot.hidden = !on; fitTop(); if (!on) return;

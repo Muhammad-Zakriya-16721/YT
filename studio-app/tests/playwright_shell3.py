@@ -121,7 +121,7 @@ with sync_playwright() as pw:
     nvoice = re.match(r"(\d+)/(\d+)", cnt); check("footer numbers equal row-2 count (one derived state)", nvoice and f"{nvoice.group(1)} of {nvoice.group(2)} clips ready" in ft, f"{cnt!r} / {ft!r}")
     check("done counter n/8 matches the derived state", pg.get_attribute("#stat", "aria-label") == "2 of 8 steps done", str(pg.get_attribute("#stat", "aria-label")))
     st = pg.evaluate("[...document.querySelectorAll('#steps [data-step]')].map(e => [e.dataset.step, e.dataset.state, /opens a preview/.test(e.getAttribute('aria-label')) ? 'true' : null])")       # UPDATED in session 3 (user-approved): locked tabs are not aria-disabled any more, their label says 'opens a preview'
-    check("states: look todo (older video, optional), subtitles/review/package locked, render not built", dict((k, v) for k, v, _ in st) == {"script": "done", "voice": "done", "look": "todo", "scenes": "todo", "subtitles": "locked", "review": "locked", "render": "notbuilt", "package": "locked"}, str(st))
+    check("states: look todo (older video, optional), subtitles/review/render/package locked (v3-16: Render is built)", dict((k, v) for k, v, _ in st) == {"script": "done", "voice": "done", "look": "todo", "scenes": "todo", "subtitles": "locked", "review": "locked", "render": "locked", "package": "locked"}, str(st))
     check("locked tabs say 'opens a preview' (and are not aria-disabled), others do not", pg.evaluate("document.querySelectorAll('#steps [aria-disabled]').length") == 0 and [k for k, v, a in st if a == "true"] == ["subtitles", "review", "render", "package"], str(st))
     # ------------------------------------------------------------------ locked tab: click does nothing, keyboard can reach it, tooltip names what unlocks it
     pg.click("#s-subtitles", force=True); time.sleep(0.3)
@@ -295,7 +295,7 @@ with sync_playwright() as pw:
     check("R18 a blocked Next stays legible: not 40 % opacity, label contrast >= 3:1", nx["op"] == "1" and nx["ratio"] >= 3, str(nx))
     # ------------------------------------------------------------------ R4: render progress. v3-25: the old Render tab (and its #rn-prog panel) is no longer reachable (Render is NOT_BUILT until session 16); the animated progress design is covered by "motion 1" below
     go(pg, "video", "render", True); S.render_state.update(state="running", progress=0.4, kind="draft", error=None, out=None); time.sleep(2.2)
-    check("v3-25 Render is not built: the Render tab shows the plain page (no render panel, no old Gradio error), says everything is saved", pg.evaluate("!document.querySelector('#rn-prog') || document.querySelector('#rn-prog').getClientRects().length === 0") and "Render is not available yet. Everything you made is saved." in pg.evaluate("document.querySelector('#vs-layer').innerText") and "cannot render" not in pg.evaluate("document.body.innerText"))
+    check("v3-16 Render is locked for this video: its read-only preview shows the plain page (no old render panel, no old Gradio error)", pg.evaluate("!document.querySelector('#rn-prog') || document.querySelector('#rn-prog').getClientRects().length === 0") and "Nothing rendered yet" in pg.evaluate("document.querySelector('#vs-layer').innerText") and "cannot render" not in pg.evaluate("document.body.innerText"))
     shot3(pg, "render_not_available")
     S.render_state.update(state="idle", progress=0.0); time.sleep(2)
     # ------------------------------------------------------------------ kit extension: the 3 motion designs, empty state, skeleton
