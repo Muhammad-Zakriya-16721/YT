@@ -1,5 +1,5 @@
 # Step 7: Render
-Tab: **Render**. Spec: `design/ia_v3/spec/render.md`; schema `../schemas/render.md`. **UNVERIFIED: this step was being built on 2026-12-10 (sessions v3-16). Everything below is the design; trust what the page actually shows and correct this file.**
+Tab: **Render**. Spec: `design/ia_v3/spec/render.md`; schema `../schemas/render.md`. Built and merged 2026-12-10 (v3-16, minimal scope: Draft/Final, 16:9/9:16, blockers, progress, cancel, retry, result player). Automated tests pass; UNVERIFIED on a real Colab. NOT built yet: per-beat progress bar, out-of-date chip, beat range, fades, 540p draft. Trust what the page shows and correct this file.
 ## Goal
 A draft video file first (fast, check it), then optionally a final.
 ## Questions to ask

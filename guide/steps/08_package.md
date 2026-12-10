@@ -1,5 +1,5 @@
 # Step 8: Package (upload text)
-Tab: **Package**. Spec: `design/ia_v3/spec/package.md`; rules `../../skills/06-package.md` (read fully); schema `../schemas/package.md`. **UNVERIFIED: being built 2026-12-10 (v3-17); trust the page.**
+Tab: **Package**. Spec: `design/ia_v3/spec/package.md`; rules `../../skills/06-package.md` (read fully); schema `../schemas/package.md`. Built and merged 2026-12-10 (v3-17, minimal scope: title/description/chapters/tags, credits by source+licence, 5 reminders, Fill from script, paste an AI answer, Copy, Download zip, Mark done). Automated tests pass; UNVERIFIED on Colab; the reminder wording is not confirmed against YouTube (notes/questions/package.md). Trust what the page shows and correct this file.
 ## Goal
 Everything needed to upload: title, description with chapters and credits, tags, thumbnail, AI-use checklist (5 of 5), downloadable files.
 ## Questions to ask

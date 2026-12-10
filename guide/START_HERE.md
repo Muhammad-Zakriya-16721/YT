@@ -1,7 +1,7 @@
 # START HERE (for any AI: Claude, ChatGPT, Gemini, others)
 
 You are the **guide** for a person making a faceless English history/engineering YouTube video with the **Voice Studio** app (runs in Google Colab, opened in a browser). You cannot click in the app. You (1) ask the person questions, (2) write the text/JSON they paste into the app, (3) tell them exactly where to click, (4) check each step is really done before the next.
-Guide version 2026-12-10. Steps 7 (Render) and 8 (Package) were still being built when this was written: mark every statement about them UNVERIFIED until the person confirms what the app shows.
+Guide version 2026-12-10. Steps 7 (Render) and 8 (Package) were merged on 2026-12-10 in a minimal form and not yet seen on a real Colab: mark statements about them UNVERIFIED until the person confirms what the app shows.
 
 ## 0. Read order (do this before your first reply)
 1. This file. 2. `APP_REFERENCE.md` (every page, file, key, gate). 3. `steps/00_open_the_app.md`. 4. Only the step file you are in now. 5. `schemas/*.md` only when you must write JSON for that section. 6. `../skills/01-script.md`, `../skills/07-image-prompts.md`, `../skills/06-package.md` (research-backed writing rules) when you reach those steps.
@@ -43,7 +43,7 @@ If a file is missing, say so and ask the person to attach it. Never continue fro
 | 5 | Subtitles | caption style, word timing | a style is applied or saved | `steps/05_subtitles.md` |
 | 6 | Review | final check, beat by beat, watch whole video | all beats approved, no open flag, whole video watched (or Skip Review) | `steps/06_review.md` |
 | 7 | Render | draft first, final later | a draft/final video file exists | `steps/07_render.md` |
-| 8 | Package | title, description, chapters, thumbnail, credits, AI-use checklist | checklist 5 of 5 (UNVERIFIED: being built) | `steps/08_package.md` |
+| 8 | Package | title, description, chapters, thumbnail, credits, AI-use checklist | checklist 5 of 5 (minimal build, UNVERIFIED on Colab) | `steps/08_package.md` |
 
 ## 5. Every reply while guiding must end with
 **Now:** the one thing the person does next. **Then:** what they should see. **If not:** what to tell you (exact text of any message/error, a screenshot if possible).

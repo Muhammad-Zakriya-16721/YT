@@ -24,7 +24,8 @@ A step opens only when every earlier built step is done. Locked tabs say what un
 - Subtitles done = the user applied or saved a style (the default does not count).
 - Review done = every beat approved, no open flag, no blocker, whole video watched once. A video rendered before Review existed, or one where the user chose **Skip Review**, is never gated.
 - Render done = a draft/final video file exists on disk (`draft.mp4`, `final.mp4`, `draft_vertical.mp4`, `final_vertical.mp4`).
-- Package done = checklist 5 of 5 [spec; UNVERIFIED, being built 2026-12-10].
+- Package done = all 5 AI-use reminders ticked + a title saved + a FINAL video exists + the person pressed **Mark done** [code steps.py/package_api; merged 2026-12-10, tests pass, UNVERIFIED on Colab]. A draft alone gives only a draft package.
+- Render page is built (v3-16). A rendered file makes Render done and opens Render + Package even if earlier steps are still open (so nobody is locked out of an already-rendered video). A video counts as 'finished' on Home only when Package is done (v3-17 decision, overrulable).
 - A video made before Look existed never blocks on Look. Never tell the user to edit files to get around a gate.
 - Changing something upstream (script text, voice, look) marks downstream work **stale**; the app shows a chip and a way to redo it.
 
