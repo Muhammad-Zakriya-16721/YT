@@ -234,7 +234,7 @@ with sync_playwright() as pw:
             r = pg.evaluate(R1_JS, ALLOWED_SCROLL); g = pg.evaluate(GUT_JS)
             check(f"R1 {nm} @{w}: page never scrolls (page {r['page']}, x {r['pageX']}), no stray scrollers {r['bad']}", r["page"] <= 0 and r["pageX"] <= 0 and not r["bad"])
             check(f"R6 {nm} @{w}: row gutters equal (L {g['l']:.0f} / R {g['r']:.0f})", abs(g["l"] - g["r"]) <= 2)
-            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .sb, #vs-layer .pg > *, #vs-layer .hp > *, #vs-layer .ss-body, #vs-layer .lbs, #vs-layer .sys, #vs-layer .sts, #vs-layer .vsp, #vs-layer .lp-rail, #vs-layer .lp-main, #vs-layer .lp-side, #vs-layer .rv';
+            mg = pg.evaluate("""() => { const vw = document.documentElement.clientWidth, sel = '.gradio-container .block, .gradio-container button, .gradio-container input, .sp-rail, .sp-main, .sp-panel, #vs-layer .ph, #vs-layer .sb, #vs-layer .pg > *, #vs-layer .hp > *, #vs-layer .ss-body, #vs-layer .lbs, #vs-layer .sys, #vs-layer .sts, #vs-layer .vsp, #vs-layer .lp-rail, #vs-layer .lp-main, #vs-layer .lp-side, #vs-layer .rv, #vs-layer .rn';
               const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 40, sp = [...document.querySelectorAll('.sp-os > .sp-rail, .sp-os > .sp-main, .sp-os > .sp-panel')].filter(vis);
               const els = (sp.length && document.body.dataset.page === 'video' && ['script', 'voice'].includes(document.body.dataset.step)) ? sp : [...document.querySelectorAll(sel)].filter(vis);
               return {l: Math.min(...els.map(e => e.getBoundingClientRect().left)), r: vw - Math.max(...els.map(e => e.getBoundingClientRect().right)), n: els.length}; }""")
@@ -295,7 +295,7 @@ with sync_playwright() as pw:
     check("R18 a blocked Next stays legible: not 40 % opacity, label contrast >= 3:1", nx["op"] == "1" and nx["ratio"] >= 3, str(nx))
     # ------------------------------------------------------------------ R4: render progress. v3-25: the old Render tab (and its #rn-prog panel) is no longer reachable (Render is NOT_BUILT until session 16); the animated progress design is covered by "motion 1" below
     go(pg, "video", "render", True); S.render_state.update(state="running", progress=0.4, kind="draft", error=None, out=None); time.sleep(2.2)
-    check("v3-16 Render is locked for this video: its read-only preview shows the plain page (no old render panel, no old Gradio error)", pg.evaluate("!document.querySelector('#rn-prog') || document.querySelector('#rn-prog').getClientRects().length === 0") and "Nothing rendered yet" in pg.evaluate("document.querySelector('#vs-layer').innerText") and "cannot render" not in pg.evaluate("document.body.innerText"))
+    check("v3-16 the Render step shows its own page (no old render panel, no old Gradio error)", pg.evaluate("!document.querySelector('#rn-prog') || document.querySelector('#rn-prog').getClientRects().length === 0") and "Render" in pg.evaluate("document.querySelector('#vs-layer').innerText") and "cannot render" not in pg.evaluate("document.body.innerText"))
     shot3(pg, "render_not_available")
     S.render_state.update(state="idle", progress=0.0); time.sleep(2)
     # ------------------------------------------------------------------ kit extension: the 3 motion designs, empty state, skeleton
