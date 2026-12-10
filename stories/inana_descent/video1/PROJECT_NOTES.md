@@ -2,7 +2,7 @@
 Working name: Inana's Descent part 1 (Chapter 1.1 only) | Last updated: 2026-12-10, before step 1 (Script)
 
 ## Step status
-Script: todo | Voice: todo | Look: todo | Scenes: todo | Subtitles: todo | Review: todo | Render: todo | Package: todo
+Script: JSON ready, not yet pasted in app | Voice: todo | Look: todo | Scenes: todo | Subtitles: todo | Review: todo | Render: todo | Package: todo
 
 ## Decisions
 - USER: story = `stories/inana_descent/main_story_1.txt`, faithful retelling of ETCSL 1.4.1; published as 3 videos; this test uses ONLY Chapter 1.1 (12-14 min target).
@@ -10,6 +10,7 @@ Script: todo | Voice: todo | Look: todo | Scenes: todo | Subtitles: todo | Revie
 - USER: pictures = real museum/archive pictures + cards + diagrams; AI-generated scenes only a few, each labelled on screen.
 - USER: app already open in Colab, login works. Keep the video simple.
 - USER: effects only what exists (camera motion, timed annotations, animated cards, diagram reveal). NO background music / sound effects (not supported yet).
+- USER (round 1, 2026-12-10): rewrite script in our own words (licence); research unsupported claims, then rewrite/remove/label; common name spellings (Inana, Ninshubur, Ereshkigala, Ur, Eridu); accept ~9-10 min length for this test; keep all claims in claim_sheet.md.
 - Guide pass: format = long video, topic fixed, hook type = scene/fact (to confirm).
 
 ## Produced
@@ -53,4 +54,4 @@ Out of Chapter 1.1 scope (NOT checked now): Dina Katz two-source theory, Geshtin
 - See notes/suggestions/guide.md.
 
 ## Next action
-Ask user round 1 (licence/rewrite approach, length, fixes), then write script JSON.
+Step 1 in app: Paste JSON, Start process. Then Voice (decide 'me' respelling).
