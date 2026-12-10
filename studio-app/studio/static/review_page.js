@@ -54,11 +54,11 @@ const titleOf = b => { const w = (b.title || '').split(/\s+/).slice(0, 9).join('
 // ------------------------------------------------------------------ markup
 function html() {
   return `<div class="rv" id="rv" data-loading="1">
-  <aside class="rv-rail" aria-label="Checks and beats">
+  <aside class="rv-rail col" id="rv-rail" aria-label="Checks and beats">
     <div class="rv-card" id="rv-card"></div>
-    <div class="rv-bh"><span class="vs-cap">Beats${info('Every beat of the video, in order. The glyph and the word say whether it is approved, flagged, blocked, changed since you approved it, or still to do. The line under the title is the flag, blocker or first note.', 'step-review')}</span><span class="rv-cnt vs-num" id="rv-cnt" aria-live="polite"></span></div>
-    <div class="rv-filt" id="rv-filt" role="radiogroup" aria-label="Show beats"></div>
-    <div class="rv-listw col" id="rv-listw"><div class="rv-list" id="rv-list" role="listbox" aria-label="Beats" tabindex="-1"></div></div>
+    <div class="rv-sticky"><div class="rv-bh"><span class="vs-cap">Beats${info('Every beat of the video, in order. The glyph and the word say whether it is approved, flagged, blocked, changed since you approved it, or still to do. The line under the title is the flag, blocker or first note.', 'step-review')}</span><span class="rv-cnt vs-num" id="rv-cnt" aria-live="polite"></span></div>
+    <div class="rv-filt" id="rv-filt" role="radiogroup" aria-label="Show beats"></div></div>
+    <div class="rv-list" id="rv-list" role="listbox" aria-label="Beats" tabindex="-1"></div>
   </aside>
   <main class="rv-main col" id="rv-main" aria-label="Review">
     <div class="rv-skel" id="rv-skel" aria-hidden="true"><div class="vs-skel" style="width:30%;height:14px"></div><div class="vs-skel" style="width:60%;height:34px"></div><div class="vs-skel" style="width:100%;height:240px"></div></div>
@@ -126,9 +126,9 @@ function drawList(keepScroll) {
   const sig = filter + '|' + cur + '|' + vs.map(b => b.id + b.state + b.n_notes + b.n_blockers + b.line).join(',');
   if (sig === listSig) return; listSig = sig;
   if (!vs.length) { el.innerHTML = `<p class="rv-empty">${filter === 'all' ? 'No beats yet.' : 'No beat matches this filter.'}</p>`; return; }
-  const top = $('#rv-listw').scrollTop; el.innerHTML = vs.map(rowHtml).join(''); $('#rv-listw').scrollTop = keepScroll === false ? 0 : top;
+  const rail = $('#rv-rail'), top = rail.scrollTop; el.innerHTML = vs.map(rowHtml).join(''); rail.scrollTop = keepScroll === false ? Math.min(top, el.offsetTop) : top;
 }
-function ensureVisible() { const r = $('#rv-r' + cur); if (r) r.scrollIntoView({block: 'nearest'}); }
+function ensureVisible() { const r = $('#rv-r' + cur), rail = $('#rv-rail'); if (!r || !rail) return; const a = r.getBoundingClientRect(), b = rail.getBoundingClientRect(), sh = $('.rv-sticky').getBoundingClientRect().height; if (a.top < b.top + sh) rail.scrollTop = rail.scrollTop - (b.top + sh - a.top) - 4; else if (a.bottom > b.bottom) rail.scrollTop = rail.scrollTop + a.bottom - b.bottom + 4; }          // the sticky filter bar covers the top of the rail: scroll the row clear of it
 function patchRow(id) { const b = beatOf(id), e = $('#rv-r' + id); if (!b || !e) return; if (!inFilter(b, filter)) { listSig = ''; drawList(); return; } const t = document.createElement('div'); t.innerHTML = rowHtml(b); e.replaceWith(t.firstElementChild); listSig = ''; }
 
 // ------------------------------------------------------------------ one beat (centre)

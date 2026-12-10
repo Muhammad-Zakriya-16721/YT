@@ -19,7 +19,7 @@ VID = S.dir
 checks, errors = [], []
 def check(name, ok, extra=""):
     checks.append((name, bool(ok))); print(("PASS " if ok else "FAIL ") + name, extra if not ok or extra else "")
-def want(name): return not ONLY or ONLY in name
+def want(name): return not ONLY or name in ONLY.split(",")          # ONLY = comma separated section names (open,layout,flow,flag,checks,combo,filter,watch,older,keys,inspector,persist,hostile,big)
 def waitf(pg, js, t=8000):
     try: pg.wait_for_function(js, timeout=t); return True
     except Exception: return False
@@ -95,7 +95,7 @@ with sync_playwright() as pw:
         for w, h in ((1100, 720), (1100, 800), (1440, 900), (1920, 1080)):
             pg.set_viewport_size({"width": w, "height": h}); time.sleep(0.6)
             m = pg.evaluate("""(() => { const q = s => document.querySelector(s), r = e => e.getBoundingClientRect(), sc = document.scrollingElement, rv = r(q('.rv'));
-              const bad = [...document.querySelectorAll('#rv *')].filter(e => { const o = getComputedStyle(e).overflowY; return (o === 'auto' || o === 'scroll') && !e.classList.contains('col') && e.tagName !== 'TEXTAREA' && !e.classList.contains('rv-rows'); }).map(e => e.className);
+              const bad = [...document.querySelectorAll('#rv *')].filter(e => { const o = getComputedStyle(e).overflowY; return (o === 'auto' || o === 'scroll') && !e.classList.contains('col') && e.tagName !== 'TEXTAREA' ; }).map(e => e.className);
               const ap = r(q('#rv-ap')), fl = r(q('#rv-fl')), main = r(q('.rv-main'));
               const wide = [...document.querySelectorAll('#rv .rv-main *')].filter(e => r(e).right > main.right + 1 && getComputedStyle(e).position !== 'absolute').length;
               return {pageScroll: sc.scrollHeight - innerHeight, bad, wide, left: rv.left, right: innerWidth - rv.right, ap: [ap.top, ap.bottom], fl: [fl.top, fl.bottom], ih: innerHeight, native: document.querySelectorAll('#rv select, #rv dialog, #rv datalist').length, prim: document.querySelectorAll('#rv .vs-btn--primary').length, fprim: document.querySelectorAll('#vs-foot .vs-btn--primary').length}; })()""")
@@ -196,7 +196,7 @@ with sync_playwright() as pw:
         pg.locator("#rv-disc").click(); time.sleep(0.3)
         rows = pg.locator(".rv-prow"); check("checks: the details list has the six groups with a plain summary each", rows.count() == 6 and all(t for t in rows.all_inner_texts()), str(rows.all_inner_texts())[:300])
         check("checks: the licence row says '1 to fix'", "1 to fix" in tx(pg, '.rv-prow[data-k="blockers"]'), tx(pg, ".rv-rows"))
-        check("checks: audio sync says how many paragraphs were compared (honest: none have a Whisper result here)", "0 of 4 paragraphs compared" in tx(pg, ".rv-rows"), tx(pg, ".rv-rows")[:300])
+        check("checks: audio sync says honestly that nothing was compared (no clip has a Whisper result here)", "Nothing was compared" in tx(pg, ".rv-rows"), tx(pg, ".rv-rows")[:300])
         check("checks: picture against text says it is optional and needs a chat AI", "Optional" in tx(pg, ".rv-rows"))
         check("R3 checks: the disclosure chevron rotates about its own centre", pg.evaluate("(() => { const c = document.querySelector('.rv-chev'); const s = getComputedStyle(c); return s.transformOrigin && c.getBoundingClientRect().width > 0; })()"))
         shot(pg, "05_checks_open", 1440)
@@ -400,8 +400,8 @@ with sync_playwright() as pw:
         t0 = time.time(); pg.evaluate("Studio.go('video','review',{force:true})"); pg.wait_for_selector("#rv-body:not([hidden])", timeout=30000); waitf(pg, "document.querySelectorAll('.rv-row').length >= 300", 30000); opened = time.time() - t0
         n = pg.locator(".rv-row").count()
         check("big: 300+ beats list and open", n >= 300 and opened < 15, f"{n} rows, {opened:.1f}s")
-        m = pg.evaluate("(() => { const c = document.getElementById('rv-listw'); return {sh: c.scrollHeight, ch: c.clientHeight, page: document.scrollingElement.scrollHeight - innerHeight}; })()")
-        check("big: only the list scrolls, the page does not (R1)", m["sh"] > m["ch"] and m["page"] <= 1, str(m))
+        m = pg.evaluate("(() => { const c = document.getElementById('rv-rail'); return {sh: c.scrollHeight, ch: c.clientHeight, page: document.scrollingElement.scrollHeight - innerHeight}; })()")
+        check("big: only the left column scrolls (card, filters and list together), the page does not (R1)", m["sh"] > m["ch"] and m["page"] <= 1, str(m))
         t0 = time.time(); pg.keyboard.press("a"); waitf(pg, "Studio.reviewStep._cur() === 2", 10000); dt = time.time() - t0
         check("big: one Approve and the move to the next beat take under 1.5 s", dt < 1.2 and cur(pg) == 2, f"{dt:.2f}s cur={cur(pg)} counts={pg.evaluate('Studio.reviewStep._state().counts')}")
         t0 = time.time(); pg.locator("#rv-combo").click(); pg.wait_for_selector(".rv-modal"); pg.locator('.rv-modal [data-i="1"]').click(); idle(pg, 20000); dt = time.time() - t0

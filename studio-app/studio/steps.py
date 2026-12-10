@@ -95,7 +95,8 @@ def derive(f):
     if f["review_gate"]:
         missing["review"].extend(rev_missing)
     elif not f["review_skipped"]:
-        optional["review"].extend({**m, "text": m["text"] + " (optional for this video)"} for m in rev_missing)
+        if rev_missing:
+            optional["review"].append({"text": "look the video over in Review if you want to", "step": "review"})
     done["render"] = bool(f["rendered"])
     text["render"] = "A rendered video exists" if f["rendered"] else "Nothing rendered yet"
     if not f["rendered"]:

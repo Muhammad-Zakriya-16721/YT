@@ -7,6 +7,10 @@ import re
 from . import review_core as RC, steps, store, subtitle_api as SA
 from .review_core import CHECKS, GROUPS, REASONS, REASON_IDS, ReviewError, clean
 
+def _n(n, w):
+    return f"{n} {w}{'' if n == 1 else 's'}"
+
+
 STATES = ("approved", "flagged", "changed", "todo")
 
 
@@ -60,10 +64,12 @@ def panel(v):
             row.update(state="failed", summary="This check could not run. Retry.")
         else:
             extra = ""
-            if g == "sync":
-                sy = rep.get("sync") or {}
-                extra = f"{sy.get('checked', 0)} of {sy.get('paras', 0)} paragraphs compared. " if sy.get("paras") else ""
-            row.update(state="blockers" if bl else "notes" if nt else "ok", summary=extra + (f"{bl} to fix" + (f", {nt} notes" if nt else "") if bl else f"{nt} notes on {row['beats']} beats" if nt else "All clear"))
+            sy = rep.get("sync") or {}
+            if g == "sync" and sy.get("paras"):
+                extra = f"{sy.get('checked', 0)} of {sy.get('paras', 0)} paragraphs compared. "
+            row.update(state="blockers" if bl else "notes" if nt else "ok", summary=extra + (f"{bl} to fix" + (f", {_n(nt, 'note')}" if nt else "") if bl else f"{_n(nt, 'note')} on {_n(row['beats'], 'beat')}" if nt else "All clear"))
+            if g == "sync" and sy.get("paras") and not sy.get("checked") and not bl and not nt:
+                row.update(state="manual", summary="Nothing was compared: the clips have no speech-recognition result yet.")
         rows.append(row)
     return {"rows": rows, "ran_at": rep.get("ran_at"), "secs": rep.get("secs"), "n": n, "failed": rep.get("failed", []), "notes": cnt["notes"], "blockers": cnt["blocked_beats"]}
 
