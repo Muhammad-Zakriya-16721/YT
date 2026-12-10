@@ -910,7 +910,7 @@ class Session:
             if self._rt and self._rt.is_alive():
                 raise ValueError("a render is already running")
             self._cancel.clear()
-            self.render_state = {"state": "running", "progress": 0.0, "error": None, "out": None, "kind": kind, "seconds": None}
+            self.render_state = {"state": "running", "progress": 0.0, "error": None, "out": None, "kind": kind, "seconds": None, "t0": time.time()}
             self._rt = threading.Thread(target=self._render_job, args=(kind,), daemon=True)
             self._rt.start()
         if blocking:

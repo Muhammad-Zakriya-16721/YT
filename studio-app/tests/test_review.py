@@ -201,8 +201,8 @@ pk = next(s for s in fd["steps"] if s["key"] == "package"); ok(not pk["unlocked"
 pl = api(S, root, op="player"); ok(pl["ok"] and pl["audio"]["have"] and pl["words"] and pl["cues"] and len(pl["beats"]) == 8 and pl["total"] > 10 and not pl["watch"], list(pl))
 ok(all(os.path.isfile(pl["audio"]["path"]) for _ in [0]) and pl["style"]["font"] and pl["fonts"], "player data: audio, style, fonts")
 r = api(S, root, op="watch_done", via="played"); ok(r["ok"]); fd = T.derive(T.facts_open(S)); rv = next(s for s in fd["steps"] if s["key"] == "review"); ok(rv["done"] and rv["state"] == "done" and rv["next"]["enabled"], rv["footer"])
-pk = next(s for s in fd["steps"] if s["key"] == "package"); ok(pk["unlocked"], pk)
-ok(fd["done_n"] == 6 and fd["current"] == "package", (fd["done_n"], fd["current"]))
+pk = next(s for s in fd["steps"] if s["key"] == "package"); rd = next(s for s in fd["steps"] if s["key"] == "render"); ok(rd["unlocked"] and not pk["unlocked"] and "Render" in pk["reason"], (rd, pk))          # v3-16: Review done opens Render; Package waits for a rendered video
+ok(fd["done_n"] == 6 and fd["current"] == "render", (fd["done_n"], fd["current"]))
 # the closed video reads the same numbers (R15)
 facts_open = T.facts_open(S); S.close_video(); fdisk = T.facts_disk(os.path.join(root, "channels", "History", [d for d in os.listdir(os.path.join(root, "channels", "History"))][0]))
 for k in ("review_gate", "review_n", "review_approved", "review_flags", "review_blockers", "review_watch"): ok(fdisk[k] == facts_open[k], (k, fdisk[k], facts_open[k]))
@@ -221,7 +221,7 @@ ok(rv["optional"] and rv["unlocked"] and pk["unlocked"] and not rv["done"] and f
 st = api(S, root, op="state"); ok(st["older"] and not st["gate"] and not st["banner_done"])
 api(S, root, op="banner_done"); ok(api(S, root, op="state")["banner_done"])
 api(S, root, op="approve", beat=1, key=beat(view(S), 1)["key"]); ok(RC.read_state(S)["era"] is False and not api(S, root, op="state")["gate"], "the first write keeps an older video un-gated")
-S, root = fresh(); api(S, root, op="skip", on=True); fdd = T.derive(T.facts_open(S)); ok(next(s for s in fdd["steps"] if s["key"] == "package")["unlocked"] and next(s for s in fdd["steps"] if s["key"] == "review")["footer"]["text"] == "Review skipped for this video")
+S, root = fresh(); api(S, root, op="skip", on=True); fdd = T.derive(T.facts_open(S)); ok(next(s for s in fdd["steps"] if s["key"] == "render")["unlocked"] and next(s for s in fdd["steps"] if s["key"] == "review")["footer"]["text"] == "Review skipped for this video")
 ok(api(S, root, op="state")["skipped"] and not api(S, root, op="state")["gate"]); api(S, root, op="skip", on=False); ok(api(S, root, op="state")["gate"] and not next(s for s in T.derive(T.facts_open(S))["steps"] if s["key"] == "package")["unlocked"], "turning Review back on gates again")
 # a skipped video that has decisions keeps them
 api(S, root, op="approve", beat=1, key=beat(view(S), 1)["key"]); api(S, root, op="skip", on=True); ok(view(S)["cnt"]["approved"] == 1)

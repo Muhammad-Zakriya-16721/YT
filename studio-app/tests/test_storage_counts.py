@@ -61,7 +61,7 @@ for pid, dp in disk.items():
     if dp["done_n"] != sw[pid]["done_n"] or dp["step"] != sw[pid]["step"]:
         bad.append((dp["title"], "home", dp["done_n"], dp["step"], "switcher", sw[pid]["done_n"], sw[pid]["step"]))
 assert not bad, bad
-assert sw["H/EP06_Stale_beat"]["done_n"] == 2 and sw["H/EP06_Stale_beat"]["step"] == "scenes", sw["H/EP06_Stale_beat"]       # was 5/8 Package in the switcher (file-only estimate)
+assert sw["H/EP06_Stale_beat"]["done_n"] == 3 and sw["H/EP06_Stale_beat"]["step"] == "scenes", sw["H/EP06_Stale_beat"]       # was 5/8 Package in the switcher (file-only estimate)
 for pid, dp in disk.items():
     ch, v = pid.split("/"); vdir = os.path.join(root, "channels", ch, v)
     proj = json.load(open(os.path.join(vdir, "project.json")))
