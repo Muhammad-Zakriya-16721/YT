@@ -56,3 +56,8 @@ Out of Chapter 1.1 scope (NOT checked now): Dina Katz two-source theory, Geshtin
 
 ## Next action
 Step 1 in app: Paste JSON, Start process. Then Voice (decide 'me' respelling).
+
+## Voice step log (2026-12-10)
+- USER: default speed; test names first, then listen through everything. Clips made: 3, 11, 20, 22, 45(?) and 1, 2 + queue running (U screenshots).
+- Pronunciation: Ninshubur and Neti wrong; others almost correct. First clip 56 s, others 16-34 s.
+- USER problems (bugs, listen-through failure, cancel, delete beat, tone/expression, story too confusing for single narrator): see REPORT_voice_step.md (sent to MAIN).
