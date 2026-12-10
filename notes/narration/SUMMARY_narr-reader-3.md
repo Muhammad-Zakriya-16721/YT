@@ -25,7 +25,7 @@ Per-file notes: `dramapop_archmage.md`, `podcast_prakhar_detective.md`, `podcast
 ## 3. Findings that conflict or are weak
 - **Does tension slow the pace?** File 3: tense stories 144–157 tokens/min vs explanation 203–208 (slow = danger; the slowest lines sit at the revolver climax 33:22–33:42). File 1: standoff/ceremony blocks 76–94 words/min vs surrender blocks 136–138 (also slow in tension, but gaps may be action). File 2: no difference (±10%). Lecture: **opposite** (story 222 vs analysis 157–163). Verdict: **UNSURE** – do not turn into a rule without an A/B test.
 - **Short sentences:** 57% under 8 tokens in both podcasts; 68% under 8 words in the drama. This is spoken dialogue/Hindi; **does not transfer** to English narration; the lecture cannot be measured (no punctuation).
-- **Fillers/tag-checks** ("right?", "ठीक है कि नहीं?", "भाई") are frequent in all Hindi files (podcast 2: 87+68 per 84 min; lecture story: 44+44 in 6.5 min). Language-specific, not craft.
+- **Fillers/tag-checks** ("right?", "ठीक है कि नहीं?", "भाई") are frequent in all Hindi files (`Podcast.txt`: 85+68 per 84 min; lecture story: 44+44 in 6.5 min). Language-specific, not craft.
 - **Emotion in Hindi files** is conveyed by words/structure we can read (admitted fear 33:42, "कंसर्न"); tone of voice cannot be seen. Everything about "emotion in the voice" remains untested.
 
 ## 4. Lecture rules that are testable on our own script/audio
