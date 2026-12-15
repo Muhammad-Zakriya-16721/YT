@@ -61,3 +61,8 @@ A 40 s 480p render with burned captions, generated music, both sound effects, a 
 
 ## Tone test run (Dec 15)
 The VoxCPM tone test ran on a Colab T4: with the transcript the tone note is read aloud, so it is not added to the app. Numbers in [TONE_TEST_RESULTS.md](TONE_TEST_RESULTS.md).
+
+## Pace and tone research (Dec 15)
+- New `studio/pace.py` + `tests/test_pace.py`: slower/faster narration at the same pitch (ffmpeg rubberband, fallback atempo). Tested on CPU; not wired into the app until you pick generation-time or render-time.
+- New `colab/voxcpm_tone_test2.py`: the next GPU round, with a same-voice score. Not run yet.
+- Findings and options: [PACE_AND_TONE.md](PACE_AND_TONE.md).
