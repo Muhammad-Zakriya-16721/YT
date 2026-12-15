@@ -1,4 +1,5 @@
 """Video render: every shot becomes its own clip (slow zoom on a still, annotated shot, drawn diagram or placeholder), a few at a time, then one final\nffmpeg pass joins the clips, burns the ASS captions, normalises loudness and attaches the narration.\nWhy not one big filter graph: memory grew with the number of shots (measured about 80 MB per shot at 1080p, 130 MB at 1440p) and a crash lost everything.\nClips can be cached, so a crash resumes and a small edit re-renders only the changed shots.\n"""
+import math
 import os
 import re
 import subprocess
@@ -309,11 +310,42 @@ def render_shot(sg, path, W, H, fps, out, cancel=None, media=None):
     return out
 
 
-def build_final_command(list_path, audio, ass, out, settings, total, fps=None, ffmpeg="ffmpeg", fonts_dir=None, sound_files=None):
+def measure_loudness(audio, settings, ffmpeg="ffmpeg"):
+    """First pass of two-pass loudness normalisation: ffmpeg's loudnorm measures the narration. Returns the measured dict, or None
+    (silence, very short audio or a parse problem: the final pass then falls back to one-pass loudnorm, as before)."""
+    import json as _json
+    if settings.loudness_lufs is None:
+        return None
+    r = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-i", audio, "-af", f"loudnorm=I={settings.loudness_lufs:g}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr)
+    if r.returncode or not m:
+        return None
+    try:
+        d = _json.loads(m.group(0))
+        vals = {k: float(d[k]) for k in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")}
+    except (KeyError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in vals.values()) or vals["input_i"] < -70:
+        return None
+    return vals
+
+
+def loudnorm_filter(settings, measured=None):
+    if settings.loudness_lufs is None:
+        return ""
+    base = f"loudnorm=I={settings.loudness_lufs:g}:TP=-1.5:LRA=11"
+    if measured:                                                        # second pass: linear gain from the measurement, so speech is not pumped by the dynamic mode
+        base += (f":measured_I={measured['input_i']:.2f}:measured_TP={measured['input_tp']:.2f}:measured_LRA={measured['input_lra']:.2f}"
+                 f":measured_thresh={measured['input_thresh']:.2f}:offset={measured['target_offset']:.2f}:linear=true")
+    return base + ","
+
+
+def build_final_command(list_path, audio, ass, out, settings, total, fps=None, ffmpeg="ffmpeg", fonts_dir=None, sound_files=None, loudness=None):
     """Final pass: join the shot clips (concat list), burn captions, normalise and attach the narration. Memory stays flat however many shots there are.
     sound_files ({"music", "sfx"} from soundtrack.prepare): when either is set, music and effects are mixed under the narration (soundtrack.mix_args)."""
     fps = fps or settings.fps
-    af = (f"loudnorm=I={settings.loudness_lufs:g}:TP=-1.5:LRA=11," if settings.loudness_lufs is not None else "") + "apad"      # apad: silence for the outro; -t trims
+    af = loudnorm_filter(settings, loudness) + "apad"      # apad: silence for the outro; -t trims
     cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-f", "concat", "-safe", "0", "-i", list_path, "-i", audio]
     if sound_files and (sound_files.get("music") or sound_files.get("sfx")):
         from . import soundtrack
@@ -416,7 +448,8 @@ def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, f
     if st is not None and st.active:                                    # music bed / effects: written into the work folder, mixed in the final pass
         from . import soundtrack
         sound = soundtrack.prepare(segs, total, st, work, os.path.dirname(os.path.abspath(audio)))
-    cmd = build_final_command(lst, audio, ass_safe, tmp, settings, total, fps, fonts_dir=safe_copy(FONTS_DIR, work, "fonts"), sound_files=sound)
+    cmd = build_final_command(lst, audio, ass_safe, tmp, settings, total, fps, fonts_dir=safe_copy(FONTS_DIR, work, "fonts"), sound_files=sound,
+                              loudness=measure_loudness(audio, settings))
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     err = []
     t = threading.Thread(target=lambda: err.append(p.stderr.read()), daemon=True)

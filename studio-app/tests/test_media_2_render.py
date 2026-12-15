@@ -63,7 +63,7 @@ assert d(clm, base, TR) > 6 and d(clm, base, TL) < 2.5 and d(clm, base, BOT) < 2
 # tag PNG: transparent except the two boxes
 png_path = render.tag_png({"tl": "AI illustration", "tr": "Legend"}, W, H, os.path.join(src, "tag.png")); a = np.asarray(Image.open(png_path))[:, :, 3]
 assert a[H // 2, W // 2] == 0 and a[:60, :260].max() > 150 and a[:60, -260:].max() > 150 and a[-60:, :].max() == 0
-assert render.shot_tags(seg(0, 1, 1, clip["id"], claim="documented"), media) == {"tl": "AI-generated video", "tr": None}              # 'documented' draws no tag
+assert render.shot_tags(seg(0, 1, 1, clip["id"], claim="documented"), media) == {"tl": "AI-generated video", "tr": None, "lt": None}              # 'documented' draws no tag
 
 # ---- hold: a 1 s clip in a 2 s shot freezes (frames after the clip ends are identical); a long clip does not
 cv = os.path.join(src, "cache3"); os.makedirs(cv)
