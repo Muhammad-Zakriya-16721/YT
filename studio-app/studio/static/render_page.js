@@ -35,6 +35,7 @@ function html() {
       <div class="rn-cards" id="rn-cards" role="radiogroup" aria-label="Quality"></div>
     </section>
     <section class="rn-sec" aria-label="Format"><div class="vs-cap">Format</div><div class="rn-fmt" id="rn-fmt" role="radiogroup" aria-label="Format"></div></section>
+    <section class="rn-sec" id="rn-snd" aria-label="Sound"></section>
     <section class="rn-sec" id="rn-chk" aria-label="Before you render"></section>
     <section class="rn-prog" id="rn-run" hidden aria-live="off"></section>
     <div class="rn-act" id="rn-act"></div>
@@ -59,7 +60,7 @@ function draw() {
   $('#rn-body').hidden = !open; $('#rn-closed').hidden = open;
   const er = $('#rn-err'); er.hidden = !loadErr; er.textContent = loadErr;
   if (!open) return;
-  drawCards(); drawFmt(); drawChecks(); drawProg(); drawAct(); drawRes();
+  drawCards(); drawFmt(); drawSound(); drawChecks(); drawProg(); drawAct(); drawRes();
 }
 const checksOf = k => (S.checks[k] || []);
 const blocksOf = k => checksOf(k).filter(c => c.level === 'block');
@@ -73,6 +74,40 @@ function drawFmt() {
   const el = $('#rn-fmt'), run = running(), a = S.aspect;
   const h = [['16:9', '16:9 landscape'], ['9:16', '9:16 vertical (Shorts)']].map(([v, l]) => `<button type="button" class="rn-fb" role="radio" aria-checked="${a === v}" data-v="${v}" ${run ? 'disabled' : ''}>${l}</button>`).join('');
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.querySelectorAll('.rn-fb').forEach(b => b.onclick = async () => { if (b.dataset.v === S.aspect) return; const r = await call({op: 'format', aspect: b.dataset.v}); if (r.ok === false) toast('error', 'Format not changed', r.error); await load(true); }); }
+}
+const MOODS = [['solemn', 'Solemn'], ['tense', 'Tense'], ['wonder', 'Wonder'], ['warm', 'Warm']];
+let preview = null, previewBusy = false;
+function drawSound() {             // music bed, ducking and sound effects (studio/soundtrack.py). A music FILE needs a licence, so it is chosen in the Inspector; here it is only switched.
+  const el = $('#rn-snd'), s = S.sound, run = running(), off = !online(), d = run || off ? 'disabled' : '';
+  const rad = (grp, v, l, cur, why) => `<button type="button" class="rn-fb" role="radio" aria-checked="${cur === v}" data-g="${grp}" data-v="${v}" ${d || (why ? `disabled data-vs-tip="${esc(why)}"` : '')}>${l}</button>`;
+  const sw = (id, on, l, sub) => `<label class="rn-sw"><span class="vs-switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${d}><span class="vs-switch__track"><i></i></span></span><span>${l} <small>${sub}</small></span></label>`;
+  const fileWhy = s.file ? '' : 'Choose a music file and its licence in the Inspector, Render section, Soundtrack';
+  const mus = s.music !== 'none';
+  const h = `<div class="vs-cap">Sound${info('Optional music under the narration and small sound effects. Generated music is made by the app itself, so it has no copyright claims. Your own file needs a licence that allows YouTube use.', 'render-sound')}</div>
+    <div class="rn-fmt" role="radiogroup" aria-label="Music">${rad('music', 'none', 'No music', s.music)}${rad('music', 'generated', 'Generated music', s.music)}${rad('music', 'file', s.file ? 'My file: ' + esc(s.file.split('/').pop()) : 'My file', s.music, fileWhy)}</div>
+    ${s.music === 'generated' ? `<div class="rn-fmt rn-moods" role="radiogroup" aria-label="Mood">${MOODS.map(([v, l]) => rad('mood', v, l, s.mood)).join('')}</div>` : ''}
+    ${mus ? `<div class="rn-snd-row"><label class="rn-lvl"><span>Music level (dB)</span>${VS.stepper({id: 'rn-mdb', value: s.music_db, min: -40, max: -6, step: 1, label: 'Music level in dB'})}</label>
+      <button class="vs-btn vs-btn--secondary vs-btn--sm" id="rn-listen" type="button" ${d || (previewBusy ? 'disabled' : '')}>${ic('play', 14)}<span>${previewBusy ? 'Making preview' : 'Listen to 20 s'}</span></button></div>
+      ${sw('rn-duck', s.duck, 'Lower the music while the narrator speaks', s.duck ? 'On' : 'Off: same level all the time')}` : ''}
+    ${sw('rn-sfxc', s.sfx_cuts, 'Soft whoosh when the picture changes to a new scene', s.sfx_cuts ? 'On' : 'Off')}
+    ${sw('rn-sfxk', s.sfx_cards, 'Low hit when a text card appears', s.sfx_cards ? 'On' : 'Off')}
+    ${preview ? `<audio class="rn-aud" id="rn-aud" controls src="${esc(EK.fileURL(preview.path) + '?v=' + preview.mtime)}" aria-label="Sound preview"></audio><p class="rn-sub">${preview.voice ? 'The first 20 seconds of your narration with this music.' : 'Music only: there is no narration yet.'}</p>` : ''}`;
+  if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h; VS.init && VS.init(el);
+  el.querySelectorAll('.rn-fb').forEach(b => b.onclick = () => { const g = b.dataset.g; if (S.sound[g] === b.dataset.v) return; saveSound({[g]: b.dataset.v}); });
+  const lv = el.querySelector('#rn-mdb'); if (lv) lv.addEventListener('change', () => { const v = Number(lv.value); if (isFinite(v) && v !== S.sound.music_db) saveSound({music_db: v}); });
+  [['rn-duck', 'duck'], ['rn-sfxc', 'sfx_cuts'], ['rn-sfxk', 'sfx_cards']].forEach(([id, k]) => { const c = el.querySelector('#' + id); if (c) c.onchange = () => saveSound({[k]: c.checked}); });
+  const ls = el.querySelector('#rn-listen'); if (ls) ls.onclick = listen;
+}
+async function saveSound(upd) {
+  const r = await call({op: 'sound', ...upd}); if (!alive()) return;
+  if (r.ok === false) { toast('error', 'Sound not saved', r.error); } else { S.sound = r.sound; preview = null; toast('ok', 'Sound saved'); }
+  drawSound(); load(true);
+}
+async function listen() {
+  previewBusy = true; drawSound();
+  const r = await call({op: 'sound_preview'}); previewBusy = false; if (!alive()) return;
+  if (r.ok === false) toast('error', 'No preview', r.error); else preview = r;
+  drawSound(); const a = $('#rn-aud'); if (a && r.ok !== false) a.play().catch(() => {});
 }
 function drawChecks() {
   const el = $('#rn-chk'), cs = checksOf(kind), bl = cs.filter(c => c.level === 'block'), wn = cs.filter(c => c.level !== 'block');

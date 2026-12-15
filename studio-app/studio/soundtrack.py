@@ -229,6 +229,28 @@ def prepare(segs, total, st, work, project_dir):
     return out
 
 
+def preview(st, narration, out_path, project_dir, seconds=20.0, lufs=-14.0, ffmpeg="ffmpeg"):
+    """A short listening sample of the CURRENT sound settings: the first `seconds` of the narration (when it exists) with the music, ducking and levels of `st`.
+    Without narration the music plays alone. SFX are left out (they need the scene timings). Writes a 48 kHz stereo WAV and returns its path."""
+    import subprocess
+    work = os.path.dirname(out_path)
+    files = {"music": None, "sfx": None}
+    if st.music == "generated":
+        files["music"] = write_wav(os.path.join(work, f"preview_pad_{st.mood}_{st.seed}.wav"), pad_loop(st.mood, st.seed))
+    else:
+        files["music"] = music_source(st, project_dir)
+    has_voice = bool(narration and os.path.isfile(narration))
+    voice = ["-t", f"{seconds:g}", "-i", narration] if has_voice else ["-f", "lavfi", "-t", f"{seconds:g}", "-i", "anullsrc=r=48000:cl=mono"]
+    af = f"loudnorm=I={lufs:g}:TP=-1.5:LRA=11" if (has_voice and lufs is not None) else "anull"
+    extra, fc = mix_args(st.model_copy(update={"sfx_cuts": False, "sfx_cards": False}), files, seconds, af, 2)
+    cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-t", "0.1", "-i", "anullsrc", *voice, *extra,
+           "-filter_complex", fc, "-map", "[aout]", "-t", f"{seconds:g}", "-ar", "48000", "-ac", "2", out_path]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        raise ValueError("the sound preview could not be made: " + (r.stderr.strip().splitlines() or ["ffmpeg failed"])[-1])
+    return out_path
+
+
 def mix_args(st, files, total, narration_af, first_input):
     """Extra ffmpeg inputs and the -filter_complex that replaces the narration-only '-af'. first_input = index of the first extra input.
     The narration keeps its own loudness normalisation; music and SFX are levelled relative to it and never change its loudness much."""
