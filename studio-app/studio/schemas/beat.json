@@ -236,6 +236,37 @@
    "x-label": "On-screen tag",
    "x-help": "How solid the claim behind this visual is.",
    "x-group": "Beat"
+  },
+  "lower_third": {
+   "additionalProperties": false,
+   "properties": {
+    "title": {
+     "description": "The big line: a name, a place or a date. A few words.",
+     "maxLength": 48,
+     "minLength": 1,
+     "type": "string",
+     "x-label": "Big line",
+     "x-help": "The big line: a name, a place or a date. A few words."
+    },
+    "subtitle": {
+     "default": "",
+     "description": "Optional small line under it (a role, a year, a region).",
+     "maxLength": 70,
+     "type": "string",
+     "x-label": "Small line",
+     "x-help": "Optional small line under it (a role, a year, a region)."
+    }
+   },
+   "required": [
+    "title"
+   ],
+   "type": "object",
+   "default": null,
+   "description": "Optional name / place / date bar at the lower left when this beat starts (any kind of visual). Use it when a person or place is first named.",
+   "x-nullable": true,
+   "x-label": "Name bar",
+   "x-help": "A name, place or date that slides in at the lower left when this beat starts.",
+   "x-group": "Beat"
   }
  },
  "required": [

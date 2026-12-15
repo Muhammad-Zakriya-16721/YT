@@ -33,6 +33,13 @@ class Base(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 
+class NameBar(Base):
+    """A lower third on a beat: the name / place / date bar that slides in at the lower left of its first scene (spec.LowerThird does the timing and colour)."""
+    title: str = Field(..., min_length=1, max_length=48, description="The big line: a name, a place or a date. A few words.")
+    subtitle: str = Field("", max_length=70, description="Optional small line under it (a role, a year, a region).")
+    _s = field_validator("title", "subtitle")(screen_text)
+
+
 class Card(Base):
     title: str = Field(..., min_length=1, max_length=60, description="Big text on the card.")
     text: str = Field("", max_length=120, description="Small line under the title (a date, a place).")
@@ -65,6 +72,7 @@ class Rec(Base):
     media_mode: Optional[Literal["hold", "loop", "slow"]] = Field(None, description="show 'media' only: what to do when the clip is shorter than the beat (empty = hold for video, loop for a GIF).")
     media_fit: Literal["auto", "fit", "fill"] = Field("auto", description="show 'media' only: fill the frame, or fit the whole picture over blurred bars (auto decides).")
     claim: Optional[Literal["legend", "disputed", "speculation", "documented"]] = Field(None, description="How solid the claim behind this visual is. legend / disputed / speculation put a small tag on screen; documented or empty does not. The narration must say aloud when it is a legend or disputed.")
+    lower_third: Optional[NameBar] = Field(None, description="Optional name / place / date bar at the lower left when this beat starts (any kind of visual). Use it when a person or place is first named.")
 
     @field_validator("queries")
     @classmethod

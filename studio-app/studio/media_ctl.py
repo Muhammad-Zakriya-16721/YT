@@ -72,11 +72,12 @@ def cards(S, only_empty=False):
         for b in beats:
             r = recs.get(b.id)
             card = {"beat": b.id, "paragraph": b.paragraph, "text": b.text, "est_s": b.est_s, "start_s": round(t, 1), "media": None, "kind": "none", "fit": "auto", "in_s": 0.0,
-                    "mode": "", "claim": "", "card": None, "diagram": None, "state": NEEDS, "detail": "", "stale": False,
+                    "mode": "", "claim": "", "lower_third": None, "card": None, "diagram": None, "state": NEEDS, "detail": "", "stale": False,
                     "prompt": PR.build_prompt(prefs["tool"], b.text, prefs["look"], aspect, b.est_s if prefs["tool"] == "flow_video" else None)}
             t += b.est_s
             if r is not None:
                 card["kind"], card["claim"] = r.show, r.claim or ""
+                card["lower_third"] = r.lower_third.model_dump() if r.lower_third else None
                 if r.show == "picture" and not r.picks:
                     card["kind"] = "none"                              # a draft placeholder, or an archive search that found nothing yet
                 if r.sha != b.sha:

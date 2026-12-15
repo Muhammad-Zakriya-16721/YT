@@ -600,7 +600,12 @@ class Session:
                 r = recs.get(bid)
                 if r is None or (r["sha"] != b.sha and r["show"] == "picture" and not r.get("picks")):
                     recs[bid] = self._placeholder(b)
+            before = {bid: (r, r.get("lower_third")) for bid, r in recs.items()}
             mutate(recs, beats)
+            for bid, (old, bar) in before.items():                     # a lower third belongs to the words, not the picture: it stays when the visual is replaced
+                new = recs.get(bid)
+                if bar and new is not None and new is not old and "lower_third" not in new:
+                    new["lower_third"] = bar
             model = spec.validate("visual_plan", {"beats": [recs[i] for i in sorted(recs) if i in beats]})
             self._skip_prev = True
             try:
@@ -669,11 +674,11 @@ class Session:
         return self.edit_records(mut)
 
     def adjust_beat(self, beat, **fields):
-        """media_fit / media_in_s / media_mode / claim of a beat's record (claim also for non-media beats). None clears media_mode and claim."""
+        """media_fit / media_in_s / media_mode / claim / lower_third of a beat's record (claim and lower_third also for non-media beats). None clears media_mode, claim and lower_third."""
         def mut(recs, beats):
             r = recs[beat]
             for k, v in fields.items():
-                if k not in ("media_fit", "media_in_s", "media_mode", "claim"):
+                if k not in ("media_fit", "media_in_s", "media_mode", "claim", "lower_third"):
                     raise ValueError(f"cannot adjust '{k}'")
                 if k.startswith("media_") and r["show"] != "media":
                     raise ValueError(f"beat {beat} does not show media")

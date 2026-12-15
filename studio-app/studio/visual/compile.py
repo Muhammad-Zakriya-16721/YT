@@ -118,7 +118,8 @@ def compile_plan(plan, beats, words_by_paragraph, candidates, look, allow_gaps=F
                 else:
                     cursor[b.paragraph] = idx + 1
             last = idx
-            scenes.append({"paragraph": b.paragraph, "starts_at": phrase, "beat": b.id, "note": r.note, "claim": r.claim, **show})
+            scenes.append({"paragraph": b.paragraph, "starts_at": phrase, "beat": b.id, "note": r.note, "claim": r.claim, **show,
+                           **({"lower_third": r.lower_third.model_dump()} if r.lower_third and j == 0 else {})})       # the bar shows once, on the beat's first scene
     if any(p.level == "block" for p in problems):
         return None, problems
     try:

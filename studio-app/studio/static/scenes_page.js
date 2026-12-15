@@ -195,7 +195,14 @@ function mainHtml(b) {
   <section class="scn-sec" aria-labelledby="scn-tb"><h2 class="vs-cap" id="scn-tb">This beat</h2><div class="scn-two">
     ${sel('scn-tag', 'On-screen tag', S.tags, b.tag, {info: ['A small word drawn in the corner of the picture. AI-made adds the AI tag; Legend, Disputed and Reconstruction mark a claim. Realistic AI needs a tag before Review. Example: Disputed on a picture of a contested site.', 'scenes-tag'], dis: b.media ? '' : 'Add media to this beat first'})}
     ${sel('scn-pt', 'Picture type', S.ptypes, b.ptype, {info: ['Real is a photo, scan or drawing. AI realistic could be mistaken for a real photo and needs a tag. AI stylised is clearly an illustration. Example: a Flow render that looks like a photograph is AI realistic.', 'scenes-ptype'], ph: 'Choose', dis: b.media ? '' : 'Add media to this beat first'})}</div>
-    <p class="scn-hint" id="scn-hint">${b.media ? (b.ptype === 'photoreal' ? 'Realistic AI needs an on-screen tag before Review, or None chosen on purpose.' : 'A small tag drawn on the picture. Needed for disputed or reconstructed scenes.') : 'Add media first: the tag and the picture type belong to the picture.'}</p></section>`;
+    <p class="scn-hint" id="scn-hint">${b.media ? (b.ptype === 'photoreal' ? 'Realistic AI needs an on-screen tag before Review, or None chosen on purpose.' : 'A small tag drawn on the picture. Needed for disputed or reconstructed scenes.') : 'Add media first: the tag and the picture type belong to the picture.'}</p>
+    ${nameBarHtml(b)}</section>`;
+}
+function nameBarHtml(b) {                       // lower third: works on every kind of beat, saved when a field loses focus or Enter is pressed
+  const lt = b.lower_third || {};
+  const fld = (id, label, max, v) => `<div class="vs-field"><input class="vs-field__ctl" id="${id}" placeholder=" " maxlength="${max}" autocomplete="off" value="${esc(v || '')}"><label class="vs-field__label" for="${id}">${label}</label><i class="vs-field__line"></i></div>`;
+  return `<div class="scn-fld scn-namebar" role="group" aria-labelledby="scn-nb-l"><span class="scn-lab" id="scn-nb-l">Name bar${info('A name, place or date that slides in at the lower left when this beat starts, then fades out. Leave the big line empty for no bar. Example: Constantinople, small line May 1453.', 'scenes-namebar')}</span>
+    <div class="scn-two">${fld('scn-nb-t', 'Big line (name, place, date)', 48, lt.title)}${fld('scn-nb-s', 'Small line (optional)', 70, lt.subtitle)}</div></div>`;
 }
 const keepFocus = fn => {                      // a redraw (state refresh) must not throw the keyboard focus away: put it back on the same control (by id)
   const a = document.activeElement, id = a && a.id && a.closest && a.closest('#scn-main, #scn-side') ? a.id : ''; fn();
@@ -209,6 +216,9 @@ function wireMain(b) {
   const tag = $('#scn-tag'), pt = $('#scn-pt');
   if (tag) tag.addEventListener('vs:change', e => { if (e.detail.value !== b.tag) opBeat({op: 'tag', beat: b.beat, value: e.detail.value}, 'Tag saved'); });
   if (pt) pt.addEventListener('vs:change', e => { if (e.detail.value !== b.ptype) opBeat({op: 'ptype', beat: b.beat, value: e.detail.value}, 'Picture type saved'); });
+  const nbT = $('#scn-nb-t'), nbS = $('#scn-nb-s');
+  const nbSave = () => { const lt = b.lower_third || {}, t = nbT.value.trim(), s = nbS.value.trim(); if (t === (lt.title || '') && s === (lt.subtitle || '')) return; opBeat({op: 'lower_third', beat: b.beat, title: t, subtitle: s}, t ? 'Name bar saved' : 'Name bar removed'); };
+  [nbT, nbS].forEach(n => { if (!n) return; n.addEventListener('change', nbSave); n.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); } }); });
   const fit = $('#scn-fit'); if (fit) fit.addEventListener('click', e => { const o = e.target.closest('.vs-seg__opt'); if (!o || o.dataset.value === b.fit) return; opBeat({op: 'adjust', beat: b.beat, fit: o.dataset.value, in_s: b.in_s}, 'Fit saved'); });
   const inn = $('#scn-in'); if (inn) inn.addEventListener('change', () => opBeat({op: 'adjust', beat: b.beat, fit: b.fit, in_s: inn.value}, 'Start saved'));
   const f = $('#scn-file'); f.onchange = () => { const x = [...f.files]; f.value = ''; if (x.length) giveFiles(x, b.beat); };

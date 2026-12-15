@@ -118,6 +118,7 @@ def beat_json(S, c, dups, stale=frozenset(), ovr=frozenset()):
     out["detail"] = DETAIL_WORDS.get(out["detail"], out["detail"])
     m = c["media"]
     out["tag"] = tag_of(c)
+    out["lower_third"] = c.get("lower_third") or None
     out["ptype"] = (m.get("ai_class") or "") if m else ""
     out["media_id"] = m["id"] if m else ""
     if m:
@@ -371,6 +372,19 @@ def op_tag(S, a):
         if not photoreal:
             S.media().update(mid, label="")                # one tag at a time, except on realistic AI where the label stays
     return _changed(S, beat, U.Msg("ok", f"Beat {beat}: tag set."))
+
+
+def op_lower_third(S, a):
+    """The name bar of a beat (any kind of visual): an empty title removes it."""
+    beat = int(a.get("beat") or 0)
+    title, subtitle = str(a.get("title") or "").strip(), str(a.get("subtitle") or "").strip()
+    if not title and subtitle:
+        return _fail("Write the big line first; the small line goes under it.")
+    try:
+        S.adjust_beat(beat, lower_third={"title": title, "subtitle": subtitle} if title else None)
+    except ValueError as e:                                # SpecError is a ValueError
+        return _fail(f"Name bar not saved: {e}")
+    return _changed(S, beat, U.Msg("ok", f"Beat {beat}: name bar {'saved' if title else 'removed'}."))
 
 
 def op_ptype(S, a):
@@ -820,7 +834,7 @@ def op_diagram_example(S, a):
         return {"ok": True, "text": json.dumps(json.load(f), indent=1)}
 
 
-OPS = {"drop": op_drop, "use_existing": op_use_existing, "library": op_library, "use_library": op_use_library, "undo": op_undo, "purge": op_purge, "remove": op_remove, "tag": op_tag, "ptype": op_ptype,
+OPS = {"drop": op_drop, "use_existing": op_use_existing, "library": op_library, "use_library": op_use_library, "undo": op_undo, "purge": op_purge, "remove": op_remove, "tag": op_tag, "lower_third": op_lower_third, "ptype": op_ptype,
        "source": op_source, "adjust": op_adjust, "prompt": op_prompt, "copy": op_copy, "copy_many": op_copy_many, "override": op_override, "override_clear": op_override_clear, "tool": op_tool,
        "many_plan": op_many_plan, "many_apply": op_many_apply, "many_undo": op_many_undo, "make_card": op_make_card, "make_diagram": op_make_diagram, "diagram_example": op_diagram_example, "diagram_ai": op_diagram_ai,
        "delete_unused": op_delete_unused, "quick": op_quick}
