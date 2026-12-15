@@ -67,7 +67,7 @@ const MENUS = {};
 function sel(id, label, opts, val, o) {
   o = o || {}; return `<div class="scn-fld">${o.bare ? `<span class="vs-sr" id="${id}-l">${label}</span>` : `<span class="scn-lab" id="${id}-l">${label}${o.info ? info(o.info[0], o.info[1]) : ''}</span>`}<div class="vs-select" data-vs="select" id="${id}" data-placeholder="${esc(o.ph || 'Choose')}" aria-labelledby="${id}-l"${o.dis ? ' data-disabled' : ''}><span class="vs-select__label">${label}</span><button class="vs-select__btn" type="button"${o.dis ? ' disabled data-vs-tip="' + esc(o.dis) + '"' : ''}><span class="vs-select__val"></span><span class="vs-select__chev" data-vs-icon="chevron"></span></button><div class="vs-list">${opts.map(([v, l]) => `<div role="option" data-value="${esc(v)}"${String(v) === String(val) ? ' data-selected' : ''} data-label="${esc((o.short && o.short[v]) || l)}">${esc(l)}</div>`).join('')}</div></div></div>`;
 }
-const ORIGIN_SHORT = {ai_chatgpt: 'AI: ChatGPT', ai_flow: 'AI: Google Flow', own: 'My own', other: 'Other source'};
+const ORIGIN_SHORT = {ai_chatgpt: 'AI: ChatGPT', ai_flow: 'AI: Google Flow', ai_local: 'AI: made in the app', own: 'My own', other: 'Other source'};
 const dis = (id, label, why, ic, cls) => `<button class="vs-btn ${cls || 'vs-btn--secondary'} vs-btn--sm" id="${id}" type="button" disabled data-vs-tip="${esc(why)}" aria-describedby="scn-why">${ic ? U().xi(ic, 14) : ''}<span>${label}</span></button>`;
 
 // ------------------------------------------------------------------ left column

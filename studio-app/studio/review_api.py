@@ -118,7 +118,7 @@ def source_chip(c):
         word = {"image": "photo", "video": "clip", "gif": "GIF"}.get(m["kind"], "file")
         o = m.get("origin") or ""
         cred = m.get("credit") or {}
-        src = {"own": "my own", "ai_chatgpt": "AI, ChatGPT", "ai_flow": "AI, Flow"}.get(o, "")
+        src = {"own": "my own", "ai_chatgpt": "AI, ChatGPT", "ai_flow": "AI, Flow", "ai_local": "AI, Wan2.1 in the app"}.get(o, "")
         if o == "other":
             src = ", ".join(x for x in (cred.get("source"), cred.get("licence")) if x) or clean(m.get("licence_note"), 60) or "another source"
         return {"word": word, "src": src or "source not set", "text": f"{word} - {src or 'source not set'}"}

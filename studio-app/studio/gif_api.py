@@ -283,7 +283,7 @@ def _entry_licence(e):
     o = e.get("origin")
     if o == "own":
         return {"licence": "Own", "source": "Made by me", "author": "", "title": e.get("label") or "", "source_url": "", "licence_note": "", "ai_tool": ""}
-    if o in ("ai_chatgpt", "ai_flow"):
+    if o in ("ai_chatgpt", "ai_flow", "ai_local"):
         return {"licence": "AI-made", "source": "AI tool", "author": "", "title": e.get("label") or "", "source_url": "", "licence_note": "", "ai_tool": o}
     lic = (cr.get("licence") or "").replace(" (licence not verified)", "")
     if lic in ("CC0", "Public domain", "CC BY"):

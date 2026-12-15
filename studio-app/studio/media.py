@@ -25,7 +25,8 @@ MAX_FPS = 60.0
 MAX_GIF_FRAMES = 3600
 PREVIEW_SECONDS = 60                    # the 480p preview mp4 covers at most the first minute
 KINDS = ("image", "video", "gif")
-ORIGINS = ("ai_chatgpt", "ai_flow", "own", "other")
+ORIGINS = ("ai_chatgpt", "ai_flow", "ai_local", "own", "other")   # ai_local = made on the Colab GPU by the app itself (studio/broll.py)
+AI_ORIGINS = ("ai_chatgpt", "ai_flow", "ai_local")
 AI_CLASSES = ("photoreal", "stylised", "none")
 HDR_TRANSFERS = ("smpte2084", "arib-std-b67")
 SAFE = ["-protocol_whitelist", "file"]

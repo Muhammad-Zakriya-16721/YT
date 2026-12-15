@@ -204,6 +204,16 @@ class Generated(Base):
         return self
 
 
+class LowerThird(Base):
+    """A name / place / date bar that slides in at the lower left of a shot (documentary style), above the captions."""
+    title: str = Field(..., min_length=1, max_length=48, description="The big line: a name, a place or a date. A few words.")
+    subtitle: str = Field("", max_length=70, description="Optional small line under it (a role, a year, a region).")
+    start_s: float = Field(0.6, ge=0, le=120, description="Seconds after the scene starts.")
+    duration_s: float = Field(4.5, ge=2, le=15, description="How long it stays, including its slide in and fade out.")
+    accent: str = Field("#F2C14E", description="Colour of the thin accent bar, #RRGGBB.")
+    _c = field_validator("accent")(_hex)
+
+
 class MediaRef(Base):
     """A scene that shows the user's own media (a picture, GIF or clip uploaded in the Visuals tab and registered in media.json)."""
     id: str = Field(..., pattern=r"^m\d+$", description="Media id from the registry (m1, m2, ...). The app issues it at upload; never invent one.")
@@ -224,6 +234,7 @@ class Scene(Base):
     note: str = Field("", max_length=300, description="Why this image was chosen / what to look for. Shown in the UI, never rendered.")
     beat: Optional[int] = Field(None, ge=1, description="Set by the app when it compiles a visual_plan: the beat this scene came from. Leave empty when writing by hand.")
     media: Optional[MediaRef] = Field(None, description="Instead of an archive image: the user's own picture, GIF or clip. A scene has an asset, generated OR media. Crop and annotations work on media pictures only (they are ignored, with a warning, on video and GIF).")
+    lower_third: Optional[LowerThird] = Field(None, description="Optional name / place / date bar at the lower left (slides in, fades out). Works on every kind of scene.")
     claim: Optional[Literal["legend", "disputed", "speculation", "documented"]] = Field(None, description="Set by the app from the visual_plan: how solid the claim behind this picture is. legend / disputed / speculation draw a small tag in the corner of the shot; documented and empty draw nothing.")
 
     @model_validator(mode="after")

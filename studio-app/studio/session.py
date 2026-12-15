@@ -563,7 +563,7 @@ class Session:
             e = sc.media and self._media_by_id().get(sc.media.id)
             if e:
                 out[e["id"]] = {"path": os.path.join(self.dir, e["file"]), "kind": e["kind"], "probe": e["probe"], "label": (e.get("label") or "").strip(),
-                                "sha8": e["sha8"], "ai": e.get("ai_class") in ("photoreal", "stylised") or e.get("origin") in ("ai_chatgpt", "ai_flow")}
+                                "sha8": e["sha8"], "ai": e.get("ai_class") in ("photoreal", "stylised") or e.get("origin") in media_mod.AI_ORIGINS}
         return out
 
     def uses_ai_media(self, plan=None):

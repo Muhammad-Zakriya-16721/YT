@@ -218,7 +218,10 @@ CLAIM_TAGS = {"legend": "Legend", "disputed": "Disputed", "speculation": "Recons
 def shot_tags(sg, media):
     """{'tl': AI label, 'tr': claim tag} text for a shot (None = nothing). The AI label belongs to the media (editable in the media card), the claim tag to the scene."""
     info = (media or {}).get(sg.media["id"]) if sg.media else None
-    return {"tl": (info or {}).get("label") or None, "tr": CLAIM_TAGS.get(sg.claim)}
+    lt = None
+    if sg.lower_third and sg.lower_third["t1"] > sg.start and sg.lower_third["t0"] < sg.end:     # only the shots it overlaps; times local to this shot
+        lt = {**{k: sg.lower_third[k] for k in ("title", "subtitle", "accent")}, "a": round(sg.lower_third["t0"] - sg.start, 3), "b": round(sg.lower_third["t1"] - sg.start, 3)}
+    return {"tl": (info or {}).get("label") or None, "tr": CLAIM_TAGS.get(sg.claim), "lt": lt}
 
 
 def tag_png(tags, W, H, path):
@@ -294,8 +297,11 @@ def render_shot(sg, path, W, H, fps, out, cancel=None, media=None):
             if r.returncode:
                 raise RuntimeError("ffmpeg failed on a shot: " + r.stderr[-800:])
         tags = shot_tags(sg, media)
-        if any(tags.values()):
+        if tags.get("tl") or tags.get("tr"):
             apply_tags(part, tags, W, H, fps)
+        if tags.get("lt"):
+            from . import lowerthird
+            lowerthird.apply(part, tags["lt"], W, H, fps, CLIP_ARGS)
         os.replace(part, out)
     finally:
         if os.path.exists(part):

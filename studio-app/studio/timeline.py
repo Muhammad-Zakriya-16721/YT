@@ -23,6 +23,7 @@ class Seg:
     annotations: list = field(default_factory=list)   # drawn cues with absolute times: spec.Annotation fields + t0, t1
     media: dict | None = None      # spec.MediaRef fields: the user's own picture / GIF / clip (looked up in the media registry at render time)
     claim: str | None = None       # legend | disputed | speculation | documented: the first three draw a small tag in the corner
+    lower_third: dict | None = None  # spec.LowerThird fields + absolute t0, t1 (the same dict on every shot of the scene)
 
     @property
     def dur(self):
@@ -66,7 +67,7 @@ def _split(sg, look):
         else:
             fx, fy, fw, fh = _AUTO[(k - 1) % len(_AUTO)]
             c = {"x": base["x"] + base["w"] * fx, "y": base["y"] + base["h"] * fy, "w": base["w"] * fw, "h": base["h"] * fh}
-        out.append(Seg(a, b, sg.paragraph, sg.scene, sg.asset, _AUTO_MOTION[k % 3], sg.note, c, auto=k > 0))
+        out.append(Seg(a, b, sg.paragraph, sg.scene, sg.asset, _AUTO_MOTION[k % 3], sg.note, c, auto=k > 0, claim=sg.claim, lower_third=sg.lower_third))   # claim tag and lower third stay on every re-crop
     return out
 
 
@@ -158,6 +159,9 @@ def resolve(plan, paras, look=None, total=None, media=None):
             seg = Seg(s, e, pi, n, sc.asset.model_dump() if sc.asset else None, mo, sc.note, sc.crop.model_dump() if sc.crop else None,
                       generated=sc.generated.model_dump() if sc.generated else None, fit=sc.fit,
                       media=sc.media.model_dump() if sc.media else None, claim=sc.claim)
+            if sc.lower_third:
+                lt0 = min(s + sc.lower_third.start_s, max(s, e - 1.0))
+                seg.lower_third = {**sc.lower_third.model_dump(), "t0": round(lt0, 3), "t1": round(min(lt0 + sc.lower_third.duration_s, e), 3)}
             i0 = next((i for i, w in enumerate(P["words"]) if w[1] >= s - 0.05), 0)         # an `at` phrase is looked for from the start of THIS scene
             for an in sc.annotations:
                 ta = None

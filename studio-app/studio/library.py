@@ -18,7 +18,7 @@ from . import media as M, store
 LICENCES = ("CC0", "Public domain", "CC BY", "Own", "AI-made", "Other")
 KINDS = ("image", "video", "gif")                                   # Pictures, Clips, GIFs; Cards and Diagrams have no library yet (sessions 10 and 11)
 KIND_LABEL = {"image": "Pictures", "video": "Clips", "gif": "GIFs"}
-AI_TOOLS = ("ai_chatgpt", "ai_flow")
+AI_TOOLS = ("ai_chatgpt", "ai_flow", "ai_local")
 LOCK = threading.RLock()
 SETTINGS_DEFAULT = {"allowed_licences": list(LICENCES), "default_licence": "", "warn_duplicates": True}
 
