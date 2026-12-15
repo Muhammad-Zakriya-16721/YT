@@ -44,7 +44,21 @@ def credits_text(entries):
         who = f" ({e['creator']})" if e.get("creator") else ""
         extra = f" {e['credit']}" if e.get("credit") else ""
         lines.append(f"- {e.get('title') or e['id']}{who}, {e['source']}, {e['licence']}.{extra} {e.get('page_url') or ''}".rstrip())
-    return ("Images (cropped, zoomed and animated for this video; originals are unaltered at the links):\n" + "\n".join(lines)) if lines else ""
+    music = [ln for ln, e in zip(lines, _firsts(entries)) if e["source"] == "Music"]
+    imgs = [ln for ln, e in zip(lines, _firsts(entries)) if e["source"] != "Music"]
+    parts = [("Images (cropped, zoomed and animated for this video; originals are unaltered at the links):\n" + "\n".join(imgs)) if imgs else "",
+             ("Music:\n" + "\n".join(music)) if music else ""]
+    return "\n\n".join(p for p in parts if p)
+
+
+def _firsts(entries):
+    """The entries credits_text keeps (first of each source+id), in the same order as its lines."""
+    seen, out = set(), []
+    for e in entries:
+        if (e["source"], e["id"]) not in seen:
+            seen.add((e["source"], e["id"]))
+            out.append(e)
+    return out
 
 
 def assemble(pkg, entries, sources=(), duration=None, ai_note=False):

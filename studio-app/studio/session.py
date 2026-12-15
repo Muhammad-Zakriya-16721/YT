@@ -985,6 +985,10 @@ class Session:
             if c and e["id"] in used:
                 out.append({"source": c.get("source") or "Library", "id": e["id"], "title": c.get("title") or e.get("label") or e["id"], "creator": c.get("author") or "", "licence": c.get("licence") or "",
                             "credit": "", "page_url": c.get("url") or ""})
+        st = self.get("render").soundtrack if self.dir else None
+        if st is not None and st.music == "file":                       # a music file travels to the description with its stated licence
+            out.append({"source": "Music", "id": os.path.basename(st.music_file), "title": os.path.basename(st.music_file), "creator": "",
+                        "licence": st.music_licence, "credit": st.music_credit, "page_url": ""})
         return out
 
     def package_text(self):

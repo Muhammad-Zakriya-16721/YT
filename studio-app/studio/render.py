@@ -303,12 +303,18 @@ def render_shot(sg, path, W, H, fps, out, cancel=None, media=None):
     return out
 
 
-def build_final_command(list_path, audio, ass, out, settings, total, fps=None, ffmpeg="ffmpeg", fonts_dir=None):
-    """Final pass: join the shot clips (concat list), burn captions, normalise and attach the narration. Memory stays flat however many shots there are."""
+def build_final_command(list_path, audio, ass, out, settings, total, fps=None, ffmpeg="ffmpeg", fonts_dir=None, sound_files=None):
+    """Final pass: join the shot clips (concat list), burn captions, normalise and attach the narration. Memory stays flat however many shots there are.
+    sound_files ({"music", "sfx"} from soundtrack.prepare): when either is set, music and effects are mixed under the narration (soundtrack.mix_args)."""
     fps = fps or settings.fps
     af = (f"loudnorm=I={settings.loudness_lufs:g}:TP=-1.5:LRA=11," if settings.loudness_lufs is not None else "") + "apad"      # apad: silence for the outro; -t trims
-    cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-f", "concat", "-safe", "0", "-i", list_path, "-i", audio,
-           "-map", "0:v", "-map", "1:a", "-af", af]
+    cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-f", "concat", "-safe", "0", "-i", list_path, "-i", audio]
+    if sound_files and (sound_files.get("music") or sound_files.get("sfx")):
+        from . import soundtrack
+        extra, graph = soundtrack.mix_args(settings.soundtrack, sound_files, total, af, 2)
+        cmd += extra + ["-filter_complex", graph, "-map", "0:v", "-map", "[aout]"]
+    else:
+        cmd += ["-map", "0:v", "-map", "1:a", "-af", af]
     if ass and settings.burn_captions:                                  # libass converts colours with BT.601 on video frames (measured: red 200,30,30 came out 214,45,27),
         cmd += ["-vf", f"scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24,{ass_filter(ass, fonts_dir)},{BT709}"]    # so draw the captions on RGB frames and convert once
     return cmd + ["-c:v", "libx264", "-preset", settings.x264_preset, "-crf", str(settings.crf), "-pix_fmt", "yuv420p", "-r", str(fps)] + TAGS + [
@@ -399,7 +405,12 @@ def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, f
         for _, _, outp in shots:
             f.write("file '" + outp.replace("'", "'\\''") + "'\n")
     ass_safe = safe_copy(ass, work, "captions.ass") if ass and settings.burn_captions else None
-    cmd = build_final_command(lst, audio, ass_safe, tmp, settings, total, fps, fonts_dir=safe_copy(FONTS_DIR, work, "fonts"))
+    sound = None
+    st = getattr(settings, "soundtrack", None)
+    if st is not None and st.active:                                    # music bed / effects: written into the work folder, mixed in the final pass
+        from . import soundtrack
+        sound = soundtrack.prepare(segs, total, st, work, os.path.dirname(os.path.abspath(audio)))
+    cmd = build_final_command(lst, audio, ass_safe, tmp, settings, total, fps, fonts_dir=safe_copy(FONTS_DIR, work, "fonts"), sound_files=sound)
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     err = []
     t = threading.Thread(target=lambda: err.append(p.stderr.read()), daemon=True)

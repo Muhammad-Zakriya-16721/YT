@@ -110,6 +110,198 @@
    "x-label": "Burn captions into the video",
    "x-help": "Draw captions into the video.",
    "x-group": "Picture"
+  },
+  "soundtrack": {
+   "additionalProperties": false,
+   "properties": {
+    "music": {
+     "default": "none",
+     "description": "'none' = narration only. 'generated' = a soft ambient pad the app synthesises itself (no third-party rights, so no Content ID risk). 'file' = your own music file (music_file) with its licence stated.",
+     "enum": [
+      "none",
+      "generated",
+      "file"
+     ],
+     "type": "string",
+     "x-label": "Music",
+     "x-help": "'none' = narration only."
+    },
+    "mood": {
+     "default": "solemn",
+     "description": "generated only: the pad's chords and feel. solemn = slow minor, tense = dark with a soft pulse, wonder = open and bright, warm = gentle major.",
+     "enum": [
+      "solemn",
+      "tense",
+      "wonder",
+      "warm"
+     ],
+     "type": "string",
+     "x-label": "Music mood",
+     "x-help": "generated only: the pad's chords and feel."
+    },
+    "seed": {
+     "default": 1,
+     "description": "generated only: change it for a slightly different take of the same mood.",
+     "maximum": 9999,
+     "minimum": 0,
+     "type": "integer",
+     "x-label": "Music variation",
+     "x-help": "generated only: change it for a slightly different take of the same mood."
+    },
+    "music_file": {
+     "default": "",
+     "description": "file only: file name inside the video folder, or a full path. Looped to the video length.",
+     "maxLength": 300,
+     "type": "string",
+     "x-label": "Music file",
+     "x-help": "file only: file name inside the video folder, or a full path."
+    },
+    "music_licence": {
+     "default": "",
+     "description": "file only, REQUIRED: CC0 / PD / CC-BY (needs music_credit) / OWN (you made it or hold a licence that covers YouTube monetisation). Unknown licence is not allowed.",
+     "enum": [
+      "",
+      "CC0",
+      "PD",
+      "CC-BY",
+      "OWN"
+     ],
+     "type": "string",
+     "x-label": "Music licence",
+     "x-help": "file only, REQUIRED: CC0 / PD / CC-BY (needs music_credit) / OWN (you made it or hold a licence that covers YouTube monetisation)."
+    },
+    "music_credit": {
+     "default": "",
+     "description": "Credit line for the description (required for CC-BY): title, author, where from.",
+     "maxLength": 200,
+     "type": "string",
+     "x-label": "Music credit",
+     "x-help": "Credit line for the description (required for CC-BY): title, author, where from."
+    },
+    "music_db": {
+     "default": -20.0,
+     "description": "Music level before ducking, in dB. -20 sits well under speech; -14 is loud.",
+     "maximum": -6,
+     "minimum": -40,
+     "type": "number",
+     "x-label": "Music level",
+     "x-help": "Music level before ducking, in dB.",
+     "x-unit": "dB"
+    },
+    "duck": {
+     "default": true,
+     "description": "Lower the music automatically while the narrator speaks and let it rise in pauses.",
+     "type": "boolean",
+     "x-label": "Duck under voice",
+     "x-help": "Lower the music automatically while the narrator speaks and let it rise in pauses."
+    },
+    "duck_threshold": {
+     "default": 0.03,
+     "description": "How loud the voice must be before the music dips (sidechain threshold, 0..1).",
+     "maximum": 0.5,
+     "minimum": 0.005,
+     "type": "number",
+     "x-label": "Duck threshold",
+     "x-help": "How loud the voice must be before the music dips (sidechain threshold, 0..1)."
+    },
+    "duck_ratio": {
+     "default": 8.0,
+     "description": "How strongly the music dips while the voice is above the threshold.",
+     "maximum": 20,
+     "minimum": 1,
+     "type": "number",
+     "x-label": "Duck strength",
+     "x-help": "How strongly the music dips while the voice is above the threshold."
+    },
+    "duck_release_ms": {
+     "default": 400,
+     "description": "How fast the music comes back after the voice stops, in milliseconds.",
+     "maximum": 3000,
+     "minimum": 50,
+     "type": "integer",
+     "x-label": "Duck release",
+     "x-help": "How fast the music comes back after the voice stops, in milliseconds.",
+     "x-unit": "ms"
+    },
+    "fade_in_s": {
+     "default": 2.0,
+     "description": "Music fade-in at the start.",
+     "maximum": 20,
+     "minimum": 0,
+     "type": "number",
+     "x-label": "Music fade-in",
+     "x-help": "Music fade-in at the start.",
+     "x-unit": "s"
+    },
+    "fade_out_s": {
+     "default": 4.0,
+     "description": "Music fade-out at the end of the video.",
+     "maximum": 30,
+     "minimum": 0,
+     "type": "number",
+     "x-label": "Music fade-out",
+     "x-help": "Music fade-out at the end of the video.",
+     "x-unit": "s"
+    },
+    "sfx_cuts": {
+     "default": false,
+     "description": "A soft whoosh where the picture changes to a new scene (not on the app's own re-crops of the same picture).",
+     "type": "boolean",
+     "x-label": "Whoosh at scene changes",
+     "x-help": "A soft whoosh where the picture changes to a new scene (not on the app's own re-crops of the same picture)."
+    },
+    "sfx_cards": {
+     "default": false,
+     "description": "A low cinematic hit when a text card appears.",
+     "type": "boolean",
+     "x-label": "Hit on title cards",
+     "x-help": "A low cinematic hit when a text card appears."
+    },
+    "sfx_db": {
+     "default": -18.0,
+     "description": "Sound effect level in dB.",
+     "maximum": 0,
+     "minimum": -40,
+     "type": "number",
+     "x-label": "Effects level",
+     "x-help": "Sound effect level in dB.",
+     "x-unit": "dB"
+    },
+    "sfx_min_gap_s": {
+     "default": 3.0,
+     "description": "Never two effects closer than this, so they stay special.",
+     "maximum": 30,
+     "minimum": 0.5,
+     "type": "number",
+     "x-label": "Effects minimum gap",
+     "x-help": "Never two effects closer than this, so they stay special.",
+     "x-unit": "s"
+    }
+   },
+   "type": "object",
+   "description": "Music bed and sound effects under the narration (all off by default).",
+   "default": {
+    "music": "none",
+    "mood": "solemn",
+    "seed": 1,
+    "music_file": "",
+    "music_licence": "",
+    "music_credit": "",
+    "music_db": -20.0,
+    "duck": true,
+    "duck_threshold": 0.03,
+    "duck_ratio": 8.0,
+    "duck_release_ms": 400,
+    "fade_in_s": 2.0,
+    "fade_out_s": 4.0,
+    "sfx_cuts": false,
+    "sfx_cards": false,
+    "sfx_db": -18.0,
+    "sfx_min_gap_s": 3.0
+   },
+   "x-label": "Music and effects",
+   "x-help": "Music bed and sound effects under the narration (all off by default).",
+   "x-group": "Soundtrack"
   }
  },
  "type": "object",

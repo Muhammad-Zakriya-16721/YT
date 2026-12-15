@@ -243,6 +243,45 @@ class ScenePlan(Base):
     scenes: list[Scene] = Field(..., min_length=1, description="In playback order.")
 
 
+# ---------------------------------------------------------------- soundtrack
+class Soundtrack(Base):
+    """Music bed and sound effects under the narration. Everything is off by default: music is a taste and rights decision."""
+    music: Literal["none", "generated", "file"] = Field("none", description="'none' = narration only. 'generated' = a soft ambient pad the app synthesises itself (no third-party rights, so no Content ID risk). 'file' = your own music file (music_file) with its licence stated.")
+    mood: Literal["solemn", "tense", "wonder", "warm"] = Field("solemn", description="generated only: the pad's chords and feel. solemn = slow minor, tense = dark with a soft pulse, wonder = open and bright, warm = gentle major.")
+    seed: int = Field(1, ge=0, le=9999, description="generated only: change it for a slightly different take of the same mood.")
+    music_file: str = Field("", max_length=300, description="file only: file name inside the video folder, or a full path. Looped to the video length.")
+    music_licence: Literal["", "CC0", "PD", "CC-BY", "OWN"] = Field("", description="file only, REQUIRED: CC0 / PD / CC-BY (needs music_credit) / OWN (you made it or hold a licence that covers YouTube monetisation). Unknown licence is not allowed.")
+    music_credit: str = Field("", max_length=200, description="Credit line for the description (required for CC-BY): title, author, where from.")
+    music_db: float = Field(-20.0, ge=-40, le=-6, description="Music level before ducking, in dB. -20 sits well under speech; -14 is loud.")
+    duck: bool = Field(True, description="Lower the music automatically while the narrator speaks and let it rise in pauses.")
+    duck_threshold: float = Field(0.03, ge=0.005, le=0.5, description="How loud the voice must be before the music dips (sidechain threshold, 0..1).")
+    duck_ratio: float = Field(8.0, ge=1, le=20, description="How strongly the music dips while the voice is above the threshold.")
+    duck_release_ms: int = Field(400, ge=50, le=3000, description="How fast the music comes back after the voice stops, in milliseconds.")
+    fade_in_s: float = Field(2.0, ge=0, le=20, description="Music fade-in at the start.")
+    fade_out_s: float = Field(4.0, ge=0, le=30, description="Music fade-out at the end of the video.")
+    sfx_cuts: bool = Field(False, description="A soft whoosh where the picture changes to a new scene (not on the app's own re-crops of the same picture).")
+    sfx_cards: bool = Field(False, description="A low cinematic hit when a text card appears.")
+    sfx_db: float = Field(-18.0, ge=-40, le=0, description="Sound effect level in dB.")
+    sfx_min_gap_s: float = Field(3.0, ge=0.5, le=30, description="Never two effects closer than this, so they stay special.")
+
+    @model_validator(mode="after")
+    def _rights(self):
+        if self.music == "file":
+            if not self.music_file.strip():
+                raise ValueError("music 'file' needs music_file")
+            if not self.music_licence:
+                raise ValueError("music 'file' needs music_licence (CC0, PD, CC-BY or OWN): unknown licence is not allowed")
+            if self.music_licence == "CC-BY" and not self.music_credit.strip():
+                raise ValueError("CC-BY music needs music_credit")
+        if "\n" in self.music_credit or "\r" in self.music_credit:
+            raise ValueError("music_credit must be one line")
+        return self
+
+    @property
+    def active(self):
+        return self.music != "none" or self.sfx_cuts or self.sfx_cards
+
+
 # ---------------------------------------------------------------- render
 class Render(Base):
     """Final video encode settings."""
@@ -255,6 +294,7 @@ class Render(Base):
     loudness_lufs: Optional[float] = Field(-14.0, ge=-30, le=-8, description="Normalise the narration to this integrated loudness (LUFS) in the final mix. -14 is the commonly quoted streaming reference; YouTube's exact figure was not confirmed from an official page. null = leave the level as generated.")
     outro_s: float = Field(0.0, ge=0, le=30, description="Seconds of end card after the last word (the last image stays, no captions, silence). YouTube end screens need the last 5-20 s of the video to be free, so 10-20 is typical if you use them.")
     burn_captions: bool = Field(True, description="Draw captions into the video. The SRT file is always written separately.")
+    soundtrack: Soundtrack = Field(default_factory=Soundtrack, description="Music bed and sound effects under the narration (all off by default).")
 
 
 # ---------------------------------------------------------------- package
