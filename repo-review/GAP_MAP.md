@@ -1,7 +1,7 @@
 # Gap map: Voice Studio vs the reviewed repos (2026-12-15)
 
 Labels follow AGENT_RULES.md: **VERIFIED** = ran here or read in the repo's own files; **REPORTED** = the repo's README says so, not run; **UNVERIFIED** = my reading, not checked.
-Nothing here is wired into the app. Every "Decide" line is yours (taste, cost, rights), so I picked none of them.
+**Update, later the same day:** music + ducking, sound effects, name bars (lower thirds) and AI B-roll are now in the app on this branch; see [CHANGELOG.md](CHANGELOG.md). The table below is the original map. Every "Decide" line is yours (taste, cost, rights), so I picked none of them.
 Licences are the ids GitHub shows (checked 2026-12-14/15). Full repo list with stars, dates and licences: [REPORT.md](REPORT.md).
 
 | Gap in Voice Studio today | Best candidates | Licence | T4 / cost | Status |
