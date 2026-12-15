@@ -216,13 +216,51 @@ def pipe_frames(out, W, H, fps, frames, crf, cancel=None, ffmpeg="ffmpeg"):
 CLAIM_TAGS = {"legend": "Legend", "disputed": "Disputed", "speculation": "Reconstruction"}
 
 
+def mark_dips(segs, settings, fps):
+    """Sets sg.dip on the shots either side of a paragraph (or scene) change when settings.transition asks for a dip through black. Nothing moves in time:
+    the old shot fades out over its last half-dip, the new one fades in over its first. A shot too short for the fade keeps a cut on that side."""
+    for sg in segs:
+        sg.dip = None
+    mode = getattr(settings, "transition", "cut")
+    if mode == "cut":
+        return segs
+    half = settings.dip_s / 2
+    shown = [sg for sg in segs if shot_frames(sg, fps) > 0]
+    for a, b in zip(shown, shown[1:]):
+        change = a.paragraph != b.paragraph if mode == "dip_paragraph" else (a.paragraph != b.paragraph or (a.scene != b.scene and not b.auto))
+        if not change or a.dur < 2.5 * half or b.dur < 2.5 * half:
+            continue
+        a.dip = ((a.dip or (0.0, 0.0))[0], round(half, 3))
+        b.dip = (round(half, 3), (b.dip or (0.0, 0.0))[1])
+    return segs
+
+
+def apply_dip(clip, dip, frames, fps, clip_args):
+    """Fades a finished shot clip from black at its start and/or to black at its end (replaces the file)."""
+    a, b = dip
+    dur = frames / fps
+    vf = ",".join(([f"fade=t=in:st=0:d={a:g}"] if a else []) + ([f"fade=t=out:st={max(0.0, dur - b):.3f}:d={b:g}"] if b else []))
+    out = clip + ".dip.mp4"
+    try:
+        r = subprocess.run(["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", clip, "-vf", vf, "-an", "-r", str(fps)] + clip_args + [out], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError("could not fade the shot: " + r.stderr[-400:])
+        os.replace(out, clip)
+    finally:
+        if os.path.exists(out):
+            os.remove(out)
+
+
 def shot_tags(sg, media):
     """{'tl': AI label, 'tr': claim tag} text for a shot (None = nothing). The AI label belongs to the media (editable in the media card), the claim tag to the scene."""
     info = (media or {}).get(sg.media["id"]) if sg.media else None
     lt = None
     if sg.lower_third and sg.lower_third["t1"] > sg.start and sg.lower_third["t0"] < sg.end:     # only the shots it overlaps; times local to this shot
         lt = {**{k: sg.lower_third[k] for k in ("title", "subtitle", "accent")}, "a": round(sg.lower_third["t0"] - sg.start, 3), "b": round(sg.lower_third["t1"] - sg.start, 3)}
-    return {"tl": (info or {}).get("label") or None, "tr": CLAIM_TAGS.get(sg.claim), "lt": lt}
+    tags = {"tl": (info or {}).get("label") or None, "tr": CLAIM_TAGS.get(sg.claim), "lt": lt}
+    if getattr(sg, "dip", None):
+        tags["dip"] = list(sg.dip)                                           # only when set, so clips cached before transitions existed keep their names
+    return tags
 
 
 def tag_png(tags, W, H, path):
@@ -303,6 +341,8 @@ def render_shot(sg, path, W, H, fps, out, cancel=None, media=None):
         if tags.get("lt"):
             from . import lowerthird
             lowerthird.apply(part, tags["lt"], W, H, fps, CLIP_ARGS)
+        if tags.get("dip"):
+            apply_dip(part, tags["dip"], shot_frames(sg, fps), fps, CLIP_ARGS)
         os.replace(part, out)
     finally:
         if os.path.exists(part):
@@ -398,6 +438,7 @@ def _render(segs, audio, ass, out, settings, image_paths, on_progress, cancel, f
     imgs = {**image_paths, **{sg.scene: media[sg.media["id"]]["path"] for sg in segs if still(sg)}}
     clean = {k: images.normalized_copy(v, cache) for k, v in imgs.items()}              # upright 8-bit RGB (EXIF, 16-bit, alpha handled); a no-op for normal JPEGs. Video is never opened with PIL
     fit_files = {}
+    mark_dips(segs, settings, fps)
     shots = []                                                                          # (segment, picture to use, clip path), in playing order
     for sg in segs:
         if shot_frames(sg, fps) <= 0:

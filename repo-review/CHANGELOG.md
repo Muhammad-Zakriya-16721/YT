@@ -4,7 +4,7 @@ Branch `review-video-repos-2026-12-15` only. Nothing was merged into main. Every
 No code was copied from any reviewed repo: the ideas are named below, the code is new. AGPL and non-commercial repos were used as ideas only.
 Labels: **VERIFIED** = a test here proves it; **UNVERIFIED** = needs your Colab run or your ears.
 
-Run all tests: `cd studio-app && python3 tests/run_all.py` (needs ffmpeg). Result here: **113 of 113 test files pass**.
+Run all tests: `cd studio-app && python3 tests/run_all.py` (needs ffmpeg). Result here: **114 of 114 test files pass**.
 
 ## 1. Music bed with ducking (`studio/soundtrack.py`, Render > Soundtrack)
 - **What:** music under the narration that dips while the narrator speaks and rises in the pauses; fade in and out; a limiter so nothing clips.
@@ -47,9 +47,14 @@ A 40 s 480p render with burned captions, generated music, both sound effects, a 
 - **Idea from:** the colour "grade" pass in OpenMontage-style pipelines (AGPL, idea only) and cinecode; plain ffmpeg filters.
 - **Tested:** `tests/test_film_look.py`, real renders of a flat grey picture: None leaves it untouched; Soft darkens the corners by 17 of 128 levels with grain that survives the encoder; Film by 29 levels with more grain. The ffmpeg default vignette darkened corners by about 60 % in my measurement, so it was set much lighter. **VERIFIED** on test pictures; whether it suits your pictures is taste.
 
+## 9. Scene change: cut or dip through black (Render page > Scene change, or Inspector > Render > Picture)
+- **What:** Cut (as before) / Dip at each paragraph / Dip at each scene. The old shot fades to black over its last quarter-second and the new one fades in over its first, so the video length and the narration sync never move. The app's own re-crops of one picture stay cuts; a shot too short for the fade keeps a cut. Off (Cut) by default.
+- **Idea from:** scene transitions in MoneyPrinterTurbo and claude-animated-shorts; done per shot with ffmpeg `fade`, so it also works with cached clips. Clips cached before this change keep their names (no re-render).
+- **Tested:** `tests/test_transitions.py`: which shots dip in each mode, and real renders where the frames either side of a paragraph change go dark with a dip and stay bright with a cut, and the length stays 6.00 s. **VERIFIED**.
+
 ## Still waiting on you
 1. Listen to the four moods and say if any fits, or if you want music at all.
 2. Run the two Wan notebooks and send the `RESULTS` lines.
 3. Run `colab/voxcpm_tone_prefix_test.ipynb` (set CFG and STEPS to yours first).
-4. Decide on sound effects, on AI B-roll for a history channel (it must stay labelled), and on the film look.
+4. Decide on sound effects, on AI B-roll for a history channel (it must stay labelled), and on the film look and scene change style.
 5. Try a real draft render on Colab with music on, and say if the ducking is too strong or too weak (Render > Soundtrack in the Inspector has the fine controls).

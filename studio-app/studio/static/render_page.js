@@ -35,7 +35,8 @@ function html() {
       <div class="rn-cards" id="rn-cards" role="radiogroup" aria-label="Quality"></div>
     </section>
     <section class="rn-sec" aria-label="Format"><div class="vs-cap">Format</div><div class="rn-fmt" id="rn-fmt" role="radiogroup" aria-label="Format"></div></section>
-    <section class="rn-sec" aria-label="Film look"><div class="vs-cap">Film look${info('A light finish over the whole video, under the captions. Soft adds a gentle dark edge and fine moving grain; Film adds more of both, a little contrast and a little less colour. Grain makes the file somewhat larger.', 'render-look')}</div><div class="rn-fmt" id="rn-look" role="radiogroup" aria-label="Film look"></div></section>
+    <section class="rn-sec" aria-label="Film look"><div class="vs-cap">Film look${info('A light finish over the whole video, under the captions. Soft adds a gentle dark edge and fine moving grain; Film adds more of both, a little contrast and a little less colour. Grain makes the file somewhat larger.', 'render-look')}</div><div class="rn-fmt" id="rn-look" role="radiogroup" aria-label="Film look"></div>
+      <div class="vs-cap rn-cap2">Scene change${info('Cut goes straight to the next picture. Dip fades through black for half a second, at each new paragraph (like a chapter break) or at each new scene. The narration timing never changes.', 'render-transition')}</div><div class="rn-fmt" id="rn-trans" role="radiogroup" aria-label="Scene change"></div></section>
     <section class="rn-sec" id="rn-snd" aria-label="Sound"></section>
     <section class="rn-sec" id="rn-chk" aria-label="Before you render"></section>
     <section class="rn-prog" id="rn-run" hidden aria-live="off"></section>
@@ -77,11 +78,15 @@ function drawFmt() {
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; el.querySelectorAll('.rn-fb').forEach(b => b.onclick = async () => { if (b.dataset.v === S.aspect) return; const r = await call({op: 'format', aspect: b.dataset.v}); if (r.ok === false) toast('error', 'Format not changed', r.error); await load(true); }); }
 }
 function drawLook() {
-  const el = $('#rn-look'), run = running(), v = S.film_look || 'none';
-  const h = [['none', 'None'], ['soft', 'Soft'], ['film', 'Film']].map(([k, l]) => `<button type="button" class="rn-fb" role="radio" aria-checked="${v === k}" data-v="${k}" ${run || !online() ? 'disabled' : ''}>${l}</button>`).join('');
-  if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h;
-  el.querySelectorAll('.rn-fb').forEach(b => b.onclick = async () => { if (b.dataset.v === S.film_look) return; const r = await call({op: 'film_look', film_look: b.dataset.v}); if (!alive()) return;
-    if (r.ok === false) toast('error', 'Not saved', r.error); else { S.film_look = r.film_look; toast('ok', 'Film look saved'); } drawLook(); load(true); });
+  const grp = (id, key, opts, said) => {
+    const el = $('#' + id), run = running(), v = S[key];
+    const h = opts.map(([k, l]) => `<button type="button" class="rn-fb" role="radio" aria-checked="${v === k}" data-v="${k}" ${run || !online() ? 'disabled' : ''}>${l}</button>`).join('');
+    if (el.dataset.h === h) return; el.dataset.h = h; el.innerHTML = h;
+    el.querySelectorAll('.rn-fb').forEach(b => b.onclick = async () => { if (b.dataset.v === S[key]) return; const r = await call({op: 'film_look', [key]: b.dataset.v}); if (!alive()) return;
+      if (r.ok === false) toast('error', 'Not saved', r.error); else { S.film_look = r.film_look; S.transition = r.transition; toast('ok', said); } drawLook(); load(true); });
+  };
+  grp('rn-look', 'film_look', [['none', 'None'], ['soft', 'Soft'], ['film', 'Film']], 'Film look saved');
+  grp('rn-trans', 'transition', [['cut', 'Cut'], ['dip_paragraph', 'Dip at each paragraph'], ['dip_scene', 'Dip at each scene']], 'Scene change saved');
 }
 const MOODS = [['solemn', 'Solemn'], ['tense', 'Tense'], ['wonder', 'Wonder'], ['warm', 'Warm']];
 let preview = null, previewBusy = false;

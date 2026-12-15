@@ -86,13 +86,13 @@ def state(S, root, a=None):
     outs = outputs(S)
     checks = {k: [{"level": "block" if lv == "block" else "warn", "text": t} for lv, t in readiness(S, k)] for k in KINDS}
     stp = {s["key"]: s for s in steps.derive(steps.facts_open(S))["steps"]}["render"]
-    sig = repr((snap["state"], snap["progress"], snap["kind"], snap["error"], rs.aspect, rs.film_look, rs.soundtrack.model_dump_json(), [(o["name"], o["mtime"], o["bytes"]) for o in outs], [(k, [c["text"] for c in v]) for k, v in checks.items()], stp["state"], stp["unlocked"]))
+    sig = repr((snap["state"], snap["progress"], snap["kind"], snap["error"], rs.aspect, rs.film_look, rs.transition, rs.soundtrack.model_dump_json(), [(o["name"], o["mtime"], o["bytes"]) for o in outs], [(k, [c["text"] for c in v]) for k, v in checks.items()], stp["state"], stp["unlocked"]))
     if a and a.get("sig") == sig:
         return {"ok": True, "same": True, "sig": sig}
     return {"ok": True, "open": True, "title": S.project["title"], "aspect": rs.aspect, "render": snap, "outputs": outs, "checks": checks, "sig": sig,
             "draft_note": "Draft: 480p, fast, for checking. Free to repeat.", "final_note": f"Final: {rs.resolution}, {rs.fps} fps, quality {rs.crf}. Slower; change these in the Inspector, Render section.",
             "step": {"state": stp["state"], "unlocked": stp["unlocked"], "reason": stp["reason"], "done": stp["done"]}, "burn": bool(rs.burn_captions), "lufs": rs.loudness_lufs,
-            "sound": sound_state(rs.soundtrack), "film_look": rs.film_look}
+            "sound": sound_state(rs.soundtrack), "film_look": rs.film_look, "transition": rs.transition}
 
 
 def set_format(S, root, a):
@@ -158,14 +158,20 @@ def set_sound(S, root, a):
 
 
 def set_film_look(S, root, a):
+    """Film look and scene change (both optional keys); validated like the Inspector."""
     _need(S)
-    v = a.get("film_look")
-    if v not in ("none", "soft", "film"):
-        raise RenderError("Film look must be none, soft or film.")
+    upd = {k: a[k] for k in ("film_look", "transition") if k in a}
+    if not upd:
+        raise RenderError("Nothing to change.")
     if (S.render_state or {}).get("state") == "running":
         raise RenderError("A render is running. Wait for it or cancel it first.")
-    S.set_section("render", S.get("render").model_copy(update={"film_look": v}))
-    return {"ok": True, "film_look": v}
+    from . import spec
+    try:
+        new = spec.validate("render", {**S.get("render").model_dump(), **upd})
+    except ValueError as e:
+        raise RenderError(f"Not saved: {e}")
+    S.set_section("render", new)
+    return {"ok": True, "film_look": new.film_look, "transition": new.transition}
 
 
 def sound_preview(S, root, a):

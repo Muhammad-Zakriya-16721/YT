@@ -24,6 +24,7 @@ class Seg:
     media: dict | None = None      # spec.MediaRef fields: the user's own picture / GIF / clip (looked up in the media registry at render time)
     claim: str | None = None       # legend | disputed | speculation | documented: the first three draw a small tag in the corner
     lower_third: dict | None = None  # spec.LowerThird fields + absolute t0, t1 (the same dict on every shot of the scene)
+    dip: tuple | None = None       # (seconds of fade from black at the start, seconds of fade to black at the end); set by render.mark_dips
 
     @property
     def dur(self):

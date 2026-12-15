@@ -111,6 +111,30 @@
    "x-help": "Draw captions into the video.",
    "x-group": "Picture"
   },
+  "transition": {
+   "default": "cut",
+   "description": "How one scene turns into the next. cut = a straight cut (as before). dip_paragraph = a short fade through black where a new paragraph starts, like a chapter break. dip_scene = the same at every new scene (the app's own re-crops of one picture stay cuts). The timing of the narration never changes.",
+   "enum": [
+    "cut",
+    "dip_paragraph",
+    "dip_scene"
+   ],
+   "type": "string",
+   "x-label": "Scene change",
+   "x-help": "Cut, or a short fade through black at each new paragraph or each new scene.",
+   "x-group": "Picture"
+  },
+  "dip_s": {
+   "default": 0.5,
+   "description": "Length of a dip through black in seconds: half fades out the old shot, half fades in the new one.",
+   "maximum": 1.5,
+   "minimum": 0.2,
+   "type": "number",
+   "x-label": "Dip length",
+   "x-help": "Seconds of a fade through black.",
+   "x-unit": "s",
+   "x-group": "Picture"
+  },
   "film_look": {
    "default": "none",
    "description": "A light film finish over the whole video, under the captions: none = the pictures as they are; soft = a gentle vignette and fine moving grain; film = a stronger vignette, more grain, slightly more contrast and a little less colour. A taste setting: grain makes the file somewhat larger at the same quality.",
