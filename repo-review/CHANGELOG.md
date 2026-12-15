@@ -58,3 +58,6 @@ A 40 s 480p render with burned captions, generated music, both sound effects, a 
 3. Run `colab/voxcpm_tone_prefix_test.ipynb` (set CFG and STEPS to yours first).
 4. Decide on sound effects, on AI B-roll for a history channel (it must stay labelled), and on the film look and scene change style.
 5. Try a real draft render on Colab with music on, and say if the ducking is too strong or too weak (Render > Soundtrack in the Inspector has the fine controls).
+
+## Tone test run (Dec 15)
+The VoxCPM tone test ran on a Colab T4: with the transcript the tone note is read aloud, so it is not added to the app. Numbers in [TONE_TEST_RESULTS.md](TONE_TEST_RESULTS.md).
