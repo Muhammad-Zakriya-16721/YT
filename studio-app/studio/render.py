@@ -341,6 +341,12 @@ def loudnorm_filter(settings, measured=None):
     return base + ","
 
 
+FILM_LOOKS = {                                                          # idea: the "grade" pass of OpenMontage / cinecode style pipelines; plain ffmpeg filters, no code copied
+    "soft": "vignette=angle=PI/12,noise=alls=6:allf=t",                # measured on mid grey at 480p CRF 20: corners about 13 % darker, grain survives the encoder
+    "film": "eq=contrast=1.05:saturation=0.92,vignette=angle=PI/9,noise=alls=10:allf=t",      # corners about 23 % darker (the ffmpeg default PI/5 darkens them about 60 %)
+}
+
+
 def build_final_command(list_path, audio, ass, out, settings, total, fps=None, ffmpeg="ffmpeg", fonts_dir=None, sound_files=None, loudness=None):
     """Final pass: join the shot clips (concat list), burn captions, normalise and attach the narration. Memory stays flat however many shots there are.
     sound_files ({"music", "sfx"} from soundtrack.prepare): when either is set, music and effects are mixed under the narration (soundtrack.mix_args)."""
@@ -353,8 +359,11 @@ def build_final_command(list_path, audio, ass, out, settings, total, fps=None, f
         cmd += extra + ["-filter_complex", graph, "-map", "0:v", "-map", "[aout]"]
     else:
         cmd += ["-map", "0:v", "-map", "1:a", "-af", af]
+    grade = FILM_LOOKS.get(settings.film_look, "")                     # before the captions, so the captions stay clean
     if ass and settings.burn_captions:                                  # libass converts colours with BT.601 on video frames (measured: red 200,30,30 came out 214,45,27),
-        cmd += ["-vf", f"scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24,{ass_filter(ass, fonts_dir)},{BT709}"]    # so draw the captions on RGB frames and convert once
+        cmd += ["-vf", (grade + "," if grade else "") + f"scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24,{ass_filter(ass, fonts_dir)},{BT709}"]    # so draw the captions on RGB frames and convert once
+    elif grade:
+        cmd += ["-vf", grade]
     return cmd + ["-c:v", "libx264", "-preset", settings.x264_preset, "-crf", str(settings.crf), "-pix_fmt", "yuv420p", "-r", str(fps)] + TAGS + [
                   "-c:a", "aac", "-ar", "48000", "-b:a", f"{settings.audio_kbps}k", "-movflags", "+faststart", "-t", f"{total:.3f}", out]
 

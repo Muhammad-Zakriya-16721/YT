@@ -4,7 +4,7 @@ Branch `review-video-repos-2026-12-15` only. Nothing was merged into main. Every
 No code was copied from any reviewed repo: the ideas are named below, the code is new. AGPL and non-commercial repos were used as ideas only.
 Labels: **VERIFIED** = a test here proves it; **UNVERIFIED** = needs your Colab run or your ears.
 
-Run all tests: `cd studio-app && python3 tests/run_all.py` (needs ffmpeg). Result here: **112 of 112 test files pass**.
+Run all tests: `cd studio-app && python3 tests/run_all.py` (needs ffmpeg). Result here: **113 of 113 test files pass**.
 
 ## 1. Music bed with ducking (`studio/soundtrack.py`, Render > Soundtrack)
 - **What:** music under the narration that dips while the narrator speaks and rises in the pauses; fade in and out; a limiter so nothing clips.
@@ -42,9 +42,14 @@ Run all tests: `cd studio-app && python3 tests/run_all.py` (needs ffmpeg). Resul
 ## 7. End-to-end render test (`tests/test_render_everything.py`)
 A 40 s 480p render with burned captions, generated music, both sound effects, a name bar, a text card and a split scene with a claim tag: right length, stereo 48 kHz audio, every element where it should be. **VERIFIED** on CPU here. Your Colab Render and Package steps are still **UNVERIFIED**.
 
+## 8. Film look (Render page > Film look, or Inspector > Render > Picture)
+- **What:** None / Soft / Film. Soft: a gentle dark edge and fine moving grain. Film: a stronger edge, more grain, a little more contrast, a little less colour. Drawn before the captions, so captions stay clean. Off by default.
+- **Idea from:** the colour "grade" pass in OpenMontage-style pipelines (AGPL, idea only) and cinecode; plain ffmpeg filters.
+- **Tested:** `tests/test_film_look.py`, real renders of a flat grey picture: None leaves it untouched; Soft darkens the corners by 17 of 128 levels with grain that survives the encoder; Film by 29 levels with more grain. The ffmpeg default vignette darkened corners by about 60 % in my measurement, so it was set much lighter. **VERIFIED** on test pictures; whether it suits your pictures is taste.
+
 ## Still waiting on you
 1. Listen to the four moods and say if any fits, or if you want music at all.
 2. Run the two Wan notebooks and send the `RESULTS` lines.
 3. Run `colab/voxcpm_tone_prefix_test.ipynb` (set CFG and STEPS to yours first).
-4. Decide on sound effects, and on AI B-roll for a history channel (it must stay labelled).
+4. Decide on sound effects, on AI B-roll for a history channel (it must stay labelled), and on the film look.
 5. Try a real draft render on Colab with music on, and say if the ducking is too strong or too weak (Render > Soundtrack in the Inspector has the fine controls).

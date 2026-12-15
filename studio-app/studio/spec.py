@@ -305,6 +305,7 @@ class Render(Base):
     loudness_lufs: Optional[float] = Field(-14.0, ge=-30, le=-8, description="Normalise the narration to this integrated loudness (LUFS) in the final mix. -14 is the commonly quoted streaming reference; YouTube's exact figure was not confirmed from an official page. null = leave the level as generated.")
     outro_s: float = Field(0.0, ge=0, le=30, description="Seconds of end card after the last word (the last image stays, no captions, silence). YouTube end screens need the last 5-20 s of the video to be free, so 10-20 is typical if you use them.")
     burn_captions: bool = Field(True, description="Draw captions into the video. The SRT file is always written separately.")
+    film_look: Literal["none", "soft", "film"] = Field("none", description="A light film finish over the whole video, under the captions: none = the pictures as they are; soft = a gentle vignette and fine moving grain; film = a stronger vignette, more grain, slightly more contrast and a little less colour. A taste setting: grain makes the file somewhat larger at the same quality.")
     soundtrack: Soundtrack = Field(default_factory=Soundtrack, description="Music bed and sound effects under the narration (all off by default).")
 
 

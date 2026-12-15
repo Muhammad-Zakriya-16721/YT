@@ -86,13 +86,13 @@ def state(S, root, a=None):
     outs = outputs(S)
     checks = {k: [{"level": "block" if lv == "block" else "warn", "text": t} for lv, t in readiness(S, k)] for k in KINDS}
     stp = {s["key"]: s for s in steps.derive(steps.facts_open(S))["steps"]}["render"]
-    sig = repr((snap["state"], snap["progress"], snap["kind"], snap["error"], rs.aspect, rs.soundtrack.model_dump_json(), [(o["name"], o["mtime"], o["bytes"]) for o in outs], [(k, [c["text"] for c in v]) for k, v in checks.items()], stp["state"], stp["unlocked"]))
+    sig = repr((snap["state"], snap["progress"], snap["kind"], snap["error"], rs.aspect, rs.film_look, rs.soundtrack.model_dump_json(), [(o["name"], o["mtime"], o["bytes"]) for o in outs], [(k, [c["text"] for c in v]) for k, v in checks.items()], stp["state"], stp["unlocked"]))
     if a and a.get("sig") == sig:
         return {"ok": True, "same": True, "sig": sig}
     return {"ok": True, "open": True, "title": S.project["title"], "aspect": rs.aspect, "render": snap, "outputs": outs, "checks": checks, "sig": sig,
             "draft_note": "Draft: 480p, fast, for checking. Free to repeat.", "final_note": f"Final: {rs.resolution}, {rs.fps} fps, quality {rs.crf}. Slower; change these in the Inspector, Render section.",
             "step": {"state": stp["state"], "unlocked": stp["unlocked"], "reason": stp["reason"], "done": stp["done"]}, "burn": bool(rs.burn_captions), "lufs": rs.loudness_lufs,
-            "sound": sound_state(rs.soundtrack)}
+            "sound": sound_state(rs.soundtrack), "film_look": rs.film_look}
 
 
 def set_format(S, root, a):
@@ -157,6 +157,17 @@ def set_sound(S, root, a):
     return {"ok": True, "sound": sound_state(new.soundtrack)}
 
 
+def set_film_look(S, root, a):
+    _need(S)
+    v = a.get("film_look")
+    if v not in ("none", "soft", "film"):
+        raise RenderError("Film look must be none, soft or film.")
+    if (S.render_state or {}).get("state") == "running":
+        raise RenderError("A render is running. Wait for it or cancel it first.")
+    S.set_section("render", S.get("render").model_copy(update={"film_look": v}))
+    return {"ok": True, "film_look": v}
+
+
 def sound_preview(S, root, a):
     """20 seconds of the narration with the current music settings, so the level and ducking can be judged by ear before a render."""
     _need(S)
@@ -174,7 +185,7 @@ def sound_preview(S, root, a):
     return {"ok": True, "path": out, "mtime": int(os.stat(out).st_mtime * 1000), "voice": os.path.isfile(nar)}
 
 
-OPS = {"start": start, "cancel": cancel, "format": set_format, "sound": set_sound, "sound_preview": sound_preview}
+OPS = {"start": start, "cancel": cancel, "format": set_format, "sound": set_sound, "sound_preview": sound_preview, "film_look": set_film_look}
 
 
 def act(S, root, a):

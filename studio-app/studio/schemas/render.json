@@ -111,6 +111,19 @@
    "x-help": "Draw captions into the video.",
    "x-group": "Picture"
   },
+  "film_look": {
+   "default": "none",
+   "description": "A light film finish over the whole video, under the captions: none = the pictures as they are; soft = a gentle vignette and fine moving grain; film = a stronger vignette, more grain, slightly more contrast and a little less colour. A taste setting: grain makes the file somewhat larger at the same quality.",
+   "enum": [
+    "none",
+    "soft",
+    "film"
+   ],
+   "type": "string",
+   "x-label": "Film look",
+   "x-help": "A light vignette and grain over the whole video, under the captions. Off by default.",
+   "x-group": "Picture"
+  },
   "soundtrack": {
    "additionalProperties": false,
    "properties": {

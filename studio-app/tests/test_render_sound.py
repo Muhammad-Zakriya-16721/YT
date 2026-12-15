@@ -59,3 +59,7 @@ act({"op": "sound", "duck": False}); r2 = act({"op": "sound_preview"})
 d2 = band(r2["path"], 13, 18, 300, 4000) - band(r2["path"], 2, 7, 300, 4000)
 ok(d2 < (after - during) - 2, f"mutation: with ducking off the dip is smaller ({d2:.1f} dB)")
 print(f"render sound OK ({ok_n} checks)")
+# film look switch on the same page
+ok(act({"op": "film_look", "film_look": "vintage"})["ok"] is False, "unknown film look refused")
+r = act({"op": "film_look", "film_look": "soft"}); ok(r["ok"] and S.get("render").film_look == "soft" and act({"op": "state"})["film_look"] == "soft", "film look saved")
+print(f"render sound + look OK ({ok_n} checks)")
