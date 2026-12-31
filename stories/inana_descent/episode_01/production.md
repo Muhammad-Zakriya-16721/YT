@@ -59,3 +59,9 @@ Append dated entries for each operation, decision, failure, correction and verif
 Creator declined the designed voices and chose the existing narrator_v2. Matched the supplied WAV to the private Drive voice and check records by Voice Studio clip hash, duration, sample rate and spoken transcript. Listened to the full clip. Keep the original and transcript private. Render spoken numbers as words. The two Ming requests passed local task validation, VoxCPM 2.0.3 dependencies resolved and shell syntax passed. No GPU execution for this comparison by Codex. Creator will run and listen in Colab. Do not touch the creator's session.
 
 [Comparison](clones/compare.py) and [runner](clones/run.sh) use opening-a.txt and [Vox pins](clones/vox.txt) with private ref.wav and transcript.txt in /content/narrator. Take 01 Ming seed, 02 VoxCPM2 directed reference, 03 VoxCPM2 reference plus continuation, 04 Ming basic slow. Compare speaker identity, phrasing and accuracy. Record creator feedback before selecting a model.
+
+## 2027-01-01 · narrator_v2 listening review
+
+Creator preferred 04 in the first comparison but heard robotic delivery. In round two, only 06 showed promise. Keep 06 as a provisional baseline. Ming basic, full reference, medium speed, pitch and volume, seed 1234. Other trials used a shortened reference, changed pitch or changed seed. No final model selection.
+
+The submitted local file became unavailable before playback. Retrieved 06.wav read-only from the creator's session and verified SHA-256 equality with the submission. No remote execution or shutdown. Compared both clips by ear. The 68-word reading takes 22.60 s. The middle request runs together and the two mentions of Ninshubur end similarly. Made and auditioned a private 24.13 s timing comparison, inserting 140, 180, 100, 320, 160, 280 and 350 ms at 3.12, 5.30, 7.08, 11.70, 14.15, 17.08 and 18.90 s of the original. No resynthesis. Test phrasing next, holding voice settings fixed.

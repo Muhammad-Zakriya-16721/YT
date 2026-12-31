@@ -78,3 +78,5 @@ Verified a byte-for-byte helper upload and download on the creator's existing L4
 ### Creator-run narrator_v2 comparison
 
 The creator preferred narrator_v2 over the four designed voices. For this comparison hand over a single pasteable Colab cell and local private inputs. Leave execution, listening and runtime management to the creator. Match the supplied clip against Voice Studio's saved clip hash and confirmed words. Keep references and transcripts outside public GitHub. Compare transcript conditioning with independent delivery controls on the same passage. Use the episode production record for the key. Await listening results before choosing Ming or VoxCPM2.
+
+For narrator_v2 start from the episode record's provisional 06 settings unless superseded. Compare timing separately from intonation. Listen for a change in meaning when the same name returns. Check the longest clause for rushing before changing pitch or reference length. Keep timing edits separate from original renders.
