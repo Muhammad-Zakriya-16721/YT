@@ -1,0 +1,9 @@
+# History channel · resume here
+
+Production branch **history-channel** in Muhammad-Zakriya-16721/YT. Read the [skill](../skills/history-storytelling/SKILL.md) and [production workflow](../skills/history-storytelling/references/production.md) with the current episode record. Keep the latter current and append decisions here when they change the channel.
+
+## 2026-12-31 · episode 01
+
+- [Inana’s Descent production record](../stories/inana_descent/episode_01/production.md) · [episode plan](../stories/inana_descent/episode_01/episode.md) · [audition](../stories/inana_descent/episode_01/audition.md).
+- Creator decisions · opening A accepted, Ming-3.0-tts-tiny 7.9B for this channel, 12–14 minutes initially, approximately 20 later. Existing research first. Keep other productions separate. Ask before any paid GPU, prefer L4. Confirm verified downloads before stopping our runtime and check usage.
+- Codex decision · separate production branch with episode files beside the earlier story. Preserve the existing drafts, Voice Studio and research. Keep private media outside this public repository.

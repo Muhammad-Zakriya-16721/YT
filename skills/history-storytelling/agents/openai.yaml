@@ -1,0 +1,4 @@
+interface:
+  display_name: "History Storytelling"
+  short_description: "Write source-grounded history and myth for the ear"
+  default_prompt: "Use $history-storytelling to check the channel record, resume the requested production stage and save verified progress."
