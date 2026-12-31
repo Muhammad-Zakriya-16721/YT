@@ -32,3 +32,9 @@ Append dated entries for each operation, decision, failure, correction and verif
 - VERIFIED · All three sequential CLI invocations ended with HTTP 503 before allocation. The first used standard retry behavior. After confirming no assignment, the next two used COLAB_CLI_REQUEST_TIMEOUT=180 COLAB_CLI_ASSIGN_RETRIES=0 with the same session name and L4. No alternate GPU or model was used. No upload, weight download, GPU execution or speech output occurred.
 - VERIFIED · Final colab sessions and colab usage returned zero active assignments, 0.00 units/hour, no balance change. No runtime to stop. Local and remote preparation files matched at a56b55b4a67cdfbfde44023e81b24de4109786a2.
 - UNVERIFIED · Cause of HTTP 503. Retry after availability changes. Do not infer a model or VRAM failure. Approval was specific to a single L4 for the four samples. Any hardware change requires the creator's decision.
+
+## 2026-12-31 · allocation diagnosis
+
+- VERIFIED · The creator's terminal screenshot shows the same L4 allocation 503 as our three earlier invocations. A fresh read-only check of colab version, colab sessions and colab usage succeeded with CLI 0.8.1, zero assignments and 0.00 units/hour. No reconnect, account change or runtime launch was attempted during diagnosis.
+- VERIFIED · Checked installed colab_cli/client.py, commands/session.py and commands/run.py. The error message is generic. See [recovery steps](../../../skills/history-storytelling/references/production.md#distinguish-login-from-allocation--verified-on-google-colab-cli-081).
+- UNVERIFIED · Exact backend cause and same-account web allocation. Creator offered to investigate the matching failure. Avoid parallel GPU requests. No change to audition inputs.
