@@ -15,3 +15,7 @@ Creator chose E with A as the lead direction. Compare several original male and 
 ## 2026-12-31 · browser L4 and CLI T4
 
 The creator selected a manually connected Colab L4 for Ming, controlled through the installed CLI library. Prefer CLI T4 High-RAM for other jobs when GPU memory and runtime support are sufficient. Confirm before starting paid compute. The initial browser L4 approval covered only the four opening auditions. Never target unrelated sessions. See the [browser L4 procedure](../skills/history-storytelling/references/production.md#browser-l4-procedure).
+
+## 2027-01-01 · creator selected 06 Story
+
+Use narrator_v2 with the [fixed Ming settings](../stories/inana_descent/episode_01/clones/story06_cell.py) and the private 06 Story recording as the delivery target. The creator runs Colab. Keep seed 1234 and voice controls fixed unless asked to change them. Log any deliberate variation.

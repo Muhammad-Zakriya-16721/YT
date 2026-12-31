@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Opening A approved. Four private Ming auditions verified on the browser L4. Runtime terminated. Await creator selection, then test continuity and pace on the return under fresh compute approval. Full script and picture remain drafts.
+**Current checkpoint** — Creator chose 06 Story. Keep the approved recording as the listening reference. [Narration rewrite](opening-story06.txt) awaits a creator test in the existing Ming environment using [this cell](clones/story06_cell.py). Opening A remains in the draft pending comparison.
 
 ## 2026-12-31 · initial record
 
@@ -69,3 +69,7 @@ The submitted local file became unavailable before playback. Retrieved 06.wav re
 ## 2027-01-01 · second timing comparison
 
 Creator liked the first adjusted version. Kept both earlier files. Built and heard a second private edit from 06. Slowed only the middle clause between 7.08 and 11.70 seconds to 92.5% tempo with FFmpeg atempo. Used mild gain changes from −0.9 to +1.3 dB, giving the final name a lift. Added 100, 170, 190, 270, 110, 330, 410, 90 and 330 ms at original times 3.12, 5.30, 7.08, 11.70, 14.15, 17.08, 18.90, 21.14 and 22.60 s. Checked against the first edit. Integrated loudness −21.2 LUFS, true peak −3.7 dBTP. No new synthesis. Await preference. If the central sentence still sounds rushed, test splitting it in a separate script copy before another full render.
+
+## 2027-01-01 · 06 Story selected
+
+Creator chose the 24.95 s edit and requested a narration rewrite with stable settings. Keep narrator_v2 as the input. Keep 06 Story for comparison. Lock the source and Tiny checkpoint revisions from clones/run.sh, full original reference, basic, medium speed, pitch and volume, text normalization off, seed 1234, one call per opening. The cell checks the reference hash and saves each attempt separately. New prose changes synthesis even with a fixed seed. Never transfer old edit timestamps to new words. Check the two names and the breath before the demons arrive. No GPU run by Codex for this revision.
