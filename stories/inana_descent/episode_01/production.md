@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — opening A accepted. Mixed audition prepared. One L4 requested under the four-take approval. Check sessions before proceeding. The narration is a draft. No audio or video generated here.
+**Current checkpoint** — opening A accepted. Mixed audition prepared. L4 allocation blocked by HTTP 503. No runtime started. Next retry L4 when available under confirmed approval. Check sessions and usage first. The narration is a draft. No audio or video generated here.
 
 ## 2026-12-31 · initial record
 
@@ -26,3 +26,9 @@ Append dated entries for each operation, decision, failure, correction and verif
 - VERIFIED · Inspected [upstream Tiny](https://github.com/inclusionAI/Ming-3.0-tts/tree/c88c023ea6ccc08fd1e7a1d289cb6246c21deff1/ming_tiny) and [model card](https://huggingface.co/inclusionAI/Ming-3.0-tts-tiny/tree/4eda056fd56d6e368514b6f0aac6271f6e486f6c). Code license and model metadata indicate MIT. Local uv pip compile --python 3.10.15 --index-strategy unsafe-best-match requirements-tiny.txt resolved 58 packages. Four requests validated with upstream task_protocol and prompt_contract on 3.10.15. Substitution of opening B failed the approved hash check as intended. No new packages added to Voice Studio.
 - VERIFIED · bash -n run_l4.sh passed. The three-file upload archive passed zipfile testing. SHA-256 675356ebf2946e9f36d5a66b6666e090814f1798f9b01bd2f8de816d32da85db. Audio verification rehearsal used four local test tones, matched to −18.05 LUFS each. Mutating a WAV triggered a checksum error. These were synthetic fixtures, not narrator takes.
 - VERIFIED · Requested colab new -s history-inana-ming-01 --gpu L4. No second allocation request submitted while the CLI negotiates this one.
+
+## 2026-12-31 · allocation blocked
+
+- VERIFIED · All three sequential CLI invocations ended with HTTP 503 before allocation. The first used standard retry behavior. After confirming no assignment, the next two used COLAB_CLI_REQUEST_TIMEOUT=180 COLAB_CLI_ASSIGN_RETRIES=0 with the same session name and L4. No alternate GPU or model was used. No upload, weight download, GPU execution or speech output occurred.
+- VERIFIED · Final colab sessions and colab usage returned zero active assignments, 0.00 units/hour, no balance change. No runtime to stop. Local and remote preparation files matched at a56b55b4a67cdfbfde44023e81b24de4109786a2.
+- UNVERIFIED · Cause of HTTP 503. Retry after availability changes. Do not infer a model or VRAM failure. Approval was specific to a single L4 for the four samples. Any hardware change requires the creator's decision.
