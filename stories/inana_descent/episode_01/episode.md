@@ -1,6 +1,6 @@
 # Inana’s Descent · Who Comes Back in Her Place?
 
-[Spoken draft](narration.txt) · one narrator · proposed first cut · 1,707 words · 13:08 at 130 words per elapsed minute. At 125–135 the estimate is 12:39–13:39. No timed audio yet. These are approximate cut points at 130, including normal breaths.
+[Spoken draft](narration.txt) · one narrator · proposed first cut · 1,707 words · 13:08 at 130 words per elapsed minute. At 125–135 the estimate is 12:39–13:39. Only the opening has timed audio. All four auditions need comparison with the planned pace. These are approximate cut points at 130, including normal breaths.
 
 The [earlier three-part version](https://github.com/Muhammad-Zakriya-16721/YT/blob/c2d1f632328673ef4a7f4ed2e2a53e542beb34e8/stories/inana_descent/main_story_1.txt) preserves a lot we can return to. For the first film I would spend the audience's attention on a single reversal. Inana teaches a woman to speak for her. When the woman becomes the price of the rescue, Inana has to speak for her. Then we see who gets no such defense.
 
@@ -45,7 +45,7 @@ Both photo records credit Penn Museum. No commercial image clearance has been es
 
 ## First Ming audition
 
-Opening A is approved. [Opening B](opening-b.txt) is archived. Use [the audition plan](audition.md) with Ming-3.0-tts-tiny (7.9B total). The full script, narrator, model execution, GPU fit and picture remain unapproved or untested.
+Opening A is approved. [Opening B](opening-b.txt) is archived. Ming-3.0-tts-tiny ran on the dedicated browser L4. See [the audition results](audition.md). The full script, narrator and picture await approval. Time a longer passage before locking the film length.
 
 ## Later programming
 

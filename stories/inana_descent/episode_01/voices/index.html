@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inana’s Descent · Voice audition</title>
+<style>
+*{box-sizing:border-box}body{background:#101e24;color:#f7eddc;margin:0;font:16px/1.5 system-ui}main{max-width:790px;margin:auto;padding:7vh 5vw 4vh}header,footer,.meta{display:flex;align-items:center;justify-content:space-between;gap:12px}header,footer{letter-spacing:.14em;font-size:11px;text-transform:uppercase;color:#dec08e}header{border-bottom:1px solid #506062;padding-bottom:16px}h1{font:normal clamp(40px,7vw,66px)/1.08 Georgia,serif;letter-spacing:-.03em;margin:32px 0 6px}p{margin:10px 0;color:#bac9c8}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:26px 0 16px}button{cursor:pointer;background:#192c33;color:inherit;border:1px solid #43565c;border-radius:6px;font:inherit;padding:14px 6px}button span{display:block;font:30px Georgia,serif}button small{font-size:10px;letter-spacing:.12em}button[aria-pressed=true]{background:#e3c492;color:#132329}button:hover,button:focus-visible{outline:2px solid #fcdfab;outline-offset:2px}audio{width:100%;margin:6px 0 0}article{font:20px/1.48 Georgia,serif;margin:24px 0 30px}article p{color:inherit;margin:0 0 14px}#note,details{font-size:14px;color:#bac9c8}summary{cursor:pointer;color:#e3c492}footer{border-top:1px solid #506062;padding-top:15px;margin-top:24px;letter-spacing:.07em;flex-wrap:wrap}
+</style>
+<main>
+<header><span>History &nbsp; / &nbsp; 01</span><span>Voice audition</span></header>
+<h1>Inana’s Descent</h1>
+<p>Listen for the moment the story turns. Which voice makes you want to stay?</p>
+<nav aria-label="Choose a reading"></nav>
+<audio controls preload="metadata" aria-label="Selected take"></audio>
+<p id="note" aria-live="polite">Select a take or press 1–4 to play it from the beginning.</p>
+<article><p>Before Inana goes down to the land of the dead, she tells a woman how to mourn her.</p><p>She tells her what to wear and gives her the very words to use when she begs the gods to bring Inana home.</p><p>The woman’s name is Ninshubur. She’s going to do everything Inana asks of her.</p><p>And when Inana comes back, the first person the demons want is Ninshubur.</p></article>
+<details><summary>Reveal the casting directions</summary>
+<p>01 · Warm, intimate male storyteller<br>02 · Warm female alto<br>03 · British male documentary narrator<br>04 · Poised female narrator</p>
+<p>These describe the requested performance. Judge the voice you hear.</p></details>
+<footer><span>Opening A &nbsp; / &nbsp; 68 words</span><span>Synthetic speech · Ming 3.0 Tiny</span></footer>
+</main>
+<script>
+const player=document.querySelector('audio'),nav=document.querySelector('nav'),note=document.querySelector('#note');
+const takes=['01','02','03','04'];
+function choose(i,play=true){
+ const id=takes[i];
+ Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ player.src='listening/'+id+'.wav';
+ player.setAttribute('aria-label','Take '+id);
+ if(play){note.textContent='Take '+id+'  ·  Press 1–4 to restart or switch.';player.play().catch(e=>{if(e.name!=='AbortError')note.textContent='Use the audio controls to play take '+id;});}
+}
+takes.forEach((id,i)=>{const b=document.createElement('button');b.innerHTML='<small>TAKE</small><span>'+id+'</span>';b.onclick=()=>choose(i);nav.appendChild(b)});
+document.addEventListener('keydown',e=>{if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^[1-4]$/.test(e.key))choose(+e.key-1)});
+choose(0,false);
+</script>
+</html>

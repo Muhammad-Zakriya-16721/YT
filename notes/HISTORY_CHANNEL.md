@@ -5,9 +5,13 @@ Production branch **history-channel** in Muhammad-Zakriya-16721/YT. Read the [sk
 ## 2026-12-31 · episode 01
 
 - [Inana’s Descent production record](../stories/inana_descent/episode_01/production.md) · [episode plan](../stories/inana_descent/episode_01/episode.md) · [audition](../stories/inana_descent/episode_01/audition.md).
-- Creator decisions · opening A accepted, Ming-3.0-tts-tiny 7.9B for this channel, 12–14 minutes initially, approximately 20 later. Existing research first. Keep other productions separate. Ask before any paid GPU, prefer L4. Confirm verified downloads before stopping our runtime and check usage.
+- Creator decisions · opening A accepted, Ming-3.0-tts-tiny 7.9B for this channel, 12–14 minutes initially, approximately 20 later. Existing research first. Keep other productions separate. Ask before any paid GPU. See the hardware preferences below. Confirm verified downloads before stopping our runtime and check usage.
 - Codex decision · separate production branch with episode files beside the earlier story. Preserve the existing drafts, Voice Studio and research. Keep private media outside this public repository.
 
 ## 2026-12-31 · narrator audition
 
 Creator chose E with A as the lead direction. Compare several original male and female readings. Favor a mature, deep, warm male storyteller with intimacy, mystery and emotional range. This is a casting direction. No final voice has been selected.
+
+## 2026-12-31 · browser L4 and CLI T4
+
+The creator selected a manually connected Colab L4 for Ming, controlled through the installed CLI library. Prefer CLI T4 High-RAM for other jobs when GPU memory and runtime support are sufficient. Confirm before starting paid compute. The initial browser L4 approval covered only the four opening auditions. Never target unrelated sessions. See the [browser L4 procedure](../skills/history-storytelling/references/production.md#browser-l4-procedure).
