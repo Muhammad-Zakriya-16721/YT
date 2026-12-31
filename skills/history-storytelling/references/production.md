@@ -74,3 +74,7 @@ On 2026-12-31, CLI 0.8.1 listed the browser L4 with an unknown local alias. Pass
 5. With the four listening copies in voices/listening, run python voices/package_player.py from the episode directory for a private, self-contained WAV player and sequential comparison MP3. Run it once in a fresh output folder. Keep embedded audio, voice references, logs and account data private. Share only the empty template and build procedure publicly. Make a local transcription check for omissions. A recognizer can mishear names, so leave pronunciation and casting to listening review.
 
 Verified a byte-for-byte helper upload and download on the creator's existing L4. After a transient client error, checking progress again showed the detached job still running. Inspect the log and output directory before restarting any work. Record peak allocated bytes separately from total device memory. Do not project long-form timing from the script word count alone.
+
+### Creator-run narrator_v2 comparison
+
+The creator preferred narrator_v2 over the four designed voices. For this comparison hand over a single pasteable Colab cell and local private inputs. Leave execution, listening and runtime management to the creator. Match the supplied clip against Voice Studio's saved clip hash and confirmed words. Keep references and transcripts outside public GitHub. Compare transcript conditioning with independent delivery controls on the same passage. Use the episode production record for the key. Await listening results before choosing Ming or VoxCPM2.
