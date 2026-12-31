@@ -38,3 +38,9 @@ Append dated entries for each operation, decision, failure, correction and verif
 - VERIFIED · The creator's terminal screenshot shows the same L4 allocation 503 as our three earlier invocations. A fresh read-only check of colab version, colab sessions and colab usage succeeded with CLI 0.8.1, zero assignments and 0.00 units/hour. No reconnect, account change or runtime launch was attempted during diagnosis.
 - VERIFIED · Checked installed colab_cli/client.py, commands/session.py and commands/run.py. The error message is generic. See [recovery steps](../../../skills/history-storytelling/references/production.md#distinguish-login-from-allocation--verified-on-google-colab-cli-081).
 - UNVERIFIED · Exact backend cause and same-account web allocation. Creator offered to investigate the matching failure. Avoid parallel GPU requests. No change to audition inputs.
+
+## 2026-12-31 · authorized T4 High-RAM connectivity test
+
+- VERIFIED · User reported browser success and the CLI initially listed one L4. This supersedes the earlier unknown browser result. CLI 0.8.1 with existing OAuth then succeeded with COLAB_CLI_ASSIGN_RETRIES=0 colab new -s history-t4-highmem-check-31 --gpu T4 --high-mem. The server listed only the new T4 before any stop command. Reason for L4 disappearance unknown.
+- VERIFIED · Remote Python read /proc/meminfo and nvidia-smi. [Downloaded probe](t4-probe.json) confirms 54,750,392,320 bytes host RAM and Tesla T4 with 15,360 MiB VRAM. SHA-256 matched on both ends, e6cdcb5b0cd0c5eee10b068157a454bdbacdfe068a2059197de85e98a5e15bff. Only the named T4 received a stop command. Two subsequent account checks showed zero active assignments and zero usage rate.
+- UNVERIFIED · CLI L4 availability, concurrent runtime support and Ming fit. No model loaded. Keep auditions pending.
