@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — opening A accepted. Next prepare the isolated Ming Tiny runner and verify dependencies, rights and pronunciation. Paid GPU requires fresh approval. The narration is a draft. No audio or video generated here.
+**Current checkpoint** — opening A accepted. Mixed audition prepared. One L4 requested under the four-take approval. Check sessions before proceeding. The narration is a draft. No audio or video generated here.
 
 ## 2026-12-31 · initial record
 
@@ -18,3 +18,11 @@
 | return.txt | 87 | 512d209736d1806e247fd5cd3b9a6e3d63aabb012165f58a9e6111e73221f909 |
 
 Append dated entries for each operation, decision, failure, correction and verification. Update the top checkpoint after each milestone.
+
+## 2026-12-31 · mixed audition preparation
+
+- VERIFIED · Creator selected E with A as lead and authorized one separate L4 for four opening auditions only. Codex selected two male and two female designs. See [casting notes](audition.md). No extra takes or follow-up GPU authorized.
+- VERIFIED · Colab CLI 0.8.1. Read-only session and usage checks showed no assignments before the request. The separate production was left untouched. Studio adapters.py uses VoxCPM. Stage Ming independently.
+- VERIFIED · Inspected [upstream Tiny](https://github.com/inclusionAI/Ming-3.0-tts/tree/c88c023ea6ccc08fd1e7a1d289cb6246c21deff1/ming_tiny) and [model card](https://huggingface.co/inclusionAI/Ming-3.0-tts-tiny/tree/4eda056fd56d6e368514b6f0aac6271f6e486f6c). Code license and model metadata indicate MIT. Local uv pip compile --python 3.10.15 --index-strategy unsafe-best-match requirements-tiny.txt resolved 58 packages. Four requests validated with upstream task_protocol and prompt_contract on 3.10.15. Substitution of opening B failed the approved hash check as intended. No new packages added to Voice Studio.
+- VERIFIED · bash -n run_l4.sh passed. The three-file upload archive passed zipfile testing. SHA-256 675356ebf2946e9f36d5a66b6666e090814f1798f9b01bd2f8de816d32da85db. Audio verification rehearsal used four local test tones, matched to −18.05 LUFS each. Mutating a WAV triggered a checksum error. These were synthetic fixtures, not narrator takes.
+- VERIFIED · Requested colab new -s history-inana-ming-01 --gpu L4. No second allocation request submitted while the CLI negotiates this one.

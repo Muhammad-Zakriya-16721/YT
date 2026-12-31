@@ -28,3 +28,11 @@ Use GitHub MCP to save scoped text and code changes on the production branch aft
 ## First production record
 
 [Inana episode 01](https://github.com/Muhammad-Zakriya-16721/YT/blob/history-channel/stories/inana_descent/episode_01/production.md) documents current progress. The stages above are the intended workflow. Only the checks recorded against a specific output establish that a stage succeeded.
+
+## Ming Tiny audition procedure
+
+Channel preference is a mixed male and female audition led by a mature, warm, deep male storyteller. Check for a later approved voice first. For the first episode use the [runner folder](https://github.com/Muhammad-Zakriya-16721/YT/tree/history-channel/stories/inana_descent/episode_01) and its production record for actual results. These scripts are scoped to the approved Inana opening.
+
+- Check the revision in run_l4.sh. Use the upstream ming_tiny/task_protocol.py and prompt_contract.py in an isolated Python path to validate requests without importing GPU modules. Run python audition.py with no render flag. Test that an altered script fails. Resolve requirements-tiny.txt for the pinned Python in isolation. The older studio adapter uses VoxCPM.
+- For authorized runs package only audition.py, opening-a.txt and run_l4.sh. Verify the upload hash. Extract under /content/inana on a fresh approved L4. Run bash /content/inana/run_l4.sh and monitor logs, GPU and billing. Pin both code and model revisions. Use one model load for four voice_design calls. Leave target_language unset for this task. Do not assume that a seed alone preserves the speaker across scripts.
+- Transfer takes and installed.txt privately. Verify archive hashes and run python check_takes.py takes listening on the downloaded directory. This checks individual hashes, decoding, duration, finite audio and EBU loudness, then writes new gain-only copies. Preserve originals. Check for truncation even if the model reports a normal stop. After shutdown, audition the numbered takes without revealing their descriptions. Mark statistical checks and actual listening separately. Test the selected voice across passages only when approved.
