@@ -1,0 +1,37 @@
+{
+  "01-silent.mp4": [
+    "1560",
+    1920,
+    1080,
+    65.0
+  ],
+  "02-voice.mp4": [
+    "1560",
+    1920,
+    1080,
+    65.0
+  ],
+  "Inana-65s.mp4": [
+    "1560",
+    1920,
+    1080,
+    65.0
+  ],
+  "Compare.mp4": [
+    "1560",
+    1920,
+    672,
+    65.0
+  ],
+  "video_stream": "SHA256=14ac0c0bfe39d770c41f657b5b308b87f78a256c869f7f871baa2fa1678f7fd6",
+  "words": 159,
+  "subtitle_cues": 23,
+  "Inana-65s.mp4 LUFS, dBTP": [
+    -14.4,
+    -1.8
+  ],
+  "Compare.mp4 LUFS, dBTP": [
+    -14.4,
+    -1.8
+  ]
+}

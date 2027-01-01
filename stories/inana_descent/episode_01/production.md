@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — [V2 plan](v2-plan/README.md) ready for implementation. V1 is unchanged. First proposed test is an occupied-throne match in four excerpts. No new render, audio or paid work authorized by this checkpoint.
+**Current checkpoint** — [65-second prototype](prototype/README.md) rendered and technically checked. Awaiting editorial review. V1 remains unchanged.
 
 ## 2026-12-31 · initial record
 
@@ -123,3 +123,7 @@ VERIFIED · Built 01-picture.mp4, then 02-dialogue.mp4, then effects.wav and mix
 Creator asked for a stronger plan before production. [Comparison notes](v2-plan/comparisons.md) record six examples, source links, dated view-count snapshots, access limitations and transfer tests. Sampled muted frames and caption timings for four YouTube works, used the twelve-minute Kurzgesagt captions after the frame check timed out and retained the prior Sumerians study. No YouTube audio analysis, chart rank or private performance data claimed. V1 voice notes refer to the previous listening pass. V1 cut and word timings were recalculated against edit.csv and words.json.
 
 [Timeline](v2-plan/timeline.csv) covers shots 0–153 and frames 0–18580 exactly once. Local v2-plan/review.html links to the private master. From v2-plan, python3 build_review.py regenerated the guide and validated continuity. Node syntax passed. The first mock test omitted the checkbox in the fixture. After correcting the fixture all 26 navigation and stop cases passed. Browser playback remains untested in this guide. No V2 production started. First test the two occupied thrones in context, then resolve pronunciation and realign before finishing silent picture, attaching speech and adding effects. Scheduling music and effects generation is conditional on the trial.
+
+## 2027-01-01 · first V2 motion test
+
+Four selected excerpts run exactly 65 seconds. A private silent pass, voice-only version, effects mix and synchronized V1/V2 comparison are ready. [Production log](prototype/log.md) covers source boundary repairs, matched poses, contact frames, listening revisions and remaining tests. [Frame map](prototype/timeline.csv) supersedes rounded prototype intervals only. Keep the [V2 plan](v2-plan/README.md) as the original brief.
