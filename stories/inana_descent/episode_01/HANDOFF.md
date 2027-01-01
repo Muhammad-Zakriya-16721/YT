@@ -10,10 +10,10 @@
 
 ## What to do next
 
-- Ask for creator feedback on the scored master only when needed. Hear it continuously on headphones and phone before publication. Compare against Inana/v2.3/unscored.wav for identical effects without music. Earlier versions retain the older effects. Keep the project religious framing rules. Check the actual model terms and source credits before release.
-- The creator supplied the private V2.3 ZIP. All 21 assets were auditioned, 10 effects files and 3 music files used. See the selection record before considering any further generation. No GPU work needed. If accepted, prepare packaging and the thumbnail. Do not publish without explicit approval.
+- [V2.3 editorial review and upload sheet](v2.3/upload.md) complete. Use the existing English SRT and private v2.3/upload/Inana-thumbnail.jpg. Pending voice permission confirmation, model registration check for commercial use, device playback and creator approval. No publication authorized.
+- The creator supplied the private V2.3 ZIP. All 21 assets were auditioned, 10 effects files and 3 music files used. See the selection record before considering any further generation. No GPU work needed. Do not publish without explicit approval.
 - Keep narrator_v2, Ming Tiny 7.9B, 06 Story, seed 1234. Aim for 12–14 minutes initially. Defer longer stories and Atlantis.
 - The creator explicitly allows Colab T4 for this project when useful. Check current access, assigned runtimes and usage first. Leave unrelated work alone. Verify downloads before shutting down only the assigned job and check usage again. Other paid accelerator types need approval. If the creator runs a job, give one pasteable cell. Never ask for codes or credentials in chat.
 - Record new results and failed attempts, preserve earlier versions and update the reusable workflow when appropriate. Save scoped changes via GitHub MCP and verify the branch and file contents. Never publish the video without explicit approval.
 
-[Technical report](v2.3/check.json) · [File digests](v2.3/SHA256SUMS) · [Chapter list](v2/chapters.txt) · [V2.3 decisions](v2.3/selection.md)
+[Technical report](v2.3/check.json) · [File digests](v2.3/SHA256SUMS) · [Release chapters](v2.3/upload.md) · [V2.3 decisions](v2.3/selection.md)
