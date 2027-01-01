@@ -1,6 +1,6 @@
 # Inana V2.2 · source attribution and voice pickups
 
-**Awaiting the creator’s private Inana-v2.2-takes.zip.** The silent picture, recording text and provisional captions are ready. No new recording has been heard or fitted. Keep V2.1 and earlier versions intact. The previous review master still has the earlier wording.
+**V2.2 complete, 2027-01-01.** Private master Inana-v2.2.mp4, clean 02-dialogue.mp4, 01-silent.mp4, separate dialogue.wav, effects.wav and mix.wav. The current [English captions](Inana.en.srt) supersede the preview. [Report](check.json) · [Checksums](SHA256SUMS) · [Edit decisions](edit.csv). Keep this version for comparison. No added score or new effects. No publication authorized.
 
 ## What changed
 
@@ -9,7 +9,7 @@
 - P001 and P006 preserve the opening and describe the plea. P026, P034, P043, P052 and P057 identify temples and attribute the seven powers and remedy to the poem. P122 reports the plea indirectly. P128, P141 and P145 describe Nanna and the two visitors. P161 reports a promise without reciting an oath. P178 and P182 keep the apparent ending and reversal within the poem. P201 uses temple language. P235 and P238 describe the appeal to Utu in narrative context. P265 reports whom the poem honors. A complete hymn is not established by the closing lines.
 - The creator wants explicit historical framing across future episodes. See [channel rules](../../../../skills/history-storytelling/SKILL.md). Music remains a separate decision. Keep Ming for consistency. No Drama 3 test or switch.
 
-## Private Colab run
+## Completed private Colab run · historical instructions only
 
 Use [cell.py](cell.py) in one cell on the creator's already-running A100 when available for this task. No runtime allocation, shutdown, kernel restart, unloading or account change. Do not use other runtimes. Monitor Colab's resource panel for billed units. The script prints device use, elapsed time, setup and generation progress. It does not query billing. Requires 21,300 MiB free VRAM and 40 GiB free disk for initial setup. Use the existing private input, not the sound ZIP.
 
@@ -17,9 +17,9 @@ Local path under the private episode folder is v2.2/Inana-v2.2-input.zip. SHA-25
 
 Rerun the same cell on the same VM to resume. Private directory /content/inana-v22-bc9d083e holds progress.log, partial.zip while rendering and individual take files. Save partial results if the runtime cannot be retained. The complete ZIP contains 18 mono 44.1 kHz PCM16 WAVs, 18 reports, installed.txt and pickups.json. Compare printed SHA-256 with the local download before disconnecting the assigned runtime. Use the Colab file browser if automatic download is blocked.
 
-## Next operator
+## Rebuild and review
 
-1. From Inana/v2.2 run `python3 validate.py` with the returned archive. Compare the displayed digest with the creator's result. Run `python3 audition.py` for old then level-matched candidate pairs. These are private rough comparisons. The measured quiet boundaries have been checked in V2.1. Listen to every word, name, emotional transition and adjacent line. Check especially Ur, Utu, Dumuzid and Ereshkigala.
-2. Edit a new copy of v2.1/dialogue.wav. Match the adjacent room tone, pauses, tempo and gain by ear. Check P182's tight window. Do not clip speech to fit. Recut or shorten a pickup when needed. Check the ending against the last bolt. Preserve the existing effects separately.
-3. Align the accepted speech, update the preview SRT to Inana.en.srt, then render new dialogue and review MP4s from 01-silent.mp4. Adapt V2.1 verification to the revised transcript and filenames. Compare actual embedded subtitles, defaults, frame times, full decode, peaks and audio continuity. Do not reuse the original film word timings as proof. Document results and update HANDOFF.md before handoff. The audio generation batch for music and effects remains separate.
-4. To recreate inputs from unchanged private originals run python3 script.py, python3 pack.py and compare ZIP hashes before using the cell. A different ZIP requires its own verified digest and fresh job directory. python3 test_local.py uses a fake model in a temporary folder. For picture use python3 picture.py from this folder with the V2.1 renderer and shots present. It renders only frames [0,760) and references 44 existing chunks. No media in GitHub.
+1. Work in a fresh private sibling of v2.1 with all dependencies from the earlier handoff, including the unchanged V2.1 dialogue and V2 effects. The returned archive Inana-v2.2-takes.zip has SHA-256 19bfb25f90ecdcd65d7e9a2fc9d240a71195635bd31ff97a2392488cd0dc0c26. No new GPU run is required. Run python3 -B audition.py for private comparison WAVs.
+2. Restore the verified silent master or run python3 -B picture.py. It renders frames [0,760) and references 44 existing chunks. Run bash finish.sh to rebuild the other outputs. The scripts write over same-named files in the current directory. Keep originals separately.
+3. The editor retains the 34,143,143-sample timeline. Measured quiet intervals allow P034 to fit without speeding up. P182 shortens the intake and uses 1.045 tempo. Inserted space separates the final tribute from the preceding line. [Timing plan](edit.py) contains each new SRT boundary and pause. These are phrase-level edits, not a new forced alignment. continuity.py checks every sample outside the pickups and the 230 untouched cues. verify.py decodes the complete mix, compares all three picture streams, extracts captions and checks timing, language and disposition.
+4. All 18 passages were auditioned and heard again in the final encoded mix. Ur matches between readings. The conjunction before “tell him about the stone” is reduced. Utu can sound like “you two,” so retain the name card. Opening and Utu frames checked with captions. Full-speed continuous human playback and phone checks remain open. Next decision is whether to improve the drum, wooden bolt and orchard leaves. Music remains optional and undecided.

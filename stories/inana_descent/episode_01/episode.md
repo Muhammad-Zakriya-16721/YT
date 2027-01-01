@@ -1,6 +1,6 @@
 # Inana’s Descent · Who Takes Her Place?
 
-**Current revision** · [V2.2 recording script](v2.2/narration.txt) · 2,009 words. [Editorial note and pending audio](v2.2/README.md). The ending reports the tribute in the poem without addressing the character directly.
+**Current revision** · [V2.2 recording script](v2.2/narration.txt) · 2,009 words. [Editorial note and finished audio](v2.2/README.md). The ending reports the tribute in the poem without addressing the character directly.
 
 [V2 narration](narration.txt) · 2,029 words · measured V2 picture duration 12:54.208. All speech is recorded. [Segments](segments.csv) retain original planning estimates. Follow the [handoff](HANDOFF.md) for current status and the [technical report](v2/check.json) for measured results.
 

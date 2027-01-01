@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — [V2.2 revision](v2.2/README.md). Silent picture rendered. Awaiting the creator’s A100 takes for voice and caption timing. No publication authorized.
+**Current checkpoint** — [V2.2 complete](v2.2/README.md) with all 18 recordings, historical disclaimer, revised captions and unchanged effects. No release authorized.
 
 ## 2026-12-31 · initial record
 
@@ -163,3 +163,11 @@ VERIFIED · Compared all 82 tracked files in the episode, workflow and channel n
 - VERIFIED · Local simulation via python3 -B test_local.py completed 18 fake calls, resumed with zero extra calls and regenerated one damaged take. Archive checks passed on simulated output. Validated 18 pairs of quiet boundaries in V2.1. UNVERIFIED · A100 generation, real output, pronunciation, voice matching and new caption timing. Creator reported the running A100. No CLI attachment, runtime management or billing check performed by the assistant.
 - FIXED · Opening disclaimer obscured faces at first. Adjusted camera for the first shot. Checked wide and close frames and the encoded opening. Ran nice -n 12 python3 -B picture.py and ffprobe. Silent playback file 1920×1080 at 24 fps, 18,581 frames, 774.208333 s. [Checksums](v2.2/SHA256SUMS). Original cuts unchanged.
 - OPEN · Await the private return archive. Check all edits by ear, fit and align approved audio, rebuild and verify a separate review cut. GitHub and workspace workflow updated. The installed home directory is read-only in this session.
+
+## 2027-01-01 · V2.2 completed locally
+
+- VERIFIED · Creator supplied a local and attached Inana-v2.2-takes.zip. Both SHA-256 19bfb25f90ecdcd65d7e9a2fc9d240a71195635bd31ff97a2392488cd0dc0c26. CRC, 38 members, manifest, all reports, 18 mono 44.1 kHz PCM16 WAV hashes and normal stops passed. Creator informed they can disconnect their A100. No runtime changed or billing status inferred.
+- VERIFIED · Ran python3 -B audition.py in Inana/v2.2. Initial audio previews failed with unsupported sample rate and missing SciPy. Used short finalized FFmpeg 16 kHz mono WAV excerpts. Listened to each replacement and the joins in context. Used all 18. Ur consistent. Utu still sounds like “you two” and the conjunction at 02:32 is lightly pronounced. Retain the relationship card. No further generation recommended.
+- VERIFIED · Ran python3 -B for edit.py, assemble.py, mix.py, optional.py, verify.py and independent continuity.py. [Rebuild](v2.2/finish.sh) and [decisions](v2.2/edit.csv). Matched speech levels, fitted pauses and tempo, shortened the P182 intake. P034 fitted using surrounding silence. All 34,143,143 samples accounted for, unchanged outside the edit windows. Retimed 37 captions by phrase, preserved 230, checked all 2,009 words and 267 cues. Minimum duration 1.02 s. Checked all edited passages in AAC and sample pictures with subtitles.
+- VERIFIED · Full decode, zero maximum frame timestamp error, matching compressed picture across three versions, two English subtitle round trips with default off. 18,581 frames, 1080p24, audio 774.221 s, −14.8 LUFS, −1.7 dBTP. All 11 V2.2 and 8 V2.1 file hashes passed sha256sum -c SHA256SUMS. Private Inana-v2.2.mp4 SHA-256 49b802be9306c24bd1c0d595542df85615cc57de30ed38c3255ec7eae694bc84.
+- OPEN · Creator playback and optional sound decision. No score or new effects added. No upload authorized.
