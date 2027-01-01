@@ -2,6 +2,10 @@
 
 Production branch **history-channel** in Muhammad-Zakriya-16721/YT. Read the [skill](../skills/history-storytelling/SKILL.md) and [production workflow](../skills/history-storytelling/references/production.md) with the current episode record. Keep the latter current and append decisions here when they change the channel.
 
+## 2027-01-02 · workspace
+
+The private workspace has a root README and 01-Upload shortcuts to the [release package](../stories/inana_descent/episode_01/v2.3/upload.md). Local Inana corresponds to stories/inana_descent/episode_01 on this branch. Keep the private media outside GitHub. Check [handoff](../stories/inana_descent/episode_01/HANDOFF.md) before rebuilding.
+
 ## 2027-01-01 · current episode
 
 Open the [Inana handoff](../stories/inana_descent/episode_01/HANDOFF.md) first. [V2.2](../stories/inana_descent/episode_01/v2.2/README.md) is complete with 18 revised passages and selectable captions. [V2.3 scored review cut](../stories/inana_descent/episode_01/v2.3/README.md) is current. No further generation needed. The creator permits restrained original music. Religious framing applies to narration. For all episodes use historical attribution for religious beliefs, keep devotional language in reported speech and introduce mythology with a readable disclaimer. Follow the current GitHub or project workflow. Preserve earlier cuts. The creator has authorized T4 for this project when useful. This supersedes older GPU and pending narration notes below for episode 01. Other paid accelerators need separate approval.

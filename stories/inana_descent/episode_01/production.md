@@ -196,3 +196,9 @@ Correction to the original count. The prompt inventory contains 15 effects inclu
 [Upload sheet and timed observations](v2.3/upload.md). Direct video review did not yield a usable full viewing. Proxy request returned HTTP 400. Used consecutive 16 kHz mono WAV excerpts from the master through 774.221 s and sampled stills from a 2 fps proxy. No frame-by-frame or stereo claim. Retain master and 267-cue SRT. One quick cue at 06:41. No new generation needed for the cut.
 
 Generated a separate thumbnail from episode references near 00:01, 00:24 and 03:53. Converted the 1672 × 941 PNG to a 1664 × 936 JPEG with FFmpeg q:v 2 and checked a 320 × 180 preview. Keep media private. Check reference permission, commercial registration and playback before release. No upload.
+
+## 2027-01-02 · private workspace cleanup
+
+- Added a local README and 01-Upload with four relative shortcuts to the canonical V2.3 assets. Moved the generated PNG to v2.3/artwork/Inana-thumbnail-source.png and the pasted voice run log to v2.2/private-logs/voice-generation.txt. Archived the earlier scored pass under archive/v2.3-first-pass. Linked byte-identical music, captions and input ZIP from V2.3 for complete archive verification.
+- Removed two byte-verified staging ZIP copies, empty staging folders, Python caches, V1 render fragments and completion flags, prototype fragments and comparison intermediates, and the generated V2.3 base.wav. Direct concat and MP4 packet hashes differed. Repeated both original FFmpeg concat assemblies in temporary storage first. SHA-256 matched both retained silent masters exactly. Follow film/README.md for chunks, prototype/README.md for shots and compare.py for comparison clips, and v2.3/build.sh for base.wav. Preserve V2 and V2.1 shots used by subsequent versions.
+- All eight SHA256SUMS sets passed after cleanup, including original audio and the archived mix. No dangling links. Storage fell from 9.63 GB to 8.58 GB. No private assets synced.

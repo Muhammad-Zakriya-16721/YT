@@ -150,3 +150,7 @@ For returned sound batches, compare the received original and project copy, then
 ### Release review and packaging
 
 Record separate coverage for listening, moving picture, stills, technical decode and device checks. If playback fails, contiguous timestamped audio excerpts and a contact sheet can support an editorial review. State what remains untested. Compare unfamiliar pronunciations with captions and name cards before ordering retakes. Check fast captions and overlapping opening typography at phone size. Build the thumbnail around a real early dilemma, preview it at 320 px, and let the title supply the missing question. Preserve canonical spellings in captions and place variants in metadata. Keep a release sheet with timed chapters, sources, rights and registration checks for the exact models and voice reference, disclosure settings and publication status. Keep private evidence and media out of the repository.
+
+### Workspace housekeeping
+
+Keep one canonical release and expose it through relative shortcuts. Test link targets after moves. Verify archived versions against their manifests and inspect later cuts for relative dependencies before pruning render caches. For concatenated MP4s the raw packet hash can differ after remuxing. Reproduce the original assembly in temporary storage and compare its SHA-256 with the verified assembled file. Remove corresponding completion flags with obsolete fragments. Record regeneration steps and maintain private source media separately from public documentation.

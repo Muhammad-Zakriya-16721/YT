@@ -2,6 +2,10 @@
 
 **V2.3 is the latest review cut.** Open private Inana/v2.3/Inana-v2.3.mp4. [Sound decisions and rebuild](v2.3/selection.md) · [Checks](v2.3/check.json) · [Captions](v2.3/Inana.en.srt). Original picture, disclaimer and dialogue from V2.2. No more generation requested. No publication authorized.
 
+## Local workspace · 2027-01-02
+
+Open 01-Upload at the workspace root for links to the MP4, SRT, JPG and upload sheet. Keep the originals in v2.3. Thumbnail PNG lives in v2.3/artwork. The older audio pass is in archive/v2.3-first-pass with shared music, captions and ZIP linked to v2.3. The V1 cuts and prototype shots are rebuild caches, now empty. Regenerate them before running their assembly steps. Use the full v2.3/build.sh sequence to recreate base.wav. Keep v2 and v2.1 shots for later edits.
+
 ## Start here
 
 1. Use GitHub MCP on Muhammad-Zakriya-16721/YT, branch history-channel. Read [channel notes](../../../notes/HISTORY_CHANNEL.md), [production record](production.md), [source map](episode.md) and [workflow](../../../skills/history-storytelling/references/production.md). Resolve the current branch head. The V2 production commit is 5cc81adb5dfe0ff75412acdba660f12ef4e151a9.
