@@ -1,9 +1,10 @@
-# Series 01 · Episode 02 · planning
+# Series 01 · Episode 02 · Dumuzid’s Dream
 
-Working idea from Episode 01’s source map — tell Dumuzid’s story from another ancient text. Topic and source selection remain open. Gilgamesh is a later candidate. Defer Atlantis.
+Research and story development started 2027-01-02. The creator chose this Sumerian composition and opened up the running time. Keep a single satisfying story where possible. No voice or media generation at this stage.
 
-1. Review earlier research and compare the primary text with the ending of Inana’s Descent. Identify what belongs to each tradition and what cannot be established. Do not fill the gaps in one poem with events from another.
-2. Choose a question that works for a first-time viewer. Test whether the source supports a 12–14 minute episode before drafting.
-3. Retain historical attribution, the disclaimer, narrator_v2 and the 06 Story settings. Wait for script approval before generating audio.
+## What we bring forward
 
-No script, recordings or renders yet. Keep work for this episode separate from Episode 01.
+- Reviewed Episode 01’s source map, released narration, launch review, channel notes, storytelling guidance and earlier long outline. The source map suggested Dumuzid from another text before Gilgamesh. Keep Atlantis for later.
+- The previous ending left a gap about how Dumuzid’s sister came to share his fate. A different poem can show what she does when he needs her. It cannot restore missing lines from Inana’s Descent.
+- The creator reports that new listeners struggled early in Episode 01. Its editorial review also flagged the sequence of instructions and names at 01:23–02:48. Begin this time with a person, a recognizable danger and a relationship. Teach unfamiliar things when somebody needs them. No viewing prerequisite.
+- Keep the brief mythology note and report supernatural events within the poem. Preserve narrator_v2 and 06 Story. Test comprehension before recording.
