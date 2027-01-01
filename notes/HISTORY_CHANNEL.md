@@ -23,3 +23,7 @@ Use narrator_v2 with the [fixed Ming settings](../stories/inana_descent/episode_
 ## 2027-01-01 · narrator finalized
 
 The creator approved both new 06 Story performances and finalized narrator_v2 for the channel. This supersedes the open casting decision above. No further auditions planned. [Episode one](../stories/inana_descent/episode_01/episode.md) has a full review draft. Keep the two approved performances and render only pending material after script approval.
+
+## Creator-run Colab handoff
+
+Creator requests a single pasteable cell for each Colab job. A running A100 can be used by the creator for narration. Keep other loaded models intact. Plan sound provisionally and set music, ambience, effects and chapter times after voice timing and rough picture. See the [listening and chapter plan](../stories/inana_descent/episode_01/sound-plan.md).

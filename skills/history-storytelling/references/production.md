@@ -88,3 +88,9 @@ For 06 Story continuity checks listen across both scenes. Measure combined words
 ### Final narrator and script handoff
 
 The creator finalized narrator_v2 in the 06 Story treatment. Use the original private reference and pinned settings above. Do not substitute a processed performance as the model input. Reuse approved performances with matching transcripts. Save a segment map with one-based paragraph ranges, content hashes, duration and reuse status. Check that the joined segments reproduce the entire spoken script. Keep production directions separate. When text changes, review affected segments and update all later start times. A versioned listening copy can differ in timing from raw synthesis.
+
+### Single-cell production and sound
+
+Supply one pasteable Colab cell for the creator to run. Check the intended GPU and available resources, isolate dependencies, keep the reference private, preserve accepted takes, and verify completed segments before resuming. The Inana voice_run package checks memory, uses the full reference and generates only pending IDs. The private input ZIP must match the cell hash. A local resume only survives while runtime storage exists. A different GPU may change synthesis. Use the episode record to distinguish simulation from GPU execution.
+
+Separate internal scenes, audio segments, visible cards and YouTube navigation. Propose cues by spoken line until narration is edited. Anchor physical effects to picture contact. Compare clean voice, physical sound and then sparse score at matched dialogue level. Mark viewed frames, heard samples, credits and editorial ideas separately. Never infer a mix from captions. See episode one's sound-plan.md for references and checks.
