@@ -1,6 +1,6 @@
 # Inana’s Descent · chapters and sound
 
-Working proposal for the 12–14 minute cut. Voice first. No music or effects have been generated or committed. Preserve a clean voice master, separate ambience, individual effects and music tracks.
+Original sound brief. The [full V2](v2/README.md) now has recorded dialogue and [129 effects and ambience entries](v2/sound.csv). No music yet. See the [handoff](HANDOFF.md) before scheduling more work.
 
 ## What a viewer sees
 

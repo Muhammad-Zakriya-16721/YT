@@ -133,3 +133,7 @@ Four selected excerpts run exactly 65 seconds. A private silent pass, voice-only
 The creator preferred the 65-second illustrated study over V1 and chose to extend it across the episode with economical refinements. Keep the 06 Story narration and the prototype’s unscored approach. See the [production journal](v2/log.md), [rebuild and review guide](v2/README.md) and [frame ranges](v2/ranges.txt). The original V1 and prototype are preserved separately.
 
 The creator authorized T4 Colab work on this project for models, generation, tests and rendering if useful. The full animation uses CPU drawing and software encoding. No remote assignment was started for this pass. Continue checking ownership, usage, transfers and shutdown for any future remote work. Do not infer approval for other accelerators or other projects.
+
+## 2027-01-01 · account handoff
+
+VERIFIED · Compared all 82 tracked files in the episode, workflow and channel notes against the production branch before updating the pointers. Rechecked all seven private V2 outputs with sha256sum -c SHA256SUMS. Added a [resume guide](HANDOFF.md), chapter list, output digests and the local batch helper. Older draft and planning documents now point to the current cut. No media was regenerated. Creator feedback on the full V2 is pending.

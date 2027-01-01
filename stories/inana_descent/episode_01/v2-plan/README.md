@@ -1,6 +1,6 @@
 # Inana’s Descent · V2 production plan
 
-**Ready for implementation. No V2 footage, voice or score has been generated.** Keep the 12–14 minute brief, woodcut art, presenter-free format, third-person narration and accepted 06 Story takes. Preserve V1. Work in a new private episode directory for every render pass. No publishing or paid compute is included in this decision.
+**Historical planning brief.** The [animated V2](../v2/README.md) is ready for editorial review. Read the [handoff](../HANDOFF.md) for current decisions. The following plan documents the intended changes before rendering.
 
 [Comparison study](comparisons.md) · [26 timed edit decisions](timeline.csv) · [V1 edit](../film/edit.csv) · [Source map](../episode.md) · [Production record](../production.md)
 
