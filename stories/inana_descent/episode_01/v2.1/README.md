@@ -49,3 +49,7 @@ exec(compile(src, "colab_audio.py", "exec"))
 ```
 
 Compare the printed size and SHA-256 with the private download Inana-v2.1-audio.zip before releasing the assigned runtime. Expect 14 PCM24 WAVs and 14 JSON sidecars. Check hashes, durations and audition each. Reject extra voices, pulse or busy textures. Replace existing events from [V2](../v2/sound.csv) rather than layering duplicates. Orchard sounds may be baked into the prototype stem. Rebuild the affected stem from source when needed. Start with music 15–18 LU below matched speech passages. Try 00:28–00:49, 03:37–04:49 and 11:45–12:03 individually. Protect dialogue and silence. Keep a separate mix, compare at equal speech level, rerun full checks and record selections before any release.
+
+### Export recovery
+
+FFmpeg on this machine set the MP4 subtitle default to 1 even with explicit disposition 0. After muxing, optional.py checks for the expected three tracks and timed-text handler before clearing the enabled bit on the subtitle track in the new files only. The verifier requires both files to report English, default 0, and checks extracted SRT tokens including timecodes. Player preferences can still enable captions. The original V2 has its original track flags. If this check fails on a different container layout, inspect it before editing. Never patch a delivered master in place.

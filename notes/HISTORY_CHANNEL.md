@@ -4,7 +4,7 @@ Production branch **history-channel** in Muhammad-Zakriya-16721/YT. Read the [sk
 
 ## 2027-01-01 · current episode
 
-Open the [Inana handoff](../stories/inana_descent/episode_01/HANDOFF.md) first. The full animated V2 is ready for editorial review. Narration is complete. The creator has authorized T4 for this project when useful. This supersedes older GPU and pending narration notes below for episode 01. Other paid accelerators need separate approval.
+Open the [Inana handoff](../stories/inana_descent/episode_01/HANDOFF.md) first. V2.1 picture, captions and dialogue are ready for sound audition. [Review and one-cell audio batch](../stories/inana_descent/episode_01/v2.1/README.md). Await the creator’s private audio ZIP. Preserve the unscored cuts. The creator has authorized T4 for this project when useful. This supersedes older GPU and pending narration notes below for episode 01. Other paid accelerators need separate approval.
 
 ## 2026-12-31 · episode 01
 
