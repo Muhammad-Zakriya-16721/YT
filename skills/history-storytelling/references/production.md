@@ -106,3 +106,9 @@ For this channel use measured dialogue word timings to plan the picture. Keep ev
 Save restartable shots. Check actual encoded frame counts, assemble silent video, attach dialogue without re-encoding picture, then build effects to that timeline. Compare compressed video hashes across versions, decode the final export, check true peaks and review selected joins by ear. Document illustrated staging, graphic simplifications, visual continuity and remaining pickups. See the episode 01 film notes for the first implementation.
 
 If a final AAC export is interrupted, probe the container before delivery. When both the clean video and mixed WAV are intact, remux those sources using the fast AAC coder, then repeat the stream comparison and full decode. Preserve the original edit.
+
+### Comparative review before a second cut
+
+Log public reach with date and distinguish a recent upload from verified trending status. Choose one comparator for story structure, one for a visual problem and one for runtime. Keep observed frames, captions, creator reports, heard sound and editorial inferences separate. Exclude stalled seeks. Record a specific decision or a reason to reject the example. Keep raw third-party material private.
+
+Measure consecutive source artwork reuse alongside shot counts. Check important spoken actions against the visible state on the precise word and again when the story recalls it. Map revisions to contiguous frame ranges and shot IDs with picture, sound and a pass test. Prototype both ends of the same narrative connection in silence before funding full production. Test speech and music one variable at a time. The Inana episode 01 v2-plan contains the first plan and viewer, not an audience-tested result.
