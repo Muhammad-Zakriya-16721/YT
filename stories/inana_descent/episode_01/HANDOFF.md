@@ -11,7 +11,7 @@
 ## What to do next
 
 - Review V2.2 with the creator. Keep the narrator and historical framing in the project and GitHub workflow. The home installation is older. Every replacement has been heard in the AAC mix. Continuous human playback and phone checks remain open.
-- Current task is [V2.3 sound audition](v2.3/README.md). Creator approved quiet original music in selected passages, plus effects. Await the private Inana-v2.3-audio.zip. Use the new runner only. Check the GitHub version first because the laptop disconnected during preparation. No paid runtime allocation by the assistant.
+- Current task is [V2.3 sound audition](v2.3/README.md). Creator approved quiet original music in selected passages, plus effects. Await the private Inana-v2.3-audio.zip. Use the new runner only. The workspace is synced. Use the masked token prompt in the updated runner. No Colab Secrets needed. No paid runtime allocation by the assistant.
 - Keep narrator_v2, Ming Tiny 7.9B, 06 Story, seed 1234. Aim for 12–14 minutes initially. Defer longer stories and Atlantis.
 - The creator explicitly allows Colab T4 for this project when useful. Check current access, assigned runtimes and usage first. Leave unrelated work alone. Verify downloads before shutting down only the assigned job and check usage again. Other paid accelerator types need approval. If the creator runs a job, give one pasteable cell. Never ask for codes or credentials in chat.
 - Record new results and failed attempts, preserve earlier versions and update the reusable workflow when appropriate. Save scoped changes via GitHub MCP and verify the branch and file contents. Never publish the video without explicit approval.

@@ -1,7 +1,9 @@
 """V2.3 audition batch for the creator's dedicated L4 High RAM or T4 Colab."""
 from pathlib import Path
 import os,sys,time,hashlib,subprocess as sp,threading,zipfile,json,shutil,urllib.request
-from google.colab import files,userdata
+from google.colab import files
+from getpass import getpass
+from urllib.error import HTTPError
 from IPython.display import Audio,display
 rev='4007b6f2987bcb760626c2b4ae3e3541753984e9'
 jobs=[("A_clay",30,2101,"00:28–00:49","Original instrumental archaeological mystery underscore. Warm low bowed strings, isolated muted lyre plucks and distant breathy reed tone. Long spacious rests, slow unresolved harmony, restrained dynamics. No percussion, vocals or climax."),
@@ -67,15 +69,27 @@ def main():
  if not name.endswith((' L4',' T4')) or int(free)<6500:raise RuntimeError('Use an available L4 or T4 with 6500 MiB free.')
  root=Path('/content/inana-v23');root.mkdir(exist_ok=True)
  out=root/'audio';out.mkdir(exist_ok=True)
- try:token=userdata.get('HF_TOKEN').strip()
- except Exception:raise RuntimeError('Add HF_TOKEN to Colab Secrets and enable notebook access.') from None
- if not token:raise RuntimeError('Empty HF_TOKEN')
- for variant in ('small-sfx','small-music'):
-  req=urllib.request.Request('https://huggingface.co/stabilityai/stable-audio-3-'+variant+'/resolve/main/model_config.json',headers={'Authorization':'Bearer '+token})
-  try:
-   with urllib.request.urlopen(req,timeout=35) as res:json.load(res)
-  except Exception as e:raise RuntimeError('Check access to '+variant+' and HF_TOKEN permissions. '+type(e).__name__) from None
-  print('Access OK',variant)
+ for attempt in range(3):
+  token=getpass("Hugging Face read token (hidden) — paste and press Enter: ").strip()
+  if not token:
+   print("Empty input. Stopped before installation.")
+   return
+  if not token.startswith("hf_") or any(c.isspace() for c in token):
+   print("Paste just the token, beginning with hf_.")
+   continue
+  for variant in ('small-sfx','small-music'):
+   req=urllib.request.Request('https://huggingface.co/stabilityai/stable-audio-3-'+variant+'/resolve/main/model_config.json')
+   req.add_unredirected_header('Authorization','Bearer '+token)
+   try:
+    with urllib.request.urlopen(req,timeout=35) as res:json.load(res)
+   except HTTPError as e:
+    if e.code not in (401,403):raise RuntimeError(f'{variant} check returned HTTP {e.code}. Retry later.') from None
+    print(f'Access denied ({e.code}). Check read access and accept the terms at https://huggingface.co/stabilityai/stable-audio-3-{variant}')
+    break
+   except Exception as e:raise RuntimeError('Model check failed for '+variant+' ('+type(e).__name__+'). Retry the cell.') from None
+   print('Access OK',variant)
+  else:break
+ else:raise RuntimeError("Access check failed. Check both model permissions and rerun this cell.")
  if shutil.disk_usage(root).free<20*2**30 and not (root/'ready').exists():raise RuntimeError('Need 20 GiB free disk.')
  done=threading.Event()
  def monitor():

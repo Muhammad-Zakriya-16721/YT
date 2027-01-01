@@ -142,3 +142,5 @@ For returned pickups compare both private copies when available. Verify every me
 ### Sound decisions after narration
 
 The creator clarified that historical and religious framing concerns the story. Music is allowed. For this channel start with quiet original cues around selected narrative turns, leave room for silence and allow brief lifts between phrases. Compare at matched speech volume. Trace imported prototype stems before swapping effects so baked-in sounds do not play twice. Prepare alternates for the most conspicuous contacts. See episode 01 v2.3 for the proposed audition batch.
+
+For creator-run Colab cells use a masked getpass field for gated models when requested. Never collect credentials in chat. Check access before large installs, allow cancellation and preserve verified checkpoints across retries. The V2.3 runner replaces a failed Colab Secrets lookup.
