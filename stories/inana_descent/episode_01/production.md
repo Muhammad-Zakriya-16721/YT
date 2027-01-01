@@ -137,3 +137,10 @@ The creator authorized T4 Colab work on this project for models, generation, tes
 ## 2027-01-01 · account handoff
 
 VERIFIED · Compared all 82 tracked files in the episode, workflow and channel notes against the production branch before updating the pointers. Rechecked all seven private V2 outputs with sha256sum -c SHA256SUMS. Added a [resume guide](HANDOFF.md), chapter list, output digests and the local batch helper. Older draft and planning documents now point to the current cut. No media was regenerated. Creator feedback on the full V2 is pending.
+
+## 2027-01-01 · editorial takeover check
+
+- VERIFIED · Resolved history-channel to 05e65a14b52e33d049bd3f3d18a7ea2bcd49f037 via GitHub MCP. Compared Git blob IDs for the channel notes, episode handoff, production record, source map, narration, eight installed workflow files and selected planning, prototype and V2 files. All 43 remote copies checked matched. The additional local prototype/check.py is an exploratory stage preview, absent at that path on GitHub and outside the documented rebuild.
+- VERIFIED · V1, the 65-second proof and V2 are present separately. In v2, sha256sum -c SHA256SUMS passed all seven entries. FFprobe reported 18,581 frames at 1920 × 1080, 24 fps, 774.208 s picture and 774.221 s audio. FFmpeg subtitle extraction yielded 278 English cues. Counted 2,029 script words, 129 sound rows and all 45 expected render ranges in the completion ledger. No media changes.
+- UNVERIFIED · Colab CLI 0.8.1 account access and usage in this session. The read-only configuration directory blocked log creation even with --logtostderr. An in-memory logging override reached a settings lock write that was also blocked. These startup errors do not establish an authentication or allocation failure. Recheck version, sessions and usage in a writable CLI environment before compute. No runtime requested or changed.
+- OPEN · Full viewing and listening, mobile checks and creator feedback. Record timecoded observations against the unscored master before proposing separate revisions. This checkpoint covers files and technical metadata only.
