@@ -1,6 +1,6 @@
 # Resume Inana’s Descent · episode 01
 
-**Current task is V2.1 sound audition.** The creator approved a limited polish pass. Picture, revised captions and approved-take dialogue edits are in the separate [V2.1 review](v2.1/README.md). The local master is Inana/v2.1/Inana-v2.1-review.mp4. This version retains V2 effects and has no music. No upload authorized.
+**Current task is V2.2 narration pickup review.** Read [V2.2](v2.2/README.md) first. The creator reported an existing A100 and was given [one cell](v2.2/cell.py). Do not start or stop a runtime. Check for private Inana/v2.2/Inana-v2.2-takes.zip. The new picture is silent and captions provisional. V2.1 is the last complete review cut, with older narration. No upload authorized.
 
 ## Start here
 
@@ -9,6 +9,10 @@
 3. Preserve film/, prototype/ and v2/. Use a new sibling directory for any revision. The local v2/01-silent.mp4 and v2/02-dialogue.mp4 isolate picture and voice. The narration master is audio/03-review/Inana-dialogue-v1.wav. The effects stem is v2/effects.wav. [Rebuild instructions](v2/README.md) and [production journal](v2/log.md) cover the other inputs, interrupted jobs and checks.
 
 ## What to do next
+
+- Follow the V2.2 validation, listening and timing steps before sound work. Keep the approved narrator_v2. No Drama 3 switch. Preserve all existing cuts. Read the updated religious framing rules in the GitHub or workspace copy of skills/history-storytelling/SKILL.md for every episode. The home installation is older.
+
+## Earlier V2.1 sound plan, still pending
 
 - Read [V2.1 decisions, one-cell generation and restart steps](v2.1/README.md), [checks](v2.1/check.json), [digests](v2.1/SHA256SUMS) and the latest production entry. Previous review heard V2 sequentially in mono, sampled every shot and checked motion by computer. V2.1 received spot checks, not continuous human playback. Listen on headphones and phone before release. Preserve V2.1 as an unscored reference.
 - Look for the creator's private Inana-v2.1-audio.zip in Inana/v2.1 or their supplied location. Do not assume generation succeeded or launch another job automatically. Check the 14 WAV and JSON pairs against their hashes. Audition drum, bolt, orchard and score A first. Keep only improvements. Save the next mix separately with cue decisions, timings and new verification. Do not upload media to GitHub.

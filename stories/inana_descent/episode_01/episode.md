@@ -1,6 +1,8 @@
 # Inana’s Descent · Who Takes Her Place?
 
-[Full narration](narration.txt) · 2,029 words · measured V2 picture duration 12:54.208. All speech is recorded. [Segments](segments.csv) retain original planning estimates. Follow the [handoff](HANDOFF.md) for current status and the [technical report](v2/check.json) for measured results.
+**Current revision** · [V2.2 recording script](v2.2/narration.txt) · 2,009 words. [Editorial note and pending audio](v2.2/README.md). The ending reports the tribute in the poem without addressing the character directly.
+
+[V2 narration](narration.txt) · 2,029 words · measured V2 picture duration 12:54.208. All speech is recorded. [Segments](segments.csv) retain original planning estimates. Follow the [handoff](HANDOFF.md) for current status and the [technical report](v2/check.json) for measured results.
 
 The [earlier three-part version](https://github.com/Muhammad-Zakriya-16721/YT/blob/c2d1f632328673ef4a7f4ed2e2a53e542beb34e8/stories/inana_descent/main_story_1.txt) preserves a lot we can return to. For the first film I would spend the audience's attention on a single reversal. Inana teaches a woman to speak for her. When the woman becomes the price of the rescue, Inana has to speak for her. Then we see who gets no such defense.
 

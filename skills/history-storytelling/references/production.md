@@ -130,3 +130,9 @@ For a short polish pass, branch into a sibling directory. Retain the frame clock
 Use alignment as a search aid, then inspect sounds on both sides of a name. Borrow a clean take from the same recording, preserve neighboring consonants, crossfade inside a shared sound if possible, and audition the phrase before and after. Keep sample count fixed and record edits in code. Merge short subtitle fragments by sense. Use neighboring silence for isolated emotional lines. Verify words against alignment, extract the embedded subtitles, compare timing and text and check default disposition.
 
 For creator-run sound trials, verify the requested runtime against model requirements, pin and hash the script, preserve prompts, settings and per-take checksums, and distinguish static checks from actual inference. Compare sparse cues against the dry cut at matched speech level. See stories/inana_descent/episode_01/v2.1 for the first implementation.
+
+### Framing and narration pickups
+
+Use the channel's religious framing rules in SKILL.md for every story. Audit quoted, reported and narrator speech separately. Verify the opening note on a wide shot and the next close-up with subtitles enabled. If it obscures a face, reframe the picture while retaining the original timebase.
+
+For a locked episode, assign replacement passages by the original caption IDs, include surrounding words where needed and preserve approved source audio. Generate with the same private prompt and pinned environment. Use an isolated creator-run job with a digest-checked input, one model load, individual WAV checks, progress, resumable takes and a return archive excluding the prompt. A simulation validates orchestration only. Keep revised SRT timings provisional until the actual performance has been fitted and heard. See episode 01 v2.2.

@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — [V2.1 picture and dialogue review](v2.1/README.md). Candidate music and effect generation delegated to the creator. No release authorized.
+**Current checkpoint** — [V2.2 revision](v2.2/README.md). Silent picture rendered. Awaiting the creator’s A100 takes for voice and caption timing. No publication authorized.
 
 ## 2026-12-31 · initial record
 
@@ -155,3 +155,11 @@ VERIFIED · Compared all 82 tracked files in the episode, workflow and channel n
 - VERIFIED · Sampled 15 encoded picture positions including the corrected ring, delayed label, three refusal compositions, Utu and final diagram. Mobile and full-speed human playback pending. The reusable production reference is updated on GitHub. Local installation outside the writable project remains at the previous revision.
 - VERIFIED · Full FFmpeg decode passed, 18,581 frames at 1920×1080 and 24 fps, 0 ms maximum frame timestamp error, identical compressed picture across all three outputs, audio 774.221 seconds, -14.8 LUFS and -1.9 dBTP. Both English tracks round-tripped with 267 cues, default flag 0. See [report](v2.1/check.json) and [hashes](v2.1/SHA256SUMS). Rechecked all eight V2.1 and seven V2 checksums. Private review file SHA-256 4cb523bc11dde0d829b4037a65f130164846179f0d4923019519d2948c0c864d.
 - OPEN · Await the creator’s audio ZIP. Compare with the verified unscored reference before making a separate mix. Do not publish.
+
+## 2027-01-01 · V2.2 religious framing and private A100 batch
+
+- DECIDED · Creator requested changes to the flagged narration, disclaimer, captions and a permanent editorial rule. Use names and historical attribution. Report appeals and the poem’s closing tribute without devotional narration. Preserve the source meaning. This is a channel preference. No ruling or new music decision. Recommended keeping Ming over changing voice mid-episode. No Drama 3 comparison performed.
+- VERIFIED · From Inana/v2.2 ran python3 script.py, bash -n setup.sh, python3 pack.py and Python compilation. 2,009 words and 267 provisional caption cues match. The 18 targeted recordings cover 37 cues. Verified the original input and new private ZIP. The [revision guide](v2.2/README.md) records parameters, ID map, hashes, one-cell recovery and next steps. No reference media uploaded.
+- VERIFIED · Local simulation via python3 -B test_local.py completed 18 fake calls, resumed with zero extra calls and regenerated one damaged take. Archive checks passed on simulated output. Validated 18 pairs of quiet boundaries in V2.1. UNVERIFIED · A100 generation, real output, pronunciation, voice matching and new caption timing. Creator reported the running A100. No CLI attachment, runtime management or billing check performed by the assistant.
+- FIXED · Opening disclaimer obscured faces at first. Adjusted camera for the first shot. Checked wide and close frames and the encoded opening. Ran nice -n 12 python3 -B picture.py and ffprobe. Silent playback file 1920×1080 at 24 fps, 18,581 frames, 774.208333 s. [Checksums](v2.2/SHA256SUMS). Original cuts unchanged.
+- OPEN · Await the private return archive. Check all edits by ear, fit and align approved audio, rebuild and verify a separate review cut. GitHub and workspace workflow updated. The installed home directory is read-only in this session.

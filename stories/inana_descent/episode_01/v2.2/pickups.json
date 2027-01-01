@@ -1,0 +1,295 @@
+[
+  {
+    "id": "P001",
+    "text": "Before Inana descends to the land of the dead, she tells a woman how to mourn her.",
+    "slots": [
+      [
+        200,
+        2781,
+        "Before Inana descends to the land of the dead,"
+      ],
+      [
+        3381,
+        5131,
+        "she tells a woman how to mourn her."
+      ]
+    ]
+  },
+  {
+    "id": "P006",
+    "text": "She even tells her exactly what to say when she pleads for help.",
+    "slots": [
+      [
+        12163,
+        15623,
+        "She even tells her exactly what to say when she pleads for help."
+      ]
+    ]
+  },
+  {
+    "id": "P026",
+    "text": "Think how far you could travel and still come across a temple dedicated to Inana.",
+    "slots": [
+      [
+        70463,
+        71963,
+        "Think how far you could travel"
+      ],
+      [
+        72424,
+        75624,
+        "and still come across a temple dedicated to Inana."
+      ]
+    ]
+  },
+  {
+    "id": "P034",
+    "text": "The poem says she carries seven powers.",
+    "slots": [
+      [
+        94200,
+        96361,
+        "The poem says she carries seven powers."
+      ]
+    ]
+  },
+  {
+    "id": "P043",
+    "text": "Then, dressed in a single garment like a beggar, she’s to go alone to Enlil’s temple.",
+    "slots": [
+      [
+        119250,
+        122130,
+        "Then, dressed in a single garment like a beggar,"
+      ],
+      [
+        122591,
+        125312,
+        "she’s to go alone to Enlil’s temple."
+      ]
+    ]
+  },
+  {
+    "id": "P052",
+    "text": "If Enlil turns her away, she must go on to Nanna in Ur. She’s to call him father too, and tell him about the stone.",
+    "slots": [
+      [
+        146364,
+        147725,
+        "If Enlil turns her away,"
+      ],
+      [
+        148445,
+        150466,
+        "she must go on to Nanna in Ur."
+      ],
+      [
+        150887,
+        151887,
+        "She’s to call him father too,"
+      ],
+      [
+        152728,
+        153978,
+        "and tell him about the stone."
+      ]
+    ]
+  },
+  {
+    "id": "P057",
+    "text": "Then she must go to Enki in Eridu. In the poem, he knows of a plant and water said to restore life.",
+    "slots": [
+      [
+        155649,
+        158751,
+        "Then she must go to Enki in Eridu."
+      ],
+      [
+        159351,
+        162451,
+        "In the poem, he knows of a plant and water said to restore life."
+      ]
+    ]
+  },
+  {
+    "id": "P122",
+    "text": "Listen to what Ninshubur is asking. She wants him to save his daughter.",
+    "slots": [
+      [
+        346566,
+        348466,
+        "Listen to what Ninshubur is asking."
+      ],
+      [
+        349247,
+        351108,
+        "She wants him to save his daughter."
+      ]
+    ]
+  },
+  {
+    "id": "P128",
+    "text": "So Ninshubur heads for Ur, this time to see Nanna.",
+    "slots": [
+      [
+        365844,
+        369627,
+        "So Ninshubur heads for Ur, this time to see Nanna."
+      ]
+    ]
+  },
+  {
+    "id": "P141",
+    "text": "The poem tells us Enki scrapes a speck of dirt from under one fingernail and shapes it into a creature. From a second fingernail, he shapes another.",
+    "slots": [
+      [
+        398716,
+        401577,
+        "The poem tells us Enki scrapes a speck of dirt"
+      ],
+      [
+        402318,
+        404218,
+        "from under one fingernail and shapes it into a creature."
+      ],
+      [
+        404759,
+        407240,
+        "From a second fingernail, he shapes another."
+      ]
+    ]
+  },
+  {
+    "id": "P145",
+    "text": "Now the two have what they need for Inana’s return.",
+    "slots": [
+      [
+        411802,
+        414983,
+        "Now the two have what they need for Inana’s return."
+      ]
+    ]
+  },
+  {
+    "id": "P161",
+    "text": "The poem says she makes them a solemn promise.",
+    "slots": [
+      [
+        467182,
+        469803,
+        "The poem says she makes them a solemn promise."
+      ]
+    ]
+  },
+  {
+    "id": "P178",
+    "text": "Stop here and you have a story about a woman who kept her word and brought Inana back from the dead.",
+    "slots": [
+      [
+        510192,
+        513734,
+        "Stop here and you have a story about a woman who kept her word"
+      ],
+      [
+        514074,
+        516124,
+        "and brought Inana back from the dead."
+      ]
+    ]
+  },
+  {
+    "id": "P182",
+    "text": "In the poem, Enki has found a way to revive her.",
+    "slots": [
+      [
+        521718,
+        524120,
+        "In the poem, Enki has found a way to revive her."
+      ]
+    ]
+  },
+  {
+    "id": "P201",
+    "text": "She tells them about the drum. About the journey her minister made alone, from one temple to the next.",
+    "slots": [
+      [
+        577129,
+        578629,
+        "She tells them about the drum."
+      ],
+      [
+        578970,
+        581070,
+        "About the journey her minister made alone,"
+      ],
+      [
+        581632,
+        583493,
+        "from one temple to the next."
+      ]
+    ]
+  },
+  {
+    "id": "P235",
+    "text": "He raises his hands to the sky and calls out to Utu, his brother-in-law. He reminds him of the milk and butter he used to bring to Utu’s mother. Then he asks for the hands and feet of a snake, so he can slip free.",
+    "slots": [
+      [
+        672210,
+        676090,
+        "He raises his hands to the sky and calls out to Utu, his brother-in-law."
+      ],
+      [
+        676851,
+        681071,
+        "He reminds him of the milk and butter he used to bring to Utu’s mother."
+      ],
+      [
+        681832,
+        686873,
+        "Then he asks for the hands and feet of a snake, so he can slip free."
+      ]
+    ]
+  },
+  {
+    "id": "P238",
+    "text": "In the tale, Utu hears him. His hands and feet change, and Dumuzid escapes.",
+    "slots": [
+      [
+        687793,
+        688993,
+        "In the tale, Utu hears him."
+      ],
+      [
+        689373,
+        690934,
+        "His hands and feet change,"
+      ],
+      [
+        691614,
+        692874,
+        "and Dumuzid escapes."
+      ]
+    ]
+  },
+  {
+    "id": "P265",
+    "text": "And the last lines of the poem are for the sister who ordered the gates bolted. They’re a tribute to Ereshkigala.",
+    "slots": [
+      [
+        763917,
+        764918,
+        "And the last lines"
+      ],
+      [
+        764998,
+        768780,
+        "of the poem are for the sister who ordered the gates bolted."
+      ],
+      [
+        769980,
+        771921,
+        "They’re a tribute to Ereshkigala."
+      ]
+    ]
+  }
+]

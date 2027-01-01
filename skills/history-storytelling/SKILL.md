@@ -19,6 +19,14 @@ Read the project brief, current source material, relevant earlier draft and epis
 
 Use [readings](references/readings.md) for the twelve close readings, especially Gilgamesh for long arcs, the paired interviews for scene versus summary, and the four teaching transcripts for revision. [Corpus](references/corpus.md) identifies source versions. Consult [research and testing](references/research.md) for evidence, timing, voice tests and learning between episodes. Use [workshop](references/workshop.md) when designing a story, diagnosing a flat passage or cutting to length.
 
+## Religious framing for every episode
+
+The creator wants mythology presented as history and literature. State the source early. Use an unobtrusive opening note for mythology, adapted to the tradition. For example, “We recount ancient beliefs for historical study without endorsing them.” Keep it readable on phones, clear of faces and optional captions. Preserve the hook.
+
+Reserve capitalized “God” in the narrator’s own voice for Allah. Prefer personal names and precise terms such as temple or ruler. Identify ancient beliefs through explicit attribution when needed for accuracy. Never silently replace several figures with one God. Describe creation, resurrection, divine power and answered appeals as claims or events in the source. Report oaths, pleas and devotional endings in indirect speech. Avoid narrator-led invocation, worship, praise or invitations to imitate a ritual. Preserve the historical meaning and uncertainty. Do not turn a brief closing tribute into a complete hymn without evidence.
+
+Check narration, graphics, captions and packaging before synthesis and again before release. Search for religious terms and read the full context, including scenes without flagged words. Attribute claims naturally at scene transitions. Avoid repeating the same formula in every sentence. This is an editorial preference, not a theological verdict. Any new music decision remains separate.
+
 ## Build the story
 
 1. Establish the source boundary. Record edition or object, line or page, what it supports, uncertainty, and what the planned picture might imply. Check primary texts, museum records and scholarship. A surviving copy has a date. Its story may be older. Distinguish an event in a poem, an author's claim, a historical finding and a modern interpretation. Never let a transcript verify its own historical claims. Keep variants separate. Preserve meaningful gaps through narration, visuals, titles and recaps.
