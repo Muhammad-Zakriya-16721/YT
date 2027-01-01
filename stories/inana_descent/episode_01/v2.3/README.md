@@ -1,14 +1,14 @@
 # Inana V2.3 · audio audition
 
-V2.2 is the last complete cut. Preserve its picture, caption timing and clean voice. Creator authorized a restrained original score and effects. Religious framing applies to the story. No publication authorized.
+**V2.3 is the current review cut.** The private master is Inana-v2.3.mp4. [Selections and rebuild](selection.md) · [Batch audit](audit.csv) · [Verification](check.json) · [Checksums](SHA256SUMS). No further generation needed. Preserve V2.2 and earlier versions. No publication authorized.
 
-## Creator run
+## Completed creator run · reference only
 
 Use [colab.py](colab.py) as one cell on a dedicated L4 High RAM or T4. First accept the terms for [Small-Music](https://huggingface.co/stabilityai/stable-audio-3-small-music) and [Small-SFX](https://huggingface.co/stabilityai/stable-audio-3-small-sfx) using the account that issued your read token. Paste it into the masked input prompt and press Enter. No Colab Secrets setup is needed. Blank input cancels. Access denial allows up to three attempts. Never paste tokens in chat. No media upload or Drive access. Review licensing before publishing.
 
 The runner checks access, installs a frozen upstream environment, uses two sequential model loads, one WAV per call, 8 steps, CFG 1, float32, model-native rate and PCM24 output. The code contains the full prompts and seeds. Watch elapsed time, GPU load, disk and notebook usage. Rerun on the same runtime to reuse hash-checked files. Download /content/inana-v23/Inana-v2.3-audio.zip via the Files pane if needed. Verify the printed byte count and SHA-256 against the downloaded copy before ending the assigned session. Expect 21 WAVs plus 21 JSON records. Keep private. No automatic shutdown.
 
-## Edit map
+## Original proposal · superseded by selection.md
 
 | Time | Purpose | Direction |
 |---|---|---|

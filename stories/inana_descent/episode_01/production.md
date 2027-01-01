@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — [V2.2 complete](v2.2/README.md) with all 18 recordings, historical disclaimer, revised captions and unchanged effects. No release authorized.
+**Current checkpoint** — [V2.3 audio polish](v2.3/selection.md) with the V2.2 voice and picture, revised effects and three original score passages. No publication authorized.
 
 ## 2026-12-31 · initial record
 
@@ -182,3 +182,11 @@ VERIFIED · Compared all 82 tracked files in the episode, workflow and channel n
 
 The creator reported Colab Secrets lookup failed. Restored the six GitHub files to the reconnected workspace after comparing prior versions. Switched to a masked getpass field, blank cancellation, read access checks for both variants and retries on 401 or 403. No credential stored in the code, output ZIP or project files. Same runtime directory, job settings and existing-file validation. Checked the upstream archive digest and compiled the runner and worker. Mocked the prompt and model requests locally. Actual Colab authentication and inference await the creator.
 Correction to the original count. The prompt inventory contains 15 effects including milk and 6 music cues, totaling 21 WAVs plus 21 metadata files. An initial count assertion caught the documentation error.
+
+## 2027-01-01 · V2.3 private receipt, audition and mix
+
+- VERIFIED · Saved supplied Inana-v2.3-audio.zip privately under Inana/v2.3, byte-compared with the attached original. 95,273,672 bytes, SHA-256 051fc66bce96ecc8da6637d9cb2cc1a8b73fc4d63f5ce9b55319f850dace86ed. Original console digest unavailable. All 42 members, CRCs and 21 internal WAV digests verified. No need to rerun Colab. Advised creator they could disconnect this job. No runtime action taken.
+- VERIFIED · Ran python3 audit.py. Used Python wave, NumPy and FFmpeg because soundfile was unavailable. Heard the complete 15 effects and 6 scores in mono previews. One 25 s preview was omitted by the player and replayed in two shorter parts. [Technical audit](v2.3/audit.csv) and [decisions](v2.3/selection.md). No blanket claim about originality clearance or stereo listening.
+- DECIDED · Selected 10 effects sources and 3 music sources. Preserve V2.2 narration, 267 caption timings and animation. Existing action timing worked with trimmed contacts. Rebuilt both effects layers using deterministic draws, muting selected events including five orchard gusts. No layering over replaced contacts. Protected the final question and tribute.
+- FIXED · Ran python3 base.py, python3 mix.py and bash export.sh in v2.3 with low priority. Removed an incomplete main guard after the helper compilation failed. Listened at the title, writing, fracture, gates, drum, water, orchard, lament and final bolt. First export passed technical checks but the orchard hiss was prominent. Kept first-pass privately. Reduced that bed about 6.5 dB, lifted selected short contacts, repeated mix.py and export.sh. [Rebuild sequence](v2.3/build.sh).
+- VERIFIED · Final Inana-v2.3.mp4 SHA-256 c9703b98f030b2c02acf90c4ab96369425f11e1aaa0bff4a53928b1cd5f295bc, 273,039,452 bytes, 774.221 s, 18,581 unchanged 1080p24 frames, zero measured frame timestamp error, −14.8 LUFS and −1.7 dBTP. All 267 optional English captions (2,009 words) passed round-trip verification. Full decode and seven checksums passed. Sampled encoded audio in mono at title, gates, drum, revival, orchard, lament and ending. Continuous listening and phone playback pending. No publication.
