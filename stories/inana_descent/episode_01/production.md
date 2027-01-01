@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Creator chose 06 Story. Keep the approved recording as the listening reference. [Narration rewrite](opening-story06.txt) awaits a creator test in the existing Ming environment using [this cell](clones/story06_cell.py). Opening A remains in the draft pending comparison.
+**Current checkpoint** — Creator chose 06 Story. Keep the approved recording as the listening reference. [Narration rewrite](opening-story06.txt) awaits a creator test using the [fresh L4 test](clones/story06_fresh.py). Opening A remains in the draft pending comparison.
 
 ## 2026-12-31 · initial record
 
@@ -73,3 +73,7 @@ Creator liked the first adjusted version. Kept both earlier files. Built and hea
 ## 2027-01-01 · 06 Story selected
 
 Creator chose the 24.95 s edit and requested a narration rewrite with stable settings. Keep narrator_v2 as the input. Keep 06 Story for comparison. Lock the source and Tiny checkpoint revisions from clones/run.sh, full original reference, basic, medium speed, pitch and volume, text normalization off, seed 1234, one call per opening. The cell checks the reference hash and saves each attempt separately. New prose changes synthesis even with a fixed seed. Never transfer old edit timestamps to new words. Check the two names and the breath before the demons arrive. No GPU run by Codex for this revision.
+
+## Fresh-runtime handoff
+
+Proposed final casting check. One model load, rewritten opening and return in separate calls. Keep the prior 06 controls. The fresh cell takes the original narrator_v2 archive or WAV, checks the reference, installs Ming only, plays both raw readings and downloads a ZIP. Shell syntax and local simulated generation and packaging passed. Live inference awaits the creator. If both pass for identity, pronunciation, wording and emotional delivery, proceed to production in sections. Retest only specific issues.
