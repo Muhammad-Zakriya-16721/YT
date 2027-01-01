@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — [65-second prototype](prototype/README.md) rendered and technically checked. Awaiting editorial review. V1 remains unchanged.
+**Current checkpoint** — [Full animated V2](v2/README.md) built on the accepted [motion prototype](prototype/README.md). V1 remains intact. Full-speed editorial review pending.
 
 ## 2026-12-31 · initial record
 
@@ -127,3 +127,9 @@ Creator asked for a stronger plan before production. [Comparison notes](v2-plan/
 ## 2027-01-01 · first V2 motion test
 
 Four selected excerpts run exactly 65 seconds. A private silent pass, voice-only version, effects mix and synchronized V1/V2 comparison are ready. [Production log](prototype/log.md) covers source boundary repairs, matched poses, contact frames, listening revisions and remaining tests. [Frame map](prototype/timeline.csv) supersedes rounded prototype intervals only. Keep the [V2 plan](v2-plan/README.md) as the original brief.
+
+## 2027-01-01 · full animated episode
+
+The creator preferred the 65-second illustrated study over V1 and chose to extend it across the episode with economical refinements. Keep the 06 Story narration and the prototype’s unscored approach. See the [production journal](v2/log.md), [rebuild and review guide](v2/README.md) and [frame ranges](v2/ranges.txt). The original V1 and prototype are preserved separately.
+
+The creator authorized T4 Colab work on this project for models, generation, tests and rendering if useful. The full animation uses CPU drawing and software encoding. No remote assignment was started for this pass. Continue checking ownership, usage, transfers and shutdown for any future remote work. Do not infer approval for other accelerators or other projects.

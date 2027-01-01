@@ -1,0 +1,18 @@
+{
+  "02-dialogue.mp4": [
+    774.208333,
+    774.220998
+  ],
+  "Inana-v2.mp4": [
+    774.208333,
+    774.220998
+  ],
+  "picture": "SHA256=a66e63de35696895f788fca3f4aeb057d1529e4289e0238a4bb83a389a0efd4c",
+  "frames": 18581,
+  "captions": 278,
+  "words": 2029,
+  "max_frame_timestamp_error_ms": 0.0,
+  "LUFS": -14.8,
+  "dBTP": -1.9,
+  "final_sha256": "501e91ab7e1c45ea533038fdbeecdedaf907c1c61d6c35af3d51e3c9cd830889"
+}

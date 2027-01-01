@@ -116,3 +116,9 @@ Measure consecutive source artwork reuse alongside shot counts. Check important 
 ### Paired motion prototype
 
 Before cutting rounded intervals, inspect both word and caption boundaries. Save half-open frame ranges and convert them directly to audio sample offsets. Preserve total duration by moving cuts into pauses. Render silent first, then attach the accepted takes. Compare earlier and revised pictures against one shared voice stream. Keep an isolated effects stem and a separate mix. Make the visible contact and the onset of the sound independently checkable in frames and seconds. Check first and last frames, paired poses, wet and dry listening, caption words, stream hashes, true peak after encoding and file integrity. State which checks were sampled. A successful decode does not establish smoothness or viewer comprehension. See stories/inana_descent/episode_01/prototype for the first worked example.
+
+### Extending an approved animation
+
+Inana episode 01 V2 established a preference for inked environments and moving illustrated characters. Preserve the accepted character designs and frame clock. Rebuild continuous scenes without the excerpt fades. Show the approach, contact and response on each key action. Inspect the prop silhouette on both sides of a cut. Keep illustrative source diagrams explicitly schematic.
+
+For long local renders, use low-priority workers, short independently decodable chunks and a completion ledger. An exit of 143 can leave an MP4 with no readable index. Record completion only after the encoder closes successfully and a probe confirms the frame count. Retry unfinished ranges. Verify the exact frame timestamps after assembly and compare video stream hashes across sound passes. Check project-specific compute permission in the latest episode record. A CPU drawing pipeline may gain little from moving to a GPU. No permission transfers to a different accelerator or project.
