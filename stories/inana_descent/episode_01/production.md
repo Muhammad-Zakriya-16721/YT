@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Creator chose 06 Story. Keep the approved recording as the listening reference. [Narration rewrite](opening-story06.txt) awaits a creator test using the [fresh L4 test](clones/story06_fresh.py). Opening A remains in the draft pending comparison.
+**Current checkpoint** — Creator returned both recordings. Both 06 Story edits are ready for listening. Recommend retaining the voice. Await creator review before replacing Opening A in the full draft. Check pacing before locking picture.
 
 ## 2026-12-31 · initial record
 
@@ -77,3 +77,11 @@ Creator chose the 24.95 s edit and requested a narration rewrite with stable set
 ## Fresh-runtime handoff
 
 Proposed final casting check. One model load, rewritten opening and return in separate calls. Keep the prior 06 controls. The fresh cell takes the original narrator_v2 archive or WAV, checks the reference, installs Ming only, plays both raw readings and downloads a ZIP. Shell syntax and local simulated generation and packaging passed. Live inference awaits the creator. If both pass for identity, pronunciation, wording and emotional delivery, proceed to production in sections. Retest only specific issues.
+
+## 2027-01-01 · two-scene continuity review
+
+ZIP integrity passed. Both text files matched the proposed passages. Listened to the selected 06 Story reference and both new recordings. The narrator and names sound consistent to the reviewer. No missing lines heard. Exact runtime settings cannot be inferred from the archive alone.
+
+[Reproducible edits](story06/edit.py) expect the original WAVs in a private raw directory beside the script. Run from that directory's parent with NumPy and FFmpeg. Original hashes prevent reuse of timing decisions on different takes. Opening went from 25.10 to 28.85 s, −21.9 LUFS, −2.6 dBTP. The pause after coming home gives the rescue time to register. Return went from 28.90 to 34.50 s, −21.4 LUFS, −1.9 dBTP. Reduced repeated breaths and suppressed a stray sound at 21.50 s before “from”. Rechecked the repaired line. Both finished readings, the combined 64 s MP3 and the two scripts are in the private review package. No new generation. Colab usage returned to zero.
+
+165 words over 63.35 s gives about 156 wpm. A 1,717-word draft with the new opening would run about 11 minutes at that rate. Estimate only. Time a full section with visuals and sound before deciding whether the story needs more historical context.
