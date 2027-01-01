@@ -1,6 +1,6 @@
 # Inana V2.3 · audio audition
 
-**V2.3 is the current review cut.** The private master is Inana-v2.3.mp4. [Selections and rebuild](selection.md) · [Batch audit](audit.csv) · [Verification](check.json) · [Checksums](SHA256SUMS). No further generation needed. Preserve V2.2 and earlier versions. No publication authorized.
+**V2.3 is the current review cut.** The private master is Inana-v2.3.mp4. [Selections and rebuild](selection.md) · [Batch audit](audit.csv) · [Verification](check.json) · [Checksums](SHA256SUMS). No further generation needed. Only Final/Inana-v2.3.mp4 remains locally. See the [consolidated build](../build/README.md). Older instructions below are historical. No publication authorized.
 
 ## Completed creator run · reference only
 

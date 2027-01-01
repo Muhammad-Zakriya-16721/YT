@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — [V2.3 audio polish](v2.3/selection.md) with the V2.2 voice and picture, revised effects and three original score passages. No publication authorized.
+**Current checkpoint** — Final/Inana-v2.3.mp4 is the only local cut. Follow Build/README.md and the latest handoff. Earlier journal paths refer to historical GitHub records. No publication authorized.
 
 ## 2026-12-31 · initial record
 
@@ -202,3 +202,9 @@ Generated a separate thumbnail from episode references near 00:01, 00:24 and 03:
 - Added a local README and 01-Upload with four relative shortcuts to the canonical V2.3 assets. Moved the generated PNG to v2.3/artwork/Inana-thumbnail-source.png and the pasted voice run log to v2.2/private-logs/voice-generation.txt. Archived the earlier scored pass under archive/v2.3-first-pass. Linked byte-identical music, captions and input ZIP from V2.3 for complete archive verification.
 - Removed two byte-verified staging ZIP copies, empty staging folders, Python caches, V1 render fragments and completion flags, prototype fragments and comparison intermediates, and the generated V2.3 base.wav. Direct concat and MP4 packet hashes differed. Repeated both original FFmpeg concat assemblies in temporary storage first. SHA-256 matched both retained silent masters exactly. Follow film/README.md for chunks, prototype/README.md for shots and compare.py for comparison clips, and v2.3/build.sh for base.wav. Preserve V2 and V2.1 shots used by subsequent versions.
 - All eight SHA256SUMS sets passed after cleanup, including original audio and the archived mix. No dangling links. Storage fell from 9.63 GB to 8.58 GB. No private assets synced.
+
+## 2027-01-02 · final-only delivery supersedes the previous layout
+
+The creator requested one standalone release and one reusable build. Replaced 01-Upload links with physical files in Final. Consolidated art, scene code, input recordings, clean dialogue, private sound batch, research, project workflow and tools in Build. Removed all older local cuts, first pass, intermediate media, version trees and test outputs. Kept GitHub history. The user-level installation is outside the writable workspace.
+
+The animation dispatcher replaces old shot-directory dependencies. One raw frame per range matched the old renderers across all 45 ranges. A full rerender was not performed. Audio was rebuilt locally. Effects, score, unscored and full mix WAV hashes matched. The test remux used the final picture and embedded captions. Its container hash differed but video, audio and subtitle stream hashes, frame counts and durations matched. Retained the original MP4 with SHA-256 c9703b98f030b2c02acf90c4ab96369425f11e1aaa0bff4a53928b1cd5f295bc. The private workspace is about 627 MB. Verify Final/SHA256SUMS and Build/inputs.sha256 from their respective directories.
