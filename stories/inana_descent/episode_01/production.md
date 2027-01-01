@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Narrator v2, 06 Story and two passages approved. Full dialogue v1 (12:54) and a 47-second sound comparison are ready for creator review. [Timeline](audio/03-review/timeline.csv) · [Cue notes](audio/cues.md).
+**Current checkpoint** — [Film v1](film/README.md) ready for creator review. Private Inana/film/Inana-v1.mp4 runs 12:54 with dialogue, effects and selectable captions. No score. Review pronunciation and visual continuity before release.
 
 ## 2026-12-31 · initial record
 
@@ -107,3 +107,13 @@ Local checks passed for shell syntax, compilation, package integrity, a simulate
 Saved Inana-voice.zip privately in audio/01-originals with SHA-256 6b870be6419ecf589caec1d13eb82f6a839c74af1270e5e0682597e38d31f073. Archive CRC, text, 23 WAV hashes and rough PCM checked. All 21 new Ming Tiny takes stopped normally. Takes 01 and 18 match the accepted WAVs. Raw length 11:28.75. Colab showed no active assignments at the follow-up check.
 
 From audio/ with Python, NumPy and FFmpeg run dialogue.py then preview.py. This requires the private extracted takes. The first writes edited copies under 02-dialogue and a review WAV, MP3 and timeline in 03-review. The second writes dry, effects and preview versions of the last gate sequence there. Both overwrite their own v1 outputs. Keep approved v1 files separately before revising. Removed stray syllables from copies of 02 and 23. Preserved 01 and 18 byte for byte. Dialogue MP3 measured −22.2 LUFS integrated and −1.7 dBTP. Review names and pace before locking cues. No score or final mix yet.
+
+## 2027-01-01 · picture-first build
+
+The creator chose picture, clean narration, then effects. Chose an illustrated woodcut treatment with blue lapis and ochre, a single title, minimal names, line guides and gate symbols. Consulted the supplied editing pack as a reference. None of its programs ran. [Film documentation](film/README.md) records the source checks, private inputs and build order.
+
+VERIFIED · Colab CLI 0.8.1, isolated standard CPU. Ran the Voice Studio alignment module with the same 23 paced takes, without the app interface, new speech or a GPU. The local execution client ended before processing finished. Remote folders kept advancing, so recovered in place and verified the returned archive SHA-256 b54c0eb8dcc6c6eab1c9466cc244703eba5d2228fe0c4eb7661221574370c40d, CRC, monotonic word times and normalized text. Closed only this assignment, confirmed zero active and zero usage rate. 2,029 words, 278 selectable cues with no project validator warnings after advancing cue 66 by 55 ms. Forced alignment is not pronunciation verification.
+
+VERIFIED · Eleven illustrated boards made with ImageGen. Retried the failed return board. The long initial render exited early, so switched to one restartable file per shot. Rendered 154 shots. FFprobe checked all frame counts and 24 fps before assembly. The 18,581-frame silent master includes camera movement, drifting dust, gates, symbols and diagrams. The character drawings are still illustrations. Reviewed sampled frames across the master. Character details, names and costume continuity need creator review. Keep masters and art private.
+
+VERIFIED · Built 01-picture.mp4, then 02-dialogue.mp4, then effects.wav and mix.wav. The first combined encode stopped with an incomplete MP4. Retried the mux from the saved mix with FFmpeg AAC fast mode. Inana-v1.mp4 SHA-256 12721cc5516292e6220515cb146340696b7e6e2b46891c52690453fdde30885f. Identical video stream hashes in all three MP4s. Full decode passed. Picture 774.208 s, audio 774.221 s, each starts at zero. Integrated −14.6 LUFS, true peak −0.8 dBTP. Checked all 18 hashes in the local manifest. Sampled the bolt, drum transition, spill and ending by ear. Local Gates-review.mp4 is a 47-second preview. No score generated. The creator has not yet reviewed the full cut.

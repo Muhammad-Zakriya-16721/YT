@@ -1,0 +1,15 @@
+# Inana’s Descent · illustrated cut 1
+
+The private media directory is Inana/film. The public files are editorial notes and build tools. These tools need the original boards and private dialogue to reproduce this cut. Work in a fresh output folder for revisions. The scripts overwrite their own outputs.
+
+## Evidence
+
+Read [Oxford ETCSL 1.4.1](https://etcsl.orinst.ox.ac.uk/section1/tr141.htm), especially lines 129–163 for the gate variant. The film uses the sixth gate for the main reading. [CBS 13902](https://cdli.earth/artifacts/268913), obverse 6–7, 9 and 12, links the revival, seizure and price. [CBS 06894](https://cdli.earth/artifacts/264321), reverse 6 and 19, links the lament and fly. The numbered graphics are selective line guides with editorial paraphrases. Their marks do not reproduce the handwriting or indicate the length or condition of the lines. The images of cities, tools, gods and supernatural events are original illustrative staging. No museum photographs, third-party music, archive scripts or stock transitions were incorporated.
+
+## Build order
+
+1. Use the 23 paced WAVs in audio/02-dialogue. Run prepare.py to build a private sync.zip of 16 kHz mono FLACs and same-stem text files under takes/ plus Voice Studio studio/*.py, align_clip.py and align.py at archive root. On a fresh Colab CPU upload to /content/sync.zip and execute run.py. Download /content/inana/inana-times.zip to times.zip. Check remote SHA-256 locally, compare words and stop only that assignment. The Python alignment module is sufficient for this operation. No Drive or web app is required.
+2. Run captions.py with the local Voice Studio checkout available at ../../voice-studio. Inspect words.json before cutting. The 55 ms cue 66 correction is specific to v1. Keep Inana.en.srt as a selectable track.
+3. Place the eleven private 2-by-2 boards in art/0.png through art/10.png. Plate IDs are row-major from zero across boards. In shots.txt each row holds start in seconds, plate, horizontal and vertical crop anchor, signed zoom, optional treatment and text. Positive zoom pushes in. Work at 1280 × 720, 24 fps. For a fresh build create empty cuts/ and frames/, run python3 motion.py for midpoints and python3 chunks.py 0 154 for the silent shots. A .ok file marks an encoded shot. After edits use a fresh cuts directory or invalidate every affected shot, including the preceding one if a cut moved.
+4. Run assemble.py to validate frame counts, join the picture and then mux clean dialogue and optional captions. Run sound.py afterward for deterministic effects, mix and review export. Run verify.py to check the three video stream hashes, duration, decodability, loudness log and digests. Use FFmpeg 6.1.1, Python 3.12, NumPy, OpenCV, Pillow, P052 and Inter.
+5. Review the character and costume variations across illustrated plates. Check the pronunciations in takes 04, 12 and 20–23, the gate changes, the cut to the drum, the return and the ending. No score in this version. Any pickup that changes duration requires new alignment, shot boundaries and effects times.
