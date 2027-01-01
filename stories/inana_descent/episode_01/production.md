@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Creator finalized narrator_v2, 06 Story, and approved both edited passages. [Full script](narration.txt) ready for editorial review. [Segment map](segments.csv) marks the two approved recordings for reuse. No other voice or picture approved.
+**Current checkpoint** — Narrator v2, 06 Story and two passages approved. Full dialogue v1 (12:54) and a 47-second sound comparison are ready for creator review. [Timeline](audio/03-review/timeline.csv) · [Cue notes](audio/cues.md).
 
 ## 2026-12-31 · initial record
 
@@ -101,3 +101,9 @@ Creator asked for narration first, light sound later, and one cell per Colab job
 Prepared [one cell](voice_run/cell.py) for the private Inana-input.zip. It contains ref.wav, the approved WAVs, narration.txt, segments.csv and the three setup and rendering files from voice_run. Keep this ZIP private. The versioned cell validates its SHA-256 before extraction. The script uses a dedicated environment and requires adequate free GPU memory and disk. On the same VM rerun the cell to recheck completed takes and continue. Changing or deleting the VM loses local checkpoints. Download Inana-voice.zip and verify it locally before shutdown. It includes 23 WAVs, 23 reports, two text inputs, installed versions and an unmastered rough assembly. Keep the raw files separate from final timing edits.
 
 Local checks passed for shell syntax, compilation, package integrity, a simulated A100 run with fake synthesis and restart, exactly 21 generation calls, both retained WAV hashes and a 50-entry output ZIP excluding the private reference. Actual A100 synthesis, timing, voice continuity, music and picture remain untested. No paid runtime started, stopped or changed by Codex.
+
+## Returned narration and first dialogue edit
+
+Saved Inana-voice.zip privately in audio/01-originals with SHA-256 6b870be6419ecf589caec1d13eb82f6a839c74af1270e5e0682597e38d31f073. Archive CRC, text, 23 WAV hashes and rough PCM checked. All 21 new Ming Tiny takes stopped normally. Takes 01 and 18 match the accepted WAVs. Raw length 11:28.75. Colab showed no active assignments at the follow-up check.
+
+From audio/ with Python, NumPy and FFmpeg run dialogue.py then preview.py. This requires the private extracted takes. The first writes edited copies under 02-dialogue and a review WAV, MP3 and timeline in 03-review. The second writes dry, effects and preview versions of the last gate sequence there. Both overwrite their own v1 outputs. Keep approved v1 files separately before revising. Removed stray syllables from copies of 02 and 23. Preserved 01 and 18 byte for byte. Dialogue MP3 measured −22.2 LUFS integrated and −1.7 dBTP. Review names and pace before locking cues. No score or final mix yet.
