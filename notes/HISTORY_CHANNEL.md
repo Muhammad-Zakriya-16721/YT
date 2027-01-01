@@ -4,7 +4,7 @@ Production branch **history-channel** in Muhammad-Zakriya-16721/YT. Read the [sk
 
 ## 2027-01-02 · current layout
 
-Use Videos/Series NN/Ep NN for each release and its records. Group matching production inputs under Build. The first episode lives in Videos/Series 01/Ep 01 - Inana. Episode 02 planning starts with the existing Dumuzid suggestion, pending a separate primary source check. The creator retired the old local cuts, version directories and upload shortcuts. This supersedes earlier retention instructions. Inana is episode 01. The current cut is V2.3. Check Videos/Series 01/Ep 01 - Inana/Records/HANDOFF.md and Build/README.md locally. GitHub keeps the historical reports. No publication authorized.
+Use Videos/Series NN/Ep NN for each release and its records. Group matching production inputs under Build. The first episode lives in Videos/Series 01/Ep 01 - Inana. Episode 02 is Dumuzid’s Dream. The creator permits flexible length and parts. The first draft and evidence map are ready for review in Videos/Series 01/Ep 02 and on GitHub in stories/dumuzids_dream/episode_02. Keep the opening accessible without prior viewing. No recording approval yet. The creator retired the old local cuts, version directories and upload shortcuts. This supersedes earlier retention instructions. Inana is episode 01. The current cut is V2.3. Check Videos/Series 01/Ep 01 - Inana/Records/HANDOFF.md and Build/README.md locally. GitHub keeps the historical reports. No publication authorized.
 
 ## Historical notes
 ## 2027-01-01 · current episode

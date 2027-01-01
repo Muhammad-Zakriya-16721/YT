@@ -43,3 +43,10 @@ Protect the setup, irreversible act, response, and changed return. Cut duplicate
 ## Writing around accepted performances
 
 Treat two approved readings as fixed scenes. Read the paragraph before and after each as part of the scene. Remove any second introduction, repeated action or change of tense caused by the join. For Inana, the escort takes the minister’s usual position before the approved return. After her rescue, show two more refusals so the next choice has a cost. Use an image planted in the opening to change how we hear the last scene. The goddess who can dictate every word of mourning for herself struggles to find words for her husband. This is an interpretation of the poem.
+
+
+## New listeners entering a series
+
+The creator found the opening of Inana difficult for a newcomer. Draft the first few sentences using roles and a concrete danger. Give the audience a reason to need each name. When an unfamiliar object matters, show its normal use before it breaks or disappears. When a relationship changes the outcome, explain it in the sentence that introduces the choice. A returning viewer can recognize an echo while a first-time listener can follow the action without a recap.
+
+For successive refuges or appeals, give each a different outcome or a new clue. Check that listeners can separate an action, a character’s inference and the narrator’s interpretation. Include a test without pictures and record actual responses separately from desk review. Estimate runtime from the current narrator and leave room for listening. A parts break should preserve the setup and payoff that teach the audience how to read the next scene.
