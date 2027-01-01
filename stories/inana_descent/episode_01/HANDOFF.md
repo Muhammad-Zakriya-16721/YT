@@ -1,6 +1,6 @@
 # Resume Inana’s Descent · episode 01
 
-**Current cut is complete V2.2.** Open private Inana/v2.2/Inana-v2.2.mp4. [Guide](v2.2/README.md) · [Checks](v2.2/check.json) · [Captions](v2.2/Inana.en.srt). All 18 A100 recordings have been received, verified and integrated. The creator was advised they can disconnect. No runtime action taken or needed. No publication authorized.
+**V2.2 is the latest finished cut. V2.3 sound work is pending.** Open private Inana/v2.2/Inana-v2.2.mp4. [Guide](v2.2/README.md) · [Checks](v2.2/check.json) · [Captions](v2.2/Inana.en.srt). All 18 A100 recordings have been received, verified and integrated. The creator was advised they can disconnect. No runtime action taken or needed. No publication authorized.
 
 ## Start here
 
@@ -11,7 +11,7 @@
 ## What to do next
 
 - Review V2.2 with the creator. Keep the narrator and historical framing in the project and GitHub workflow. The home installation is older. Every replacement has been heard in the AAC mix. Continuous human playback and phone checks remain open.
-- Sound is a separate decision. V2.2 retains the prior effects with no music. Compare the natural drum, bolt and orchard candidates first if requested. See [prior proposals](v2.1/README.md). Do not assume the earlier ZIP was generated or music approved. The creator offered a user-run L4 High RAM cell for a later session. Do not allocate another GPU. Compare any new mix against V2.2 with matched speech and preserve the original.
+- Current task is [V2.3 sound audition](v2.3/README.md). Creator approved quiet original music in selected passages, plus effects. Await the private Inana-v2.3-audio.zip. Use the new runner only. Check the GitHub version first because the laptop disconnected during preparation. No paid runtime allocation by the assistant.
 - Keep narrator_v2, Ming Tiny 7.9B, 06 Story, seed 1234. Aim for 12–14 minutes initially. Defer longer stories and Atlantis.
 - The creator explicitly allows Colab T4 for this project when useful. Check current access, assigned runtimes and usage first. Leave unrelated work alone. Verify downloads before shutting down only the assigned job and check usage again. Other paid accelerator types need approval. If the creator runs a job, give one pasteable cell. Never ask for codes or credentials in chat.
 - Record new results and failed attempts, preserve earlier versions and update the reusable workflow when appropriate. Save scoped changes via GitHub MCP and verify the branch and file contents. Never publish the video without explicit approval.
