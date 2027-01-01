@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Final/Inana-v2.3.mp4 is the only local cut. Follow Build/README.md and the latest handoff. Earlier journal paths refer to historical GitHub records. No publication authorized.
+**Current checkpoint** — Videos/Series 01/Ep 01 - Inana/Inana-v2.3.mp4 is the only local cut. Follow Build/README.md and the latest handoff. Earlier journal paths refer to historical GitHub records. No publication authorized.
 
 ## 2026-12-31 · initial record
 
@@ -208,3 +208,8 @@ Generated a separate thumbnail from episode references near 00:01, 00:24 and 03:
 The creator requested one standalone release and one reusable build. Replaced 01-Upload links with physical files in Final. Consolidated art, scene code, input recordings, clean dialogue, private sound batch, research, project workflow and tools in Build. Removed all older local cuts, first pass, intermediate media, version trees and test outputs. Kept GitHub history. The user-level installation is outside the writable workspace.
 
 The animation dispatcher replaces old shot-directory dependencies. One raw frame per range matched the old renderers across all 45 ranges. A full rerender was not performed. Audio was rebuilt locally. Effects, score, unscored and full mix WAV hashes matched. The test remux used the final picture and embedded captions. Its container hash differed but video, audio and subtitle stream hashes, frame counts and durations matched. Retained the original MP4 with SHA-256 c9703b98f030b2c02acf90c4ab96369425f11e1aaa0bff4a53928b1cd5f295bc. The private workspace is about 627 MB. Verify Final/SHA256SUMS and Build/inputs.sha256 from their respective directories.
+
+
+## 2027-01-02 · series layout
+
+The creator requested one folder per episode within each series. Videos/Series 01/Ep 01 - Inana holds the actual release, research and records. Build/Series 01/Ep 01 - Inana holds the matching animation, sound and voice inputs. The studio, notes and storytelling workflow remain shared under Build. Updated the export path, checksums and handoff. Episode 02 is at planning stage. The existing source map suggests a separate Dumuzid story, pending source review.

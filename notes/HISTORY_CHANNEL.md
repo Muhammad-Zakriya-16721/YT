@@ -4,7 +4,7 @@ Production branch **history-channel** in Muhammad-Zakriya-16721/YT. Read the [sk
 
 ## 2027-01-02 · current layout
 
-Use Final for the only release and Build for reusable sources. The creator retired the old local cuts, version directories and upload shortcuts. This supersedes earlier retention instructions. Inana is episode 01. The current cut is V2.3. Check Build/Records/HANDOFF.md and Build/README.md locally. GitHub keeps the historical reports. No publication authorized.
+Use Videos/Series NN/Ep NN for each release and its records. Group matching production inputs under Build. The first episode lives in Videos/Series 01/Ep 01 - Inana. Episode 02 planning starts with the existing Dumuzid suggestion, pending a separate primary source check. The creator retired the old local cuts, version directories and upload shortcuts. This supersedes earlier retention instructions. Inana is episode 01. The current cut is V2.3. Check Videos/Series 01/Ep 01 - Inana/Records/HANDOFF.md and Build/README.md locally. GitHub keeps the historical reports. No publication authorized.
 
 ## Historical notes
 ## 2027-01-01 · current episode

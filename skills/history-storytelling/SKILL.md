@@ -5,7 +5,7 @@ description: Plan, write, critique and revise original English narration for the
 
 # History storytelling
 
-At delivery use a self-contained Final folder for the current release and one Build folder for reusable inputs, tools and records. Follow the workspace housekeeping section of the production guide. Retire superseded local cuts when authorized after verifying the consolidated build.
+Group each episode under Videos/Series NN/Ep NN with its release files, research and records. Mirror its series and episode name under Build for editable inputs. Keep shared tools at Build level. Follow the workspace housekeeping section of the production guide. Retire superseded local cuts when authorized after verifying the consolidated build.
 
 Write for one curious listener with no prior knowledge. Let them feel a choice while they still have time to hope for a different outcome. Use clear adult English and treat the people and beliefs seriously.
 
