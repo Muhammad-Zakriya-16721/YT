@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Creator returned both recordings. Both 06 Story edits are ready for listening. Recommend retaining the voice. Await creator review before replacing Opening A in the full draft. Check pacing before locking picture.
+**Current checkpoint** — Creator finalized narrator_v2, 06 Story, and approved both edited passages. [Full script](narration.txt) ready for editorial review. [Segment map](segments.csv) marks the two approved recordings for reuse. No other voice or picture approved.
 
 ## 2026-12-31 · initial record
 
@@ -85,3 +85,11 @@ ZIP integrity passed. Both text files matched the proposed passages. Listened to
 [Reproducible edits](story06/edit.py) expect the original WAVs in a private raw directory beside the script. Run from that directory's parent with NumPy and FFmpeg. Original hashes prevent reuse of timing decisions on different takes. Opening went from 25.10 to 28.85 s, −21.9 LUFS, −2.6 dBTP. The pause after coming home gives the rescue time to register. Return went from 28.90 to 34.50 s, −21.4 LUFS, −1.9 dBTP. Reduced repeated breaths and suppressed a stray sound at 21.50 s before “from”. Rechecked the repaired line. Both finished readings, the combined 64 s MP3 and the two scripts are in the private review package. No new generation. Colab usage returned to zero.
 
 165 words over 63.35 s gives about 156 wpm. A 1,717-word draft with the new opening would run about 11 minutes at that rate. Estimate only. Time a full section with visuals and sound before deciding whether the story needs more historical context.
+
+## 2027-01-01 · full narration revision
+
+- VERIFIED · Creator approved both performances. Read the workshop, transcript notes and production guidance. Rechecked the Oxford translation and the two Nippur records linked in [episode.md](episode.md). An optional school-text source could not be opened reliably, so there is no claim that a pupil made either tablet.
+- PROPOSED · Working title *Inana’s Descent · Who Takes Her Place?* Expanded the plea, manuscript variation at gate one, the queen’s encounter with the visitors and the decisions after the return. The final lament recalls the precision of the mourning instructions. Preserved ambiguity around the funeral, Dumuzid’s motives and his sister. Previous [1,707-word draft](https://github.com/Muhammad-Zakriya-16721/YT/blob/9eb9563d7ad67c5e0704fafcf2b9e5e33c2fdafd/stories/inana_descent/episode_01/narration.txt).
+- VERIFIED · Python 3, wave and hashlib. The original transcripts match IN01-01 and IN01-18. Kept opening-story.wav (SHA-256 a8a2eb1b5077ce4720412fd3f7eaff2bd3b8e36ae46c82246215576c08c6af96) and return-story.wav (33350620512001d0c9d9ad5c008d7701c01b6f71276714d322b9ae22c52caef5). Match all 23 text digests, rejoin with double newlines and one terminal newline to recover narration.txt (094623c869bff52e37430918ff91244dd30330815c4515740637aaa32f3aebe5). The local nine-page reading PDF matched all 2,029 words after removing page furniture and normalizing whitespace.
+- ESTIMATE · The accepted readings total 165 words in 63.35 seconds. At that pace the script projects to 779 seconds. At 145–165 words per minute for the other 1,864 words, the range is 12:21–13:55. No additional holds counted. Verify against the assembled track.
+- PENDING · Creator review of the remaining prose, name tests and first picture test. No GPU use or new audio today for this revision.

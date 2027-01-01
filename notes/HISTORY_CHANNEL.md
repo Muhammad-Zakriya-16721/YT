@@ -19,3 +19,7 @@ The creator selected a manually connected Colab L4 for Ming, controlled through 
 ## 2027-01-01 · creator selected 06 Story
 
 Use narrator_v2 with the [fixed Ming settings](../stories/inana_descent/episode_01/clones/story06_cell.py) and the private 06 Story recording as the delivery target. The creator runs Colab. Keep seed 1234 and voice controls fixed unless asked to change them. Log any deliberate variation.
+
+## 2027-01-01 · narrator finalized
+
+The creator approved both new 06 Story performances and finalized narrator_v2 for the channel. This supersedes the open casting decision above. No further auditions planned. [Episode one](../stories/inana_descent/episode_01/episode.md) has a full review draft. Keep the two approved performances and render only pending material after script approval.

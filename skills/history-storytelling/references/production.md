@@ -84,3 +84,7 @@ Creator chose 06 Story. Use the full original narrator_v2 WAV with Ming Tiny bas
 For a fresh L4 use clones/story06_fresh.py with the original narrator_v2 ZIP or WAV. The shorter story06_cell.py assumes an existing Ming installation. Review the opening and return together before committing to the remaining sections.
 
 For 06 Story continuity checks listen across both scenes. Measure combined words per elapsed minute using edited WAV durations. Verify suspected extra sounds in short excerpts before editing. The Inana story06/edit.py timing map applies only to its two original files. Preserve raw audio privately and keep the review MP3 separate from production WAVs.
+
+### Final narrator and script handoff
+
+The creator finalized narrator_v2 in the 06 Story treatment. Use the original private reference and pinned settings above. Do not substitute a processed performance as the model input. Reuse approved performances with matching transcripts. Save a segment map with one-based paragraph ranges, content hashes, duration and reuse status. Check that the joined segments reproduce the entire spoken script. Keep production directions separate. When text changes, review affected segments and update all later start times. A versioned listening copy can differ in timing from raw synthesis.

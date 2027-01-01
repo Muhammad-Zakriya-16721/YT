@@ -27,3 +27,7 @@ Keep a dated row per observation in an episode file. Use the same fields for neg
 | Example only · gate test | feel the seventh loss | hypothetical listener loses count | missing audio word | restore two ordinals | untested |
 
 Separate creator preference, listener report, technical defect and analytics. Apply explicit preferences immediately within scope. For a tentative pattern, try the smallest reversible edit in the next comparable scene and keep the counterexample. When a finding recurs across episodes, update the relevant skill instruction with context and exception, preserve the evidence link, rerun validation and test on a different story. Keep isolated fixes with that episode. Never fabricate results or silently convert a hunch into a permanent rule.
+
+## Channel pacing after the 06 Story decision
+
+Two edited Inana passages measured 165 words over 63.35 seconds, about 156 words per minute. Use this as an initial estimate for similar material on this channel. Keep elapsed time for approved clips fixed, then add the pending word count divided by the estimated rate. For sensitivity, also calculate 145 and 165 wpm on the pending words. Those rates are planning scenarios. Replace estimates with measured time as sections are accepted. Give silent visual beats their own allowance only when the WAV does not already contain them.

@@ -39,3 +39,7 @@ The first pass makes a puzzle. The second uses the listener's earlier knowledge 
 ## Cut or expand
 
 Protect the setup, irreversible act, response, and changed return. Cut duplicate previews, named stops with no consequence, second explanations of a picture, then secondary debates. Restore links broken by the cuts. For a longer cut expand one compressed choice from the evidence, give the other party's position its strongest grounded form, or examine why two manuscripts differ if that changes the scene. Do not stretch the same voice track to reach a time target.
+
+## Writing around accepted performances
+
+Treat two approved readings as fixed scenes. Read the paragraph before and after each as part of the scene. Remove any second introduction, repeated action or change of tense caused by the join. For Inana, the escort takes the minister’s usual position before the approved return. After her rescue, show two more refusals so the next choice has a cost. Use an image planted in the opening to change how we hear the last scene. The goddess who can dictate every word of mourning for herself struggles to find words for her husband. This is an interpretation of the poem.
