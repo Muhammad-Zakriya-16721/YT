@@ -13,7 +13,7 @@ def digest(p):
   for b in iter(lambda:f.read(1048576),b''):h.update(b)
  return h.hexdigest()
 if '--verify' not in sys.argv:
- run(['python3','mix.py'],'Sound');run(['bash','master.sh'],'Sound')
+ run(['python3','pickups.py'],'Voice');run(['python3','mix.py'],'Sound');run(['bash','master.sh'],'Sound')
  run(['ffmpeg','-v','error','-nostdin','-y','-f','concat','-safe','1','-i','pictures.txt','-i','master.wav','-i','dream.srt','-map','0:v:0','-map','1:a:0','-map','2:s:0','-c:v','copy','-c:a','aac','-b:a','256k','-ar','48000','-c:s','mov_text','-metadata:s:s:0','language=eng','-metadata:s:s:0','handler_name=English','-metadata:s:a:0','language=eng','-metadata','title=Dumuzid’s Dream | The Shepherd Who Dreamed His Own Death','-disposition:s:0','0','-movflags','+faststart','candidate.mp4'])
 file=W/'candidate.mp4'
 m=json.loads(cap(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(file)]))

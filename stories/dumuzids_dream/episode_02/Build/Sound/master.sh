@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd ../Work
-ffmpeg -nostdin -v error -y -i narrator.wav -f f32le -ar 48000 -ac 2 -i bed.f32 -filter_complex '[0:a]aresample=48000,highpass=f=64,acompressor=threshold=0.16:ratio=1.65:attack=13:release=135:makeup=1.26,pan=stereo|c0=c0|c1=c0[n];[1:a][n]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84:level=false:latency=1' -c:a pcm_s24le mix.wav
+ffmpeg -nostdin -v error -y -i corrected.wav -f f32le -ar 48000 -ac 2 -i bed.f32 -filter_complex '[0:a]aresample=48000,highpass=f=64,acompressor=threshold=0.16:ratio=1.65:attack=13:release=135:makeup=1.26,pan=stereo|c0=c0|c1=c0[n];[1:a][n]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84:level=false:latency=1' -c:a pcm_s24le mix.wav
 ffmpeg -hide_banner -nostdin -i mix.wav -af loudnorm=I=-16:TP=-1.6:LRA=10:print_format=json -f null - 2>measure.log
 python3 - <<'PY'
 import json,subprocess
