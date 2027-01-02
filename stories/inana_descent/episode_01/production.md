@@ -1,6 +1,6 @@
 # Inana · episode 01 production record
 
-**Current checkpoint** — Videos/Series 01/Ep 01 - Inana/Inana-v2.3.mp4 is the only local cut. Follow Build/README.md and the latest handoff. Earlier journal paths refer to historical GitHub records. No publication authorized.
+**Current checkpoint** — Videos/Series 01/Ep 01 - Inana/Inana-v2.4.mp4 is the only local cut. Follow Build/README.md and the latest handoff. Earlier journal paths refer to historical GitHub records. No publication authorized.
 
 ## 2026-12-31 · initial record
 
@@ -213,3 +213,13 @@ The animation dispatcher replaces old shot-directory dependencies. One raw frame
 ## 2027-01-02 · series layout
 
 The creator requested one folder per episode within each series. Videos/Series 01/Ep 01 - Inana holds the actual release, research and records. Build/Series 01/Ep 01 - Inana holds the matching animation, sound and voice inputs. The studio, notes and storytelling workflow remain shared under Build. Updated the export path, checksums and handoff. Episode 02 is at planning stage. The existing source map suggests a separate Dumuzid story, pending source review.
+
+
+## 2027-01-02 · V2.4 opening and thumbnail
+
+The creator requested breathing room, three seconds of silence and written context in the first ten seconds. The prior first caption started at 0.200 s and the disclaimer overlapped the first character ID. Rendered two full-screen cards. From 0–4 s the disclaimer reads “We recount these ancient beliefs without endorsing them.” From 4–10 s the title is followed by “If Inana doesn’t return, her minister Ninshubur must find help.” Used soft terrace ambience from the original effects stem after 3 s. Rebuilt the four source WAVs and verified hashes. No new voice generation.
+
+Re-rendered the first 242 story frames without the overlay, then reused every remaining video packet unchanged. Full decode passed. Inspected the cards, first shots and drum cut and listened through 20 s in mono. The first three seconds decoded to 529,200 zero bytes at stereo 44.1 kHz s16. All 18,821 frame timestamps were on the 24 fps grid. The 267 shifted SRT cues matched the optional embedded subtitles. Runtime is 784.221 seconds. Use the V2.4 upload sheet. Build holds a tested private recovery delta instead of a second master.
+
+Generated a closer thumbnail variation with “A LIFE FOR A LIFE”. Checked it at 240 px wide. Recommend testing it against the earlier unlettered option using the same title. No audience result yet. No publication performed.
+A fresh test of the consolidated opening export matched the complete V2.4 master byte for byte. Removed generated test outputs after verification.

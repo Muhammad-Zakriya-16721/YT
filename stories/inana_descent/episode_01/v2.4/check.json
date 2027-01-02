@@ -1,0 +1,18 @@
+{
+  "version": "2.4",
+  "duration_s": 784.221,
+  "width": 1920,
+  "height": 1080,
+  "frames": 18821,
+  "fps": 24,
+  "full_decode": true,
+  "max_frame_timestamp_error_ms": 0,
+  "silent_lead_seconds": 3,
+  "story_offset_seconds": 10,
+  "first_caption_s": 10.2,
+  "captions": 267,
+  "subtitle_roundtrip": true,
+  "subtitle_default": false,
+  "unchanged_tail_video_packets": 18339,
+  "final_sha256": "578867859fbdf80ec7ae943a5f67d7fc8e5952ef046be9f949956f434a1b4146"
+}

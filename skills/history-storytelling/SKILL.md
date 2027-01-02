@@ -23,7 +23,7 @@ Use [readings](references/readings.md) for the twelve close readings, especially
 
 ## Religious framing for every episode
 
-The creator wants mythology presented as history and literature. State the source early. Use an unobtrusive opening note for mythology, adapted to the tradition. For example, “We recount ancient beliefs for historical study without endorsing them.” Keep it readable on phones, clear of faces and optional captions. Preserve the hook.
+The creator wants mythology presented as history and literature. State the source early. For mythology, start with a full-screen disclaimer adapted to the tradition. Keep three seconds silent and introduce the title and story situation on a second full-screen card before narration at ten seconds. For example, “We recount ancient beliefs for historical study without endorsing them.” Keep it readable on phones, clear of faces and optional captions. Preserve the hook.
 
 Reserve capitalized “God” in the narrator’s own voice for Allah. Prefer personal names and precise terms such as temple or ruler. Identify ancient beliefs through explicit attribution when needed for accuracy. Never silently replace several figures with one God. Describe creation, resurrection, divine power and answered appeals as claims or events in the source. Report oaths, pleas and devotional endings in indirect speech. Avoid narrator-led invocation, worship, praise or invitations to imitate a ritual. Preserve the historical meaning and uncertainty. Do not turn a brief closing tribute into a complete hymn without evidence.
 
