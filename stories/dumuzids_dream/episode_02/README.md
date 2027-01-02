@@ -1,6 +1,6 @@
 # Series 01 · Episode 02 · Dumuzid’s Dream
 
-Research and story development started 2027-01-02. The creator chose this Sumerian composition and opened up the running time. Keep a single satisfying story where possible. No voice or media generation at this stage.
+Research and story development started 2027-01-02. The creator chose this Sumerian composition and opened up the running time. Keep a single satisfying story where possible. Full production subsequently authorized.
 
 ## What we bring forward
 
@@ -16,4 +16,4 @@ Research and story development started 2027-01-02. The creator chose this Sumeri
 - [First narration draft](story-draft.txt)
 - [Handoff](Records/HANDOFF.md)
 
-Recommended for review as one story of roughly 16–18 minutes. The draft has not been approved or recorded.
+Use the [recording script](narration.txt) and [direction notes](Research/delivery.md). The 16–18 minute estimate in planning predates the timed read.

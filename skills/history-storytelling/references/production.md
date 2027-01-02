@@ -160,3 +160,9 @@ Before authorized cleanup, trace transitive inputs, verify source archives, samp
 ### Mythology openings for this channel
 
 The creator wants a quiet opening with full-screen written context. Begin with the historical disclaimer on screen immediately, keep the first three seconds silent, and use the remainder of the first ten seconds to establish the title and a person’s task. Keep names and caption overlays off these cards. Narration starts with the story. Check readability at phone size, confirm digital silence, and update chapters, caption files, embedded subtitles and review timestamps together. Label any working timeline that still uses the earlier story clock.
+
+### Following a dream and its interpretation
+
+Keep the same silhouette, gesture, location and sound when a symbol returns. Show its literal use first. Separate a document diagram from a facsimile, label the diagram and identify the witness. Assign each person an unmistakable visual cue and a short role at first mention. Check for lookalikes across distant scenes as well as adjacent shots. Review a frame from every planned shot, then inspect movement at entry, maximum extension and release. Disable the base arms wherever an animated gesture replaces them.
+
+For slow voice jobs, keep a numbered manifest. Run CPU word alignment on completed clips while the GPU continues. Transfer complete pairs only, compare remote SHA-256 and audio format, and retain individual logs. A lost control connection can coexist with a healthy worker. Check the existing job and its artifacts before starting anything else. Preserve the approved generation settings. Edit spacing at measured quiet boundaries. Generate shot timing, subtitles, mix cues and chapters from the same revised word clock. Separate alignment coverage from listening coverage in handoffs.
