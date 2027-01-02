@@ -1,0 +1,229 @@
+1 7 hide
+1 hunters 7 hunt
+2 2 trio
+3 1 N sister
+3 other 1 S friend
+4 1 oath
+4 black 1 dog
+5 7 search
+6 2 shadows
+6 insist 2 shadows2
+7 0 D name
+7 Pieces 4 artifact
+8 0 walk
+9 0 D tear
+10 0 walk
+10 marshes 5 marsh
+10 frogs 0 frog
+11 3 M mother
+12 3 offering
+12 again 3 M look
+13 0 D tear
+13 far 0 empty
+14 2 sleep
+15 2 bed
+16 2 rush
+16 single 2 single
+17 2 stems
+18 2 coals
+19 1 churn
+19 hanging 1 peg
+20 1 fall
+21 2 staff
+21 bird 2 carry
+21 sparrow 2 falcon
+22 1 pen
+23 1 flock
+23 hands 1 herd
+24 1 broken
+25 1 milk
+26 1 floor
+27 1 vacant
+28 1 void
+29 2 wake
+30 2 empty
+31 0 D warn
+32 0 N name
+32 clay 3 scribe
+32 musician 3 lyre
+32 reason 3 N look
+33 3 siblings
+34 4 artifact
+35 3 diagram
+36 3 siblings
+37 3 N talk
+38 3 N grief
+39 2 ambush
+40 2 single
+41 3 M tear
+42 2 stems
+43 0 siblings
+44 0 part
+45 0 N tear
+46 1 coals
+46 where 1 vacant
+47 7 D bound
+48 1 ram
+48 fingernails 1 N grief
+49 3 siblings
+50 0 hill
+51 5 boat
+52 5 cargo
+53 5 irons
+54 5 hill
+55 0 N warn
+56 7 galla
+56 demons 7 hunt
+57 7 hclose
+58 3 door
+58 eat 3 table
+58 dangerous 3 gift
+59 3 reject
+59 drink 3 reject2
+60 7 hide
+61 0 walk
+61 short 0 low
+61 taller 2 high
+61 Arali 7 banks
+62 2 siblings
+63 1 N swear
+63 sheepdog 1 dog
+64 1 mates
+65 1 S name
+66 3 artifact
+66 done 1 S look
+67 1 S swear
+68 1 dog
+69 7 hide
+70 0 faceoff
+71 0 hclose
+72 0 offer
+73 5 water
+74 5 N no
+75 6 wheat
+76 6 N no
+77 6 farm
+77 difference 6 barley
+78 0 offer
+79 0 N look
+80 0 two
+81 0 whisper
+82 1 S look
+83 1 visit
+84 5 water
+85 5 S yes
+86 6 wheat
+87 6 S yes
+88 1 S talk
+89 1 S reach
+90 0 search
+91 0 empty
+92 1 suggest
+92 low 0 low
+93 0 search2
+94 0 empty
+95 2 high
+96 2 search
+97 1 S look
+98 7 banks
+99 1 S talk
+99 know 7 hunt
+100 7 found
+101 7 D tear
+102 7 accusation
+103 7 D bound
+103 moment 7 trap
+104 4 child
+105 4 kiss
+106 4 child2
+107 4 pass
+108 7 D tear
+109 7 net
+109 beat 7 blow
+110 7 irons
+111 2 N grief
+112 7 D bound
+113 7 D plead
+114 4 marriage
+114 different 7 descent
+115 4 marriage
+116 0 wife
+117 0 sun
+118 0 appeal
+118 gifts 4 gift
+118 asks 0 D talk
+119 7 irons
+120 7 D bound
+120 gazelle 7 change
+121 0 change2
+122 0 run
+123 7 escape
+124 2 search
+125 2 two
+126 7 banks
+127 7 found
+128 7 net
+129 7 D bound
+130 7 appeal
+131 4 host
+132 6 run
+133 4 arrive
+134 3 D look
+135 3 table
+136 3 B nod
+137 3 pour
+137 sits 3 rest
+138 3 table
+138 pursuers 3 reject
+139 3 rest
+140 4 exit
+141 4 spy
+142 4 two
+142 crying 4 B cry
+143 4 hunt
+144 4 B tear
+144 fear 3 door
+145 3 trap
+146 3 D look
+147 7 suggest
+147 house 4 B cry
+148 3 D bound
+149 3 D plead
+149 runs 2 run
+150 1 pen
+151 1 N look
+152 5 water
+152 barley 6 wheat
+153 1 N swear
+154 4 B tear
+155 1 N tear
+156 2 stems
+157 1 home
+158 1 N cry
+159 2 linen
+160 1 N grief
+160 rams 1 ram
+160 scratches 1 N grief
+161 7 two
+162 7 whisper
+163 1 N cry
+164 7 hclose
+165 1 enter
+166 1 N swear
+167 1 siblings
+168 1 enter2
+168 little 1 hunt
+169 1 burn
+170 1 churn
+171 1 coals
+172 1 peg
+173 1 cup
+174 1 take
+175 1 broken
+176 1 floor
+177 1 void
+178 1 N tear
+178 fire 1 ashes
+179 1 vacant
+180 1 milk
+181 1 end
